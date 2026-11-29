@@ -45,6 +45,9 @@
     "com.revenuecat.sampleapp.monthly.12mocommitment:monthly" : [
       "premium"
     ],
+    "com.revenuecat.virtual_currency.monthly.no_intro" : [
+
+    ],
     "com.revenuecat.weekly_1.99.3_day_intro" : [
       "premium"
     ],
