@@ -53,12 +53,12 @@ class DiagnosticsFileHandlerTests: TestCase {
                                        timestamp: Date(),
                                        diagnosticsSessionId: UUID())
 
-        var entries = await self.handler.getEntries()
+        var entries = await self.handler.getEntries().events
         expect(entries.count).to(equal(0))
 
         await self.handler.appendEvent(diagnosticsEvent: content)
 
-        entries = await self.handler.getEntries()
+        entries = await self.handler.getEntries().events
         let encodedContent = try content.encodeAndDecode()
         expect(entries.count).to(equal(1))
         expect(entries[0]).to(equal(encodedContent))
@@ -72,15 +72,15 @@ class DiagnosticsFileHandlerTests: TestCase {
         await self.handler.appendEvent(diagnosticsEvent: Self.sampleEvent())
         await self.handler.appendEvent(diagnosticsEvent: Self.sampleEvent())
 
-        var entries = await self.handler.getEntries()
+        var entries = await self.handler.getEntries().events
         expect(entries.count).to(equal(4))
 
         await self.handler.cleanSentDiagnostics(diagnosticsSentCount: 2)
-        entries = await self.handler.getEntries()
+        entries = await self.handler.getEntries().events
         expect(entries.count).to(equal(2))
 
         await self.handler.cleanSentDiagnostics(diagnosticsSentCount: 2)
-        entries = await self.handler.getEntries()
+        entries = await self.handler.getEntries().events
         expect(entries.count).to(equal(0))
     }
 
@@ -102,7 +102,7 @@ class DiagnosticsFileHandlerTests: TestCase {
                                         timestamp: Date(millisecondsSince1970: 1712238959000),
                                         diagnosticsSessionId: UUID(uuidString: "4FAF3FE9-F239-4CC1-BB07-C3320BA40BCF")!)
 
-        let entries = await self.handler.getEntries()
+        let entries = await self.handler.getEntries().events
         expect(entries[0]).to(equal(content1))
         expect(entries[1]).to(equal(content2))
     }
@@ -125,7 +125,7 @@ class DiagnosticsFileHandlerTests: TestCase {
     // MARK: - isDiagnosticsFileTooBig
 
     func testDiagnosticsFileIsNotTooBigIfEmpty() async {
-        let entries = await self.handler.getEntries()
+        let entries = await self.handler.getEntries().events
         expect(entries).to(beEmpty())
 
         let result = await self.handler.isDiagnosticsFileTooBig()
@@ -235,10 +235,18 @@ class DiagnosticsFileHandlerTests: TestCase {
                                         timestamp: Date(millisecondsSince1970: 1712238959000),
                                         diagnosticsSessionId: UUID(uuidString: "4FAF3FE9-F239-4CC1-BB07-C3320BA40BCF")!)
 
-        let entries = await self.handler.getEntries()
-        expect(entries[0]).to(beNil())
-        expect(entries[1]).to(equal(content1))
-        expect(entries[2]).to(equal(content2))
+        let batch = await self.handler.getEntries()
+        expect(batch.events) == [content1, content2]
+        expect(batch.consumedLineCount) == 3
+    }
+
+    func testGetEntriesWithOnlyInvalidLines() async throws {
+        try await self.fileHandler.append(line: Self.invalidEntryLine)
+        try await self.fileHandler.append(line: Self.invalidEntryLine)
+
+        let batch = await self.handler.getEntries()
+        expect(batch.events).to(beEmpty())
+        expect(batch.consumedLineCount) == 2
     }
 
     func testGetEntriesCountsEmptyLines() async throws {
@@ -246,9 +254,9 @@ class DiagnosticsFileHandlerTests: TestCase {
         try await self.fileHandler.append(line: "")
         try await self.fileHandler.append(line: Self.line2)
 
-        let entries = await self.handler.getEntries()
-        expect(entries).to(haveCount(3))
-        expect(entries[1]).to(beNil())
+        let batch = await self.handler.getEntries()
+        expect(batch.events).to(haveCount(2))
+        expect(batch.consumedLineCount) == 3
     }
 
     func testGetEntriesReadsEventWithLineSeparatorsAsOneLine() async throws {
@@ -259,8 +267,9 @@ class DiagnosticsFileHandlerTests: TestCase {
                                      diagnosticsSessionId: UUID())
         await self.handler.appendEvent(diagnosticsEvent: event)
 
-        let entries = await self.handler.getEntries()
-        expect(entries) == [try event.encodeAndDecode()]
+        let batch = await self.handler.getEntries()
+        expect(batch.events) == [try event.encodeAndDecode()]
+        expect(batch.consumedLineCount) == 1
     }
 
     func testCleanSentDiagnosticsAfterEventWithLineSeparatorKeepsEventAppendedAfterRead() async throws {
@@ -271,12 +280,12 @@ class DiagnosticsFileHandlerTests: TestCase {
         let nextEvent = Self.sampleEvent()
         await self.handler.appendEvent(diagnosticsEvent: event)
 
-        let entries = await self.handler.getEntries()
+        let batch = await self.handler.getEntries()
         await self.handler.appendEvent(diagnosticsEvent: nextEvent)
-        await self.handler.cleanSentDiagnostics(diagnosticsSentCount: entries.count)
+        await self.handler.cleanSentDiagnostics(diagnosticsSentCount: batch.consumedLineCount)
 
-        let remainingEntries = await self.handler.getEntries()
-        expect(remainingEntries) == [try nextEvent.encodeAndDecode()]
+        let remainingEvents = await self.handler.getEntries().events
+        expect(remainingEvents) == [try nextEvent.encodeAndDecode()]
     }
 
     // MARK: - FileHandler throwing errors

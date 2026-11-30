@@ -351,6 +351,68 @@ class DiagnosticsSynchronizerTests: TestCase {
         await self.verifyEmptyStore()
     }
 
+    func testSyncDiscardsOnlyInvalidEventsWithoutPosting() async throws {
+        try await self.fileHandler.append(line: "Invalid entry line")
+        try await self.fileHandler.append(line: "Another invalid entry line")
+
+        try await self.synchronizer.syncDiagnosticsIfNeeded()
+
+        expect(self.api.invokedPostDiagnosticsEvents) == false
+        await self.verifyEmptyStore()
+        self.logger.verifyMessageWasLogged(
+            Strings.diagnostics.event_sync_discarding_malformed_rows(count: 2),
+            level: .warn,
+            expectedCount: 1
+        )
+    }
+
+    func testSyncDiscardingOnlyInvalidEventsClearsSyncRetries() async throws {
+        let cacheKey = "com.revenuecat.diagnostics.number_sync_retries"
+        let mockUserDefaults = self.configureSynchronizerWithMockUserDefaults(initialValues: [cacheKey: 1])
+        try await self.fileHandler.append(line: "Invalid entry line")
+
+        try await self.synchronizer.syncDiagnosticsIfNeeded()
+
+        expect(self.api.invokedPostDiagnosticsEvents) == false
+        expect(mockUserDefaults.removeObjectForKeyCalledValues) == [cacheKey]
+        expect(mockUserDefaults.mockValues[cacheKey]).to(beNil())
+    }
+
+    func testSyncMultipleEventsWithEmptyLine() async throws {
+        let event1 = await self.storeEvent()
+        try await self.fileHandler.append(line: "")
+        let event2 = await self.storeEvent(timestamp: Self.eventTimestamp2)
+
+        try await self.synchronizer.syncDiagnosticsIfNeeded()
+
+        expect(self.api.invokedPostDiagnosticsEventsParameters) == [[ event1, event2 ]]
+        await self.verifyEmptyStore()
+    }
+
+    func testSyncEventWithLineSeparatorKeepsEventStoredWhileSyncing() async throws {
+        let event = DiagnosticsEvent(name: .httpRequestPerformed,
+                                     properties: DiagnosticsEvent.Properties(verificationResult: "FAILED\u{2028}"),
+                                     timestamp: Self.eventTimestamp1,
+                                     diagnosticsSessionId: UUID())
+        let nextEvent = DiagnosticsEvent(name: .httpRequestPerformed,
+                                         properties: DiagnosticsEvent.Properties(verificationResult: "FAILED"),
+                                         timestamp: Self.eventTimestamp2,
+                                         diagnosticsSessionId: UUID())
+        let handler: DiagnosticsFileHandler = self.handler
+        await handler.appendEvent(diagnosticsEvent: event)
+        self.api.stubbedPostDiagnosticsEventsCallback = { completion in
+            Task {
+                await handler.appendEvent(diagnosticsEvent: nextEvent)
+                completion(nil)
+            }
+        }
+
+        try await self.synchronizer.syncDiagnosticsIfNeeded()
+
+        expect(self.api.invokedPostDiagnosticsEventsParameters) == [[ event ]]
+        await self.verifyEvents([nextEvent])
+    }
+
     func testOnFileSizeIncreasedBeyondAutomaticSyncLimitSyncsEvents() async throws {
         let event1 = await self.storeEvent()
         let event2 = await self.storeEvent(timestamp: Self.eventTimestamp2)
@@ -408,13 +470,13 @@ private extension DiagnosticsSynchronizerTests {
     }
 
     func verifyEmptyStore(file: FileString = #filePath, line: UInt = #line) async {
-        let events = await self.handler.getEntries()
-        expect(file: file, line: line, events).to(beEmpty())
+        let batch = await self.handler.getEntries()
+        expect(file: file, line: line, batch.consumedLineCount) == 0
     }
 
     func verifyNonEmptyStore(file: FileString = #filePath, line: UInt = #line) async {
-        let events = await self.handler.getEntries()
-        expect(file: file, line: line, events).toNot(beEmpty())
+        let batch = await self.handler.getEntries()
+        expect(file: file, line: line, batch.consumedLineCount) > 0
     }
 
     func verifyEvents(
@@ -422,7 +484,8 @@ private extension DiagnosticsSynchronizerTests {
         file: FileString = #filePath,
         line: UInt = #line
     ) async {
-        let events = await self.handler.getEntries()
-        expect(file: file, line: line, events) == expected
+        let batch = await self.handler.getEntries()
+        expect(file: file, line: line, batch.events) == expected
+        expect(file: file, line: line, batch.consumedLineCount) == expected.count
     }
 }

@@ -67,20 +67,25 @@ actor DiagnosticsSynchronizer: DiagnosticsSynchronizerType {
         self.syncInProgress = true
         defer { self.syncInProgress = false }
 
-        let optionalEvents = await self.handler.getEntries()
-        let count = optionalEvents.count
+        let batch = await self.handler.getEntries()
+        let count = batch.consumedLineCount
 
-        guard !optionalEvents.isEmpty else {
+        guard count > 0 else {
             Logger.verbose(Strings.diagnostics.event_sync_with_empty_store)
             return
         }
 
-        Logger.verbose(Strings.diagnostics.event_sync_starting(count: count))
+        guard !batch.events.isEmpty else {
+            Logger.warn(Strings.diagnostics.event_sync_discarding_malformed_rows(count: count))
+            await self.handler.cleanSentDiagnostics(diagnosticsSentCount: count)
+            self.clearSyncRetries()
+            return
+        }
 
-        let events = optionalEvents.compactMap { $0 }
+        Logger.verbose(Strings.diagnostics.event_sync_starting(count: batch.events.count))
 
         do {
-            try await self.internalAPI.postDiagnosticsEvents(events: events)
+            try await self.internalAPI.postDiagnosticsEvents(events: batch.events)
 
             await self.handler.cleanSentDiagnostics(diagnosticsSentCount: count)
 

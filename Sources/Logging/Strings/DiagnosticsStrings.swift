@@ -24,6 +24,7 @@ enum DiagnosticsStrings {
 
     case event_sync_already_in_progress
     case event_sync_with_empty_store
+    case event_sync_discarding_malformed_rows(count: Int)
     case event_sync_starting(count: Int)
 
     case syncing_events_due_to_enough_file_size_reached
@@ -70,6 +71,9 @@ extension DiagnosticsStrings: LogMessage {
 
         case .event_sync_with_empty_store:
             return "Diagnostics event flushing requested with empty store."
+
+        case let .event_sync_discarding_malformed_rows(count):
+            return "Discarding \(count) malformed diagnostics event row(s)"
 
         case let .event_sync_starting(count):
             return "Diagnostics event flush: posting \(count) events."

@@ -83,6 +83,15 @@ class AdEventStoreTests: TestCase {
         expect(batch.consumedLineCount) == 1
     }
 
+    func testFetchingOnlyMalformedLines() async throws {
+        try await self.handler.append(line: "this is not an event")
+        try await self.handler.append(line: "this is not an event either")
+
+        let batch = await self.store.fetch(10)
+        expect(batch.events).to(beEmpty())
+        expect(batch.consumedLineCount) == 2
+    }
+
     func testStoreOneEvent() async throws {
         let event: StoredAdEvent = .randomDisplayedEvent()
         await self.store.store(event)

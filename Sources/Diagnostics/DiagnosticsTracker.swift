@@ -242,7 +242,7 @@ final class DiagnosticsTracker: DiagnosticsTrackerType, Sendable {
 
     private func discardPersistedEvents() {
         self.diagnosticsDispatcher.dispatchOnWorkerThread {
-            let eventCount = await self.diagnosticsFileHandler.getEntries().count
+            let eventCount = await self.diagnosticsFileHandler.getEntries().consumedLineCount
             if eventCount > 0 {
                 Logger.debug(Strings.diagnostics.discarding_persisted_diagnostic_events(count: eventCount))
             }

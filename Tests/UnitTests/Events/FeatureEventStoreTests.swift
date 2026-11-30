@@ -106,6 +106,15 @@ class FeatureEventStoreTests: TestCase {
         expect(batch.consumedLineCount) == 1
     }
 
+    func testFetchingOnlyMalformedLines() async throws {
+        try await self.handler.append(line: "this is not an event")
+        try await self.handler.append(line: "this is not an event either")
+
+        let batch = await self.store.fetch(10)
+        expect(batch.events).to(beEmpty())
+        expect(batch.consumedLineCount) == 2
+    }
+
     func testStoreOneEvent() async throws {
         let event: StoredFeatureEvent = .randomImpressionEvent()
         await self.store.store(event)
@@ -157,6 +166,46 @@ class FeatureEventStoreTests: TestCase {
         let batch = await self.store.fetch(2)
         expect(batch.events) == [event]
         expect(batch.consumedLineCount) == 2
+    }
+
+    func testFetchCountsEmptyLines() async throws {
+        let event1: StoredFeatureEvent = .randomImpressionEvent()
+        let event2: StoredFeatureEvent = .randomImpressionEvent()
+
+        await self.store.store(event1)
+        try await self.handler.append(line: "")
+        await self.store.store(event2)
+
+        let batch = await self.store.fetch(2)
+        expect(batch.events) == [event1]
+        expect(batch.consumedLineCount) == 2
+
+        await self.store.clear(batch.consumedLineCount)
+
+        let remainingEvents = await self.store.fetch(10).events
+        expect(remainingEvents) == [event2]
+    }
+
+    func testFetchReadsEventWithLineSeparatorsAsOneLine() async throws {
+        let event: StoredFeatureEvent = .randomImpressionEvent(userID: "user\u{2028}id\u{0085}")
+        await self.store.store(event)
+
+        let batch = await self.store.fetch(10)
+        expect(batch.events) == [event]
+        expect(batch.consumedLineCount) == 1
+    }
+
+    func testClearAfterFetchingEventWithLineSeparatorKeepsEventStoredAfterFetch() async throws {
+        let event: StoredFeatureEvent = .randomImpressionEvent(userID: "user\u{2028}id")
+        let nextEvent: StoredFeatureEvent = .randomImpressionEvent()
+        await self.store.store(event)
+
+        let batch = await self.store.fetch(10)
+        await self.store.store(nextEvent)
+        await self.store.clear(batch.consumedLineCount)
+
+        let remainingEvents = await self.store.fetch(10).events
+        expect(remainingEvents) == [nextEvent]
     }
 
     // - MARK: clear events
@@ -394,9 +443,13 @@ extension PaywallEvent {
 private extension StoredFeatureEvent {
 
     static func randomImpressionEvent() -> Self {
+        return .randomImpressionEvent(userID: UUID().uuidString)
+    }
+
+    static func randomImpressionEvent(userID: String) -> Self {
         let event = PaywallEvent.randomImpressionEvent()
         return .init(event: event,
-                     userID: UUID().uuidString,
+                     userID: userID,
                      feature: .paywalls,
                      appSessionID: UUID(),
                      eventDiscriminator: "impression")!

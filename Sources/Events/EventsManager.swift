@@ -218,6 +218,8 @@ private extension EventsManager {
                         throw error
                     }
                 }
+            } else {
+                Logger.warn(EventsManagerStrings.feature_event_flush_discarding_malformed_rows(batch.consumedLineCount))
             }
 
             await self.store.clear(batch.consumedLineCount)

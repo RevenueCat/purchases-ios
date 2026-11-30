@@ -17,8 +17,9 @@ protocol DiagnosticsFileHandlerType: Sendable {
 
     func updateDelegate(_ delegate: DiagnosticsFileHandlerDelegate?) async
 
+    /// - Returns: events decoded from every line, and the number of lines read.
     @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
-    func getEntries() async -> [DiagnosticsEvent?]
+    func getEntries() async -> EventBatch<DiagnosticsEvent>
 
     @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
     func appendEvent(diagnosticsEvent: DiagnosticsEvent) async
@@ -98,14 +99,14 @@ actor DiagnosticsFileHandler: DiagnosticsFileHandlerType {
         }
     }
 
-    func getEntries() async -> [DiagnosticsEvent?] {
+    func getEntries() async -> EventBatch<DiagnosticsEvent> {
         do {
-            return try await self.fileHandler.readLines()
-                .map { try? JSONDecoder.default.decode(jsonData: $0.asData) }
-                .extractValues()
+            return try await .read(from: self.fileHandler, count: .max) {
+                try JSONDecoder.default.decode(jsonData: $0.asData)
+            }
         } catch {
             Logger.error(Strings.diagnostics.error_fetching_events(error: error))
-            return []
+            return .init(events: [], consumedLineCount: 0)
         }
     }
 

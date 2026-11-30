@@ -43,6 +43,7 @@ class MockInternalAPI: InternalAPI {
     var invokedPostDiagnosticsEvents: Bool = false
     var invokedPostDiagnosticsEventsParameters: [[DiagnosticsEvent]] = []
     var stubbedPostDiagnosticsEventsCompletionResult: BackendError?
+    var stubbedPostDiagnosticsEventsCallback: ((@escaping InternalAPI.ResponseHandler) -> Void)?
 
     @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
     override func postDiagnosticsEvents(
@@ -52,7 +53,11 @@ class MockInternalAPI: InternalAPI {
         self.invokedPostDiagnosticsEvents = true
         self.invokedPostDiagnosticsEventsParameters.append(events)
 
-        completion(self.stubbedPostDiagnosticsEventsCompletionResult)
+        if let callback = stubbedPostDiagnosticsEventsCallback {
+            callback(completion)
+        } else {
+            completion(self.stubbedPostDiagnosticsEventsCompletionResult)
+        }
     }
 
     var invokedPostAdEvents: Bool = false

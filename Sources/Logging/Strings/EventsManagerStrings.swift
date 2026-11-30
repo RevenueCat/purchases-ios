@@ -25,6 +25,8 @@ enum EventsManagerStrings {
     case priority_flush_draining
     case priority_flush_rate_limited(maxCalls: Int, period: Int)
 
+    case feature_event_flush_discarding_malformed_rows(Int)
+
     case ad_event_tracking_disabled
     case ad_event_cannot_serialize
     case ad_event_flush_already_in_progress
@@ -63,6 +65,9 @@ extension EventsManagerStrings: LogMessage {
         case let .priority_flush_rate_limited(maxCalls, period):
             return "Priority flush rate-limited (max \(maxCalls) calls per \(period)s). " +
                 "Event stored; will be uploaded on next scheduled flush."
+
+        case let .feature_event_flush_discarding_malformed_rows(count):
+            return "Discarding \(count) malformed feature event row(s)"
 
         case .ad_event_tracking_disabled:
             return "Ad event tracking is disabled - no ad event store configured"

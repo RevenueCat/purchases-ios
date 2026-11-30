@@ -718,6 +718,59 @@ class EventsManagerTests: TestCase {
 
         expect(result) == 1
         expect(self.api.invokedPostPaywallEventsParameters) == [[try self.createStoredFeatureEvent(from: event)]]
+        self.logger.verifyMessageWasLogged(
+            EventsManagerStrings.feature_event_flush_discarding_malformed_rows(2),
+            level: .warn,
+            expectedCount: 1
+        )
+    }
+
+    func testFlushAcknowledgesEmptyLines() async throws {
+        let directory = Self.uniqueCachesDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let handler = try self.usePersistedFeatureEventStore(in: directory)
+        let event1 = await self.storeRandomEvent()
+        try await handler.append(line: "")
+        let event2 = await self.storeRandomEvent()
+
+        let result = try await self.manager.flushFeatureEvents(batchSize: 2)
+
+        expect(result) == 2
+        expect(self.api.invokedPostPaywallEventsParameters) == [
+            [try self.createStoredFeatureEvent(from: event1)],
+            [try self.createStoredFeatureEvent(from: event2)]
+        ]
+    }
+
+    func testFlushWithLineSeparatorPreservesEventsTrackedWhileUploading() async throws {
+        let directory = Self.uniqueCachesDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let handler = try self.usePersistedFeatureEventStore(in: directory)
+        let manager = try XCTUnwrap(self.manager)
+        let api = try XCTUnwrap(self.api)
+
+        let firstEvent = try XCTUnwrap(StoredFeatureEvent(event: PaywallEvent.close(.random(), .random()),
+                                                          userID: "user\u{2028}id",
+                                                          feature: .paywalls,
+                                                          appSessionID: self.appSessionID,
+                                                          eventDiscriminator: nil))
+        let nextEvent: PaywallEvent = .close(.random(), .random())
+        await FeatureEventStore(handler: handler).store(firstEvent)
+        api.stubbedPostPaywallEventsCallback = { completion in
+            api.stubbedPostPaywallEventsCallback = nil
+            Task {
+                await manager.track(featureEvent: nextEvent)
+                completion(nil)
+            }
+        }
+
+        let result = try await manager.flushFeatureEvents(batchSize: 10)
+
+        expect(result) == 2
+        expect(api.invokedPostPaywallEventsParameters) == [
+            [firstEvent],
+            [try self.createStoredFeatureEvent(from: nextEvent)]
+        ]
     }
 
     func testFlushLimitsMalformedOnlyBatches() async throws {
@@ -1035,6 +1088,32 @@ class EventsManagerTests: TestCase {
         expect(secondFlush) == newEvents.count
         let secondBatch = try newEvents.map(self.createStoredAdEvent(from:))
         expect(self.api.invokedPostAdEventsParameters) == [firstBatch, secondBatch]
+    }
+
+    func testAdFlushWithLineSeparatorPreservesEventsTrackedWhileUploading() async throws {
+        self.createManagerWithAdEvents(adEventStore: AdEventStore(handler: MockFileHandler()))
+        let manager = try XCTUnwrap(self.manager)
+
+        let firstEvent: AdEvent = .randomDisplayedEvent(placement: "home\u{2028}screen")
+        let nextEvent: AdEvent = .randomDisplayedEvent()
+        await manager.track(adEvent: firstEvent)
+        self.api.stubbedPostAdEventsCallback = { completion in
+            Task {
+                await manager.track(adEvent: nextEvent)
+                completion(nil)
+            }
+        }
+
+        let firstFlush = try await manager.flushAllEvents(batchSize: 10)
+        self.api.stubbedPostAdEventsCallback = nil
+        let secondFlush = try await manager.flushAllEvents(batchSize: 10)
+
+        expect(firstFlush) == 1
+        expect(secondFlush) == 1
+        expect(self.api.invokedPostAdEventsParameters) == [
+            [try self.createStoredAdEvent(from: firstEvent)],
+            [try self.createStoredAdEvent(from: nextEvent)]
+        ]
     }
 
     func testAdFlushAcknowledgesMalformedRowsWithUploadedEvents() async throws {
