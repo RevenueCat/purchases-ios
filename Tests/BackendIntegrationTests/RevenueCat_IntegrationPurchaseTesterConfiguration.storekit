@@ -680,6 +680,54 @@
       ]
     },
     {
+      "id" : "D13113EC",
+      "localizations" : [
+
+      ],
+      "name" : "virtual_currency_subscription_group",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "billingPlans" : [
+            {
+              "billingPlanType" : "BILLED_UPFRONT",
+              "commitmentDisplayPrice" : "4.99",
+              "displayPrice" : "4.99",
+              "internalID" : "285FD0F7",
+              "isEnabled" : true
+            }
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "4.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "1FEC8746",
+          "introductoryOffers" : [
+
+          ],
+          "localizations" : [
+            {
+              "description" : "Monthly subscription for virtual currency integration tests",
+              "displayName" : "Virtual Currency Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.revenuecat.virtual_currency.monthly.no_intro",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "virtual currency monthly no trial",
+          "subscriptionGroupID" : "D13113EC",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    },
+    {
       "id" : "3B8FF1D7",
       "localizations" : [
 

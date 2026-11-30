@@ -23,6 +23,9 @@ class VirtualCurrencyStoreKit2IntegrationTests: VirtualCurrencyStoreKit1Integrat
 
 class VirtualCurrencyStoreKit1IntegrationTests: BaseStoreKitIntegrationTests {
 
+    private static let virtualCurrencyMonthlyNoIntroProductID =
+        "com.revenuecat.virtual_currency.monthly.no_intro"
+
     override var apiKey: String { return Constants.apiKey }
 
     override class var storeKitVersion: StoreKitVersion { .storeKit1 }
@@ -108,7 +111,10 @@ class VirtualCurrencyStoreKit1IntegrationTests: BaseStoreKitIntegrationTests {
         let virtualCurrenciesBeforePurchase = try await self.purchases.virtualCurrencies()
         assertAllVirtualCurrenciesHaveZeroBalances(virtualCurrenciesBeforePurchase)
 
-        let resultData = try await self.purchaseMonthlyOffering()
+        let product = try await self.product(Self.virtualCurrencyMonthlyNoIntroProductID)
+        let resultData = try await self.purchases.purchase(product: product)
+        try await self.verifyEntitlementWentThrough(resultData.customerInfo)
+        self.verifyCustomerInfoWasNotComputedOffline(customerInfo: resultData.customerInfo)
         let transaction = try XCTUnwrap(resultData.transaction)
         try await self.verifyTransactionWasFinished(transaction)
 
