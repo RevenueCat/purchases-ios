@@ -291,11 +291,12 @@ class OtherIntegrationTests: BaseBackendIntegrationTests {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
 
         let result = try await self.purchases.productEntitlementMapping().entitlementsByProduct
-        expect(result).to(haveCount(23))
+        expect(result).to(haveCount(24))
         expect(result["com.revenuecat.monthly_4.99.1_week_intro"]) == ["premium"]
         expect(result["lifetime"]) == ["premium"]
         expect(result["com.revenuecat.intro_test.monthly.1_week_intro"]).to(beEmpty())
         expect(result["consumable.10_coins"]).to(beEmpty())
+        expect(result["com.revenuecat.virtual_currency.monthly.no_intro"]) == ["premium"]
         expect(result["com.revenuecat.sampleapp.monthly.12mocommitment:monthly"]) == ["premium"]
         expect(result["com.revenuecat.sampleapp.monthly.12mocommitment"]) == ["super_premium"]
     }
