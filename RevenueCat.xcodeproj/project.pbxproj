@@ -502,6 +502,7 @@
 		3AC9CEA8FC6D49A3EB7D7393 /* PublishedWorkflowCodableTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3DF79A7BCAA00FD8DCBD07 /* PublishedWorkflowCodableTests.swift */; };
 		3B41364A5DFC4039B3026F40 /* RemoteConfigAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A2DB969D72432B87F48C5F /* RemoteConfigAPI.swift */; };
 		3D3FCA672E03ABA71D7C0AF3 /* PackageComponentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C5FC914F4E87D00963A8F1D /* PackageComponentTests.swift */; };
+		D0CE00000000000000000102 /* CheckpointRuleDeliveryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0CE00000000000000000202 /* CheckpointRuleDeliveryStore.swift */; };
 		C0DE00000000000000000102 /* CheckpointWorkflowResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000202 /* CheckpointWorkflowResolver.swift */; };
 		C0DE00000000000000000103 /* ResolvedCheckpointWorkflow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000203 /* ResolvedCheckpointWorkflow.swift */; };
 		C0DE00000000000000000104 /* ResolvedAdStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000204 /* ResolvedAdStep.swift */; };
@@ -510,6 +511,8 @@
 		C0DE0000000000000000010D /* DefaultCheckpointWorkflowResolver+StepEvents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE0000000000000000020D /* DefaultCheckpointWorkflowResolver+StepEvents.swift */; };
 		C0DE0000000000000000010E /* WorkflowStep+ExperimentData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE0000000000000000020E /* WorkflowStep+ExperimentData.swift */; };
 		C0DE00000000000000000106 /* CheckpointEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000206 /* CheckpointEvent.swift */; };
+		D0CE00000000000000000105 /* CheckpointRuleDeliveryStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0CE00000000000000000205 /* CheckpointRuleDeliveryStoreTests.swift */; };
+		D0CF00000000000000000105 /* delivery_count_cases.json in Resources */ = {isa = PBXBuildFile; fileRef = D0CF00000000000000000205 /* delivery_count_cases.json */; };
 		C0DE00000000000000000105 /* CheckpointWorkflowResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000205 /* CheckpointWorkflowResolverTests.swift */; };
 		C0DE00000000000000000108 /* CheckpointEventsRequestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000208 /* CheckpointEventsRequestTests.swift */; };
 		C0DE0000000000000000010A /* CheckpointEventDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE0000000000000000020A /* CheckpointEventDataTests.swift */; };
@@ -614,6 +617,7 @@
 		4FD368B62AA7D09C00F63354 /* StoredFeatureEventSerializer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FD368B52AA7D09C00F63354 /* StoredFeatureEventSerializer.swift */; };
 		4FD7E8662AABC4470055406F /* PurchasesPaywallEventsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FD7E8652AABC4470055406F /* PurchasesPaywallEventsTests.swift */; };
 		4FDA13842A33D9BD00C45CFE /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4FDA13662A33D13700C45CFE /* PrivacyInfo.xcprivacy */; };
+		D0CF00000000000000000101 /* checkpoints in Resources */ = {isa = PBXBuildFile; fileRef = D0CF00000000000000000201 /* checkpoints */; };
 		4FE0685F2A5F54C500B8F56C /* PackageTypeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FE0685E2A5F54C500B8F56C /* PackageTypeTests.swift */; };
 		4FE6669F2A2F95A1004EEAFC /* PaywallExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FE6669E2A2F95A1004EEAFC /* PaywallExtensions.swift */; };
 		4FEF41AB2B4F2F3400CD699F /* MapAppStoreDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FEF41AA2B4F2F3400CD699F /* MapAppStoreDetector.swift */; };
@@ -2532,6 +2536,7 @@
 		4FD368B52AA7D09C00F63354 /* StoredFeatureEventSerializer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredFeatureEventSerializer.swift; sourceTree = "<group>"; };
 		4FD7E8652AABC4470055406F /* PurchasesPaywallEventsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchasesPaywallEventsTests.swift; sourceTree = "<group>"; };
 		4FDA13662A33D13700C45CFE /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		D0CF00000000000000000201 /* checkpoints */ = {isa = PBXFileReference; lastKnownFileType = folder; name = checkpoints; path = Resources/checkpoints; sourceTree = "<group>"; };
 		4FDE95A92A769E9E006E7D2D /* XC-AllTests.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; name = "XC-AllTests.xctestplan"; path = "Tests/TestPlans/XC-AllTests.xctestplan"; sourceTree = "<group>"; };
 		4FE0685E2A5F54C500B8F56C /* PackageTypeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackageTypeTests.swift; sourceTree = "<group>"; };
 		4FE6669E2A2F95A1004EEAFC /* PaywallExtensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallExtensions.swift; sourceTree = "<group>"; };
@@ -3038,6 +3043,7 @@
 		808963A62FE168FD008E858C /* TabsComponentStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabsComponentStateTests.swift; sourceTree = "<group>"; };
 		80CDB7B52E69C35100D7DB9E /* CustomerCenterStylingUtilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomerCenterStylingUtilities.swift; sourceTree = "<group>"; };
 		80E80EF026970DC3008F245A /* ReceiptFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptFetcher.swift; sourceTree = "<group>"; };
+		D0CE00000000000000000202 /* CheckpointRuleDeliveryStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointRuleDeliveryStore.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000202 /* CheckpointWorkflowResolver.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointWorkflowResolver.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000203 /* ResolvedCheckpointWorkflow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ResolvedCheckpointWorkflow.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000204 /* ResolvedAdStep.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ResolvedAdStep.swift; sourceTree = "<group>"; };
@@ -3046,6 +3052,8 @@
 		C0DE0000000000000000020D /* DefaultCheckpointWorkflowResolver+StepEvents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "DefaultCheckpointWorkflowResolver+StepEvents.swift"; sourceTree = "<group>"; };
 		C0DE0000000000000000020E /* WorkflowStep+ExperimentData.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "WorkflowStep+ExperimentData.swift"; sourceTree = "<group>"; };
 		C0DE00000000000000000206 /* CheckpointEvent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointEvent.swift; sourceTree = "<group>"; };
+		D0CE00000000000000000205 /* CheckpointRuleDeliveryStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointRuleDeliveryStoreTests.swift; sourceTree = "<group>"; };
+		D0CF00000000000000000205 /* delivery_count_cases.json */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json; path = delivery_count_cases.json; sourceTree = "<group>"; };
 		C0DE00000000000000000205 /* CheckpointWorkflowResolverTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointWorkflowResolverTests.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000208 /* CheckpointEventsRequestTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointEventsRequestTests.swift; sourceTree = "<group>"; };
 		C0DE0000000000000000020A /* CheckpointEventDataTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointEventDataTests.swift; sourceTree = "<group>"; };
@@ -4066,6 +4074,7 @@
 			isa = PBXGroup;
 			children = (
 				346145E8EF291B0E8BB68D12 /* Checkpoints.swift */,
+				D0CE00000000000000000202 /* CheckpointRuleDeliveryStore.swift */,
 				C0DE00000000000000000202 /* CheckpointWorkflowResolver.swift */,
 				C0DE00000000000000000203 /* ResolvedCheckpointWorkflow.swift */,
 				C0DE00000000000000000204 /* ResolvedAdStep.swift */,
@@ -4129,6 +4138,8 @@
 			isa = PBXGroup;
 			children = (
 				73A620000000000000000011 /* CheckpointValueTests.swift */,
+				D0CE00000000000000000205 /* CheckpointRuleDeliveryStoreTests.swift */,
+				D0CF00000000000000000205 /* delivery_count_cases.json */,
 				C0DE00000000000000000205 /* CheckpointWorkflowResolverTests.swift */,
 				C0DE00000000000000000208 /* CheckpointEventsRequestTests.swift */,
 				C0DE0000000000000000020A /* CheckpointEventDataTests.swift */,
@@ -4637,6 +4648,7 @@
 				2DC5621924EC63430031F69B /* Info.plist */,
 				2DC5621824EC63430031F69B /* RevenueCat.h */,
 				4FDA13662A33D13700C45CFE /* PrivacyInfo.xcprivacy */,
+				D0CF00000000000000000201 /* checkpoints */,
 				AE36F9E53F62E943493B3F2B /* RulesEngine */,
 				A0D300000000000000000001 /* LocalRules */,
 				1DD1EA5F04B1BEEE9D85FDE1 /* Checkpoints */,
@@ -7950,6 +7962,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4FDA13842A33D9BD00C45CFE /* PrivacyInfo.xcprivacy in Resources */,
+				D0CF00000000000000000101 /* checkpoints in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -7957,6 +7970,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D0CF00000000000000000105 /* delivery_count_cases.json in Resources */,
 				2D4D6AF624F7193700B656BE /* verifyReceiptSample1.txt in Resources */,
 				16DA8F1E2E4FB6E200283940 /* ImageComponent.json in Resources */,
 				16DA8F1F2E4FB6E200283940 /* VideoComponent.json in Resources */,
@@ -8808,6 +8822,7 @@
 				A0D100000000000000000002 /* DimensionProvider.swift in Sources */,
 				A0D100000000000000000003 /* DimensionResolver.swift in Sources */,
 				FA360650C0B87331F2EFF527 /* Checkpoints.swift in Sources */,
+				D0CE00000000000000000102 /* CheckpointRuleDeliveryStore.swift in Sources */,
 				C0DE00000000000000000102 /* CheckpointWorkflowResolver.swift in Sources */,
 				C0DE00000000000000000103 /* ResolvedCheckpointWorkflow.swift in Sources */,
 				C0DE00000000000000000104 /* ResolvedAdStep.swift in Sources */,
@@ -9100,6 +9115,7 @@
 				2D22BF6826F3CC6D001AE2F9 /* XCTestCase+Extensions.swift in Sources */,
 				75978D092F277258008C916B /* CodableIdempotencyTests.swift in Sources */,
 				579189E928F47E8D00BF4963 /* PurchasesDiagnosticsTests.swift in Sources */,
+				D0CE00000000000000000105 /* CheckpointRuleDeliveryStoreTests.swift in Sources */,
 				C0DE00000000000000000105 /* CheckpointWorkflowResolverTests.swift in Sources */,
 				C0DE00000000000000000108 /* CheckpointEventsRequestTests.swift in Sources */,
 				C0DE0000000000000000010A /* CheckpointEventDataTests.swift in Sources */,

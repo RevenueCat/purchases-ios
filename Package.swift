@@ -99,15 +99,19 @@ let package = Package(
                 path: "Sources",
                 exclude: ["Info.plist", "LocalReceiptParsing/ReceiptParser-only-files"],
                 resources: [
-                    .copy("../Sources/PrivacyInfo.xcprivacy")
+                    .copy("../Sources/PrivacyInfo.xcprivacy"),
+                    .copy("Resources/checkpoints")
                 ],
                 swiftSettings: [visionOSSetting] + ciCompilerFlags + additionalCompilerFlags),
         .target(name: "RevenueCat_CustomEntitlementComputation",
                 path: "CustomEntitlementComputation",
-                exclude: ["Info.plist", "LocalReceiptParsing/ReceiptParser-only-files"],
-                resources: [
-                    .copy("PrivacyInfo.xcprivacy")
+                exclude: [
+                    "Info.plist",
+                    "LocalReceiptParsing/ReceiptParser-only-files",
+                    "Checkpoints/CheckpointRuleDeliveryStore.swift",
+                    "Resources/checkpoints"
                 ],
+                resources: [.copy("PrivacyInfo.xcprivacy")],
                 swiftSettings: [
                     .define("ENABLE_CUSTOM_ENTITLEMENT_COMPUTATION"),
                     visionOSSetting

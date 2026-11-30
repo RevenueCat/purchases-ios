@@ -24,6 +24,10 @@ let project = Project(
                     ]
                 )
             ],
+            resources: [
+                "../../Sources/PrivacyInfo.xcprivacy",
+                .folderReference(path: "../../Sources/Resources/checkpoints")
+            ],
             headers: .headers(
                 public: ["../../Sources/RevenueCat.h"]
             ),
@@ -45,10 +49,12 @@ let project = Project(
                 .glob(
                     "../../Sources/**/*.swift",
                     excluding: [
-                        "../../Sources/LocalReceiptParsing/ReceiptParser-only-files/**/*.swift"
+                        "../../Sources/LocalReceiptParsing/ReceiptParser-only-files/**/*.swift",
+                        "../../Sources/Checkpoints/CheckpointRuleDeliveryStore.swift"
                     ]
                 )
             ],
+            resources: ["../../Sources/PrivacyInfo.xcprivacy"],
             headers: .headers(
                 project: ["../../Sources/RevenueCat.h"]
             ),
