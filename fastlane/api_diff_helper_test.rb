@@ -494,8 +494,17 @@ class ApiDiffHelperTest < Minitest::Test
 
       ApiDiffHelper.extract_baselines_at("abc123", dir, "RevenueCatUI", runner: runner)
 
-      assert_includes seen, "abc123:api/revenuecatui-api-ios.swiftinterface"
-      assert_includes seen, "abc123:api/revenuecatui-api-visionos.swiftinterface"
+      assert_includes seen, "abc123:./api/revenuecatui-api-ios.swiftinterface"
+      assert_includes seen, "abc123:./api/revenuecatui-api-visionos.swiftinterface"
+    end
+  end
+
+  def test_extract_baselines_reads_from_the_sdk_folder
+    Dir.mktmpdir do |dir|
+      commands = []
+      ApiDiffHelper.extract_baselines_at("abc123", dir, "RevenueCat", runner: ->(*command) { commands << command; "x\n" })
+
+      assert(commands.all? { |command| command[0, 3] == ["git", "-C", ApiDiffHelper::SDK_ROOT] })
     end
   end
 

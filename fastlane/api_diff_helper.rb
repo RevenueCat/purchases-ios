@@ -305,6 +305,9 @@ module ApiDiffHelper
 
   BASE_SWIFTINTERFACE_DIR = "/tmp/comparison-base-swiftinterface".freeze
 
+  # `git show <rev>:./<path>` resolves the path from `-C`, so it also works when the SDK is a folder of a larger repository.
+  SDK_ROOT = File.expand_path("..", __dir__).freeze
+
   MAIN_BRANCH = "main".freeze
 
   def main_branch?(branch)
@@ -346,7 +349,7 @@ module ApiDiffHelper
 
     PLATFORM_CHECKS.map do |platform|
       repo_path = "api/#{prefix}-api#{platform[:suffix]}.swiftinterface"
-      content = runner.call("git", "show", "#{sha}:#{repo_path}").to_s
+      content = runner.call("git", "-C", SDK_ROOT, "show", "#{sha}:./#{repo_path}").to_s
 
       raise "Baseline at #{sha}:#{repo_path} is missing or empty" if content.strip.empty?
 

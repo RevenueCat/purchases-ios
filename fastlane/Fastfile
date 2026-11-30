@@ -23,6 +23,26 @@ def current_version_number
   File.read("#{File.dirname(__FILE__)}/../.version").strip
 end
 
+# Carthage and SwiftPM need the package at the root of a Git source, and this SDK can be a folder of a
+# larger repository, so they read a scratch repository holding only this folder's tree at HEAD.
+def sdk_folder_repository
+  sdk_root = File.expand_path('..', __dir__)
+  git = lambda do |*args, env: {}|
+    output, status = Open3.capture2(env, 'git', '-C', sdk_root, *args)
+    UI.user_error!("git #{args.join(' ')} failed") unless status.success?
+    output.strip
+  end
+  head_date = git.call('show', '-s', '--format=%cI', 'HEAD')
+  commit = git.call('commit-tree', 'HEAD:./', '-m', 'RevenueCat',
+                    env: { 'GIT_AUTHOR_NAME' => 'CI', 'GIT_AUTHOR_EMAIL' => 'ci@localhost', 'GIT_AUTHOR_DATE' => head_date,
+                           'GIT_COMMITTER_NAME' => 'CI', 'GIT_COMMITTER_EMAIL' => 'ci@localhost', 'GIT_COMMITTER_DATE' => head_date })
+  repository = File.join(Dir.tmpdir, 'purchases-root.git')
+  FileUtils.rm_rf(repository)
+  git.call('init', '-q', '--bare', repository)
+  git.call('push', '-q', repository, "#{commit}:refs/heads/main")
+  { url: "file://#{repository}", commit: commit }
+end
+
 # Hack to work around a Fastlane quirk where plugin actions are run from the parent of the current working directory.
 # We switch to the first subdirectory, then run the action. The action will run from the parent of the subdirectory, which is
 # our actual current working directory.
@@ -62,6 +82,7 @@ files_to_update_on_latest_stable_releases = {
 }
 
 INTERNAL_REPO_NAME = 'purchases-ios_internal'
+CURRENT_REPOSITORY = "#{ENV.fetch('CIRCLE_PROJECT_USERNAME', 'RevenueCat')}/#{ENV.fetch('CIRCLE_PROJECT_REPONAME', INTERNAL_REPO_NAME)}"
 PUBLIC_REPO_NAME = 'purchases-ios'
 PAYWALL_PREVIEW_RESOURCES_REPO_NAME = 'paywall-preview-resources'
 CHANGELOG_LATEST_PATH = './CHANGELOG.latest.md'
@@ -593,7 +614,7 @@ platform :ios do
       "bundle", "exec", "emerge", "upload", "snapshots",
       "--name", name,
       "--id", id,
-      "--repo-name", "RevenueCat/purchases-ios_internal"
+      "--repo-name", CURRENT_REPOSITORY
     ]
     args.push("--client-library", options[:client_library]) if options[:client_library]
     args.push("--project-root", options[:project_root]) if options[:project_root]
@@ -787,7 +808,7 @@ platform :ios do
         server_url: 'https://api.github.com',
         api_token: token,
         http_method: 'GET',
-        path: "/repos/RevenueCat/#{INTERNAL_REPO_NAME}/pulls/#{pr_number}"
+        path: "/repos/#{CURRENT_REPOSITORY}/pulls/#{pr_number}"
       )
       (response[:json]["labels"] || []).map { |label| label["name"] }
     end
@@ -796,7 +817,7 @@ platform :ios do
   private_lane :send_to_emerge do |options|
     pr_number = detect_pr_number
 
-    emerge_args = {repo_name: "RevenueCat/purchases-ios_internal"}
+    emerge_args = {repo_name: CURRENT_REPOSITORY}
     emerge_args[:pr_number] = pr_number if pr_number
     emerge_args[:app_id_suffix] = options[:app_id_suffix]
 
@@ -2321,7 +2342,8 @@ platform :ios do
     old_kind_line = "kind = branch;"
     new_kind_line = "kind = revision;"
 
-    commit_hash = last_git_commit[:commit_hash]
+    repository = sdk_folder_repository
+    commit_hash = repository[:commit]
     old_branch_line = "branch = main;"
     new_revision_line = "revision = #{commit_hash};"
 
@@ -2338,11 +2360,10 @@ platform :ios do
     )
 
     # PR commits only exist in the internal repository, so resolve the package from this checkout.
-    local_repository_url = "file://#{File.expand_path('..', __dir__)}"
     ["https://github.com/RevenueCat/purchases-ios.git\";", "https://github.com/RevenueCat/purchases-ios\";"].each do |public_repository_url|
       replace_text_in_files(
         previous_text: public_repository_url,
-        new_text: "#{local_repository_url}\";",
+        new_text: "#{repository[:url]}\";",
         paths_of_files_to_update: project_file_locations
       )
     end
@@ -2962,7 +2983,7 @@ platform :ios do
       next
     end
 
-    repo = "RevenueCat/#{INTERNAL_REPO_NAME}"
+    repo = CURRENT_REPOSITORY
     existing = find_pr_comment(repo, pr_number, token, ApiDiffHelper::API_DIFF_COMMENT_MARKER)
 
     unless ApiDiffHelper.comment_needed?(options[:reports_by_target], options[:breaks], existing&.dig("body"), options[:scheme])
@@ -3043,7 +3064,7 @@ platform :ios do
     sha = sh("git", "rev-parse", "HEAD", log: false).strip
     next "" if sha.empty?
 
-    "<https://github.com/RevenueCat/#{INTERNAL_REPO_NAME}/commit/#{sha}|#{sha[0, 7]}>"
+    "<https://github.com/#{CURRENT_REPOSITORY}/commit/#{sha}|#{sha[0, 7]}>"
   end
 
 
@@ -3168,7 +3189,7 @@ platform :ios do
       next
     end
 
-    repo = "RevenueCat/#{INTERNAL_REPO_NAME}"
+    repo = CURRENT_REPOSITORY
     job = ENV["CIRCLE_JOB"]
     build_url = ENV["CIRCLE_BUILD_URL"]
     marker = "<!-- cci-test-failure:#{job} -->"
@@ -3232,7 +3253,7 @@ platform :ios do
       next
     end
 
-    repo = "RevenueCat/#{INTERNAL_REPO_NAME}"
+    repo = CURRENT_REPOSITORY
     job = ENV["CIRCLE_JOB"]
     marker = "<!-- cci-test-failure:#{job} -->"
 

@@ -2,10 +2,8 @@ import("../../../../fastlane/Fastfile")
 
 desc "Update carthage commit"
   lane :update_carthage_commit do
-  commit_hash = last_git_commit[:commit_hash]
-  sed_regex = 's|' + "main" + '|' + commit_hash + '|'
-  backup_extension = '.bck'
-  sh("sed", '-i', backup_extension, sed_regex, '../Cartfile')
+  repository = sdk_folder_repository
+  File.write('../Cartfile', "git \"#{repository[:url]}\" \"#{repository[:commit]}\"\n")
 end
 
 lane :installation_tests do
