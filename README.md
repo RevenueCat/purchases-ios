@@ -19,7 +19,7 @@ The RevenueCat SDK for Apple platforms. It wraps StoreKit and handles purchases,
 | visionOS | 1.0 |
 | Xcode | 15.0 |
 
-Paywalls need iOS 15, Mac Catalyst 15, or macOS 12 or later. Customer Center needs iOS 15 or Mac Catalyst 15 or later. Neither is available on tvOS, watchOS, or visionOS.
+Paywalls need iOS 15, Mac Catalyst 15, or macOS 12 or later. macOS doesn't support legacy paywalls. Customer Center needs iOS 15 or Mac Catalyst 15 or later. Neither is available on tvOS, watchOS, or visionOS.
 
 ## Installation
 
@@ -33,7 +33,7 @@ Set **Dependency Rule** to **Up to Next Major Version** from `5.0.0`, then add t
 
 Then add the In-App Purchase capability under **Signing & Capabilities**. Test Store purchases work without it.
 
-- CocoaPods: releases end on December 2, 2026, and existing versions stay available. To keep getting updates, [migrate to Swift Package Manager](https://www.revenuecat.com/docs/sdk-guides/ios-native-cocoapods-to-spm-migration?utm_source=github&utm_medium=sdk_readme&utm_content=purchases-ios).
+- CocoaPods: releases end December 2, 2026, and existing versions stay available. To keep getting updates, [migrate to Swift Package Manager](https://www.revenuecat.com/docs/sdk-guides/ios-native-cocoapods-to-spm-migration?utm_source=github&utm_medium=sdk_readme&utm_content=purchases-ios).
 - Carthage: add `github "revenuecat/purchases-ios"` to your Cartfile and run `carthage update --use-xcframeworks`. See the [Carthage steps](https://www.revenuecat.com/docs/getting-started/installation/ios?utm_source=github&utm_medium=sdk_readme&utm_content=purchases-ios#other-installation-methods).
 
 | Package | What it's for | When you need it |
@@ -46,7 +46,7 @@ Then add the In-App Purchase capability under **Signing & Capabilities**. Test S
 
 Before you start, create a RevenueCat project, connect your store or start with the Test Store, and add an entitlement. See the [Quickstart](https://www.revenuecat.com/docs/getting-started/quickstart?utm_source=github&utm_medium=sdk_readme&utm_content=purchases-ios).
 
-Configure `Purchases` once at app launch with your public API key (the Test Store key while you test). Omit `appUserID` to have RevenueCat generate an anonymous ID.
+Configure `Purchases` once at app launch with your public API key (the Test Store key while you test). Omit `appUserID` to have RevenueCat generate an anonymous ID. This SwiftUI example needs iOS 14 or later. If your app targets iOS 13, configure in your app delegate instead, as in [MagicWeather's `AppDelegate`](https://github.com/RevenueCat/purchases-ios/blob/main/Examples/MagicWeather/MagicWeather/Sources/Lifecycle/AppDelegate.swift).
 
 ```swift
 import SwiftUI
@@ -125,7 +125,7 @@ This repository is published from the `main` branch and release tags of RevenueC
 
 See the [contributing guide](https://github.com/RevenueCat/purchases-ios/blob/main/Contributing/CONTRIBUTING.md).
 
-For iOS paywalls and workflows, use unit tests for SDK logic, PaywallFixtures for offline interaction tests, and Emerge snapshots for visual changes. Maestro checks complete app flows. PerformanceTests measures peak memory. The workflow runner measures main-thread CPU during presentation and navigation. See the [iOS test guide](Contributing/TESTING.md) for local commands and PR checks.
+For iOS paywalls and workflows, use unit tests for SDK logic, PaywallFixtures for offline interaction tests, and Emerge snapshots for visual changes. Maestro checks complete app flows. PerformanceTests measures peak memory. The workflow runner measures main-thread CPU during presentation and navigation. See the [iOS test guide](https://github.com/RevenueCat/purchases-ios/blob/main/Contributing/TESTING.md) for local commands and PR checks.
 
 ## License
 
