@@ -210,6 +210,11 @@ private func checkPurchasesPurchasingAPI(purchases: Purchases) {
     }
     let productParams = productParamsBuilder.build()
 
+    if #available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *) {
+        let _: PurchaseParams = PurchaseParams.Builder(package: pack).with(seats: 3).build()
+        let _: PurchaseParams = PurchaseParams.Builder(product: storeProduct).with(seats: 3).build()
+    }
+
     purchases.purchase(packageParams) { (_: StoreTransaction?, _: CustomerInfo?, _: Error?, _: Bool) in }
     purchases.purchase(productParams) { (_: StoreTransaction?, _: CustomerInfo?, _: Error?, _: Bool) in }
     #endif

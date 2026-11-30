@@ -18,7 +18,7 @@ import XCTest
 import UIKit
 #endif
 
-@_spi(Internal) @testable import RevenueCat
+@_spi(Internal) @_spi(Experimental) @testable import RevenueCat
 
 @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
 class PurchaseParamsTests: TestCase {
@@ -131,6 +131,63 @@ class PurchaseParamsTests: TestCase {
             .build()
         expect(paramsWithAllOptions.quantity).to(equal(3))
         expect(paramsWithAllOptions.package).to(equal(package))
+    }
+
+    @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *)
+    func testPurchaseParamsBuilderWithSeats() throws {
+        try AvailabilityChecks.iOS16APIAvailableOrSkipTest()
+
+        let product = MockSK1Product(mockProductIdentifier: "com.product.id1")
+        let storeProduct = StoreProduct(sk1Product: product)
+
+        let paramsDefault = PurchaseParams.Builder(product: storeProduct).build()
+        expect(paramsDefault.seats).to(beNil())
+
+        let paramsWithSeats = PurchaseParams.Builder(product: storeProduct)
+            .with(seats: 5)
+            .build()
+        expect(paramsWithSeats.seats).to(equal(5))
+        expect(paramsWithSeats.product).to(equal(storeProduct))
+        expect(paramsWithSeats.package).to(beNil())
+
+        let package = Package(identifier: "package",
+                              packageType: .monthly,
+                              storeProduct: storeProduct,
+                              offeringIdentifier: "offering",
+                              webCheckoutUrl: nil)
+        let packageParams = PurchaseParams.Builder(package: package)
+            .with(seats: 3)
+            .build()
+        expect(packageParams.seats).to(equal(3))
+        expect(packageParams.package).to(equal(package))
+        expect(packageParams.product).to(beNil())
+    }
+
+    @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *)
+    func testPurchaseParamsBuilderWithSeatsLastValueWins() throws {
+        try AvailabilityChecks.iOS16APIAvailableOrSkipTest()
+
+        let package = buildMockPackage()
+
+        let params = PurchaseParams.Builder(package: package)
+            .with(seats: 2)
+            .with(seats: 7)
+            .build()
+        expect(params.seats).to(equal(7))
+    }
+
+    @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *)
+    func testPurchaseParamsBuilderWithSeatsAndQuantity() throws {
+        try AvailabilityChecks.iOS16APIAvailableOrSkipTest()
+
+        let package = buildMockPackage()
+
+        let params = PurchaseParams.Builder(package: package)
+            .with(quantity: 2)
+            .with(seats: 4)
+            .build()
+        expect(params.quantity).to(equal(2))
+        expect(params.seats).to(equal(4))
     }
 
     #if ENABLE_CUSTOM_ENTITLEMENT_COMPUTATION

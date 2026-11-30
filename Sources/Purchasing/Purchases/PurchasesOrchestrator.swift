@@ -81,6 +81,7 @@ final class PurchasesOrchestrator {
     private let checkpointsManager = Atomic<AnyObject?>(nil)
     private let checkpointResolver: CheckpointWorkflowResolver
     private let storeKit2ProductPurchaser: StoreKit2ProductPurchaserType
+    private let purchaseParamsValidator: PurchaseParamsValidator
 
     let notificationCenter: NotificationCenter
 
@@ -161,6 +162,7 @@ final class PurchasesOrchestrator {
                      eventsManager: EventsManagerType?,
                      webPurchaseRedemptionHelper: WebPurchaseRedemptionHelperType,
                      checkpointResolver: CheckpointWorkflowResolver = DisabledCheckpointWorkflowResolver(),
+                     purchaseParamsValidator: PurchaseParamsValidator? = nil,
                      dateProvider: DateProvider = DateProvider(),
                      notificationCenter: NotificationCenter = .default
     ) {
@@ -190,6 +192,7 @@ final class PurchasesOrchestrator {
             storeKit2ProductPurchaser: storeKit2ProductPurchaser,
             webPurchaseRedemptionHelper: webPurchaseRedemptionHelper,
             checkpointResolver: checkpointResolver,
+            purchaseParamsValidator: purchaseParamsValidator,
             dateProvider: dateProvider,
             notificationCenter: notificationCenter
         )
@@ -251,6 +254,7 @@ final class PurchasesOrchestrator {
          storeKit2ProductPurchaser: StoreKit2ProductPurchaserType,
          webPurchaseRedemptionHelper: WebPurchaseRedemptionHelperType,
          checkpointResolver: CheckpointWorkflowResolver = DisabledCheckpointWorkflowResolver(),
+         purchaseParamsValidator: PurchaseParamsValidator? = nil,
          dateProvider: DateProvider = DateProvider(),
          notificationCenter: NotificationCenter = .default
     ) {
@@ -279,6 +283,7 @@ final class PurchasesOrchestrator {
         self.storeKit2ProductPurchaser = storeKit2ProductPurchaser
         self.webPurchaseRedemptionHelper = webPurchaseRedemptionHelper
         self.checkpointResolver = checkpointResolver
+        self.purchaseParamsValidator = purchaseParamsValidator ?? PurchaseParamsValidator(systemInfo: systemInfo)
         self.dateProvider = dateProvider
         self.notificationCenter = notificationCenter
 
@@ -478,7 +483,18 @@ final class PurchasesOrchestrator {
         }
     }
 
+    // swiftlint:disable:next function_body_length
     func purchase(params: PurchaseParams, trackDiagnostics: Bool, completion: @escaping PurchaseCompletedBlock) {
+        do {
+            try self.purchaseParamsValidator.validate(purchaseParams: params)
+        } catch {
+            let publicError = ErrorUtils.purchasesError(withUntypedError: error).asPublicError
+            self.operationDispatcher.dispatchOnMainActor {
+                completion(nil, nil, publicError, false)
+            }
+            return
+        }
+
         var product = params.product
         if product == nil {
             product = params.package?.storeProduct
@@ -533,6 +549,7 @@ final class PurchasesOrchestrator {
                  presentationContext: params.presentationContext,
                  metadata: metadata,
                  quantity: params.quantity,
+                 seats: params.seats,
                  trackDiagnostics: trackDiagnostics,
                  completion: completion)
     }
@@ -548,6 +565,7 @@ final class PurchasesOrchestrator {
                   metadata: [String: String]? = nil,
                   paywallEvent: PaywallEvent? = nil,
                   quantity: Int? = nil,
+                  seats: Int? = nil,
                   trackDiagnostics: Bool,
                   completion: @escaping PurchaseCompletedBlock) {
         Self.logPurchase(product: product, package: package, offer: promotionalOffer)
@@ -599,6 +617,7 @@ final class PurchasesOrchestrator {
                           metadata: metadata,
                           paywallEvent: paywallEvent,
                           quantity: quantity,
+                          seats: seats,
                           completion: completionWithTracking)
         } else if let simulatedStoreProduct = product.testStoreProduct {
             let context = SimulatedStorePurchaseContext(
@@ -736,6 +755,7 @@ final class PurchasesOrchestrator {
                   metadata: [String: String]? = nil,
                   paywallEvent: PaywallEvent? = nil,
                   quantity: Int? = nil,
+                  seats: Int? = nil,
                   completion: @escaping PurchaseCompletedBlock) {
         _ = Task<Void, Never> {
             do {
@@ -750,6 +770,7 @@ final class PurchasesOrchestrator {
                     metadata: metadata,
                     paywallEvent: paywallEvent,
                     quantity: quantity,
+                    seats: seats,
                     presentationContext: presentationContext
                 )
 
@@ -792,6 +813,7 @@ final class PurchasesOrchestrator {
                   metadata: [String: String]? = nil,
                   paywallEvent: PaywallEvent? = nil,
                   quantity: Int? = nil,
+                  seats: Int? = nil,
                   presentationContext: PresentationContext? = nil) async throws -> PurchaseResultData {
         // Run the purchase + receipt post as a task that a concurrent queue-initiated receipt post for
         // the same product can await, so the attributed purchase post reaches the backend first. The
@@ -809,6 +831,7 @@ final class PurchasesOrchestrator {
                 metadata: metadata,
                 paywallEvent: paywallEvent,
                 quantity: quantity,
+                seats: seats,
                 presentationContext: presentationContext
             )
         }
@@ -846,6 +869,7 @@ final class PurchasesOrchestrator {
         metadata: [String: String]? = nil,
         paywallEvent: PaywallEvent? = nil,
         quantity: Int? = nil,
+        seats: Int? = nil,
         presentationContext: PresentationContext? = nil
     ) async throws -> PurchaseResultData {
         let result: Product.PurchaseResult
@@ -897,6 +921,17 @@ final class PurchasesOrchestrator {
                 options.insert(.introductoryOfferEligibility(compactJWS: introductoryOfferEligibilityJWS))
                 #endif
             }
+
+            // .seats() was introduced with Xcode 27.3, which shipped with version 6.4.4
+            // of the Swift compiler. PurchaseParamsValidator rejects seats on earlier compilers.
+            #if compiler(>=6.4.4)
+            if let seats {
+                Logger.debug(
+                    Strings.storeKit.sk2_purchasing_added_seats(seats)
+                )
+                options.insert(.seats(seats))
+            }
+            #endif
 
             if let promotionalOfferOptions {
                 // iOS, tvOS, watchOS, visionOS, & macOS version availability

@@ -174,6 +174,13 @@ NSURL *url;
     }
     RCPurchaseParams *productParams = [productParamBuilder build];
 
+    if (@available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *)) {
+        RCPurchaseParams * __unused packageSeatsParams = [[[[RCPurchaseParamsBuilder alloc] initWithPackage:pack]
+                                                           withSeats:3] build];
+        RCPurchaseParams * __unused productSeatsParams = [[[[RCPurchaseParamsBuilder alloc] initWithProduct:storeProduct]
+                                                           withSeats:3] build];
+    }
+
     // Win-back offers
     if (@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)) {
         [p eligibleWinBackOffersForProduct:storeProduct

@@ -56,6 +56,8 @@ import AppKit
 
     #endif
 
+    let seats: Int?
+
     /// The platform UI context where purchase-related UI should be presented.
     let presentationContext: PresentationContext?
 
@@ -77,6 +79,7 @@ import AppKit
         self.promotionalOfferOptions = builder.promotionalOfferOptions
         #endif
 
+        self.seats = builder.seats
         self.presentationContext = builder.presentationContext
     }
 
@@ -101,6 +104,7 @@ import AppKit
 
         #endif
 
+        private(set) var seats: Int?
         private(set) var presentationContext: PresentationContext?
 
         /**
@@ -237,6 +241,25 @@ import AppKit
         @available(iOS 15.0, macOS 15.4, tvOS 18.4, watchOS 11.4, visionOS 2.4, *)
         @objc public func with(introductoryOfferEligibilityJWS: String) -> Self {
             self.introductoryOfferEligibilityJWS = introductoryOfferEligibilityJWS
+            return self
+        }
+
+        /**
+         * Sets the number of seats to purchase for a multiseat subscription.
+         *
+         * - Parameter seats: The number of seats the purchase should grant.
+         *   If not specified, the purchase is made without a seat count.
+         *
+         * Not supported for Test Store products.
+         *
+         * Availability: iOS 16.0+, macOS 13.0+, tvOS 16.0+, watchOS 9.0+, visionOS 1.0+
+         *
+         * Requires that you build your app with Xcode 27.3+. If your app is built with an earlier version
+         * of Xcode, purchases that include seats fail with ``ErrorCode/unsupportedError``.
+         */
+        @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *)
+        @_spi(Experimental) @objc public func with(seats: Int) -> Self {
+            self.seats = seats
             return self
         }
 
