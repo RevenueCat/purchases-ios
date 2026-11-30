@@ -93,30 +93,33 @@ class FeatureEventStoreTests: TestCase {
     // - MARK: store and fetch
 
     func testFetchWithEmptyStore() async {
-        let events = await self.store.fetch(1)
-        expect(events).to(beEmpty())
+        let batch = await self.store.fetch(1)
+        expect(batch.events).to(beEmpty())
+        expect(batch.consumedLineCount) == 0
     }
 
     func testFetchingLineWithError() async throws {
         try await self.handler.append(line: "this is not an event")
 
-        let events = await self.store.fetch(1)
-        expect(events).to(beEmpty())
+        let batch = await self.store.fetch(1)
+        expect(batch.events).to(beEmpty())
+        expect(batch.consumedLineCount) == 1
     }
 
     func testStoreOneEvent() async throws {
         let event: StoredFeatureEvent = .randomImpressionEvent()
         await self.store.store(event)
 
-        let events = await self.store.fetch(1)
-        expect(events) == [event]
+        let batch = await self.store.fetch(2)
+        expect(batch.events) == [event]
+        expect(batch.consumedLineCount) == 1
     }
 
     func testFetchEventsDoesNotRemoveEvents() async {
         await self.store.store(.randomImpressionEvent())
 
-        let eventsBeforeFetching = await self.store.fetch(1)
-        let eventsAfterFetching = await self.store.fetch(1)
+        let eventsBeforeFetching = await self.store.fetch(1).events
+        let eventsAfterFetching = await self.store.fetch(1).events
 
         expect(eventsBeforeFetching).toNot(beEmpty())
         expect(eventsAfterFetching).toNot(beEmpty())
@@ -129,7 +132,7 @@ class FeatureEventStoreTests: TestCase {
         await self.store.store(event1)
         await self.store.store(event2)
 
-        let events = await self.store.fetch(2)
+        let events = await self.store.fetch(2).events
         expect(events) == [event1, event2]
     }
 
@@ -140,7 +143,7 @@ class FeatureEventStoreTests: TestCase {
         await self.store.store(.randomImpressionEvent())
         await self.store.store(.randomImpressionEvent())
 
-        let events = await self.store.fetch(1)
+        let events = await self.store.fetch(1).events
         expect(events) == [event]
     }
 
@@ -151,8 +154,9 @@ class FeatureEventStoreTests: TestCase {
         try await self.handler.append(line: "not an event")
         await self.store.store(.randomImpressionEvent())
 
-        let events = await self.store.fetch(2)
-        expect(events) == [event]
+        let batch = await self.store.fetch(2)
+        expect(batch.events) == [event]
+        expect(batch.consumedLineCount) == 2
     }
 
     // - MARK: clear events
@@ -160,7 +164,7 @@ class FeatureEventStoreTests: TestCase {
     func testClearEmptyStore() async {
         await self.store.clear(1)
 
-        let events = await self.store.fetch(1)
+        let events = await self.store.fetch(1).events
         expect(events).to(beEmpty())
     }
 
@@ -170,7 +174,7 @@ class FeatureEventStoreTests: TestCase {
         await self.store.store(event)
         await self.store.clear(1)
 
-        let events = await self.store.fetch(1)
+        let events = await self.store.fetch(1).events
         expect(events).to(beEmpty())
     }
 
@@ -187,7 +191,7 @@ class FeatureEventStoreTests: TestCase {
 
         await self.store.clear(1)
 
-        let events = await self.store.fetch(storedEvents.count)
+        let events = await self.store.fetch(storedEvents.count).events
         expect(events) == Array(storedEvents.dropFirst())
     }
 
@@ -200,7 +204,7 @@ class FeatureEventStoreTests: TestCase {
 
         await self.store.clear(count)
 
-        let events = await self.store.fetch(count)
+        let events = await self.store.fetch(count).events
         expect(events).to(beEmpty())
     }
 
@@ -215,7 +219,7 @@ class FeatureEventStoreTests: TestCase {
 
         await self.store.clear(1)
 
-        let events = await self.store.fetch(3)
+        let events = await self.store.fetch(3).events
         expect(events).to(beEmpty())
 
         expect(self.logger.messages).to(containElementSatisfying {
@@ -253,7 +257,7 @@ class FeatureEventStoreTests: TestCase {
         await self.handler.setMockedFileSizeInKB(nil)
 
         // Should have cleared 50 events, leaving 11 (60 - 50 + 1)
-        let events = await self.store.fetch(100)
+        let events = await self.store.fetch(100).events
         expect(events).to(haveCount(11))
     }
 
@@ -279,7 +283,7 @@ class FeatureEventStoreTests: TestCase {
         await self.store.store(.randomImpressionEvent())
 
         // Should still have all 11 events (no cleanup occurred)
-        let events = await self.store.fetch(100)
+        let events = await self.store.fetch(100).events
         expect(events).to(haveCount(11))
 
         // Should not log warning
@@ -309,7 +313,7 @@ class FeatureEventStoreTests: TestCase {
         await self.handler.setMockedFileSizeInKB(nil)
 
         // Fetch remaining events
-        let remainingEvents = await self.store.fetch(100)
+        let remainingEvents = await self.store.fetch(100).events
 
         // Should have the latest 11 events (last 10 from original 60 + the final event)
         let expectedEvents = Array(allEvents.suffix(11))
@@ -336,7 +340,7 @@ private extension FeatureEventStoreTests {
         file: FileString = #file,
         line: UInt = #line
     ) async {
-        let events = await store.fetch(100)
+        let events = await store.fetch(100).events
 
         expect(
             file: file,

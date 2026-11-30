@@ -693,6 +693,93 @@ class EventsManagerTests: TestCase {
         await self.verifyEmptyStore()
     }
 
+    func testFlushDoesNotReplayEventAfterMalformedRow() async throws {
+        let directory = Self.uniqueCachesDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let handler = try self.usePersistedFeatureEventStore(in: directory)
+        try await handler.append(line: "not an event")
+        let event = await self.storeRandomEvent()
+
+        let result = try await self.manager.flushFeatureEvents(batchSize: 2)
+
+        expect(result) == 1
+        expect(self.api.invokedPostPaywallEventsParameters) == [[try self.createStoredFeatureEvent(from: event)]]
+    }
+
+    func testFlushContinuesPastMalformedOnlyBatch() async throws {
+        let directory = Self.uniqueCachesDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let handler = try self.usePersistedFeatureEventStore(in: directory)
+        try await handler.append(line: "not an event")
+        try await handler.append(line: "not an event either")
+        let event = await self.storeRandomEvent()
+
+        let result = try await self.manager.flushFeatureEvents(batchSize: 2)
+
+        expect(result) == 1
+        expect(self.api.invokedPostPaywallEventsParameters) == [[try self.createStoredFeatureEvent(from: event)]]
+    }
+
+    func testFlushLimitsMalformedOnlyBatches() async throws {
+        let directory = Self.uniqueCachesDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let handler = try self.usePersistedFeatureEventStore(in: directory)
+        for _ in 0..<EventsManager.maxBatchesPerFlush {
+            try await handler.append(line: "not an event")
+        }
+        let event = await self.storeRandomEvent()
+
+        let firstResult = try await self.manager.flushFeatureEvents(batchSize: 1)
+        expect(firstResult) == 0
+        expect(self.api.invokedPostPaywallEvents) == false
+
+        let secondResult = try await self.manager.flushFeatureEvents(batchSize: 1)
+        expect(secondResult) == 1
+        expect(self.api.invokedPostPaywallEventsParameters) == [[try self.createStoredFeatureEvent(from: event)]]
+    }
+
+    func testFlushWithSuccessfullySyncedErrorAcknowledgesMalformedRows() async throws {
+        let directory = Self.uniqueCachesDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let handler = try self.usePersistedFeatureEventStore(in: directory)
+        try await handler.append(line: "not an event")
+        let event = await self.storeRandomEvent()
+        self.api.stubbedPostPaywallEventsCompletionResult = .networkError(
+            .errorResponse(.defaultResponse, .invalidRequest)
+        )
+
+        let result = try await self.manager.flushFeatureEvents(batchSize: 2)
+
+        expect(result) == 1
+        expect(self.api.invokedPostPaywallEventsParameters) == [[try self.createStoredFeatureEvent(from: event)]]
+        let remainingContents = try await handler.readFile()
+        expect(remainingContents).to(beEmpty())
+    }
+
+    func testFlushWithRetryableErrorRetainsMalformedAndValidRows() async throws {
+        let directory = Self.uniqueCachesDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let handler = try self.usePersistedFeatureEventStore(in: directory)
+        try await handler.append(line: "not an event")
+        let event = await self.storeRandomEvent()
+        let originalContents = try await handler.readFile()
+        let expectedError: NetworkError = .offlineConnection()
+        self.api.stubbedPostPaywallEventsCompletionResult = .networkError(expectedError)
+
+        do {
+            _ = try await self.manager.flushFeatureEvents(batchSize: 2)
+            fail("Expected error")
+        } catch BackendError.networkError(expectedError) {
+            // Expected
+        } catch {
+            throw error
+        }
+
+        let remainingContents = try await handler.readFile()
+        expect(remainingContents) == originalContents
+        expect(self.api.invokedPostPaywallEventsParameters) == [[try self.createStoredFeatureEvent(from: event)]]
+    }
+
     func testFlushTwice() async throws {
         let event1 = await self.storeRandomEvent()
         let event2 = await self.storeRandomEvent()
@@ -1647,6 +1734,18 @@ class EventsManagerTests: TestCase {
 @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
 private extension EventsManagerTests {
 
+    func usePersistedFeatureEventStore(in directory: URL) throws -> FileHandler {
+        let handler = try FileHandler(directory.appendingPathComponent("feature_events"))
+        self.manager = .init(
+            internalAPI: self.api,
+            userProvider: self.userProvider,
+            store: FeatureEventStore(handler: handler),
+            systemInfo: MockSystemInfo(finishTransactions: true),
+            appSessionID: self.appSessionID
+        )
+        return handler
+    }
+
     /// Waits briefly for fire-and-forget priority flush Tasks to complete.
     func waitForPriorityFlush() async throws {
         try await Task.sleep(nanoseconds: 100_000_000)
@@ -1699,8 +1798,9 @@ private actor MockFeatureEventStore: FeatureEventStoreType {
         self.storedEvents.append(storedEvent)
     }
 
-    func fetch(_ count: Int) -> [StoredFeatureEvent] {
-        return Array(self.storedEvents.prefix(count))
+    func fetch(_ count: Int) -> EventBatch<StoredFeatureEvent> {
+        let events = Array(self.storedEvents.prefix(count))
+        return .init(events: events, consumedLineCount: events.count)
     }
 
     func clear(_ count: Int) {

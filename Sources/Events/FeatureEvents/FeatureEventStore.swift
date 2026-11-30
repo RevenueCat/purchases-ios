@@ -19,11 +19,11 @@ protocol FeatureEventStoreType: Sendable {
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
     func store(_ storedEvent: StoredFeatureEvent) async
 
-    /// - Returns: the first `count` events from the store.
+    /// - Returns: the events decoded from the first `count` lines and the number of lines read.
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
-    func fetch(_ count: Int) async -> [StoredFeatureEvent]
+    func fetch(_ count: Int) async -> EventBatch<StoredFeatureEvent>
 
-    /// Removes the first `count` events from the store.
+    /// Removes the first `count` lines from the store.
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
     func clear(_ count: Int) async
 
@@ -59,17 +59,14 @@ internal actor FeatureEventStore: FeatureEventStoreType {
         }
     }
 
-    func fetch(_ count: Int) async -> [StoredFeatureEvent] {
-        assert(count > 0, "Invalid count: \(count)")
-
+    func fetch(_ count: Int) async -> EventBatch<StoredFeatureEvent> {
         do {
-            return try await self.handler.readLines()
-                .prefix(count)
-                .compactMap { try? StoredFeatureEventSerializer.decode($0) }
-                .extractValues()
+            return try await .read(from: self.handler, count: count) {
+                try StoredFeatureEventSerializer.decode($0)
+            }
         } catch {
             Logger.error(FeatureEventStoreStrings.error_fetching_events(error))
-            return []
+            return .init(events: [], consumedLineCount: 0)
         }
     }
 

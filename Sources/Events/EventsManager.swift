@@ -193,39 +193,35 @@ private extension EventsManager {
     /// This method does not manage `flushInProgress` — callers are responsible for that.
     private func flushFeatureEventBatches(batchSize: Int) async throws -> Int {
         var totalFlushed = 0
-        var batchesSent = 0
 
-        while batchesSent < Self.maxBatchesPerFlush {
-            let events = await self.store.fetch(batchSize)
+        for _ in 0..<Self.maxBatchesPerFlush {
+            let batch = await self.store.fetch(batchSize)
 
-            guard !events.isEmpty else {
+            guard batch.consumedLineCount > 0 else {
                 if totalFlushed == 0 {
                     Logger.verbose(Strings.paywalls.event_flush_with_empty_store)
                 }
                 return totalFlushed
             }
 
-            Logger.verbose(Strings.paywalls.event_flush_starting(count: events.count))
+            if !batch.events.isEmpty {
+                Logger.verbose(Strings.paywalls.event_flush_starting(count: batch.events.count))
 
-            do {
-                try await self.internalAPI.postFeatureEvents(events: events)
-                Logger.debug(Strings.analytics.flush_events_success)
+                do {
+                    try await self.internalAPI.postFeatureEvents(events: batch.events)
+                    Logger.debug(Strings.analytics.flush_events_success)
+                } catch {
+                    Logger.error(Strings.paywalls.event_sync_failed(error))
 
-                await self.store.clear(events.count)
-                totalFlushed += events.count
-                batchesSent += 1
-            } catch {
-                Logger.error(Strings.paywalls.event_sync_failed(error))
-
-                if let backendError = error as? BackendError,
-                   backendError.successfullySynced {
-                    await self.store.clear(events.count)
-                    totalFlushed += events.count
-                    batchesSent += 1
-                } else {
-                    throw error
+                    guard let backendError = error as? BackendError,
+                          backendError.successfullySynced else {
+                        throw error
+                    }
                 }
             }
+
+            await self.store.clear(batch.consumedLineCount)
+            totalFlushed += batch.events.count
         }
 
         return totalFlushed
