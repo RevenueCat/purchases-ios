@@ -82,6 +82,7 @@ final class PaywallPresentationBridge: ObservableObject {
     @Published private(set) var hasPendingBackNavigationRequest = false
     private var offeringProvider: (id: UUID, read: @MainActor () -> Offering?)?
     private var workflowCompletionHandler: (@MainActor () -> Void)?
+    private var workflowDismissalHandler: (@MainActor () -> Void)?
 
     var hasActiveWorkflow: Bool { self.workflowCompletionHandler != nil }
 
@@ -100,8 +101,15 @@ final class PaywallPresentationBridge: ObservableObject {
         self.offeringProvider = nil
     }
 
-    func workflowDidAppear(onCompletion: @escaping @MainActor () -> Void) {
+    func workflowDidAppear(onCompletion: @escaping @MainActor () -> Void,
+                           onDismissal: @escaping @MainActor () -> Void) {
         self.workflowCompletionHandler = onCompletion
+        self.workflowDismissalHandler = onDismissal
+    }
+
+    @MainActor
+    func trackWorkflowDismissal() {
+        self.workflowDismissalHandler?()
     }
 
     @MainActor
@@ -114,6 +122,7 @@ final class PaywallPresentationBridge: ObservableObject {
 
     func workflowDidDisappear() {
         self.workflowCompletionHandler = nil
+        self.workflowDismissalHandler = nil
         self.hasPendingBackNavigationRequest = false
     }
 

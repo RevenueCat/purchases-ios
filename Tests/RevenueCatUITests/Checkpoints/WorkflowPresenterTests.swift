@@ -330,7 +330,7 @@ final class WorkflowPresenterTests: TestCase {
     func testPaywallPresentationBridgeWaitsForActiveTransitionToFinish() {
         let navigationBridge = PaywallPresentationBridge()
         XCTAssertFalse(navigationBridge.navigateBack())
-        navigationBridge.workflowDidAppear(onCompletion: {})
+        navigationBridge.workflowDidAppear(onCompletion: {}, onDismissal: {})
 
         XCTAssertTrue(navigationBridge.navigateBack())
         XCTAssertTrue(navigationBridge.hasPendingBackNavigationRequest)

@@ -1697,7 +1697,7 @@ struct EventNotifier<Event: Sendable>: Sendable {
 
     func callAsFunction(_ event: Event) {
         guard let handler = self.handler else { return }
-        Task { @MainActor in
+        DispatchQueue.main.async {
             handler(event)
         }
     }

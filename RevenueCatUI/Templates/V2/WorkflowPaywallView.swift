@@ -579,8 +579,8 @@ struct WorkflowPaywallView: View {
             self.presentationLifecycle.hide()
             self.checkpointGateController?.cancelEntry()
             self.nativeButtonCoordinator?.activatePage(nil)
-            self.presentationBridge.workflowDidDisappear()
             self.trackCurrentWorkflowLeft()
+            self.presentationBridge.workflowDidDisappear()
         }
         .onChangeOf(self.presentationBridge.hasPendingBackNavigationRequest) { isPending in
             guard isPending else { return }
@@ -866,7 +866,8 @@ struct WorkflowPaywallView: View {
         guard self.presentationLifecycle != .ended, !self.hasCompletedWorkflowInSession else { return }
         self.presentationLifecycle = .active
         pageActions.view = self
-        self.presentationBridge.workflowDidAppear(onCompletion: self.completeAndDismiss)
+        self.presentationBridge.workflowDidAppear(onCompletion: self.completeAndDismiss,
+                                                  onDismissal: self.trackCurrentWorkflowLeft)
         switch self.presentationState {
         case .displayingError(_, .endFlow):
             self.exitOfferOfferingBinding.wrappedValue = nil
@@ -927,9 +928,8 @@ struct WorkflowPaywallView: View {
     // Emission state and gating (trace id, fire-once, "only if a page rendered") live in
     // `WorkflowStepEventCoordinator`, unit tested in `WorkflowStepEventCoordinatorTests`. The view only
     // forwards its lifecycle/navigation signals to the coordinator: initial step on `onAppear`, forward/back
-    // in the navigation handlers, and terminal completion on `onDisappear` (the single dismissal signal that
-    // catches close, post-purchase auto-dismiss, swipe-to-dismiss, and programmatic parent dismiss). The
-    // binding of those four hooks to the coordinator is verified manually in PaywallsTester.
+    // in the navigation handlers, and terminal completion on `onDisappear`. UIKit can also signal
+    // dismissal through the presentation bridge before notifying its delegate.
 
     static func exitOfferContext(
         for context: WorkflowContext,

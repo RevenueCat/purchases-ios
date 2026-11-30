@@ -557,9 +557,15 @@ public class PaywallViewController: UIViewController {
 
     public override func viewDidDisappear(_ animated: Bool) {
         if self.isBeingDismissed && !self.isDismissingForExitOffer {
-            self.delegate?.paywallViewControllerWasDismissed?(self)
+            self.configuration.presentationBridge.trackWorkflowDismissal()
             _ = self.purchaseHandler.trackPaywallClose()
             self.purchaseHandler.resetForNewSession()
+
+            // EventNotifier enqueues callbacks on this same queue. Give the delegate the events
+            // before notifying it of dismissal, when presentation-scoped listeners are released.
+            DispatchQueue.main.async {
+                self.delegate?.paywallViewControllerWasDismissed?(self)
+            }
         }
         super.viewDidDisappear(animated)
     }
