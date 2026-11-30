@@ -387,7 +387,7 @@ extension VariablesV2 {
     struct ProcessContext {
         let package: Package?
         let locale: Locale
-        let priceLocale: Locale?
+        let priceLocale: Locale
         let localizations: [String: String]
         let discountRelativeToMostExpensivePerMonth: Decimal?
         let mostExpensivePricePerMonth: Decimal?
@@ -824,21 +824,21 @@ extension VariablesV2 {
                 return self.productStoreProductName(package: package)
             }
         case .countDaysWithZero:
-            return self.countdownValue(countdownTime: countdownTime, format: .daysWithZero)
+            return self.countdownValue(countdownTime?.days, minimumDigits: 2, locale: priceLocale)
         case .countDaysWithoutZero:
-            return self.countdownValue(countdownTime: countdownTime, format: .daysWithoutZero)
+            return self.countdownValue(countdownTime?.days, minimumDigits: 1, locale: priceLocale)
         case .countHoursWithZero:
-            return self.countdownValue(countdownTime: countdownTime, format: .hoursWithZero)
+            return self.countdownValue(countdownTime?.hours, minimumDigits: 2, locale: priceLocale)
         case .countHoursWithoutZero:
-            return self.countdownValue(countdownTime: countdownTime, format: .hoursWithoutZero)
+            return self.countdownValue(countdownTime?.hours, minimumDigits: 1, locale: priceLocale)
         case .countMinutesWithZero:
-            return self.countdownValue(countdownTime: countdownTime, format: .minutesWithZero)
+            return self.countdownValue(countdownTime?.minutes, minimumDigits: 2, locale: priceLocale)
         case .countMinutesWithoutZero:
-            return self.countdownValue(countdownTime: countdownTime, format: .minutesWithoutZero)
+            return self.countdownValue(countdownTime?.minutes, minimumDigits: 1, locale: priceLocale)
         case .countSecondsWithZero:
-            return self.countdownValue(countdownTime: countdownTime, format: .secondsWithZero)
+            return self.countdownValue(countdownTime?.seconds, minimumDigits: 2, locale: priceLocale)
         case .countSecondsWithoutZero:
-            return self.countdownValue(countdownTime: countdownTime, format: .secondsWithoutZero)
+            return self.countdownValue(countdownTime?.seconds, minimumDigits: 1, locale: priceLocale)
         }
 
         Logger.verbose(Strings.variable_requires_package(variableName: self.rawValue))
@@ -1498,36 +1498,12 @@ extension VariablesV2 {
         return package.storeProduct.localizedTitle
     }
 
-    enum CountdownFormat {
-        case daysWithZero, daysWithoutZero
-        case hoursWithZero, hoursWithoutZero
-        case minutesWithZero, minutesWithoutZero
-        case secondsWithZero, secondsWithoutZero
-    }
-
-    func countdownValue(countdownTime: CountdownTime?, format: CountdownFormat) -> String {
-        guard let time = countdownTime else {
+    private func countdownValue(_ value: Int?, minimumDigits: Int, locale: Locale) -> String {
+        guard let value else {
             return ""
         }
 
-        switch format {
-        case .daysWithZero:
-            return String(format: "%02d", time.days)
-        case .daysWithoutZero:
-            return "\(time.days)"
-        case .hoursWithZero:
-            return String(format: "%02d", time.hours)
-        case .hoursWithoutZero:
-            return "\(time.hours)"
-        case .minutesWithZero:
-            return String(format: "%02d", time.minutes)
-        case .minutesWithoutZero:
-            return "\(time.minutes)"
-        case .secondsWithZero:
-            return String(format: "%02d", time.seconds)
-        case .secondsWithoutZero:
-            return "\(time.seconds)"
-        }
+        return value.formatted(.number.locale(locale).grouping(.never).precision(.integerLength(minimumDigits...)))
     }
 
 }

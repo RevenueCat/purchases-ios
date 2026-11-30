@@ -13,7 +13,7 @@
 // swiftlint:disable file_length type_body_length 
 
 import Nimble
-@testable import RevenueCat
+@_spi(Internal) @testable import RevenueCat
 @_spi(Internal) @testable import RevenueCatUI
 import SwiftUI
 import XCTest
@@ -109,6 +109,43 @@ class VariableHandlerV2Test: TestCase {
         )
 
         expect(result).to(equal("Ends in 0 hours"))
+    }
+
+    func testArabicCountdownUsesPriceNumberingSystem() {
+        let template = "باقي {{ count_days_with_zero }}:{{ count_hours_with_zero }}:"
+            + "{{ count_minutes_with_zero }}:{{ count_seconds_with_zero }} / "
+            + "{{ count_days_without_zero }}:{{ count_hours_without_zero }}:"
+            + "{{ count_minutes_without_zero }}:{{ count_seconds_without_zero }}"
+
+        func render(numberingSystem: String?) -> String {
+            return self.variableHandler.processVariables(
+                in: template,
+                with: nil,
+                locale: Locale(identifier: "ar"),
+                priceLocale: Locale(identifier: "ar_EG"),
+                numberingSystem: numberingSystem,
+                localizations: [:],
+                isEligibleForIntroOffer: false,
+                countdownTime: .init(days: 1, hours: 2, minutes: 3, seconds: 4, countFrom: .days)
+            )
+        }
+
+        expect(render(numberingSystem: nil)).to(equal("باقي ٠١:٠٢:٠٣:٠٤ / ١:٢:٣:٤"))
+        expect(render(numberingSystem: "latn")).to(equal("باقي 01:02:03:04 / 1:2:3:4"))
+    }
+
+    func testCountdownKeepsTotalMinutesUngrouped() {
+        let result = self.variableHandler.processVariables(
+            in: "{{ count_minutes_with_zero }}:{{ count_seconds_with_zero }} ({{ count_minutes_without_zero }})",
+            with: nil,
+            locale: Locale(identifier: "en_US"),
+            priceLocale: Locale(identifier: "ar_EG"),
+            localizations: [:],
+            isEligibleForIntroOffer: false,
+            countdownTime: .init(interval: 60_000, countFrom: .minutes)
+        )
+
+        expect(result).to(equal("١٠٠٠:٠٠ (١٠٠٠)"))
     }
 
     func testProductCurrencyCode() {
