@@ -12,6 +12,7 @@
 //  Created by RevenueCat on 8/13/26.
 
 import Foundation
+import Security
 
 @testable import RevenueCat
 
@@ -25,6 +26,8 @@ final class MockSecureItemStorage: SecureItemStorage {
 
     var storedItems: [String: Data] = [:]
     var errorToThrow: SecureStorageError?
+    /// Identifiers whose `saveItem`/`addItem` throw, while every other operation behaves normally.
+    var identifiersFailingToSave: Set<String> = []
 
     private(set) var invokedReadItemIdentifiers: [String] = []
 
@@ -33,6 +36,9 @@ final class MockSecureItemStorage: SecureItemStorage {
     private(set) var lastSaveIdentifier: String?
     private(set) var lastSaveContents: Data?
     private(set) var lastSaveAttributes: SecureItemAttributes?
+
+    private(set) var addCallCount = 0
+    private(set) var lastAddAttributes: SecureItemAttributes?
 
     private(set) var deleteCallCount = 0
     private(set) var invokedDeleteItemIdentifiers: [String] = []
@@ -51,12 +57,23 @@ final class MockSecureItemStorage: SecureItemStorage {
 
     func saveItem(identifier: String, contents: Data, attributes: SecureItemAttributes) throws {
         if let errorToThrow { throw errorToThrow }
+        if self.identifiersFailingToSave.contains(identifier) { throw SecureStorageError(rawValue: errSecIO) }
         self.saveCallCount += 1
         self.invokedSaveItemIdentifiers.append(identifier)
         self.lastSaveIdentifier = identifier
         self.lastSaveContents = contents
         self.lastSaveAttributes = attributes
         self.storedItems[identifier] = contents
+    }
+
+    func addItem(identifier: String, contents: Data, attributes: SecureItemAttributes) throws -> Bool {
+        if let errorToThrow { throw errorToThrow }
+        if self.identifiersFailingToSave.contains(identifier) { throw SecureStorageError(rawValue: errSecIO) }
+        self.addCallCount += 1
+        self.lastAddAttributes = attributes
+        guard self.storedItems[identifier] == nil else { return false }
+        self.storedItems[identifier] = contents
+        return true
     }
 
     func deleteItem(identifier: String) throws {

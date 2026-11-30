@@ -209,6 +209,7 @@ extension HTTPClient {
         case headerParametersForSignature = "X-Headers-Hash"
         case sandbox = "X-Is-Sandbox"
         case retryCount = "X-Retry-Count"
+        case dpop = "DPoP"
 
     }
 
@@ -818,6 +819,9 @@ private extension HTTPClient {
 
             Logger.error(error.description)
             request.completionHandler?(.failure(error))
+
+            // like `finish(...)`, unblock the serial pipeline, or every later request stays queued
+            self.beginNextRequest()
             return
         }
 
@@ -903,7 +907,12 @@ private extension HTTPClient {
         }
         var urlRequest = URLRequest(url: requestURL)
         urlRequest.httpMethod = request.method.httpMethod
-        urlRequest.allHTTPHeaderFields = self.headers(for: request, urlRequest: urlRequest)
+        do {
+            urlRequest.allHTTPHeaderFields = try self.headers(for: request, urlRequest: urlRequest, url: requestURL)
+        } catch {
+            Logger.error(Strings.authentication.dpopProofCreationFailed(error))
+            return nil
+        }
 
         do {
             urlRequest.httpBody = try request.httpRequest.requestBody?.jsonEncodedData
@@ -915,7 +924,7 @@ private extension HTTPClient {
         return urlRequest
     }
 
-    private func headers(for request: Request, urlRequest: URLRequest) -> HTTPClient.RequestHeaders {
+    private func headers(for request: Request, urlRequest: URLRequest, url: URL) throws -> HTTPClient.RequestHeaders {
         var headers = request.headers
         if request.httpRequest.path.shouldSendEtag {
             let eTagHeader = self.eTagManager.eTagHeader(
@@ -931,7 +940,7 @@ private extension HTTPClient {
             // because it's how the API key is sent up
             // if the TokenManager produces a new authorization header, it will override
             // any existing authorization header present
-            let authorization = self.tokenManager.authorizationHeaders(for: request)
+            let authorization = try self.tokenManager.authorizationHeaders(for: request, url: url)
             headers = headers.merging(authorization)
         }
 

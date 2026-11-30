@@ -182,6 +182,24 @@ class TokenManagerTests: TestCase {
         expect(manager.idToken(for: "unknown-user")).to(beNil())
     }
 
+    func testIDTokenForUserSkipsAnIDTokenBoundToAnotherKey() throws {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.saveTokens(refreshToken: nil,
+                           accessToken: "access",
+                           idToken: try Self.makeBoundAccessToken(),
+                           for: "explicit-user")
+
+        expect(manager.idToken(for: "explicit-user")).to(beNil())
+    }
+
+    func testIDTokenForUserReturnsAnIDTokenBoundToThisDevicesKey() throws {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        let idToken = try Self.makeAccessToken(boundTo: manager)
+        manager.saveTokens(refreshToken: nil, accessToken: "access", idToken: idToken, for: "explicit-user")
+
+        expect(manager.idToken(for: "explicit-user")) == idToken
+    }
+
     // MARK: - saveTokens(refreshToken:accessToken:idToken:for:)
 
     func testSaveTokensSavesAllThreeTokensForTheGivenUser() {
@@ -406,39 +424,118 @@ class TokenManagerTests: TestCase {
         expect(manager.currentIdentitySource) == .oidc
     }
 
-    // MARK: - authorizationHeaders(for:)
+    // MARK: - authorizationHeaders(for:url:)
 
-    func testAuthorizationHeadersIsEmptyWhenDisabled() {
+    func testAuthorizationHeadersIsEmptyWhenDisabled() throws {
         let manager = TokenManager(enabled: false, storage: self.storage)
         manager.currentUserProvider = self.userProvider
         manager.currentAccessToken = "access-token"
 
-        expect(manager.authorizationHeaders(for: Self.makeRequest())).to(beEmpty())
+        expect(try manager.authorizationHeaders(for: Self.makeRequest(), url: Self.mockURL)).to(beEmpty())
     }
 
-    func testAuthorizationHeadersIsEmptyWhenThereIsNoAccessToken() {
+    func testAuthorizationHeadersIsEmptyWhenThereIsNoAccessToken() throws {
         let manager = TokenManager(enabled: true, storage: self.storage)
         manager.currentUserProvider = self.userProvider
 
-        expect(manager.authorizationHeaders(for: Self.makeRequest())).to(beEmpty())
+        expect(try manager.authorizationHeaders(for: Self.makeRequest(), url: Self.mockURL)).to(beEmpty())
     }
 
-    func testAuthorizationHeadersIsEmptyForIAMPathsEvenWithAnAccessToken() {
-        let manager = TokenManager(enabled: true, storage: self.storage)
-        manager.currentUserProvider = self.userProvider
-        manager.currentAccessToken = "access-token"
-
-        expect(manager.authorizationHeaders(for: Self.makeRequest(path: .tokenRefresh))).to(beEmpty())
-    }
-
-    func testAuthorizationHeadersReturnsBearerTokenForNonIAMPathsWithAnAccessToken() {
+    func testAuthorizationHeadersReturnsBearerTokenForNonIAMPathsWithAnAccessToken() throws {
         let manager = TokenManager(enabled: true, storage: self.storage)
         manager.currentUserProvider = self.userProvider
         manager.currentAccessToken = "access-token"
 
-        expect(manager.authorizationHeaders(for: Self.makeRequest())) == [
+        expect(try manager.authorizationHeaders(for: Self.makeRequest(), url: Self.mockURL)) == [
             HTTPClient.RequestHeader.authorization.rawValue: "Bearer access-token"
         ]
+    }
+
+    func testAuthorizationHeadersForIAMPathsContainOnlyADPoPProofWithoutAnAccessTokenHash() throws {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        manager.currentAccessToken = try Self.makeBoundAccessToken()
+
+        let headers = try manager.authorizationHeaders(for: Self.makeRequest(path: .tokenLogin), url: Self.mockURL)
+
+        expect(Array(headers.keys)) == [HTTPClient.RequestHeader.dpop.rawValue]
+        let proof = try JWT(from: try XCTUnwrap(headers[HTTPClient.RequestHeader.dpop.rawValue]))
+        expect(proof.payload["htu"] as? String) == Self.mockURL.absoluteString
+        expect(proof.payload.keys).toNot(contain("ath"))
+    }
+
+    func testAuthorizationHeadersUseBearerWithoutAProofForAnUnboundAccessToken() throws {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        let accessToken = try Self.makeToken(header: ["alg": "none"], payload: [:])
+        manager.currentAccessToken = accessToken
+
+        expect(try manager.authorizationHeaders(for: Self.makeRequest(), url: Self.mockURL)) == [
+            HTTPClient.RequestHeader.authorization.rawValue: "Bearer \(accessToken)"
+        ]
+    }
+
+    func testAuthorizationHeadersUseTheDPoPSchemeAndAProofForABoundAccessToken() throws {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        let accessToken = try Self.makeAccessToken(boundTo: manager)
+        manager.currentAccessToken = accessToken
+
+        let headers = try manager.authorizationHeaders(for: Self.makeRequest(), url: Self.mockURL)
+
+        expect(headers[HTTPClient.RequestHeader.authorization.rawValue]) == "DPoP \(accessToken)"
+        let proof = try JWT(from: try XCTUnwrap(headers[HTTPClient.RequestHeader.dpop.rawValue]))
+        expect(proof.payload["htm"] as? String) == "GET"
+        expect(proof.payload["htu"] as? String) == Self.mockURL.absoluteString
+        expect(proof.payload["ath"] as? String) == Data(accessToken.utf8).sha256.base64URLEncodedString
+    }
+
+    func testAuthorizationHeadersForIAMPathsThrowWhenTheProofCannotBeCreated() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        self.storage.identifiersFailingToSave = Self.dpopKeyIdentifiers
+
+        expect {
+            try manager.authorizationHeaders(for: Self.makeRequest(path: .tokenLogin), url: Self.mockURL)
+        }.to(throwError())
+    }
+
+    func testAuthorizationHeadersThrowForABoundAccessTokenWhenTheProofCannotBeCreated() throws {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        manager.currentAccessToken = try Self.makeBoundAccessToken()
+        self.storage.identifiersFailingToSave = Self.dpopKeyIdentifiers
+
+        expect { try manager.authorizationHeaders(for: Self.makeRequest(), url: Self.mockURL) }.to(throwError())
+    }
+
+    func testAuthorizationHeadersDiscardTokensBoundToAnotherKey() throws {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        manager.saveTokens(refreshToken: "refresh",
+                           accessToken: try Self.makeBoundAccessToken(),
+                           idToken: "id",
+                           for: "test-user")
+        var reportedResult: Result<String?, PublicError>?
+        manager.reportTokenUpdate = { reportedResult = $0 }
+
+        expect { try manager.authorizationHeaders(for: Self.makeRequest(), url: Self.mockURL) }.to(throwError())
+
+        expect(manager.currentAccessToken).to(beNil())
+        expect(manager.currentRefreshToken).to(beNil())
+        expect(manager.currentIDToken).to(beNil())
+        expect(reportedResult?.error).toNot(beNil())
+    }
+
+    // MARK: - Token storage attributes
+
+    func testTokensAreStoredExcludedFromBackups() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+
+        manager.saveTokens(refreshToken: "refresh", accessToken: "access", idToken: "id", for: "test-user")
+
+        expect(self.storage.saveCallCount) == 3
+        expect(self.storage.lastSaveAttributes?.includedInBackup) == false
     }
 
     // MARK: - tokenRefreshRequest(for:response:duplicateRequestHandler:)
@@ -787,7 +884,7 @@ class TokenManagerTests: TestCase {
 
 }
 
-private extension TokenManagerTests {
+extension TokenManagerTests {
 
     /// Builds an unsigned (`alg: "none"`) JWT string with the given payload, suitable for exercising
     /// `TokenManager`'s ID-token-derived properties, which don't validate the JWT's signature.
@@ -861,6 +958,31 @@ private extension TokenManagerTests {
             isLoadShedderResponse: false,
             isFallbackUrlResponse: false
         )
+    }
+
+    static let dpopKeyIdentifiers: Set<String> = [
+        KeychainDPoPStrategy.storageIdentifier,
+        SecureEnclaveDPoPStrategy.storageIdentifier
+    ]
+
+    /// An access token bound to `manager`'s DPoP key, using a thumbprint computed independently of the SDK.
+    static func makeAccessToken(boundTo manager: TokenManager) throws -> String {
+        let headers = try manager.authorizationHeaders(for: Self.makeRequest(path: .tokenLogin), url: Self.mockURL)
+        let proof = try JWT(from: try XCTUnwrap(headers[HTTPClient.RequestHeader.dpop.rawValue]))
+        let jwk = try XCTUnwrap(proof.header["jwk"] as? [String: String])
+        let xCoordinate = try XCTUnwrap(jwk["x"])
+        let yCoordinate = try XCTUnwrap(jwk["y"])
+
+        // RFC 7638: the required members in lexicographic order, with no whitespace
+        let canonicalJWK = #"{"crv":"P-256","kty":"EC","x":"\#(xCoordinate)","y":"\#(yCoordinate)"}"#
+        let thumbprint = Data(canonicalJWK.utf8).sha256.base64URLEncodedString
+
+        return try Self.makeToken(header: ["alg": "none"], payload: ["cnf": ["jkt": thumbprint]])
+    }
+
+    /// An access token bound to a key no `TokenManager` has.
+    static func makeBoundAccessToken() throws -> String {
+        return try Self.makeToken(header: ["alg": "none"], payload: ["cnf": ["jkt": "key-thumbprint"]])
     }
 
     static func makeNetworkError() -> NetworkError {

@@ -32,6 +32,7 @@ class TokenManager {
 
     let enabled: Bool
     private let storage: any SecureItemStorage
+    private let dpop: (any DPoPStrategy)?
 
     weak var currentUserProvider: CurrentUserProvider?
 
@@ -42,6 +43,15 @@ class TokenManager {
     init(enabled: Bool, storage: any SecureItemStorage) {
         self.enabled = enabled
         self.storage = storage
+        // DPoP binds IAM tokens to this install's key, so it's only needed when IAM is enabled
+        self.dpop = enabled ? Self.makeDPoPStrategy(storage: storage) : nil
+    }
+
+    private static func makeDPoPStrategy(storage: any SecureItemStorage) -> any DPoPStrategy {
+        let keychainStrategy = KeychainDPoPStrategy(storage: storage)
+        guard SecureEnclaveDPoPStrategy.isAvailable else { return keychainStrategy }
+
+        return SecureEnclaveDPoPStrategy(storage: storage, fallback: keychainStrategy)
     }
 
     var reportTokenUpdate: ((Result<String?, PublicError>) -> Void)?
@@ -104,8 +114,18 @@ class TokenManager {
         }
     }
 
+    /// The ID token to send as `link_to_id` when logging in.
+    ///
+    /// An ID token bound to a DPoP key this device no longer has is skipped: the backend refuses to link it,
+    /// which would fail the login.
     func idToken(for user: String) -> String? {
-        storage.string(for: .id(user))
+        guard let idToken = storage.string(for: .id(user)) else { return nil }
+
+        if (try? self.isBoundToAnotherKey(idToken)) == true {
+            Logger.warn(Strings.authentication.dpopIDTokenBoundToAnotherKey)
+            return nil
+        }
+        return idToken
     }
 
     func refreshToken(for user: String) -> String? {
@@ -134,16 +154,74 @@ class TokenManager {
         storage.setString(nil, for: .access(userID))
     }
 
-    func authorizationHeaders(for urlRequest: HTTPClient.Request) -> [String: String] {
+    /// - Parameters:
+    ///   - request: The request being sent.
+    ///   - url: The exact URL the request is sent to. DPoP proofs are bound to it.
+    /// - Throws: if a DPoP proof is needed but can't be created. The request would be rejected without one.
+    func authorizationHeaders(for request: HTTPClient.Request, url: URL) throws -> [String: String] {
         guard enabled else { return [:] }
+
+        // /auth/* paths want the API key, but carry a DPoP proof so the tokens they issue are bound to our key.
+        // without a proof, the backend would issue unbound tokens, and this install would never be bound again.
+        if request.httpRequest.path.isIAMPath {
+            return try self.dpopHeaders(for: request, url: url, accessToken: nil)
+        }
+
         guard let currentAccessToken else { return [:] }
 
-        // /auth/* paths want the API key
-        if urlRequest.httpRequest.path.isIAMPath { return [:] }
+        // only a bound token needs a proof, and it must use the `DPoP` scheme rather than `Bearer`
+        guard (try? JWT(from: currentAccessToken))?.dpopKeyThumbprint != nil else {
+            return [
+                HTTPClient.RequestHeader.authorization.rawValue: "Bearer \(currentAccessToken)"
+            ]
+        }
 
-        return [
-            HTTPClient.RequestHeader.authorization.rawValue: "Bearer \(currentAccessToken)"
-        ]
+        // tokens bound to a different key (e.g. one that couldn't be restored and was replaced) can never be used
+        if try self.isBoundToAnotherKey(currentAccessToken) {
+            throw self.discardTokensBoundToAnotherKey()
+        }
+
+        var headers = try self.dpopHeaders(for: request, url: url, accessToken: currentAccessToken)
+        headers[HTTPClient.RequestHeader.authorization.rawValue] = "DPoP \(currentAccessToken)"
+        return headers
+    }
+
+    /// Whether `token` is bound (by its `cnf.jkt` claim) to a DPoP key other than this device's.
+    private func isBoundToAnotherKey(_ token: String) throws -> Bool {
+        guard let dpop,
+              let boundKeyThumbprint = (try? JWT(from: token))?.dpopKeyThumbprint else {
+            return false
+        }
+        return try dpop.keyThumbprint() != boundKeyThumbprint
+    }
+
+    /// Deletes the current user's tokens and tells the app it needs to authenticate again.
+    private func discardTokensBoundToAnotherKey() -> PublicError {
+        Logger.error(Strings.authentication.dpopTokensBoundToAnotherKey)
+
+        if let user = self.currentUser {
+            storage.setString(nil, for: .refresh(user))
+            storage.setString(nil, for: .access(user))
+            storage.setString(nil, for: .id(user))
+        }
+
+        let error = ErrorUtils.unknownError(
+            message: "The stored IAM tokens are bound to a DPoP key this device no longer has. Log in again."
+        ).asPublicError
+        reportTokenUpdate?(.failure(error))
+        return error
+    }
+
+    private func dpopHeaders(for request: HTTPClient.Request,
+                             url: URL,
+                             accessToken: String?) throws -> [String: String] {
+        guard let dpop else { return [:] }
+
+        let proof = try dpop.proof(httpMethod: request.method.httpMethod,
+                                   url: url,
+                                   accessToken: accessToken,
+                                   issuedAt: Date())
+        return [HTTPClient.RequestHeader.dpop.rawValue: proof]
     }
 
     // MARK: - Refreshing Tokens
@@ -262,8 +340,13 @@ extension SecureItemStorage {
 
     fileprivate func setString(_ string: String?, for key: TokenManager.Key) {
         let data = string.map { Data($0.utf8) }
+
+        // tokens may be bound to a DPoP key that never leaves this device, so they mustn't either
+        var attributes = SecureItemAttributes()
+        attributes.includedInBackup = false
+
         do {
-            try self.modifyItem(identifier: key.identifier, contents: data)
+            try self.modifyItem(identifier: key.identifier, contents: data, attributes: attributes)
         } catch {
             Logger.warn(Strings.authentication.failedModification(key.identifier, error))
         }
