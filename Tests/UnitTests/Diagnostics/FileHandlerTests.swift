@@ -189,6 +189,36 @@ class FileHandlerTests: BaseFileHandlerTests {
         expect(data).to(matchLines(lines.suffix(lines.count - linesToRemove)))
     }
 
+    func testRemoveFirstLinesPreservesMultibyteCharactersAcrossChunks() async throws {
+        // The newline and leading x put the character two bytes after the padding.
+        // This range covers every UTF-8 split and puts the newline before, at, and after 4 KiB.
+        for character in ["é", "ホ", "🎉"] {
+            for paddingLength in 4091...4097 {
+                let lines = [
+                    String(repeating: "a", count: paddingLength),
+                    "x\(character)x",
+                    "next"
+                ]
+
+                for linesToRemove in 1...2 {
+                    try await self.handler.emptyFile()
+                    for line in lines {
+                        try await self.handler.append(line: line)
+                    }
+
+                    try await self.handler.removeFirstLines(linesToRemove)
+
+                    let data = try await self.handler.readFile()
+                    let remainingLines = Array(lines.dropFirst(linesToRemove))
+                    expect(data).to(
+                        matchLines(remainingLines),
+                        description: "Character \(character), padding \(paddingLength), removing \(linesToRemove) lines"
+                    )
+                }
+            }
+        }
+    }
+
     func testRemoveAllLines() async throws {
         let count = 6
 

@@ -107,25 +107,23 @@ actor FileHandler: FileHandlerType {
         let tempURL = try Self.createTemporaryFile()
         let outputFile = try FileHandle(tempURL)
 
-        var linesDetected = 0
+        var remainingLineCount = count
 
         repeat {
             // Read N bytes at a time
             let data = self.fileHandle.readData(ofLength: Self.bufferSize)
 
-            guard !data.isEmpty, let string = String(data: data, encoding: .utf8) else {
-                break
+            guard !data.isEmpty else { break }
+
+            var remainingData = data
+            while remainingLineCount > 0,
+                  let lineBreakIndex = remainingData.firstIndex(of: Self.lineBreak) {
+                remainingLineCount -= 1
+                remainingData = remainingData[remainingData.index(after: lineBreakIndex)...]
             }
 
-            // After detecting `count` lines, start writing
-            linesDetected += string.countOccurences(of: Self.lineBreak)
-            if linesDetected >= count {
-                let linesToWrite = string
-                    .components(separatedBy: String(Self.lineBreak))
-                    .suffix(linesDetected - count + 1)
-                    .joined(separator: String(Self.lineBreak))
-
-                outputFile.write(linesToWrite.asData)
+            if remainingLineCount == 0 {
+                outputFile.write(remainingData)
             }
         } while true
 
@@ -145,8 +143,8 @@ actor FileHandler: FileHandlerType {
 
     private static let fileManager: FileManager = .default
 
-    private static let lineBreak: Character = "\n"
-    private static let lineBreakData = String(FileHandler.lineBreak).asData
+    private static let lineBreak: UInt8 = 0x0A
+    private static let lineBreakData = Data([FileHandler.lineBreak])
     private static let bufferSize = 4096
 
 }

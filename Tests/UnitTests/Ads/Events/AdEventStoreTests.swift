@@ -172,6 +172,47 @@ class AdEventStoreTests: TestCase {
         expect(events) == Array(storedEvents.dropFirst())
     }
 
+    func testClearPreservesUnsentEventsWhenUTF8SpansReadChunks() async throws {
+        let container = Self.temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: container) }
+
+        let handler = try FileHandler(container.appendingPathComponent("ad_event_store"))
+        let store = AdEventStore(handler: handler)
+        let date = Date(timeIntervalSince1970: 1_780_000_000)
+        let sessionID = UUID()
+        let batchSize = EventsManager.defaultEventBatchSize
+        let events = try (0..<(batchSize + 2)).map { _ in
+            let event = AdEvent.displayed(
+                .init(date: date, captureMethod: .manual),
+                .init(networkName: "GADMAdapterGoogleAdMobAds",
+                      mediatorName: .adMob,
+                      adFormat: .rewarded,
+                      placement: "ホーム画面の動画広告から毎日のログインボーナスを受け取る",
+                      adUnitId: "ca-app-pub-1234567890123456/1234567890",
+                      impressionId: UUID().uuidString)
+            )
+            return try XCTUnwrap(StoredAdEvent(event: event, userID: "user-123", appSessionID: sessionID))
+        }
+
+        for event in events {
+            await store.store(event)
+        }
+
+        let bytes = try await handler.readFile()
+        let chunkSize = 4 * 1024
+        // The localized placement spans the first read boundary regardless of JSON key order.
+        let boundaryByte = try XCTUnwrap(bytes.dropFirst(chunkSize).first)
+        XCTAssertEqual(boundaryByte & 0b1100_0000, 0b1000_0000, "Expected a UTF-8 continuation byte")
+
+        let sentBatch = await store.fetch(batchSize)
+        XCTAssertEqual(sentBatch.events, Array(events.prefix(batchSize)))
+
+        await store.clear(sentBatch.consumedLineCount)
+
+        let remainingEvents = await store.fetch(events.count).events
+        XCTAssertEqual(remainingEvents, Array(events.dropFirst(batchSize)))
+    }
+
     func testClearAllEvents() async {
         let count = 3
 
