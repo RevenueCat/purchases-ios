@@ -283,28 +283,34 @@ private extension EventsManager {
         self.adFlushInProgress = true
         defer { self.adFlushInProgress = false }
 
-        let events = await store.fetch(count)
+        let batch = await store.fetch(count)
 
-        guard !events.isEmpty else {
+        guard batch.consumedLineCount > 0 else {
             Logger.verbose(EventsManagerStrings.ad_event_flush_with_empty_store)
             return 0
         }
 
-        Logger.verbose(EventsManagerStrings.ad_event_flush_starting(events.count))
+        guard !batch.events.isEmpty else {
+            Logger.warn(EventsManagerStrings.ad_event_flush_discarding_malformed_rows(batch.consumedLineCount))
+            await store.clear(batch.consumedLineCount)
+            return 0
+        }
+
+        Logger.verbose(EventsManagerStrings.ad_event_flush_starting(batch.events.count))
 
         do {
-            try await self.internalAPI.postAdEvents(events: events)
+            try await self.internalAPI.postAdEvents(events: batch.events)
 
-            await store.clear(count)
+            await store.clear(batch.consumedLineCount)
             Logger.debug(EventsManagerStrings.ad_events_flushed_successfully)
 
-            return events.count
+            return batch.events.count
         } catch {
             Logger.error(EventsManagerStrings.ad_event_sync_failed(error))
 
             if let backendError = error as? BackendError,
                backendError.successfullySynced {
-                await store.clear(count)
+                await store.clear(batch.consumedLineCount)
             }
 
             throw error

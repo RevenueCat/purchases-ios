@@ -45,15 +45,17 @@ class EventsManagerTests: TestCase {
         )
     }
 
-    func createManagerWithAdEvents(onClear: @escaping @Sendable () -> Void = {}) {
-        let adEventStore = MockAdEventStore(onClear: onClear)
+    func createManagerWithAdEvents(
+        adEventStore: AdEventStoreType? = nil,
+        onClear: @escaping @Sendable () -> Void = {}
+    ) {
         self.manager = .init(
             internalAPI: self.api,
             userProvider: self.userProvider,
             store: self.store,
             systemInfo: MockSystemInfo(finishTransactions: true),
             appSessionID: self.appSessionID,
-            adEventStore: adEventStore
+            adEventStore: adEventStore ?? MockAdEventStore(onClear: onClear)
         )
     }
 
@@ -919,6 +921,146 @@ class EventsManagerTests: TestCase {
 
     // MARK: - flushAllEvents with ad events
 
+    func testAdFlushPreservesEventsAppendedWhileShortBatchIsUploading() async throws {
+        let adStore = AdEventStore(handler: MockFileHandler())
+        self.createManagerWithAdEvents(adEventStore: adStore)
+        let manager = try XCTUnwrap(self.manager)
+
+        let firstEvent: AdEvent = .randomDisplayedEvent()
+        let newEvents: [AdEvent] = [.randomDisplayedEvent(), .randomDisplayedEvent()]
+        await manager.track(adEvent: firstEvent)
+        self.api.stubbedPostAdEventsCallback = { completion in
+            Task {
+                for event in newEvents {
+                    await manager.track(adEvent: event)
+                }
+                completion(nil)
+            }
+        }
+
+        let firstFlush = try await manager.flushAllEvents(batchSize: 10)
+        expect(firstFlush) == 1
+        let firstBatch = [try self.createStoredAdEvent(from: firstEvent)]
+        expect(self.api.invokedPostAdEventsParameters) == [firstBatch]
+
+        self.api.stubbedPostAdEventsCallback = nil
+        let secondFlush = try await manager.flushAllEvents(batchSize: 10)
+        expect(secondFlush) == newEvents.count
+        let secondBatch = try newEvents.map(self.createStoredAdEvent(from:))
+        expect(self.api.invokedPostAdEventsParameters) == [firstBatch, secondBatch]
+    }
+
+    func testAdFlushAcknowledgesMalformedRowsWithUploadedEvents() async throws {
+        let handler = MockFileHandler()
+        self.createManagerWithAdEvents(adEventStore: AdEventStore(handler: handler))
+        let firstEvent: AdEvent = .randomDisplayedEvent()
+        let secondEvent: AdEvent = .randomDisplayedEvent()
+        let nextEvent: AdEvent = .randomDisplayedEvent()
+        await self.manager.track(adEvent: firstEvent)
+        try await handler.append(line: "malformed event")
+        await self.manager.track(adEvent: secondEvent)
+        await self.manager.track(adEvent: nextEvent)
+
+        let firstFlush = try await self.manager.flushAllEvents(batchSize: 3)
+        let secondFlush = try await self.manager.flushAllEvents(batchSize: 3)
+
+        expect(firstFlush) == 2
+        expect(secondFlush) == 1
+        let firstBatch = try [firstEvent, secondEvent].map(self.createStoredAdEvent(from:))
+        expect(self.api.invokedPostAdEventsParameters) == [firstBatch, [try self.createStoredAdEvent(from: nextEvent)]]
+    }
+
+    func testAdFlushDiscardsMalformedOnlyBatchWithoutUploading() async throws {
+        let handler = MockFileHandler()
+        self.createManagerWithAdEvents(adEventStore: AdEventStore(handler: handler))
+        try await handler.append(line: "malformed event")
+        let event: AdEvent = .randomDisplayedEvent()
+        await self.manager.track(adEvent: event)
+
+        let firstFlush = try await self.manager.flushAllEvents(batchSize: 1)
+        expect(firstFlush) == 0
+        expect(self.api.invokedPostAdEvents) == false
+
+        let secondFlush = try await self.manager.flushAllEvents(batchSize: 1)
+        expect(secondFlush) == 1
+        expect(self.api.invokedPostAdEventsParameters) == [[try self.createStoredAdEvent(from: event)]]
+        self.logger.verifyMessageWasLogged(
+            EventsManagerStrings.ad_event_flush_discarding_malformed_rows(1),
+            level: .warn,
+            expectedCount: 1
+        )
+    }
+
+    func testAdFlushSkipsAcknowledgementWhenReadFails() async throws {
+        struct ReadError: Error {}
+
+        let handler = MockFileHandler()
+        self.createManagerWithAdEvents(adEventStore: AdEventStore(handler: handler))
+        let event: AdEvent = .randomDisplayedEvent()
+        await self.manager.track(adEvent: event)
+        await handler.setReadLinesError(ReadError())
+
+        let firstFlush = try await self.manager.flushAllEvents(batchSize: 10)
+        expect(firstFlush) == 0
+        expect(self.api.invokedPostAdEvents) == false
+        let removeCallCount = await handler.removeFirstLinesCallCount
+        expect(removeCallCount) == 0
+
+        let secondFlush = try await self.manager.flushAllEvents(batchSize: 10)
+        expect(secondFlush) == 1
+        expect(self.api.invokedPostAdEventsParameters) == [[try self.createStoredAdEvent(from: event)]]
+    }
+
+    func testAdFlushAcknowledgesOnlyFetchedRowsOnSuccessfullySyncedError() async throws {
+        let handler = MockFileHandler()
+        self.createManagerWithAdEvents(adEventStore: AdEventStore(handler: handler))
+        let manager = try XCTUnwrap(self.manager)
+        try await handler.append(line: "malformed event")
+        let firstEvent: AdEvent = .randomDisplayedEvent()
+        let nextEvent: AdEvent = .randomDisplayedEvent()
+        await manager.track(adEvent: firstEvent)
+        let error: BackendError = .networkError(.errorResponse(.defaultResponse, .invalidRequest))
+        self.api.stubbedPostAdEventsCallback = { completion in
+            Task {
+                await manager.track(adEvent: nextEvent)
+                completion(error)
+            }
+        }
+
+        await expect { try await manager.flushAllEvents(batchSize: 10) }.to(throwError(error))
+        self.api.stubbedPostAdEventsCallback = nil
+
+        let secondFlush = try await manager.flushAllEvents(batchSize: 10)
+        expect(secondFlush) == 1
+        let firstBatch = [try self.createStoredAdEvent(from: firstEvent)]
+        let secondBatch = [try self.createStoredAdEvent(from: nextEvent)]
+        expect(self.api.invokedPostAdEventsParameters) == [firstBatch, secondBatch]
+    }
+
+    func testAdFlushRetainsEntireBatchOnRetryableError() async throws {
+        let handler = MockFileHandler()
+        let adStore = AdEventStore(handler: handler)
+        self.createManagerWithAdEvents(adEventStore: adStore)
+        try await handler.append(line: "malformed event")
+        let event: AdEvent = .randomDisplayedEvent()
+        await self.manager.track(adEvent: event)
+        let error: BackendError = .networkError(.offlineConnection())
+        self.api.stubbedPostAdEventsCompletionResult = error
+
+        await expect { try await self.manager.flushAllEvents(batchSize: 10) }.to(throwError(error))
+        let retainedBatch = await adStore.fetch(10)
+        let expectedEvents = [try self.createStoredAdEvent(from: event)]
+        expect(retainedBatch.consumedLineCount) == 2
+        expect(retainedBatch.events) == expectedEvents
+
+        self.api.stubbedPostAdEventsCompletionResult = nil
+        let retriedFlush = try await self.manager.flushAllEvents(batchSize: 10)
+        expect(retriedFlush) == 1
+        expect(self.api.invokedPostAdEventsParameters) == [expectedEvents, expectedEvents]
+        let remainingBatch = await adStore.fetch(10)
+        expect(remainingBatch.consumedLineCount) == 0
+    }
+
     func testFlushAllEventsFlushesFeatureAndAdEvents() async throws {
         self.createManagerWithAdEvents()
 
@@ -1540,6 +1682,10 @@ private extension EventsManagerTests {
                                    eventDiscriminator: nil))
     }
 
+    func createStoredAdEvent(from event: AdEvent) throws -> StoredAdEvent {
+        return try XCTUnwrap(.init(event: event, userID: Self.userID, appSessionID: self.appSessionID))
+    }
+
 }
 
 // MARK: - MockFeatureEventStore
@@ -1579,8 +1725,9 @@ private actor MockAdEventStore: AdEventStoreType {
         self.storedEvents.append(storedEvent)
     }
 
-    func fetch(_ count: Int) -> [StoredAdEvent] {
-        return Array(self.storedEvents.prefix(count))
+    func fetch(_ count: Int) -> EventBatch<StoredAdEvent> {
+        let events = Array(self.storedEvents.prefix(count))
+        return .init(events: events, consumedLineCount: events.count)
     }
 
     func clear(_ count: Int) {

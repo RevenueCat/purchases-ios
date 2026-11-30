@@ -19,11 +19,11 @@ protocol AdEventStoreType: Sendable {
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
     func store(_ storedEvent: StoredAdEvent) async
 
-    /// - Returns: the first `count` events from the store.
+    /// - Returns: events decoded from up to `count` lines, and the number of lines read.
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
-    func fetch(_ count: Int) async -> [StoredAdEvent]
+    func fetch(_ count: Int) async -> EventBatch<StoredAdEvent>
 
-    /// Removes the first `count` events from the store.
+    /// Removes the first `count` lines from the store.
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
     func clear(_ count: Int) async
 
@@ -59,17 +59,14 @@ internal actor AdEventStore: AdEventStoreType {
         }
     }
 
-    func fetch(_ count: Int) async -> [StoredAdEvent] {
-        assert(count > 0, "Invalid count: \(count)")
-
+    func fetch(_ count: Int) async -> EventBatch<StoredAdEvent> {
         do {
-            return try await self.handler.readLines()
-                .prefix(count)
-                .compactMap { try? StoredAdEventSerializer.decode($0) }
-                .extractValues()
+            return try await .read(from: self.handler, count: count) {
+                try StoredAdEventSerializer.decode($0)
+            }
         } catch {
             Logger.error(AdEventStoreStrings.error_fetching_events(error))
-            return []
+            return .init(events: [], consumedLineCount: 0)
         }
     }
 

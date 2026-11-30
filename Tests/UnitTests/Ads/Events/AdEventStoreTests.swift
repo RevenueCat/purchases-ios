@@ -70,30 +70,33 @@ class AdEventStoreTests: TestCase {
     // - MARK: store and fetch
 
     func testFetchWithEmptyStore() async {
-        let events = await self.store.fetch(1)
-        expect(events).to(beEmpty())
+        let batch = await self.store.fetch(1)
+        expect(batch.events).to(beEmpty())
+        expect(batch.consumedLineCount) == 0
     }
 
     func testFetchingLineWithError() async throws {
         try await self.handler.append(line: "this is not an event")
 
-        let events = await self.store.fetch(1)
-        expect(events).to(beEmpty())
+        let batch = await self.store.fetch(1)
+        expect(batch.events).to(beEmpty())
+        expect(batch.consumedLineCount) == 1
     }
 
     func testStoreOneEvent() async throws {
         let event: StoredAdEvent = .randomDisplayedEvent()
         await self.store.store(event)
 
-        let events = await self.store.fetch(1)
-        expect(events) == [event]
+        let batch = await self.store.fetch(10)
+        expect(batch.events) == [event]
+        expect(batch.consumedLineCount) == 1
     }
 
     func testFetchEventsDoesNotRemoveEvents() async {
         await self.store.store(.randomDisplayedEvent())
 
-        let eventsBeforeFetching = await self.store.fetch(1)
-        let eventsAfterFetching = await self.store.fetch(1)
+        let eventsBeforeFetching = await self.store.fetch(1).events
+        let eventsAfterFetching = await self.store.fetch(1).events
 
         expect(eventsBeforeFetching).toNot(beEmpty())
         expect(eventsAfterFetching).toNot(beEmpty())
@@ -106,7 +109,7 @@ class AdEventStoreTests: TestCase {
         await self.store.store(event1)
         await self.store.store(event2)
 
-        let events = await self.store.fetch(2)
+        let events = await self.store.fetch(2).events
         expect(events) == [event1, event2]
     }
 
@@ -117,7 +120,7 @@ class AdEventStoreTests: TestCase {
         await self.store.store(.randomDisplayedEvent())
         await self.store.store(.randomDisplayedEvent())
 
-        let events = await self.store.fetch(1)
+        let events = await self.store.fetch(1).events
         expect(events) == [event]
     }
 
@@ -128,8 +131,9 @@ class AdEventStoreTests: TestCase {
         try await self.handler.append(line: "not an event")
         await self.store.store(.randomDisplayedEvent())
 
-        let events = await self.store.fetch(2)
-        expect(events) == [event]
+        let batch = await self.store.fetch(2)
+        expect(batch.events) == [event]
+        expect(batch.consumedLineCount) == 2
     }
 
     // - MARK: clear events
@@ -137,7 +141,7 @@ class AdEventStoreTests: TestCase {
     func testClearEmptyStore() async {
         await self.store.clear(1)
 
-        let events = await self.store.fetch(1)
+        let events = await self.store.fetch(1).events
         expect(events).to(beEmpty())
     }
 
@@ -147,7 +151,7 @@ class AdEventStoreTests: TestCase {
         await self.store.store(event)
         await self.store.clear(1)
 
-        let events = await self.store.fetch(1)
+        let events = await self.store.fetch(1).events
         expect(events).to(beEmpty())
     }
 
@@ -164,7 +168,7 @@ class AdEventStoreTests: TestCase {
 
         await self.store.clear(1)
 
-        let events = await self.store.fetch(storedEvents.count)
+        let events = await self.store.fetch(storedEvents.count).events
         expect(events) == Array(storedEvents.dropFirst())
     }
 
@@ -177,7 +181,7 @@ class AdEventStoreTests: TestCase {
 
         await self.store.clear(count)
 
-        let events = await self.store.fetch(count)
+        let events = await self.store.fetch(count).events
         expect(events).to(beEmpty())
     }
 
@@ -192,7 +196,7 @@ class AdEventStoreTests: TestCase {
 
         await self.store.clear(1)
 
-        let events = await self.store.fetch(3)
+        let events = await self.store.fetch(3).events
         expect(events).to(beEmpty())
 
         expect(self.logger.messages).to(containElementSatisfying {
@@ -204,7 +208,7 @@ class AdEventStoreTests: TestCase {
         let firstEvent: StoredAdEvent = .randomDisplayedEvent()
         await self.store.store(firstEvent)
 
-        let events = await self.store.fetch(1)
+        let events = await self.store.fetch(1).events
         expect(events) == [firstEvent]
 
         // Mock file size to exceed size limit to test cleanup behavior
@@ -215,7 +219,7 @@ class AdEventStoreTests: TestCase {
         await self.store.store(secondEvent)
 
         // After cleanup, only the new event should remain
-        let remainingEvents = await self.store.fetch(2)
+        let remainingEvents = await self.store.fetch(2).events
         expect(remainingEvents) == [secondEvent]
 
         // Verify cleanup was logged
@@ -244,7 +248,7 @@ private extension AdEventStoreTests {
         file: FileString = #file,
         line: UInt = #line
     ) async {
-        let events = await store.fetch(100)
+        let events = await store.fetch(100).events
 
         expect(
             file: file,

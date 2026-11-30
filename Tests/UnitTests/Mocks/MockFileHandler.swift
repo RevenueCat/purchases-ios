@@ -20,8 +20,16 @@ actor MockFileHandler: FileHandlerType {
 
     private var file: String = ""
 
+    private var readLinesError: Error?
+    func setReadLinesError(_ error: Error) { self.readLinesError = error }
+
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
     func readLines() throws -> AsyncLineSequence<FileHandle.AsyncBytes> {
+        if let readLinesError {
+            self.readLinesError = nil
+            throw readLinesError
+        }
+
         let pipe = Pipe()
 
         pipe.fileHandleForWriting.write(self.file.asData)
@@ -55,10 +63,12 @@ actor MockFileHandler: FileHandlerType {
         return self.mockedFileSizeInKB ?? Double(self.file.count) / 1024.0
     }
 
+    private(set) var removeFirstLinesCallCount = 0
     private var removeFirstLineError: Error?
     func setRemoveFirstLineError(_ error: Error) { self.removeFirstLineError = error }
 
     func removeFirstLines(_ count: Int) throws {
+        self.removeFirstLinesCallCount += 1
         if let removeFirstLineError {
             self.removeFirstLineError = nil
             throw removeFirstLineError

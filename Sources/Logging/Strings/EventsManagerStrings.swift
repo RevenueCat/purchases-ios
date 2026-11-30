@@ -29,6 +29,7 @@ enum EventsManagerStrings {
     case ad_event_cannot_serialize
     case ad_event_flush_already_in_progress
     case ad_event_flush_with_empty_store
+    case ad_event_flush_discarding_malformed_rows(Int)
     case ad_event_flush_starting(Int)
     case ad_events_flushed_successfully
     case ad_event_sync_failed(Error)
@@ -74,6 +75,9 @@ extension EventsManagerStrings: LogMessage {
 
         case .ad_event_flush_with_empty_store:
             return "Ad event flush with empty store"
+
+        case let .ad_event_flush_discarding_malformed_rows(count):
+            return "Discarding \(count) malformed ad event row(s)"
 
         case let .ad_event_flush_starting(count):
             return "Ad event flush starting with \(count) event(s)"
