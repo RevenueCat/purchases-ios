@@ -26,8 +26,12 @@ extension RulesEngine {
         ///     etc.).
         /// - Returns: `true` when the predicate evaluates to a truthy value per
         ///   JSON Logic rules.
-        static func evaluate(predicate: Value, variables: ObjectValue) throws -> Bool {
-            let scope = Scope(root: .object(variables))
+        static func evaluate(
+            predicate: Value,
+            variables: ObjectValue,
+            eventCountSource: EventCountSource? = nil
+        ) throws -> Bool {
+            let scope = Scope(root: .object(variables), eventCountSource: eventCountSource)
             let result = try evaluateValue(predicate, vars: scope)
             return result.isTruthy
         }
