@@ -64,12 +64,6 @@ extension String {
         return Data(self.utf8)
     }
 
-    func countOccurences(of character: Character) -> Int {
-        return self.reduce(0) {
-            return $1 == character ? $0 + 1 : $0
-        }
-    }
-
     private static let remainderStartLength = 2
     private static let remainderEndLength = 4
     private static let redactionPlaceholder = "********"

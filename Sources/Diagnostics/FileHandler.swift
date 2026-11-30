@@ -18,7 +18,7 @@ protocol FileHandlerType: Sendable {
 
     /// Returns an async sequence for every line in the file
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
-    func readLines() async throws -> AsyncLineSequence<FileHandle.AsyncBytes>
+    func readLines() async throws -> AsyncNewlineSequence<FileHandle.AsyncBytes>
 
     /// Adds a line at the end of the file
     @available(iOS 13.4, tvOS 13.4, watchOS 6.2, macOS 10.15.4, *)
@@ -66,12 +66,12 @@ actor FileHandler: FileHandlerType {
 
     /// Returns an async sequence for every line in the file
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
-    func readLines() throws -> AsyncLineSequence<FileHandle.AsyncBytes> {
+    func readLines() throws -> AsyncNewlineSequence<FileHandle.AsyncBytes> {
         RCTestAssertNotMainThread()
 
         try self.moveToBeginningOfFile()
 
-        return self.fileHandle.bytes.lines
+        return self.fileHandle.bytes.newlineSeparatedLines
     }
 
     /// Adds a line at the end of the file
@@ -143,9 +143,65 @@ actor FileHandler: FileHandlerType {
 
     private static let fileManager: FileManager = .default
 
-    private static let lineBreak: UInt8 = 0x0A
+    fileprivate static let lineBreak: UInt8 = 0x0A
     private static let lineBreakData = Data([FileHandler.lineBreak])
     private static let bufferSize = 4096
+
+}
+
+/// An async sequence of the lines in a file, split on `\n` only.
+///
+/// Unlike `AsyncLineSequence`, empty lines are yielded, and `\r`, U+0085, U+2028 and U+2029 don't end a line,
+/// so lines are counted the same way as `FileHandler.removeFirstLines(_:)`.
+/// `JSONEncoder` doesn't escape U+0085 or U+2028 in strings.
+@available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+struct AsyncNewlineSequence<Base: AsyncSequence>: AsyncSequence where Base.Element == UInt8 {
+
+    typealias Element = String
+
+    struct AsyncIterator: AsyncIteratorProtocol {
+
+        fileprivate var base: Base.AsyncIterator
+
+        mutating func next() async throws -> String? {
+            var line: [UInt8] = []
+
+            while let byte = try await self.base.next() {
+                if byte == FileHandler.lineBreak {
+                    return Self.string(from: line)
+                }
+                line.append(byte)
+            }
+
+            // The last line may not end with a line break
+            return line.isEmpty ? nil : Self.string(from: line)
+        }
+
+        // Invalid UTF-8 still yields a line, so that it's counted like `removeFirstLines` does
+        private static func string(from line: [UInt8]) -> String {
+            return String(bytes: line, encoding: .utf8) ?? ""
+        }
+
+    }
+
+    fileprivate let base: Base
+
+    func makeAsyncIterator() -> AsyncIterator {
+        return .init(base: self.base.makeAsyncIterator())
+    }
+
+}
+
+@available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+extension AsyncNewlineSequence: Sendable where Base: Sendable {}
+
+@available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+extension AsyncSequence where Element == UInt8 {
+
+    /// The lines in this sequence of UTF-8 bytes, split on `\n` only.
+    var newlineSeparatedLines: AsyncNewlineSequence<Self> {
+        return .init(base: self)
+    }
 
 }
 

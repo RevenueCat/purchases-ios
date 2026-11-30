@@ -241,6 +241,44 @@ class DiagnosticsFileHandlerTests: TestCase {
         expect(entries[2]).to(equal(content2))
     }
 
+    func testGetEntriesCountsEmptyLines() async throws {
+        try await self.fileHandler.append(line: Self.line1)
+        try await self.fileHandler.append(line: "")
+        try await self.fileHandler.append(line: Self.line2)
+
+        let entries = await self.handler.getEntries()
+        expect(entries).to(haveCount(3))
+        expect(entries[1]).to(beNil())
+    }
+
+    func testGetEntriesReadsEventWithLineSeparatorsAsOneLine() async throws {
+        let properties = DiagnosticsEvent.Properties(verificationResult: "FAILED\u{2028}\u{0085}")
+        let event = DiagnosticsEvent(name: .customerInfoVerificationResult,
+                                     properties: properties,
+                                     timestamp: Date(),
+                                     diagnosticsSessionId: UUID())
+        await self.handler.appendEvent(diagnosticsEvent: event)
+
+        let entries = await self.handler.getEntries()
+        expect(entries) == [try event.encodeAndDecode()]
+    }
+
+    func testCleanSentDiagnosticsAfterEventWithLineSeparatorKeepsEventAppendedAfterRead() async throws {
+        let event = DiagnosticsEvent(name: .customerInfoVerificationResult,
+                                     properties: DiagnosticsEvent.Properties(verificationResult: "FAILED\u{2028}"),
+                                     timestamp: Date(),
+                                     diagnosticsSessionId: UUID())
+        let nextEvent = Self.sampleEvent()
+        await self.handler.appendEvent(diagnosticsEvent: event)
+
+        let entries = await self.handler.getEntries()
+        await self.handler.appendEvent(diagnosticsEvent: nextEvent)
+        await self.handler.cleanSentDiagnostics(diagnosticsSentCount: entries.count)
+
+        let remainingEntries = await self.handler.getEntries()
+        expect(remainingEntries) == [try nextEvent.encodeAndDecode()]
+    }
+
     // MARK: - FileHandler throwing errors
 
     func testAppendEventWhenFileManagerAppendLineThrowsError() async throws {

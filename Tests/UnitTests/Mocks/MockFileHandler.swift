@@ -24,7 +24,7 @@ actor MockFileHandler: FileHandlerType {
     func setReadLinesError(_ error: Error) { self.readLinesError = error }
 
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
-    func readLines() throws -> AsyncLineSequence<FileHandle.AsyncBytes> {
+    func readLines() throws -> AsyncNewlineSequence<FileHandle.AsyncBytes> {
         if let readLinesError {
             self.readLinesError = nil
             throw readLinesError
@@ -37,7 +37,7 @@ actor MockFileHandler: FileHandlerType {
         return pipe
             .fileHandleForReading
             .bytes
-            .lines
+            .newlineSeparatedLines
     }
 
     private var appendLineError: Error?

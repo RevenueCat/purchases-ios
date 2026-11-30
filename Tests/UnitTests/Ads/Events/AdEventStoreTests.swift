@@ -136,6 +136,46 @@ class AdEventStoreTests: TestCase {
         expect(batch.consumedLineCount) == 2
     }
 
+    func testFetchCountsEmptyLines() async throws {
+        let event1: StoredAdEvent = .randomDisplayedEvent()
+        let event2: StoredAdEvent = .randomDisplayedEvent()
+
+        await self.store.store(event1)
+        try await self.handler.append(line: "")
+        await self.store.store(event2)
+
+        let batch = await self.store.fetch(2)
+        expect(batch.events) == [event1]
+        expect(batch.consumedLineCount) == 2
+
+        await self.store.clear(batch.consumedLineCount)
+
+        let remainingEvents = await self.store.fetch(10).events
+        expect(remainingEvents) == [event2]
+    }
+
+    func testFetchReadsEventWithLineSeparatorsAsOneLine() async throws {
+        let event: StoredAdEvent = .randomDisplayedEvent(placement: "home\u{2028}screen\u{0085}")
+        await self.store.store(event)
+
+        let batch = await self.store.fetch(10)
+        expect(batch.events) == [event]
+        expect(batch.consumedLineCount) == 1
+    }
+
+    func testClearAfterFetchingEventWithLineSeparatorKeepsEventStoredAfterFetch() async throws {
+        let event: StoredAdEvent = .randomDisplayedEvent(placement: "home\u{2028}screen")
+        let nextEvent: StoredAdEvent = .randomDisplayedEvent()
+        await self.store.store(event)
+
+        let batch = await self.store.fetch(10)
+        await self.store.store(nextEvent)
+        await self.store.clear(batch.consumedLineCount)
+
+        let remainingEvents = await self.store.fetch(10).events
+        expect(remainingEvents) == [nextEvent]
+    }
+
     // - MARK: clear events
 
     func testClearEmptyStore() async {
@@ -317,11 +357,15 @@ extension AdEvent.CreationData {
 extension AdDisplayed {
 
     static func random() -> Self {
+        return .random(placement: "home_screen")
+    }
+
+    static func random(placement: String) -> Self {
         return .init(
             networkName: "AdMob",
             mediatorName: .appLovin,
             adFormat: .banner,
-            placement: "home_screen",
+            placement: placement,
             adUnitId: "ca-app-pub-\(UUID().uuidString)",
             impressionId: "impression-\(UUID().uuidString)"
         )
@@ -336,6 +380,10 @@ extension AdEvent {
         return .displayed(.random(), .random())
     }
 
+    static func randomDisplayedEvent(placement: String) -> Self {
+        return .displayed(.random(), .random(placement: placement))
+    }
+
 }
 
 @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
@@ -344,6 +392,12 @@ private extension StoredAdEvent {
     static func randomDisplayedEvent() -> Self {
         let event = AdEvent.randomDisplayedEvent()
         return .init(event: event,
+                     userID: UUID().uuidString,
+                     appSessionID: UUID())!
+    }
+
+    static func randomDisplayedEvent(placement: String) -> Self {
+        return .init(event: AdEvent.randomDisplayedEvent(placement: placement),
                      userID: UUID().uuidString,
                      appSessionID: UUID())!
     }
