@@ -674,6 +674,117 @@ class TokenManagerTests: TestCase {
         expect(duplicateResult) == false
     }
 
+    // MARK: - User changes during a token refresh
+
+    func testRefreshThatFinishesAfterAUserChangeDoesNotOverwriteTheNewUsersTokens() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        self.userProvider.mockAppUserID = "user-a"
+        manager.saveTokens(refreshToken: "a-refresh", accessToken: "a-access", idToken: "a-id", for: "user-a")
+
+        let action = manager.tokenRefreshRequest(for: Self.makeRequest(),
+                                                 response: Self.unauthorizedResponse) { _ in }
+        expect(Self.isRefresh(action)) == true
+
+        // logIn finishes on another lane before the refresh response arrives
+        manager.saveTokens(refreshToken: "b-refresh", accessToken: "b-access", idToken: "b-id", for: "user-b")
+        self.userProvider.mockAppUserID = "user-b"
+
+        let didHandle = manager.handleTokenRefreshResponse(.success(Self.makeTokenResponse(
+            accessToken: "a-access-new",
+            idToken: "a-id-new",
+            refreshToken: "a-refresh-new"
+        )))
+
+        expect(didHandle) == false
+        expect(manager.currentAccessToken) == "b-access"
+        expect(manager.currentIDToken) == "b-id"
+        expect(manager.currentRefreshToken) == "b-refresh"
+    }
+
+    func testRefreshThatFinishesAfterAUserChangeSavesTheTokensForTheUserItStartedFor() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        self.userProvider.mockAppUserID = "user-a"
+        manager.currentRefreshToken = "a-refresh"
+
+        _ = manager.tokenRefreshRequest(for: Self.makeRequest(), response: Self.unauthorizedResponse) { _ in }
+        self.userProvider.mockAppUserID = "user-b"
+
+        _ = manager.handleTokenRefreshResponse(.success(Self.makeTokenResponse(
+            accessToken: "a-access-new",
+            idToken: "a-id-new",
+            refreshToken: "a-refresh-new"
+        )))
+
+        // the refresh rotated A's refresh token, so A must keep the new one
+        self.userProvider.mockAppUserID = "user-a"
+        expect(manager.currentAccessToken) == "a-access-new"
+        expect(manager.currentIDToken) == "a-id-new"
+        expect(manager.currentRefreshToken) == "a-refresh-new"
+    }
+
+    func testRefreshThatFinishesAfterAUserChangeFailsTheWaitingRequestsAndReportsNothing() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        self.userProvider.mockAppUserID = "user-a"
+        manager.currentRefreshToken = "a-refresh"
+        var reportedResult: Result<String?, PublicError>?
+        manager.reportTokenUpdate = { reportedResult = $0 }
+
+        _ = manager.tokenRefreshRequest(for: Self.makeRequest(), response: Self.unauthorizedResponse) { _ in }
+        var duplicateResult: Bool?
+        _ = manager.tokenRefreshRequest(for: Self.makeRequest(path: .getOfferings(appUserID: "user-a")),
+                                        response: Self.unauthorizedResponse) { wasSuccessful in
+            duplicateResult = wasSuccessful
+        }
+        self.userProvider.mockAppUserID = "user-b"
+
+        _ = manager.handleTokenRefreshResponse(.success(Self.makeTokenResponse()))
+
+        expect(duplicateResult) == false
+        expect(reportedResult).to(beNil())
+    }
+
+    func testFailedRefreshThatFinishesAfterAUserChangeReportsNothing() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        self.userProvider.mockAppUserID = "user-a"
+        manager.currentRefreshToken = "a-refresh"
+        var reportedResult: Result<String?, PublicError>?
+        manager.reportTokenUpdate = { reportedResult = $0 }
+
+        _ = manager.tokenRefreshRequest(for: Self.makeRequest(), response: Self.unauthorizedResponse) { _ in }
+        self.userProvider.mockAppUserID = "user-b"
+
+        let didHandle = manager.handleTokenRefreshResponse(.failure(Self.makeNetworkError()))
+
+        expect(didHandle) == false
+        expect(reportedResult).to(beNil())
+    }
+
+    func testRefreshCanStartAgainAfterAResponseIsDroppedForAUserChange() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        self.userProvider.mockAppUserID = "user-a"
+        manager.currentRefreshToken = "a-refresh"
+
+        _ = manager.tokenRefreshRequest(for: Self.makeRequest(), response: Self.unauthorizedResponse) { _ in }
+        self.userProvider.mockAppUserID = "user-b"
+        manager.currentRefreshToken = "b-refresh"
+        _ = manager.handleTokenRefreshResponse(.success(Self.makeTokenResponse()))
+
+        let action = manager.tokenRefreshRequest(for: Self.makeRequest(),
+                                                 response: Self.unauthorizedResponse) { _ in }
+
+        guard case let .refresh(refreshRequest) = action else {
+            fail("Expected .refresh, got \(action)")
+            return
+        }
+        let body = refreshRequest.requestBody as? TokenRefreshOperation.Body
+        expect(body?.refreshToken) == "b-refresh"
+    }
+
 }
 
 private extension TokenManagerTests {

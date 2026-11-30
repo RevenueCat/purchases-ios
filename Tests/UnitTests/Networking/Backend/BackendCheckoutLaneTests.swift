@@ -394,7 +394,10 @@ final class BackendCheckoutLaneParallelTests: TestCase {
     func testConcurrent401sAcrossLanesTriggerExactlyOneTokenRefresh() throws {
         let systemInfo = MockSystemInfo(finishTransactions: true)
         let tokenManager = MockTokenManager(enabled: true)
-        tokenManager.stubbedCurrentRefreshToken = "refresh-token"
+        // a refresh needs a current user to own the refresh token
+        let userProvider = MockCurrentUserProvider(mockAppUserID: Self.userID)
+        tokenManager.currentUserProvider = userProvider
+        tokenManager.stubbedRefreshToken = "refresh-token"
         tokenManager.stubbedCurrentAccessToken = "stale-access-token"
 
         let backend = Backend(
@@ -462,6 +465,10 @@ final class BackendCheckoutLaneParallelTests: TestCase {
         expect(hostedCheckoutHits.value) == 2
         expect(offeringsResult.value).to(beSuccess())
         expect(checkoutResult.value).to(beSuccess())
+        expect(Set(tokenManager.invokedRefreshTokenForParametersList)) == [Self.userID]
+
+        // `currentUserProvider` is weak
+        withExtendedLifetime(userProvider) {}
     }
 
 }

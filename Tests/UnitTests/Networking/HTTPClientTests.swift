@@ -4947,6 +4947,92 @@ private final class DelayedSourceHealthChecker: SourceHealthCheckerType, @unchec
 
 }
 
+// MARK: - HTTPClient Token Refresh Tests
+
+/// Exercises `HTTPClient`'s token refresh with a real, enabled `TokenManager`.
+final class HTTPClientTokenRefreshTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTimeoutManager> {
+
+    private var userProvider: MockCurrentUserProvider!
+
+    override func setUpWithError() throws {
+        self.eTagManager = MockETagManager()
+        self.userProvider = MockCurrentUserProvider(mockAppUserID: "user-a")
+        let tokenManager = TokenManager(enabled: true, storage: MockSecureItemStorage())
+        tokenManager.currentUserProvider = self.userProvider
+        self.tokenManager = tokenManager
+        self.timeoutManager = HTTPRequestTimeoutManager(
+            networkTimeout: .default,
+            dateProvider: MockCurrentDateProvider()
+        )
+
+        try super.setUpWithError()
+    }
+
+    func testRefreshThatFinishesAfterAUserChangeDoesNotLeakThePreviousUsersTokens() {
+        self.tokenManager.saveTokens(refreshToken: "a-refresh", accessToken: "a-access", idToken: "a-id",
+                                     for: "user-a")
+
+        // with IAM, the customer path has no app user ID, so requests are told apart by their bearer token
+        let customerPath = HTTPRequest.Path.getCustomerInfo(appUserID: "user-a").relativeIAMPath
+        let customerAuthorizations: Atomic<[String?]> = .init([])
+        stub(condition: isPath(customerPath)) { request in
+            let authorization = request.value(forHTTPHeaderField: HTTPClient.RequestHeader.authorization.rawValue)
+            let count = customerAuthorizations.modify { (authorizations: inout [String?]) -> Int in
+                authorizations.append(authorization)
+                return authorizations.count
+            }
+            return count == 1
+                ? HTTPStubsResponse(data: Data(), statusCode: 401, headers: nil)
+                : .emptySuccessResponse()
+        }
+
+        let refreshHits: Atomic<Int> = .init(0)
+        stub(condition: isPath(HTTPRequest.Path.tokenRefresh.relativeIAMPath)) { _ in
+            refreshHits.increment()
+            // logIn finishes for user B while A's refresh is in flight
+            self.tokenManager.saveTokens(refreshToken: "b-refresh", accessToken: "b-access", idToken: "b-id",
+                                         for: "user-b")
+            self.userProvider.mockAppUserID = "user-b"
+            return HTTPStubsResponse(data: Self.tokenRefreshResponseData, statusCode: 200, headers: nil)
+        }
+
+        let userAResult: DataResponse? = waitUntilValue { completion in
+            self.client.perform(HTTPRequest(method: .get, path: .getCustomerInfo(appUserID: "user-a"))) {
+                completion($0)
+            }
+        }
+
+        // A's request fails with its 401 instead of being retried with B's tokens
+        expect(userAResult).to(beFailure())
+        expect(refreshHits.value) == 1
+        expect(customerAuthorizations.value) == ["Bearer a-access"]
+
+        // B keeps its own tokens, and A keeps the ones the refresh rotated
+        expect(self.tokenManager.currentAccessToken) == "b-access"
+        expect(self.tokenManager.currentRefreshToken) == "b-refresh"
+        expect(self.tokenManager.currentIDToken) == "b-id"
+        expect(self.tokenManager.refreshToken(for: "user-a")) == "new-refresh-token"
+        expect(self.tokenManager.idToken(for: "user-a")) == "new-id-token"
+
+        // B's next request carries B's token
+        let userBResult: DataResponse? = waitUntilValue { completion in
+            self.client.perform(HTTPRequest(method: .get, path: .getCustomerInfo(appUserID: "user-b"))) {
+                completion($0)
+            }
+        }
+
+        expect(userBResult).to(beSuccess())
+        expect(customerAuthorizations.value) == ["Bearer a-access", "Bearer b-access"]
+        expect(refreshHits.value) == 1
+    }
+
+    private static let tokenRefreshResponseData = Data("""
+    {"access_token":"new-access-token","id_token":"new-id-token",\
+    "refresh_token":"new-refresh-token","scope":"openid","expires_in":3600}
+    """.utf8)
+
+}
+
 /// A minimal `sources` topic store exposing API sources in order (priority = index), matching the
 /// backend topic shape.
 private final class APISourceTopicStore: RemoteConfigTopicStoreType {

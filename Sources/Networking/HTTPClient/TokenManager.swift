@@ -25,6 +25,8 @@ class TokenManager {
 
     private struct CurrentTokenRefreshState {
         let request: HTTPRequest
+        // the refreshed tokens belong to this user, even if the current user changes mid-refresh
+        let appUserID: String
         var completions: [(Bool) -> Void]
     }
 
@@ -106,11 +108,19 @@ class TokenManager {
         storage.string(for: .id(user))
     }
 
+    func refreshToken(for user: String) -> String? {
+        storage.string(for: .refresh(user))
+    }
+
     func saveTokens(refreshToken: String?, accessToken: String, idToken: String?, for userID: String) {
+        storeTokens(refreshToken: refreshToken, accessToken: accessToken, idToken: idToken, for: userID)
+        reportTokenUpdate?(.success(accessToken))
+    }
+
+    private func storeTokens(refreshToken: String?, accessToken: String, idToken: String?, for userID: String) {
         storage.setString(refreshToken, for: .refresh(userID))
         storage.setString(accessToken, for: .access(userID))
         storage.setString(idToken, for: .id(userID))
-        reportTokenUpdate?(.success(accessToken))
     }
 
     func deleteTokens(for userID: String) {
@@ -163,17 +173,20 @@ class TokenManager {
         guard let response else { return .noAction }
         guard response.httpStatusCode == .unauthorized else { return .noAction }
 
-        // we can only refresh if we have a refresh token
-        guard let currentRefreshToken else { return .noAction }
+        // we can only refresh if we have a refresh token.
+        // read the user once so the token and the user recorded below can't disagree
+        guard let user = currentUser, let refreshToken = self.refreshToken(for: user) else {
+            return .noAction
+        }
 
         return self.currentRefreshState.modify {
             if $0 != nil {
                 $0?.completions.append(duplicateRequestHandler)
                 return .waitingForOtherRequest
             } else {
-                let body = TokenRefreshOperation.Body(refreshToken: currentRefreshToken)
+                let body = TokenRefreshOperation.Body(refreshToken: refreshToken)
                 let request = HTTPRequest(method: .post(body), path: .tokenRefresh, isRetryable: false)
-                $0 = .init(request: request, completions: [])
+                $0 = .init(request: request, appUserID: user, completions: [])
                 return .refresh(request)
             }
         }
@@ -181,6 +194,15 @@ class TokenManager {
 
     func handleTokenRefreshResponse(_ result: VerifiedHTTPResponse<TokenResponse>.Result) -> Bool {
         guard self.enabled else { return false }
+
+        let state = self.currentRefreshState.modify { state in
+            defer { state = nil }
+            return state
+        }
+
+        // with no refresh in flight there's no recorded user, so fall back to the current one
+        let refreshUser = state?.appUserID ?? self.currentUser
+        let isForCurrentUser = refreshUser == self.currentUser
 
         // make sure this response is a successful one
         let didHandle: Bool
@@ -190,9 +212,13 @@ class TokenManager {
             if response.httpStatusCode == .success {
                 let tokens = response.body
 
-                self.currentRefreshToken = tokens.refreshToken
-                self.currentAccessToken = tokens.accessToken
-                self.currentIDToken = tokens.idToken
+                // always save: the refresh rotated this user's refresh token, so the old one is now useless
+                if let refreshUser {
+                    self.storeTokens(refreshToken: tokens.refreshToken,
+                                     accessToken: tokens.accessToken,
+                                     idToken: tokens.idToken,
+                                     for: refreshUser)
+                }
 
                 reportedResult = .success(tokens.accessToken)
                 didHandle = true
@@ -206,17 +232,19 @@ class TokenManager {
             didHandle = false
         }
 
-        let handlers = self.currentRefreshState.modify { state in
-            let handlers = state?.completions ?? []
-            state = nil
-            return handlers
+        // if the user changed mid-refresh, the waiting requests were sent for the previous user.
+        // fail them rather than retry them with the current user's tokens, and don't report the update.
+        guard isForCurrentUser else {
+            Logger.debug(Strings.authentication.tokenRefreshUserChanged)
+            state?.completions.forEach { $0(false) }
+            return false
         }
 
         defer {
             reportTokenUpdate?(reportedResult)
         }
 
-        handlers.forEach { $0(didHandle) }
+        state?.completions.forEach { $0(didHandle) }
         return didHandle
     }
 

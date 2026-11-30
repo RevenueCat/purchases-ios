@@ -17,6 +17,7 @@ enum AuthenticationStrings {
 
     case unknownItem(_ key: String)
     case failedModification(_ key: String, _ error: any Error)
+    case tokenRefreshUserChanged
 }
 
 extension AuthenticationStrings: LogMessage {
@@ -27,6 +28,8 @@ extension AuthenticationStrings: LogMessage {
             return "Unknown secure item: \(key)"
         case .failedModification(let key, let error):
             return "Failed to modify item \(key): \(error)"
+        case .tokenRefreshUserChanged:
+            return "The current user changed during a token refresh. Not retrying the previous user's requests."
         }
     }
 
