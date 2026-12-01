@@ -127,7 +127,7 @@ class SystemInfo {
     }
 
     static var frameworkVersion: String {
-        return "5.105.0"
+        return "5.106.0"
     }
 
     static var installationMethod: String {

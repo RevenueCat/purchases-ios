@@ -2448,6 +2448,15 @@ SWIFT_CLASS_NAMED("Builder")
 /// \param introductoryOfferEligibilityJWS The <code>introductoryOfferEligibilityJWS</code> to apply to the purchase.
 ///
 - (nonnull instancetype)withIntroductoryOfferEligibilityJWS:(NSString * _Nonnull)introductoryOfferEligibilityJWS SWIFT_WARN_UNUSED_RESULT SWIFT_AVAILABILITY(visionos,introduced=2.4) SWIFT_AVAILABILITY(watchos,introduced=11.4) SWIFT_AVAILABILITY(tvos,introduced=18.4) SWIFT_AVAILABILITY(macos,introduced=15.4) SWIFT_AVAILABILITY(ios,introduced=15.0);
+/// Sets the number of seats to purchase for a multiseat subscription.
+/// Not supported for Test Store products.
+/// Availability: iOS 16.0+, macOS 13.0+, tvOS 16.0+, watchOS 9.0+, visionOS 1.0+
+/// Requires that you build your app with Xcode 27.3+. If your app is built with an earlier version
+/// of Xcode, purchases that include seats fail with <code>ErrorCode/unsupportedError</code>.
+/// \param seats The number of seats the purchase should grant.
+/// If not specified, the purchase is made without a seat count.
+///
+- (nonnull instancetype)withSeats:(NSInteger)seats SWIFT_WARN_UNUSED_RESULT SWIFT_AVAILABILITY(visionos,introduced=1.0) SWIFT_AVAILABILITY(watchos,introduced=9.0) SWIFT_AVAILABILITY(tvos,introduced=16.0) SWIFT_AVAILABILITY(macos,introduced=13.0) SWIFT_AVAILABILITY(ios,introduced=16.0);
 /// Generate a <code>Configuration</code> object given the values configured by this builder.
 - (RCPurchaseParams * _Nonnull)build SWIFT_WARN_UNUSED_RESULT;
 - (nonnull instancetype)init SWIFT_UNAVAILABLE;
