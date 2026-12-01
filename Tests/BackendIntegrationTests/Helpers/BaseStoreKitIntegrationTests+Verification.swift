@@ -47,6 +47,19 @@ extension BaseStoreKitIntegrationTests {
         }.toEventually(beTrue(), timeout: .seconds(5))
     }
 
+    func verifyTransactionIsEventuallyRemovedFromSK1Queue(
+        _ transaction: Transaction,
+        file: FileString = #filePath,
+        line: UInt = #line
+    ) async {
+        await expect(file: file, line: line) {
+            return !SKPaymentQueue.default().transactions.contains {
+                $0.transactionIdentifier == String(transaction.id) &&
+                    $0.payment.productIdentifier == transaction.productID
+            }
+        }.toEventually(beTrue(), timeout: .seconds(5))
+    }
+
     @discardableResult
     func verifyEntitlementWentThrough(
         _ customerInfo: CustomerInfo,
