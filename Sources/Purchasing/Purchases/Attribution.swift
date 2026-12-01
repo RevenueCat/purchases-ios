@@ -65,15 +65,21 @@ public extension Attribution {
      * Enable automatic collection of AdServices attribution token.
      */
     @objc func enableAdServicesAttributionTokenCollection() {
-        self.automaticAdServicesAttributionTokenCollection = true
-
-        self.postAdServicesTokenOncePerInstallIfNeeded()
+        self.enableAdServicesAttributionTokenCollection(completion: nil)
     }
 
-    internal func postAdServicesTokenOncePerInstallIfNeeded() {
+    internal func enableAdServicesAttributionTokenCollection(completion: ((Error?) -> Void)?) {
+        self.automaticAdServicesAttributionTokenCollection = true
+
+        self.postAdServicesTokenOncePerInstallIfNeeded(completion: completion)
+    }
+
+    internal func postAdServicesTokenOncePerInstallIfNeeded(completion: ((Error?) -> Void)? = nil) {
         if self.automaticAdServicesAttributionTokenCollection,
            self.automaticAdServicesTokenPostingEnabled {
-            self.attributionPoster.postAdServicesTokenOncePerInstallIfNeeded()
+            self.attributionPoster.postAdServicesTokenOncePerInstallIfNeeded(completion: completion)
+        } else {
+            completion?(nil)
         }
     }
 

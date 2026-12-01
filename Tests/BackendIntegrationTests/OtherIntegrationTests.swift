@@ -303,13 +303,17 @@ class OtherIntegrationTests: BaseBackendIntegrationTests {
 
     @available(iOS 14.3, macOS 11.1, macCatalyst 14.3, *)
     func testEnableAdServicesAttributionTokenCollection() async throws {
-        try self.purchases.attribution.enableAdServicesAttributionTokenCollection()
+        let purchases = try self.purchases
+        let error: Error? = await withCheckedContinuation { continuation in
+            purchases.attribution.enableAdServicesAttributionTokenCollection { error in
+                continuation.resume(returning: error)
+            }
+        }
+        expect(error).to(beNil())
 
-        try await self.logger.verifyMessageIsEventuallyLogged(
+        self.logger.verifyMessageWasLogged(
             Strings.attribution.adservices_token_post_succeeded.description,
-            level: .debug,
-            timeout: .seconds(10),
-            pollInterval: .milliseconds(200)
+            level: .debug
         )
     }
 
