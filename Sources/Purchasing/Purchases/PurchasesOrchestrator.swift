@@ -483,7 +483,6 @@ final class PurchasesOrchestrator {
         }
     }
 
-    // swiftlint:disable:next function_body_length
     func purchase(params: PurchaseParams, trackDiagnostics: Bool, completion: @escaping PurchaseCompletedBlock) {
         do {
             try self.purchaseParamsValidator.validate(purchaseParams: params)
@@ -527,18 +526,6 @@ final class PurchasesOrchestrator {
         let promotionalOfferOptions: StoreKit2PromotionalOfferPurchaseOptions? = nil
 
         #endif
-
-        // Validate quantity if provided
-        if let quantity = params.quantity {
-            guard quantity >= 1 && quantity <= 10 else {
-                let errorMessage = Strings.purchase.invalid_quantity(quantity: quantity).description
-                let error = ErrorUtils.purchaseInvalidError(message: errorMessage)
-                self.operationDispatcher.dispatchOnMainActor {
-                    completion(nil, nil, error.asPublicError, false)
-                }
-                return
-            }
-        }
 
         purchase(product: product,
                  package: params.package,

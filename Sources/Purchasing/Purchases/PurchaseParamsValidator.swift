@@ -28,6 +28,7 @@ struct PurchaseParamsValidator: Sendable {
     /// - Throws: A ``PurchasesError`` describing why the params are invalid.
     func validate(purchaseParams: PurchaseParams) throws {
         try self.validateSeats(for: purchaseParams)
+        try self.validateQuantity(for: purchaseParams)
     }
 
 }
@@ -66,6 +67,19 @@ private extension PurchaseParamsValidator {
             message: Strings.purchase.seats_require_xcode_27_3.description
         )
         #endif
+    }
+}
+
+// MARK: - Quantity Validation
+private extension PurchaseParamsValidator {
+    private func validateQuantity(for purchaseParams: PurchaseParams) throws {
+        guard let quantity = purchaseParams.quantity else { return }
+
+        guard quantity >= 1 && quantity <= 10 else {
+            throw ErrorUtils.purchaseInvalidError(
+                message: Strings.purchase.invalid_quantity(quantity: quantity).description
+            )
+        }
     }
 }
 

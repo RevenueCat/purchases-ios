@@ -245,6 +245,32 @@ extension PurchaseParamsValidatorTests {
 
 }
 
+// MARK: - Quantity
+@available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
+extension PurchaseParamsValidatorTests {
+
+    func testSK1ParamsWithQuantityTooLowFailValidation() {
+        let product = Self.sk1Product(Self.consumableID, isSubscription: false)
+        self.expectValidationToFail(PurchaseParams.Builder(product: product).with(quantity: 0))
+    }
+
+    func testSK1ParamsWithQuantityTooHighFailValidation() {
+        let product = Self.sk1Product(Self.consumableID, isSubscription: false)
+        self.expectValidationToFail(PurchaseParams.Builder(product: product).with(quantity: 11))
+    }
+
+    func testSK2ParamsWithQuantityTooLowFailValidation() async throws {
+        let product = try await self.sk2Product(Self.consumableID)
+        self.expectValidationToFail(PurchaseParams.Builder(product: product).with(quantity: 0))
+    }
+
+    func testSK2ParamsWithQuantityTooHighFailValidation() async throws {
+        let product = try await self.sk2Product(Self.consumableID)
+        self.expectValidationToFail(PurchaseParams.Builder(product: product).with(quantity: 11))
+    }
+
+}
+
 // MARK: - Helpers
 @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
 private extension PurchaseParamsValidatorTests {
