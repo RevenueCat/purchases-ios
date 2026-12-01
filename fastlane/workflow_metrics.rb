@@ -89,12 +89,14 @@ module WorkflowMetrics
     tolerance = [POLICY['minimum_ms'], reference * POLICY['minimum_percent'] / 100.0].max
     verdict = if lower > tolerance
                 'regression'
+              elsif upper > tolerance
+                'inconclusive'
               elsif upper < -tolerance
                 'improvement'
-              elsif lower >= -tolerance && upper <= tolerance
+              elsif lower >= -tolerance
                 'unchanged'
               else
-                'inconclusive'
+                'no regression'
               end
     {'baseline_median_ms' => reference, 'current_median_ms' => measured,
      'delta_ms' => measured - reference, 'delta_percent' => 100.0 * (measured - reference) / reference,

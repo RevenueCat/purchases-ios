@@ -61,6 +61,7 @@ class WorkflowMetricsTest < Minitest::Test
       File.write(baseline, JSON.generate(summary([98, 100, 102, 99, 101, 100])))
       [[[99, 101, 100, 98, 102, 100], 0, 'unchanged'], [[105] * 6, 0, 'unchanged'],
        [[148, 150, 152, 149, 151, 150], 1, 'regression'], [[50] * 6, 0, 'improvement'],
+       [[70, 80, 95, 100, 105, 110], 0, 'no regression'],
        [[60, 80, 100, 100, 120, 150], 2, 'inconclusive']].each do |values, code, verdict|
         File.write(current, JSON.generate(summary(values)))
         text, status = Open3.capture2e(RbConfig.ruby, File.join(__dir__, 'workflow_metrics.rb'), current, baseline)

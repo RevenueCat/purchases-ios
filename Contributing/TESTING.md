@@ -59,7 +59,8 @@ The total CPU across the three actions controls the result. Individual action me
 | Regression | The entire interval exceeds the larger of 10% of baseline CPU or 10 ms. | Fail |
 | Improvement | The entire interval is below the negative threshold. | Pass |
 | Unchanged | The entire interval is within the positive and negative thresholds. | Pass |
-| Inconclusive | The interval crosses a threshold. | Fail, without proof of a regression |
+| No regression | The lower bound is below the negative threshold. The upper bound is between the thresholds or equal to either one. | Pass |
+| Inconclusive | The interval includes the positive threshold and extends above it. | Fail |
 
 For a baseline of 719.5 ms, the threshold is 71.95 ms. The median change alone does not determine the result. A missing or incompatible baseline also fails a comparison run.
 
@@ -69,7 +70,7 @@ To repeat the numerical comparison without new captures:
 bundle exec ruby fastlane/workflow_metrics.rb /tmp/workflow-change/summary.json /tmp/workflow-baseline/summary.json
 ```
 
-The Ruby command returns 1 for regression, 2 for inconclusive, and 0 for improvement or unchanged. Fastlane fails for regression or inconclusive results.
+The Ruby command returns 1 for a regression, 2 for an inconclusive result, and 0 for all passing results. Fastlane fails for regression or inconclusive results.
 
 ### Run in CI and update the baseline
 
