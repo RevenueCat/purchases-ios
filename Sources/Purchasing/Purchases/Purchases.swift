@@ -3517,7 +3517,8 @@ private extension Purchases {
         #if DEBUG
         let warmupFinished = Self.eligibilityCacheWarmupStarted.value?()
         #endif
-        let priority = self.currentConfiguration?.introEligibilityWarmupPriority ?? .background
+        let priority = self.currentConfiguration?.introEligibilityWarmupPriority
+            ?? Configuration.introEligibilityWarmupPriorityDefault
         let warmupTask = self.operationDispatcher.dispatchOnWorkerThread(priority: priority) {
             #if DEBUG
             defer { warmupFinished?() }

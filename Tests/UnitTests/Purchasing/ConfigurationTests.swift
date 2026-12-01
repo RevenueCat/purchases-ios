@@ -189,27 +189,27 @@ class ConfigurationTests: TestCase {
         expect(configuration.storeKitVersion) == .default
     }
 
-    func testIntroEligibilityWarmupPriorityDefaultsToBackground() {
+    func testIntroEligibilityWarmupPriorityDefaultsToUserInitiated() {
         let configuration = Configuration.builder(withAPIKey: "test").build()
 
-        expect(configuration.introEligibilityWarmupPriority) == .background
+        expect(configuration.introEligibilityWarmupPriority) == .userInitiated
     }
 
     func testIntroEligibilityWarmupPriorityCanBeOverriddenWithoutMutatingBuiltConfiguration() {
         let builder = Configuration.builder(withAPIKey: "test")
-            .with(introEligibilityWarmupPriority: .userInitiated)
+            .with(introEligibilityWarmupPriority: .background)
         let configuration = builder.build()
         let updatedConfiguration = builder.with(introEligibilityWarmupPriority: .utility).build()
 
-        expect(configuration.introEligibilityWarmupPriority) == .userInitiated
+        expect(configuration.introEligibilityWarmupPriority) == .background
         expect(updatedConfiguration.introEligibilityWarmupPriority) == .utility
         expect(configuration) != updatedConfiguration
     }
 
-    func testExplicitBackgroundIntroEligibilityWarmupPriorityEqualsDefault() {
+    func testExplicitUserInitiatedIntroEligibilityWarmupPriorityEqualsDefault() {
         let configuration = Configuration.builder(withAPIKey: "test").build()
         let explicitConfiguration = Configuration.builder(withAPIKey: "test")
-            .with(introEligibilityWarmupPriority: .background)
+            .with(introEligibilityWarmupPriority: .userInitiated)
             .build()
 
         expect(configuration) == explicitConfiguration

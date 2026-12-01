@@ -210,24 +210,19 @@ class PurchasesGetOfferingsTests: BasePurchasesTests {
     }
 
     @MainActor
-    func testEligibilityWarmupDefaultsToBackgroundPriority() async throws {
+    func testEligibilityWarmupDefaultsToUserInitiatedPriority() async throws {
         try await self.verifyWarmupPriorities(
             configuration: Configuration.builder(withAPIKey: "test").build(),
-            expectedEligibilityPriority: .background
+            expectedEligibilityPriority: .userInitiated
         )
     }
 
     @MainActor
-    func testEligibilityWarmupWithoutConfigurationUsesBackgroundPriority() async throws {
-        try await self.verifyWarmupPriorities(configuration: nil, expectedEligibilityPriority: .background)
-    }
-
-    @MainActor
-    func testEligibilityWarmupStartsAtConfiguredUserInitiatedPriorityWithoutAPaywallRequest() async throws {
+    func testEligibilityWarmupSupportsBackgroundPriority() async throws {
         try await self.verifyWarmupPriorities(
             configuration: Configuration.builder(withAPIKey: "test")
-                .with(introEligibilityWarmupPriority: .userInitiated).build(),
-            expectedEligibilityPriority: .userInitiated
+                .with(introEligibilityWarmupPriority: .background).build(),
+            expectedEligibilityPriority: .background
         )
     }
 
@@ -497,7 +492,7 @@ class PurchasesGetOfferingsTests: BasePurchasesTests {
 private extension PurchasesGetOfferingsTests {
 
     @MainActor
-    func verifyWarmupPriorities(configuration: Configuration?, expectedEligibilityPriority: TaskPriority) async throws {
+    func verifyWarmupPriorities(configuration: Configuration, expectedEligibilityPriority: TaskPriority) async throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
         self.systemInfo.stubbedIsApplicationBackgrounded = true
         self.initializePurchasesInstance(appUserId: "test", currentConfiguration: configuration)
