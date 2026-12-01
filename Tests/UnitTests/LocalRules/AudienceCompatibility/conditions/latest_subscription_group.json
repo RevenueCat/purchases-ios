@@ -1,0 +1,789 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "latestSubscriptionGroup/is/7/new",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7/renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7/first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7/unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7/group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "group_legacy",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7/group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "group_current",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7/group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "group_ungrouped",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/9/new",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/9/renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/9/first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/9/unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/9/group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "group_legacy",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/9/group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "group_current",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/is/9/group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "group_ungrouped",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7,9/new",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7,9/renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7,9/first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7,9/unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7,9/group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "group_legacy",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7,9/group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "group_current",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/is/7,9/group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "is",
+      "profile": "group_ungrouped",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7/new",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7/renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7/first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7/unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7/group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "group_legacy",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7/group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "group_current",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7/group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "group_ungrouped",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 7]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/9/new",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/9/renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/9/first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/9/unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/9/group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "group_legacy",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/9/group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "group_current",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/9/group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "group_ungrouped",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, 9]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7,9/new",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7,9/renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7,9/first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7,9/unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7,9/group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "group_legacy",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7,9/group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "group_current",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNot/7,9/group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNot",
+      "profile": "group_ungrouped",
+      "predicate": "{\"==\": [1, 0]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7/new",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "new",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7/renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7/first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7/unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7/group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "group_legacy",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7/group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "group_current",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7/group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "group_ungrouped",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/9/new",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "new",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/9/renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/9/first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/9/unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/9/group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "group_legacy",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/9/group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "group_current",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/9/group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "group_ungrouped",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7,9/new",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "new",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7,9/renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7,9/first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7,9/unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7,9/group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "group_legacy",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7,9/group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "group_current",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isAnyOf/7,9/group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "isAnyOf",
+      "profile": "group_ungrouped",
+      "predicate": "{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7/new",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7/renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7/first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7/unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7/group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "group_legacy",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7/group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "group_current",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7/group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "group_ungrouped",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/9/new",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/9/renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/9/first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/9/unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/9/group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "group_legacy",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/9/group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "group_current",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/9/group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "group_ungrouped",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [9]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7,9/new",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7,9/renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7,9/first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7,9/unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7,9/group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "group_legacy",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7,9/group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "group_current",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotAnyOf/7,9/group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotAnyOf",
+      "profile": "group_ungrouped",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}, {\"!\": [{\"in\": [{\"var\": \"latest_subscription_group\"}, [7, 9]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isEmpty//new",
+      "field": "latestSubscriptionGroup",
+      "operator": "isEmpty",
+      "profile": "new",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isEmpty//renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "isEmpty",
+      "profile": "renewed",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isEmpty//first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "isEmpty",
+      "profile": "first_purchase",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isEmpty//unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "isEmpty",
+      "profile": "unavailable",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isEmpty//group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "isEmpty",
+      "profile": "group_legacy",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isEmpty//group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "isEmpty",
+      "profile": "group_current",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isEmpty//group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "isEmpty",
+      "profile": "group_ungrouped",
+      "predicate": "{\"==\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotEmpty//new",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotEmpty",
+      "profile": "new",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotEmpty//renewed",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotEmpty",
+      "profile": "renewed",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotEmpty//first_purchase",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotEmpty",
+      "profile": "first_purchase",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotEmpty//unavailable",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotEmpty",
+      "profile": "unavailable",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": false
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotEmpty//group_legacy",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotEmpty",
+      "profile": "group_legacy",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotEmpty//group_current",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotEmpty",
+      "profile": "group_current",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": true
+    },
+    {
+      "id": "latestSubscriptionGroup/isNotEmpty//group_ungrouped",
+      "field": "latestSubscriptionGroup",
+      "operator": "isNotEmpty",
+      "profile": "group_ungrouped",
+      "predicate": "{\"!=\": [{\"var\": \"latest_subscription_group\"}, null]}",
+      "expected": false
+    }
+  ]
+}
