@@ -17,19 +17,16 @@ final class TokenLogInOperation: CacheableNetworkOperation {
     private let tokenCallbackCache: CallbackCache<TokenCallback>
     private let configuration: UserSpecificConfiguration
     private let token: IdentityAuthToken
-    private let linkToID: String?
 
     static func createFactory(
         configuration: UserSpecificConfiguration,
         token: IdentityAuthToken,
-        linkToIDToken: String?,
         tokenCallbackCache: CallbackCache<TokenCallback>
     ) -> CacheableNetworkOperationFactory<TokenLogInOperation> {
         return .init({
             .init(
                 configuration: configuration,
                 token: token,
-                linkToIDToken: linkToIDToken,
                 tokenCallbackCache: tokenCallbackCache,
                 cacheKey: $0
             ) },
@@ -39,13 +36,11 @@ final class TokenLogInOperation: CacheableNetworkOperation {
     private init(
         configuration: UserSpecificConfiguration,
         token: IdentityAuthToken,
-        linkToIDToken: String?,
         tokenCallbackCache: CallbackCache<TokenCallback>,
         cacheKey: String
     ) {
         self.configuration = configuration
         self.token = token
-        self.linkToID = linkToIDToken
         self.tokenCallbackCache = tokenCallbackCache
 
         super.init(configuration: configuration, cacheKey: cacheKey)
@@ -72,47 +67,99 @@ private extension TokenLogInOperation {
             return
         }
 
-        let body: any HTTPRequestBody
-        switch token {
-        case .anonymous:
-            body = AnonymousBody(method: "anonymous",
-                                 scope: "openid offline_access")
-        case .oidc(let token):
-            body = StandardBody(method: "oidc",
-                                scope: "openid offline_access",
-                                idToken: String(bytes: token, encoding: .utf8) ?? token.base64EncodedString(),
-                                linkToID: linkToID)
-        case .google(let token):
-            body = StandardBody(method: "google",
-                                scope: "openid offline_access",
-                                idToken: String(bytes: token, encoding: .utf8) ?? token.base64EncodedString(),
-                                linkToID: linkToID)
-        case .signInWithApple(let token):
-            body = StandardBody(method: "apple",
-                                scope: "openid offline_access",
-                                idToken: String(bytes: token, encoding: .utf8) ?? token.base64EncodedString(),
-                                linkToID: linkToID)
-        case .facebook(let token, let email):
-            body = FacebookBody(method: "facebook",
-                                scope: "openid offline_access",
-                                idToken: String(bytes: token, encoding: .utf8) ?? token.base64EncodedString(),
-                                email: email,
-                                linkToID: linkToID)
-        case .firebase(let token):
-            body = StandardBody(method: "firebase",
-                                scope: "openid offline_access",
-                                idToken: String(bytes: token, encoding: .utf8) ?? token.base64EncodedString(),
-                                linkToID: linkToID)
+        self.resolveLinkToID { linkToID in
+            self.performLogIn(linkToID: linkToID, completion: completion)
+        }
+    }
+
+    /// Provides the previous user's ID token to send as `link_to_id`, refreshing it first if it's stale.
+    func resolveLinkToID(completion: @escaping (String?) -> Void) {
+        // anonymous logins don't link to the previous user
+        if case .anonymous = self.token {
+            completion(nil)
+            return
         }
 
-        let request = HTTPRequest(method: .post(body), path: .tokenLogin)
+        let tokenManager = self.httpClient.tokenManager
+        let appUserID = self.configuration.appUserID
+
+        guard let idToken = tokenManager.idToken(for: appUserID) else {
+            completion(nil)
+            return
+        }
+
+        guard tokenManager.isIDTokenExpiredOrExpiring(idToken) else {
+            completion(idToken)
+            return
+        }
+
+        Logger.debug(Strings.authentication.refreshingIDTokenBeforeLogIn)
+
+        self.httpClient.refreshTokens(for: appUserID) {
+            // the refresh may have failed, so only link with a token that is fresh now
+            guard let refreshedIDToken = tokenManager.idToken(for: appUserID),
+                  !tokenManager.isIDTokenExpiredOrExpiring(refreshedIDToken) else {
+                Logger.warn(Strings.authentication.logInWithoutLinkAfterFailedRefresh)
+                completion(nil)
+                return
+            }
+
+            completion(refreshedIDToken)
+        }
+    }
+
+    func performLogIn(linkToID: String?, completion: @escaping () -> Void) {
+        let request = HTTPRequest(method: .post(self.body(linkToID: linkToID)), path: .tokenLogin)
 
         self.httpClient.perform(request) { (response: VerifiedHTTPResponse<TokenResponse>.Result) in
+            // nil the second time around, so a login is retried without `link_to_id` at most once
+            if linkToID != nil,
+               case let .failure(.errorResponse(errorResponse, .invalidRequest, _)) = response,
+               errorResponse.param == "link_to_id" {
+                Logger.warn(Strings.authentication.logInWithoutLinkAfterRejection)
+                self.performLogIn(linkToID: nil, completion: completion)
+                return
+            }
+
             self.tokenCallbackCache.performOnAllItemsAndRemoveFromCache(withCacheable: self) { callbackObject in
                 self.handleLogin(response, completion: callbackObject.completion)
             }
 
             completion()
+        }
+    }
+
+    func body(linkToID: String?) -> any HTTPRequestBody {
+        switch self.token {
+        case .anonymous:
+            return AnonymousBody(method: "anonymous",
+                                 scope: "openid offline_access")
+        case .oidc(let token):
+            return StandardBody(method: "oidc",
+                                scope: "openid offline_access",
+                                idToken: String(bytes: token, encoding: .utf8) ?? token.base64EncodedString(),
+                                linkToID: linkToID)
+        case .google(let token):
+            return StandardBody(method: "google",
+                                scope: "openid offline_access",
+                                idToken: String(bytes: token, encoding: .utf8) ?? token.base64EncodedString(),
+                                linkToID: linkToID)
+        case .signInWithApple(let token):
+            return StandardBody(method: "apple",
+                                scope: "openid offline_access",
+                                idToken: String(bytes: token, encoding: .utf8) ?? token.base64EncodedString(),
+                                linkToID: linkToID)
+        case .facebook(let token, let email):
+            return FacebookBody(method: "facebook",
+                                scope: "openid offline_access",
+                                idToken: String(bytes: token, encoding: .utf8) ?? token.base64EncodedString(),
+                                email: email,
+                                linkToID: linkToID)
+        case .firebase(let token):
+            return StandardBody(method: "firebase",
+                                scope: "openid offline_access",
+                                idToken: String(bytes: token, encoding: .utf8) ?? token.base64EncodedString(),
+                                linkToID: linkToID)
         }
     }
 

@@ -101,6 +101,33 @@ class HTTPClient {
                                     completionHandler: completionHandler))
     }
 
+    /// Refreshes the tokens of `appUserID` without waiting for a "401 Unauthorized" response.
+    ///
+    /// - Parameter completion: invoked once no refresh is in flight anymore, whether or not the tokens
+    ///   were actually refreshed.
+    func refreshTokens(for appUserID: String, completion: @escaping () -> Void) {
+        // registering the refresh and queueing its request happen in one step. otherwise a request that
+        // gets a 401 in between would pause this client before the refresh that resumes it is queued.
+        let (action, requestToStart): (TokenManager.TokenRefreshAction, Request?) = self.state.modify {
+            let action = self.tokenManager.tokenRefreshRequest(forUser: appUserID, completion: completion)
+            guard case .refresh(let refreshRequest) = action else { return (action, nil) }
+
+            // the token manager is holding on to `completion`, and invokes it when it handles the response
+            let request = self.tokenRefreshClientRequest(for: refreshRequest)
+
+            let requestEnqueued = self.enqueue(request, in: &$0)
+            return (action, requestEnqueued ? nil : request)
+        }
+
+        if case .noAction = action {
+            completion()
+        }
+
+        if let requestToStart {
+            self.start(request: requestToStart)
+        }
+    }
+
     func clearCaches() {
         self.eTagManager.clearCaches()
     }
@@ -1040,7 +1067,9 @@ extension HTTPClient {
             return true
         case .waitingForOtherRequest:
             self.state.modify {
-                $0.paused = true
+                // a refresh started by `refreshTokens(for:completion:)` may be queued on this very client.
+                // pausing would then keep it from ever starting, and nothing else would resume the queue.
+                $0.paused = !$0.queuedRequests.contains { $0.httpRequest.path == .tokenRefresh }
             }
             // return true to indicate that the request *will* be retried
             return true

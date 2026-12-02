@@ -24,6 +24,9 @@ enum AuthenticationStrings {
     case dpopTokensBoundToAnotherKey
     case dpopIDTokenBoundToAnotherKey
     case tokenRefreshUserChanged
+    case refreshingIDTokenBeforeLogIn
+    case logInWithoutLinkAfterFailedRefresh
+    case logInWithoutLinkAfterRejection
 }
 
 extension AuthenticationStrings: LogMessage {
@@ -49,6 +52,12 @@ extension AuthenticationStrings: LogMessage {
                 "Logging in without linking it."
         case .tokenRefreshUserChanged:
             return "The current user changed during a token refresh. Not retrying the previous user's requests."
+        case .refreshingIDTokenBeforeLogIn:
+            return "The previous user's ID token is expired or about to expire. Refreshing it before logging in."
+        case .logInWithoutLinkAfterFailedRefresh:
+            return "Couldn't refresh the previous user's ID token. Logging in without linking to that user."
+        case .logInWithoutLinkAfterRejection:
+            return "The backend rejected the previous user's ID token. Logging in again without linking to that user."
         }
     }
 

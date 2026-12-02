@@ -5026,6 +5026,95 @@ final class HTTPClientTokenRefreshTests: BaseHTTPClientTests<MockETagManager, HT
         expect(refreshHits.value) == 1
     }
 
+    func testRefreshTokensStoresTheNewTokensAndInvokesItsCompletion() {
+        self.tokenManager.saveTokens(refreshToken: "a-refresh", accessToken: "a-access", idToken: "a-id",
+                                     for: "user-a")
+
+        let refreshHits: Atomic<Int> = .init(0)
+        stub(condition: isPath(HTTPRequest.Path.tokenRefresh.relativeIAMPath)) { _ in
+            refreshHits.increment()
+            return HTTPStubsResponse(data: Self.tokenRefreshResponseData, statusCode: 200, headers: nil)
+        }
+
+        waitUntil { completed in
+            self.client.refreshTokens(for: "user-a") { completed() }
+        }
+
+        expect(refreshHits.value) == 1
+        expect(self.tokenManager.idToken(for: "user-a")) == "new-id-token"
+        expect(self.tokenManager.refreshToken(for: "user-a")) == "new-refresh-token"
+    }
+
+    func testRefreshTokensInvokesItsCompletionWhenTheRefreshFails() {
+        self.tokenManager.saveTokens(refreshToken: "a-refresh", accessToken: "a-access", idToken: "a-id",
+                                     for: "user-a")
+
+        stub(condition: isPath(HTTPRequest.Path.tokenRefresh.relativeIAMPath)) { _ in
+            return HTTPStubsResponse(data: Data(), statusCode: 400, headers: nil)
+        }
+
+        waitUntil { completed in
+            self.client.refreshTokens(for: "user-a") { completed() }
+        }
+
+        expect(self.tokenManager.idToken(for: "user-a")) == "a-id"
+    }
+
+    func testRefreshTokensInvokesItsCompletionWithoutARequestWhenThereIsNoRefreshToken() {
+        let refreshHits: Atomic<Int> = .init(0)
+        stub(condition: isPath(HTTPRequest.Path.tokenRefresh.relativeIAMPath)) { _ in
+            refreshHits.increment()
+            return HTTPStubsResponse(data: Self.tokenRefreshResponseData, statusCode: 200, headers: nil)
+        }
+
+        waitUntil { completed in
+            self.client.refreshTokens(for: "user-a") { completed() }
+        }
+
+        expect(refreshHits.value) == 0
+    }
+
+    func testRequestThatGetsA401WhileARefreshIsQueuedWaitsForItInsteadOfStallingTheQueue() {
+        self.tokenManager.saveTokens(refreshToken: "a-refresh", accessToken: "a-access", idToken: "a-id",
+                                     for: "user-a")
+
+        let customerPath = HTTPRequest.Path.getCustomerInfo(appUserID: "user-a").relativeIAMPath
+        let customerAuthorizations: Atomic<[String?]> = .init([])
+        stub(condition: isPath(customerPath)) { request in
+            let authorization = request.value(forHTTPHeaderField: HTTPClient.RequestHeader.authorization.rawValue)
+            let count = customerAuthorizations.modify { (authorizations: inout [String?]) -> Int in
+                authorizations.append(authorization)
+                return authorizations.count
+            }
+            return count == 1
+                ? HTTPStubsResponse(data: Data(), statusCode: 401, headers: nil)
+                : .emptySuccessResponse()
+        }
+
+        let refreshHits: Atomic<Int> = .init(0)
+        stub(condition: isPath(HTTPRequest.Path.tokenRefresh.relativeIAMPath)) { _ in
+            refreshHits.increment()
+            return HTTPStubsResponse(data: Self.tokenRefreshResponseData, statusCode: 200, headers: nil)
+        }
+
+        let customerResult: Atomic<DataResponse?> = .init(nil)
+        let refreshCompleted: Atomic<Bool> = .init(false)
+
+        // the customer request is in flight, so the refresh is queued behind it
+        self.client.perform(HTTPRequest(method: .get, path: .getCustomerInfo(appUserID: "user-a"))) {
+            customerResult.value = $0
+        }
+        self.client.refreshTokens(for: "user-a") { refreshCompleted.value = true }
+
+        expect(refreshCompleted.value).toEventually(beTrue())
+        expect(customerResult.value).toEventuallyNot(beNil())
+
+        // the 401 joined the queued refresh instead of starting a second one, and was then retried
+        expect(customerResult.value).to(beSuccess())
+        expect(refreshHits.value) == 1
+        expect(customerAuthorizations.value) == ["Bearer a-access", "Bearer new-access-token"]
+    }
+
     private static let tokenRefreshResponseData = Data("""
     {"access_token":"new-access-token","id_token":"new-id-token",\
     "refresh_token":"new-refresh-token","scope":"openid","expires_in":3600}

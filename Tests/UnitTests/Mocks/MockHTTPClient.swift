@@ -79,6 +79,7 @@ class MockHTTPClient: HTTPClient {
     }
 
     var mocks: [URL: Response] = [:]
+    private var queuedMocks: [URL: [Response]] = [:]
     var calls: [Call] = []
     private(set) var clearCachesCallCount = 0
     private var shouldAssertSnapshot: Bool = true
@@ -143,7 +144,9 @@ class MockHTTPClient: HTTPClient {
                                testName: CurrentTestCaseTracker.osVersionAndTestName)
             }
 
-            let mock = self.mocks[request.path.url(preferIAMPath: false)!] ?? .init(statusCode: .success)
+            let url = request.path.url(preferIAMPath: false)!
+            let queuedMock = self.queuedMocks[url]?.isEmpty == false ? self.queuedMocks[url]?.removeFirst() : nil
+            let mock = queuedMock ?? self.mocks[url] ?? .init(statusCode: .success)
 
             if let completionHandler = completionHandler {
                 let response: VerifiedHTTPResponse<Value>.Result = mock.response.parseResponse()
@@ -161,6 +164,27 @@ class MockHTTPClient: HTTPClient {
 
     func mock(requestPath: HTTPRequest.Path, response: Response) {
         self.mocks[requestPath.url(preferIAMPath: false)!] = response
+    }
+
+    /// Mocks consecutive requests to `requestPath` with `responses`, in order.
+    /// Later requests get the response set with `mock(requestPath:response:)`.
+    func mock(requestPath: HTTPRequest.Path, responses: [Response]) {
+        self.queuedMocks[requestPath.url(preferIAMPath: false)!] = responses
+    }
+
+    /// The real implementation queues the request on `HTTPClient`'s own state, bypassing `perform`.
+    /// This sends it through the mocked `perform` instead, so it's recorded in `calls`.
+    override func refreshTokens(for appUserID: String, completion: @escaping () -> Void) {
+        switch self.tokenManager.tokenRefreshRequest(forUser: appUserID, completion: completion) {
+        case .noAction:
+            completion()
+        case .waitingForOtherRequest:
+            break
+        case .refresh(let request):
+            self.perform(request) { (result: VerifiedHTTPResponse<TokenResponse>.Result) in
+                _ = self.tokenManager.handleTokenRefreshResponse(result)
+            }
+        }
     }
 
     /// Override headers that depend on the environment to make them stable.

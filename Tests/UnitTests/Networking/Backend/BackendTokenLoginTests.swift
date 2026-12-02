@@ -177,6 +177,192 @@ class BackendTokenLoginTests: BaseBackendTokenLoginTests {
 
 }
 
+/// Exercises how `TokenLogInOperation` picks the `link_to_id` that it sends, with an enabled token manager.
+class BackendTokenLoginLinkToIDTests: BaseBackendTokenLoginTests {
+
+    private var tokenManager: MockTokenManager!
+
+    override func createClient() -> MockHTTPClient {
+        return MockHTTPClient(systemInfo: self.systemInfo,
+                              eTagManager: MockETagManager(),
+                              tokenManager: MockTokenManager(enabled: true),
+                              diagnosticsTracker: nil,
+                              sourceTestFile: #file)
+    }
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+
+        self.tokenManager = try XCTUnwrap(self.httpClient.tokenManager as? MockTokenManager)
+        self.tokenManager.stubbedRefreshToken = "refresh-token"
+        self.mockTokenLoginRequest(response: try Self.makeLoginResponse())
+    }
+
+    func testLoginSendsAFreshIDTokenWithoutRefreshingIt() throws {
+        let idToken = try Self.makeIDToken(expiringIn: 3600)
+        self.tokenManager.stubbedIDToken = idToken
+
+        expect(self.logIn()).to(beSuccess())
+
+        expect(self.calledPaths) == [.tokenLogin]
+        expect(try self.loginBody(at: 0).linkToID) == idToken
+    }
+
+    func testLoginRefreshesAnExpiredIDTokenAndSendsTheNewOne() throws {
+        let refreshedIDToken = try Self.makeIDToken(expiringIn: 3600)
+        self.tokenManager.stubbedIDToken = try Self.makeIDToken(expiringIn: -3600)
+        self.mockTokenRefreshRequest(idToken: refreshedIDToken)
+
+        expect(self.logIn()).to(beSuccess())
+
+        expect(self.calledPaths) == [.tokenRefresh, .tokenLogin]
+        expect(self.tokenManager.invokedRefreshTokenForParametersList) == ["old-user"]
+        expect(try self.loginBody(at: 1).linkToID) == refreshedIDToken
+    }
+
+    func testLoginRefreshesAnIDTokenThatIsAboutToExpire() throws {
+        let refreshedIDToken = try Self.makeIDToken(expiringIn: 3600)
+        self.tokenManager.stubbedIDToken = try Self.makeIDToken(expiringIn: 60)
+        self.mockTokenRefreshRequest(idToken: refreshedIDToken)
+
+        expect(self.logIn()).to(beSuccess())
+
+        expect(self.calledPaths) == [.tokenRefresh, .tokenLogin]
+        expect(try self.loginBody(at: 1).linkToID) == refreshedIDToken
+    }
+
+    func testLoginOmitsLinkToIDWhenTheRefreshFails() throws {
+        self.tokenManager.stubbedIDToken = try Self.makeIDToken(expiringIn: -3600)
+        self.httpClient.mock(requestPath: .tokenRefresh, response: .init(error: .unexpectedResponse(nil)))
+
+        expect(self.logIn()).to(beSuccess())
+
+        expect(self.calledPaths) == [.tokenRefresh, .tokenLogin]
+        expect(try self.loginBody(at: 1).linkToID).to(beNil())
+    }
+
+    func testLoginOmitsLinkToIDWhenTheRefreshReturnsNoIDToken() throws {
+        self.tokenManager.stubbedIDToken = try Self.makeIDToken(expiringIn: -3600)
+        self.mockTokenRefreshRequest(idToken: nil)
+
+        expect(self.logIn()).to(beSuccess())
+
+        expect(self.calledPaths) == [.tokenRefresh, .tokenLogin]
+        expect(try self.loginBody(at: 1).linkToID).to(beNil())
+    }
+
+    func testLoginOmitsLinkToIDWhenThereIsNoRefreshToken() throws {
+        self.tokenManager.stubbedIDToken = try Self.makeIDToken(expiringIn: -3600)
+        self.tokenManager.stubbedRefreshToken = nil
+
+        expect(self.logIn()).to(beSuccess())
+
+        expect(self.calledPaths) == [.tokenLogin]
+        expect(try self.loginBody(at: 0).linkToID).to(beNil())
+    }
+
+    func testLoginRejectedForItsLinkToIDIsRetriedOnceWithoutItAndWithoutRefreshing() throws {
+        let idToken = try Self.makeIDToken(expiringIn: 3600)
+        self.tokenManager.stubbedIDToken = idToken
+        self.httpClient.mock(requestPath: .tokenLogin, responses: [.init(error: Self.linkToIDRejection)])
+
+        expect(self.logIn()).to(beSuccess())
+
+        expect(self.calledPaths) == [.tokenLogin, .tokenLogin]
+        expect(try self.loginBody(at: 0).linkToID) == idToken
+        expect(try self.loginBody(at: 1).linkToID).to(beNil())
+        expect(self.tokenManager.invokedSaveTokensCount) == 1
+    }
+
+    func testLoginFailsWhenTheRetryWithoutLinkToIDFails() throws {
+        self.tokenManager.stubbedIDToken = try Self.makeIDToken(expiringIn: 3600)
+        let retryError: NetworkError = .unexpectedResponse(nil)
+        self.httpClient.mock(requestPath: .tokenLogin, responses: [.init(error: Self.linkToIDRejection),
+                                                                   .init(error: retryError)])
+
+        expect(self.logIn()?.error) == .networkError(retryError)
+
+        expect(self.calledPaths) == [.tokenLogin, .tokenLogin]
+        expect(self.tokenManager.invokedSaveTokens) == false
+    }
+
+    func testLoginIsNotRetriedForOtherInvalidRequestErrors() throws {
+        self.tokenManager.stubbedIDToken = try Self.makeIDToken(expiringIn: 3600)
+        let error: NetworkError = .errorResponse(.init(code: .unknownBackendError,
+                                                       originalCode: BackendErrorCode.unknownBackendError.rawValue,
+                                                       param: "id_token"),
+                                                 .invalidRequest)
+        self.mockTokenLoginRequest(error: error)
+
+        expect(self.logIn()?.error) == .networkError(error)
+
+        expect(self.calledPaths) == [.tokenLogin]
+    }
+
+    func testAnonymousLoginNeverRefreshesNorLinks() throws {
+        self.tokenManager.stubbedIDToken = try Self.makeIDToken(expiringIn: -3600)
+
+        expect(self.logIn(identity: .anonymous)).to(beSuccess())
+
+        expect(self.calledPaths) == [.tokenLogin]
+        expect(self.httpClient.calls.first?.request.requestBody).to(beAKindOf(TokenLogInOperation.AnonymousBody.self))
+    }
+
+}
+
+private extension BackendTokenLoginLinkToIDTests {
+
+    static let linkToIDRejection: NetworkError = .errorResponse(
+        .init(code: .unknownBackendError,
+              originalCode: BackendErrorCode.unknownBackendError.rawValue,
+              message: "link_to_id is not a valid token, it should be a non-expired RC id_token",
+              param: "link_to_id"),
+        .invalidRequest
+    )
+
+    var calledPaths: [HTTPRequest.Path] {
+        return self.httpClient.calls.map(\.request.path)
+    }
+
+    func logIn(
+        identity: Identity = .signInWithApple(Data("apple-identity-token".utf8))
+    ) -> TokenAPI.TokenResult? {
+        return waitUntilValue { completed in
+            self.token.logIn(currentAppUserID: "old-user", identity: identity, completion: completed)
+        }
+    }
+
+    func loginBody(at index: Int) throws -> TokenLogInOperation.StandardBody {
+        return try XCTUnwrap(self.httpClient.calls[index].request.requestBody as? TokenLogInOperation.StandardBody)
+    }
+
+    func mockTokenRefreshRequest(idToken: String?) {
+        var response: [String: Any] = [
+            "access_token": "refreshed-access-token",
+            "refresh_token": "refreshed-refresh-token",
+            "scope": "openid offline_access",
+            "expires_in": 3600
+        ]
+        response["id_token"] = idToken
+
+        self.httpClient.mock(requestPath: .tokenRefresh, response: .init(statusCode: .success, response: response))
+    }
+
+    static func makeLoginResponse() throws -> [String: Any] {
+        return [
+            "access_token": try Self.makeAccessToken(appUserID: "rc-user-id"),
+            "scope": "openid offline_access",
+            "expires_in": 3600
+        ]
+    }
+
+    static func makeIDToken(expiringIn interval: TimeInterval) throws -> String {
+        return try Self.makeToken(header: ["alg": "none", "typ": "JWT"],
+                                  payload: ["exp": Date().addingTimeInterval(interval).timeIntervalSince1970])
+    }
+
+}
+
 private extension BaseBackendTokenLoginTests {
 
     func mockTokenLoginRequest(response: [String: Any], statusCode: HTTPStatusCode = .success) {

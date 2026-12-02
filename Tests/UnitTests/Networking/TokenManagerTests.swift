@@ -667,6 +667,135 @@ class TokenManagerTests: TestCase {
         expect(Self.isRefresh(secondAction)) == true
     }
 
+    // MARK: - isIDTokenExpiredOrExpiring(_:)
+
+    func testIDTokenIsNotExpiringWhenItsExpirationIsBeyondTheLeeway() throws {
+        let manager = self.makeManager(now: Self.now)
+        let idToken = try Self.makeIDToken(expiringIn: TokenManager.idTokenExpirationLeeway + 1)
+
+        expect(manager.isIDTokenExpiredOrExpiring(idToken)) == false
+    }
+
+    func testIDTokenIsExpiringWhenItsExpirationIsWithinTheLeeway() throws {
+        let manager = self.makeManager(now: Self.now)
+        let idToken = try Self.makeIDToken(expiringIn: TokenManager.idTokenExpirationLeeway - 1)
+
+        expect(manager.isIDTokenExpiredOrExpiring(idToken)) == true
+    }
+
+    func testIDTokenIsExpiringWhenItAlreadyExpired() throws {
+        let manager = self.makeManager(now: Self.now)
+        let idToken = try Self.makeIDToken(expiringIn: -3600)
+
+        expect(manager.isIDTokenExpiredOrExpiring(idToken)) == true
+    }
+
+    func testIDTokenIsNotExpiringWhenItHasNoReadableExpiration() throws {
+        let manager = self.makeManager(now: Self.now)
+
+        expect(manager.isIDTokenExpiredOrExpiring("not-a-jwt")) == false
+        expect(manager.isIDTokenExpiredOrExpiring(try Self.makeIDToken())) == false
+    }
+
+    // MARK: - tokenRefreshRequest(forUser:completion:)
+
+    func testTokenRefreshRequestForUserReturnsNoActionWhenDisabled() {
+        let manager = TokenManager(enabled: false, storage: self.storage)
+
+        let action = manager.tokenRefreshRequest(forUser: "other-user") { fail("Unexpected completion") }
+
+        expect(Self.isNoAction(action)) == true
+    }
+
+    func testTokenRefreshRequestForUserReturnsNoActionWithoutARefreshToken() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+
+        let action = manager.tokenRefreshRequest(forUser: "other-user") { fail("Unexpected completion") }
+
+        expect(Self.isNoAction(action)) == true
+    }
+
+    func testTokenRefreshRequestForUserRefreshesThatUsersTokens() throws {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        manager.saveTokens(refreshToken: "other-refresh", accessToken: "other-access", idToken: "other-id",
+                           for: "other-user")
+
+        var completed = false
+        let action = manager.tokenRefreshRequest(forUser: "other-user") { completed = true }
+
+        guard case .refresh(let request) = action else {
+            fail("Expected a refresh, got \(action)")
+            return
+        }
+        expect((request.requestBody as? TokenRefreshOperation.Body)?.refreshToken) == "other-refresh"
+        expect(completed) == false
+
+        _ = manager.handleTokenRefreshResponse(.success(Self.makeTokenResponse(idToken: "new-id")))
+
+        expect(completed) == true
+        expect(manager.idToken(for: "other-user")) == "new-id"
+    }
+
+    func testTokenRefreshRequestForUserInvokesItsCompletionWhenTheRefreshFails() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        manager.currentRefreshToken = "current-refresh-token"
+
+        var completed = false
+        _ = manager.tokenRefreshRequest(forUser: "test-user") { completed = true }
+        _ = manager.handleTokenRefreshResponse(.failure(Self.makeNetworkError()))
+
+        expect(completed) == true
+    }
+
+    func testTokenRefreshRequestForUserJoinsARefreshThatIsInFlight() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        manager.currentRefreshToken = "current-refresh-token"
+
+        let firstAction = manager.tokenRefreshRequest(for: Self.makeRequest(),
+                                                      response: Self.unauthorizedResponse) { _ in }
+        expect(Self.isRefresh(firstAction)) == true
+
+        var completed = false
+        let secondAction = manager.tokenRefreshRequest(forUser: "test-user") { completed = true }
+
+        guard case .waitingForOtherRequest = secondAction else {
+            fail("Expected the second call to wait for the first, got \(secondAction)")
+            return
+        }
+        expect(completed) == false
+
+        _ = manager.handleTokenRefreshResponse(.success(Self.makeTokenResponse()))
+
+        expect(completed) == true
+    }
+
+    func testUnauthorizedRequestJoinsARefreshStartedForAUser() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        manager.currentRefreshToken = "current-refresh-token"
+
+        let firstAction = manager.tokenRefreshRequest(forUser: "test-user") { }
+        expect(Self.isRefresh(firstAction)) == true
+
+        var duplicateHandlerResult: Bool?
+        let secondAction = manager.tokenRefreshRequest(for: Self.makeRequest(),
+                                                       response: Self.unauthorizedResponse) {
+            duplicateHandlerResult = $0
+        }
+
+        guard case .waitingForOtherRequest = secondAction else {
+            fail("Expected the second call to wait for the first, got \(secondAction)")
+            return
+        }
+
+        _ = manager.handleTokenRefreshResponse(.success(Self.makeTokenResponse()))
+
+        expect(duplicateHandlerResult) == true
+    }
+
     // MARK: - handleTokenRefreshResponse(_:)
 
     func testHandleTokenRefreshResponseReturnsFalseAndDoesNothingWhenDisabled() {
@@ -894,6 +1023,17 @@ extension TokenManagerTests {
             payload["amr"] = amr
         }
         return try Self.makeToken(header: ["alg": "none", "typ": "JWT"], payload: payload)
+    }
+
+    static let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    /// An ID token whose expiration is `interval` away from ``now``.
+    static func makeIDToken(expiringIn interval: TimeInterval) throws -> String {
+        return try Self.makeIDToken(payload: ["exp": Self.now.addingTimeInterval(interval).timeIntervalSince1970])
+    }
+
+    func makeManager(now: Date) -> TokenManager {
+        return TokenManager(enabled: true, storage: self.storage, dateProvider: MockDateProvider(stubbedNow: now))
     }
 
     static func makeToken(header: [String: Any], payload: [String: Any]) throws -> String {

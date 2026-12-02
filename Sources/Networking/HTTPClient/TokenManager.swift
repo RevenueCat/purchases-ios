@@ -33,6 +33,7 @@ class TokenManager {
     let enabled: Bool
     private let storage: any SecureItemStorage
     private let dpop: (any DPoPStrategy)?
+    private let dateProvider: DateProvider
 
     weak var currentUserProvider: CurrentUserProvider?
 
@@ -40,9 +41,10 @@ class TokenManager {
 
     private let currentRefreshState: Atomic<CurrentTokenRefreshState?> = Atomic(nil)
 
-    init(enabled: Bool, storage: any SecureItemStorage) {
+    init(enabled: Bool, storage: any SecureItemStorage, dateProvider: DateProvider = DateProvider()) {
         self.enabled = enabled
         self.storage = storage
+        self.dateProvider = dateProvider
         // DPoP binds IAM tokens to this install's key, so it's only needed when IAM is enabled
         self.dpop = enabled ? Self.makeDPoPStrategy(storage: storage) : nil
     }
@@ -257,24 +259,27 @@ class TokenManager {
             return .noAction
         }
 
-        return self.startOrJoinRefresh(for: user, refreshToken: refreshToken, waiter: duplicateRequestHandler)
+        // the request that starts the refresh hears about its outcome from the refresh request itself
+        return self.startOrJoinRefresh(for: user, refreshToken: refreshToken,
+                                       completion: duplicateRequestHandler, notifiesInitiator: false)
     }
 
     /// Joins the refresh that is in flight, or registers a new one if there is none.
     ///
-    /// - Parameter waiter: invoked with the outcome of the refresh, but only if this call joined one.
-    ///   The request that starts a refresh hears about its outcome from the refresh request itself.
+    /// - Parameter notifiesInitiator: whether `completion` is also invoked when this call is
+    ///   the one that starts the refresh, and not only when it joins an existing one.
     private func startOrJoinRefresh(for user: String,
                                     refreshToken: String,
-                                    waiter: @escaping (Bool) -> Void) -> TokenRefreshAction {
+                                    completion: @escaping (Bool) -> Void,
+                                    notifiesInitiator: Bool) -> TokenRefreshAction {
         return self.currentRefreshState.modify {
             if $0 != nil {
-                $0?.completions.append(waiter)
+                $0?.completions.append(completion)
                 return .waitingForOtherRequest
             } else {
                 let body = TokenRefreshOperation.Body(refreshToken: refreshToken)
                 let request = HTTPRequest(method: .post(body), path: .tokenRefresh, isRetryable: false)
-                $0 = .init(request: request, appUserID: user, completions: [])
+                $0 = .init(request: request, appUserID: user, completions: notifiesInitiator ? [completion] : [])
                 return .refresh(request)
             }
         }
@@ -334,6 +339,36 @@ class TokenManager {
 
         state?.completions.forEach { $0(didHandle) }
         return didHandle
+    }
+
+}
+
+extension TokenManager {
+
+    /// An ID token this close to its expiration is refreshed before it's sent as `link_to_id`.
+    static let idTokenExpirationLeeway: TimeInterval = 5 * 60
+
+    /// Whether an ID token has expired, or will within ``idTokenExpirationLeeway``.
+    /// A token without a readable expiration is reported as not expiring: the backend gets to decide.
+    func isIDTokenExpiredOrExpiring(_ idToken: String) -> Bool {
+        guard let expirationDate = (try? JWT(from: idToken))?.expirationDate else { return false }
+        return expirationDate.timeIntervalSince(self.dateProvider.now()) < Self.idTokenExpirationLeeway
+    }
+
+    /// Starts a token refresh for `user` that isn't a reaction to a "401 Unauthorized" response.
+    ///
+    /// It shares the in-flight refresh with ``tokenRefreshRequest(for:response:duplicateRequestHandler:)``:
+    /// refresh tokens rotate, so two refreshes running at once would invalidate one another.
+    ///
+    /// - Parameter completion: invoked once the refresh that this call started or joined has finished.
+    ///   It isn't invoked when this returns ``TokenRefreshAction/noAction``. The refresh may have failed, or
+    ///   have been for another user, so read the tokens again instead of assuming that they changed.
+    func tokenRefreshRequest(forUser user: String, completion: @escaping () -> Void) -> TokenRefreshAction {
+        guard self.enabled else { return .noAction }
+        guard let refreshToken = self.refreshToken(for: user) else { return .noAction }
+
+        return self.startOrJoinRefresh(for: user, refreshToken: refreshToken,
+                                       completion: { _ in completion() }, notifiesInitiator: true)
     }
 
 }

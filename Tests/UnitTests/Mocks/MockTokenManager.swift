@@ -106,6 +106,16 @@ class MockTokenManager: TokenManager {
         return self.stubbedIDToken
     }
 
+    // MARK: - handleTokenRefreshResponse(_:)
+
+    override func handleTokenRefreshResponse(_ result: VerifiedHTTPResponse<TokenResponse>.Result) -> Bool {
+        // `idToken(for:)` is stubbed, so mirror the ID token that a successful refresh stores
+        if case .success(let response) = result, response.httpStatusCode == .success {
+            self.stubbedIDToken = response.body.idToken
+        }
+        return super.handleTokenRefreshResponse(result)
+    }
+
     // MARK: - refreshToken(for:)
 
     var stubbedRefreshToken: String?
