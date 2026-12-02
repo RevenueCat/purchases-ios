@@ -94,7 +94,8 @@ let project = Project(
                 "../../Tests/UnitTests/Misc/**/TestCase.swift",
                 "../../Tests/UnitTests/Misc/**/CustomerInfo+TestExtensions.swift",
                 "../../Tests/UnitTests/Misc/**/XCTestCase+Extensions.swift",
-                "../../Tests/UnitTests/Mocks/**/*.swift"
+                "../../Tests/UnitTests/Mocks/**/*.swift",
+                "../../Tests/UnitTests/Networking/Backend/BackendTestInitializers.swift"
             ],
             resources: [
                 "../../Tests/StoreKitUnitTests/UnitTestsConfiguration.storekit"
