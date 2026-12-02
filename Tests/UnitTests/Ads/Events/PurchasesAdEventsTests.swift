@@ -29,6 +29,22 @@ class PurchasesAdEventsTests: BasePurchasesTests {
         self.setupPurchases()
     }
 
+    func testConcurrentAdTrackerAccessReturnsTheSameInstance() throws {
+        let purchases = try XCTUnwrap(self.purchases)
+        let trackers: Atomic<[AdTracker]> = .init([])
+
+        DispatchQueue.concurrentPerform(iterations: 100) { _ in
+            let tracker = purchases.adTracker
+            trackers.modify { $0.append(tracker) }
+        }
+
+        let results = trackers.value
+        let tracker = try XCTUnwrap(results.first)
+        expect(results).to(haveCount(100))
+        expect(results.allSatisfy { $0 === tracker }) == true
+        expect(purchases.adTracker) === tracker
+    }
+
     func testTrackAdDisplayedCapturesDateBeforeReturning() async throws {
         let callDate = Date(timeIntervalSince1970: 1_000)
         let clock = TestClock(now: callDate)
@@ -36,6 +52,7 @@ class PurchasesAdEventsTests: BasePurchasesTests {
         dispatcher.shouldInvokeDispatchOnWorkerThreadBlock = false
         let tracker = AdTracker(
             eventsManager: try self.mockEventsManager,
+            enabled: true,
             clock: clock,
             operationDispatcher: dispatcher
         )
@@ -48,6 +65,80 @@ class PurchasesAdEventsTests: BasePurchasesTests {
         let events = try await self.mockEventsManager.trackedAdEvents
         expect(events).to(haveCount(1))
         expect(events.first?.creationData.date) == callDate
+    }
+
+    func testDisabledTrackerSuppressesManualAdapterAndRewardEventsUntilReenabled() async throws {
+        let tracker = self.purchases.adTracker
+        expect(tracker.isEnabled) == true
+        tracker.isEnabled = false
+
+        tracker.trackAdDisplayed(.random())
+        tracker.trackAdDisplayed(.random(), captureMethod: .iosAdMobAdapter)
+        tracker.trackRewardedAdPromptShown(.init(mediatorName: .adMob, adUnitId: "rewarded"))
+        let verified = AdRewardVerified(networkName: nil,
+                                        mediatorName: .adMob,
+                                        adFormat: .rewarded,
+                                        placement: nil,
+                                        adUnitId: "rewarded",
+                                        impressionId: "impression")
+        tracker.trackAdRewardVerified(verified, captureMethod: .iosAdMobAdapter)
+
+        tracker.isEnabled = true
+        expect(tracker.isEnabled) == true
+        let newEvent = AdDisplayed.random()
+        tracker.trackAdDisplayed(newEvent)
+        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        let events = try await self.mockEventsManager.trackedAdEvents
+        guard case let .displayed(_, data) = events.first else {
+            XCTFail("Expected the event recorded after re-enabling")
+            return
+        }
+        expect(data.adUnitId) == newEvent.adUnitId
+    }
+
+    func testUnavailableEventsManagerPreservesRequestedRecordingFlag() {
+        let tracker = AdTracker(eventsManager: nil, enabled: true)
+        expect(tracker.isEnabled) == true
+
+        tracker.isEnabled = false
+        expect(tracker.isEnabled) == false
+
+        tracker.trackAdDisplayed(.random())
+        self.logger.verifyMessageWasNotLogged(EventsManagerStrings.ad_event_tracking_disabled, level: .warn)
+
+        tracker.isEnabled = true
+        expect(tracker.isEnabled) == true
+
+        tracker.trackAdDisplayed(.random())
+        self.logger.verifyMessageWasLogged(EventsManagerStrings.ad_event_tracking_disabled, level: .warn)
+    }
+
+    func testEventAcceptedBeforeDisablingFinishesRecordingWhileDisabled() async throws {
+        self.mockOperationDispatcher.forwardToOriginalDispatchOnWorkerThread = true
+        let started = expectation(description: "event entered the pipeline")
+        let gate = MockAsyncGate()
+        defer { gate.open() }
+        try self.mockEventsManager.beforeTrackingAdEvent.value = {
+            started.fulfill()
+            await gate.wait()
+        }
+        let tracker = self.purchases.adTracker
+        tracker.trackAdDisplayed(.random())
+        await fulfillment(of: [started], timeout: 2)
+
+        tracker.isEnabled = false
+        gate.open()
+
+        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        expect(tracker.isEnabled) == false
+    }
+
+    func testNewTrackerDoesNotRememberAnotherTrackersDisabledFlag() throws {
+        self.purchases.adTracker.isEnabled = false
+
+        let tracker = AdTracker(eventsManager: try self.mockEventsManager, enabled: true)
+
+        expect(tracker.isEnabled) == true
     }
 
     func testTrackAdFailedToLoadStoresEvent() async throws {

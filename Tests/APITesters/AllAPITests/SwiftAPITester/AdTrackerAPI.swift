@@ -16,6 +16,9 @@ import RevenueCat
 func checkAdTrackerAPI() {
     if #available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *) {
         let adTracker: AdTracker = Purchases.shared.adTracker
+        let _: Bool = adTracker.isEnabled
+        adTracker.isEnabled = false
+        adTracker.isEnabled = true
 
         let mediatorName: MediatorName = MediatorName(rawValue: "")
         let _: MediatorName = .adMob

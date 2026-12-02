@@ -304,18 +304,21 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
     private let sdkSettingsConfigProvider: SDKSettingsConfigProviderType
     private let subscriberDimensionsConfigProvider: SubscriberDimensionsConfigProviderType
 
-    private var _adTracker: Any?
+    private let _adTracker: Atomic<Any?> = .init(nil)
 
     /// The ad tracker for reporting ad impressions, clicks, and revenue to RevenueCat.
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
     public var adTracker: AdTracker {
-        if let tracker = _adTracker as? AdTracker {
+        self._adTracker.modify { cachedTracker in
+            if let tracker = cachedTracker as? AdTracker {
+                return tracker
+            }
+            let tracker = AdTracker(eventsManager: self.eventsManager,
+                                    enabled: true,
+                                    operationDispatcher: self.operationDispatcher)
+            cachedTracker = tracker
             return tracker
         }
-        let tracker = AdTracker(eventsManager: self.eventsManager,
-                                operationDispatcher: self.operationDispatcher)
-        _adTracker = tracker
-        return tracker
     }
 
     private let trialOrIntroPriceEligibilityChecker: CachingTrialOrIntroPriceEligibilityChecker

@@ -57,8 +57,10 @@ actor MockEventsManager: EventsManagerType {
     }
 
     var trackedAdEvents: [AdEvent] = []
+    nonisolated let beforeTrackingAdEvent = Atomic<(@Sendable () async -> Void)?>(nil)
 
     func track(adEvent: AdEvent) async {
+        await self.beforeTrackingAdEvent.value?()
         self.trackedAdEvents.append(adEvent)
     }
 

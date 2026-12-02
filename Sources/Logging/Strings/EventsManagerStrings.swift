@@ -28,6 +28,7 @@ enum EventsManagerStrings {
     case feature_event_flush_discarding_malformed_rows(Int)
 
     case ad_event_tracking_disabled
+    case ad_event_recording_disabled
     case ad_event_cannot_serialize
     case ad_event_flush_already_in_progress
     case ad_event_flush_with_empty_store
@@ -71,6 +72,9 @@ extension EventsManagerStrings: LogMessage {
 
         case .ad_event_tracking_disabled:
             return "Ad event tracking is disabled - no ad event store configured"
+
+        case .ad_event_recording_disabled:
+            return "Skipping ad event because recording is disabled"
 
         case .ad_event_cannot_serialize:
             return "Cannot serialize ad event"

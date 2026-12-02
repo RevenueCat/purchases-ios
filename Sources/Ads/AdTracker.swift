@@ -13,6 +13,7 @@
 
 import Foundation
 
+// Ad tracking APIs are intentionally Swift-only.
 /**
  Tracks ad-related events to RevenueCat.
 
@@ -56,18 +57,32 @@ import Foundation
 public final class AdTracker: NSObject {
 
     private let eventsManager: EventsManagerType?
+    private let enabled: Atomic<Bool>
     private let clock: ClockType
     private let operationDispatcher: OperationDispatcher
 
     init(
         eventsManager: EventsManagerType?,
+        enabled: Bool,
         clock: ClockType = Clock.default,
         operationDispatcher: OperationDispatcher = .default
     ) {
         self.eventsManager = eventsManager
+        self.enabled = .init(enabled)
         self.clock = clock
         self.operationDispatcher = operationDispatcher
         super.init()
+    }
+
+    /// Whether recording new RevenueCat ad events is enabled for this SDK instance.
+    ///
+    /// Events tracked while disabled are ignored. Events recorded before disabling are still sent.
+    ///
+    /// This setting persists across login and logout, but not app launches.
+    /// Purchases and ad presentation are unaffected.
+    public var isEnabled: Bool {
+        get { self.enabled.value }
+        set { self.enabled.value = newValue }
     }
 
     /**
@@ -327,8 +342,16 @@ public final class AdTracker: NSObject {
 private extension AdTracker {
 
     func track(_ event: AdEvent) {
+        guard self.isEnabled else {
+            Logger.verbose(EventsManagerStrings.ad_event_recording_disabled)
+            return
+        }
+        guard let eventsManager = self.eventsManager else {
+            Logger.warn(EventsManagerStrings.ad_event_tracking_disabled)
+            return
+        }
         self.operationDispatcher.dispatchOnWorkerThread(priority: Task.currentPriority) {
-            await self.eventsManager?.track(adEvent: event)
+            await eventsManager.track(adEvent: event)
         }
     }
 

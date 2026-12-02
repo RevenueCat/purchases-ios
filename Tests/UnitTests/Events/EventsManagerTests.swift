@@ -1227,6 +1227,19 @@ class EventsManagerTests: TestCase {
         expect(remainingBatch.consumedLineCount) == 0
     }
 
+    func testDisablingRecordingStillUploadsPreviouslyStoredEvents() async throws {
+        self.createManagerWithAdEvents()
+        let tracker = AdTracker(eventsManager: self.manager, enabled: true)
+        await self.manager.track(adEvent: .randomDisplayedEvent())
+
+        tracker.isEnabled = false
+        let flushed = try await self.manager.flushAllEvents(batchSize: 10)
+
+        expect(flushed) == 1
+        expect(self.api.invokedPostAdEventsParameters.first).to(haveCount(1))
+        expect(tracker.isEnabled) == false
+    }
+
     func testFlushAllEventsFlushesFeatureAndAdEvents() async throws {
         self.createManagerWithAdEvents()
 

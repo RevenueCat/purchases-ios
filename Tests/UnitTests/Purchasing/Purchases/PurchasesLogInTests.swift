@@ -28,6 +28,35 @@ class PurchasesLogInTests: BasePurchasesLogInTests {
         self.setupAnonPurchases()
     }
 
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func testLogInPreservesDisabledAdTracking() async throws {
+        let tracker = self.purchases.adTracker
+        tracker.isEnabled = false
+        self.identityManager.mockLogInResult = .success((Self.mockLoggedInInfo, true))
+
+        let result = try await self.purchases.logIn(Self.appUserID)
+
+        expect(result.0) == Self.mockLoggedInInfo
+        expect(self.identityManager.invokedLogInCount) == 1
+        expect(self.purchases.adTracker) === tracker
+        expect(self.purchases.adTracker.isEnabled) == false
+    }
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func testLogOutPreservesDisabledAdTracking() async throws {
+        let tracker = self.purchases.adTracker
+        tracker.isEnabled = false
+        self.identityManager.mockIsAnonymous = false
+        self.backend.overrideCustomerInfoResult = .success(Self.mockLoggedOutInfo)
+
+        let customerInfo = try await self.purchases.logOut()
+
+        expect(customerInfo) == Self.mockLoggedOutInfo
+        expect(self.identityManager.invokedLogOutCount) == 1
+        expect(self.purchases.adTracker) === tracker
+        expect(self.purchases.adTracker.isEnabled) == false
+    }
+
     func testLogInWithSuccess() {
         let created: Bool = .random()
 

@@ -424,6 +424,26 @@ extension PurchasesRewardVerificationTests {
         )
     }
 
+    func testPublicRewardVerificationContinuesWithoutAnalyticsWhileAdTrackingIsDisabled() async throws {
+        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+        let reward = try XCTUnwrap(VirtualCurrencyReward(code: "coins", amount: 3))
+        try self.mockAdsAPI.stubbedGetRewardVerificationStatusResult = .success(
+            .init(status: .verified(.virtualCurrency(reward)), customerInfo: nil)
+        )
+        self.purchases.adTracker.isEnabled = false
+
+        let result = await self.purchases.pollRewardVerification(
+            clientTransactionID: "tx-disabled-tracking",
+            trackingMetadata: self.makeTrackingMetadata()
+        )
+
+        expect(result.verifiedReward) == .virtualCurrency(reward)
+        expect(try self.mockAdsAPI.invokedGetRewardVerificationStatusCount) == 1
+        expect(self.mockVirtualCurrencyManager.invalidateVirtualCurrenciesCacheCallCount) == 1
+        await expect { try await self.mockEventsManager.trackedAdEvents.count }
+            .toNever(beGreaterThan(0), until: .milliseconds(100))
+    }
+
     func testPollRewardVerificationWithNilTrackingMetadataTracksNothing() async throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
         let reward = try XCTUnwrap(VirtualCurrencyReward(code: "coins", amount: 3))
