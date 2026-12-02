@@ -115,6 +115,21 @@ class ConfigurationTests: TestCase {
         expect(configuration.diagnosticsEnabled) == true
     }
 
+    func testAdTrackingEnabledByDefault() {
+        let configuration = Configuration.Builder(withAPIKey: "test").build()
+        expect(configuration.adTrackingEnabled) == true
+    }
+
+    func testAdTrackingCanBeDisabledAndAffectsConfigurationEquality() throws {
+        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+        if #available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *) {
+            let enabled = Configuration.Builder(withAPIKey: "test").build()
+            let disabled = Configuration.Builder(withAPIKey: "test").with(adTrackingEnabled: false).build()
+            expect(disabled.adTrackingEnabled) == false
+            expect(disabled) != enabled
+        }
+    }
+
     func testIAMEnabled() throws {
         let configuration = Configuration.Builder(withAPIKey: "test")
             .with(iamEnabled: true)

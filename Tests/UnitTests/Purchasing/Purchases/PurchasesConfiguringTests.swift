@@ -109,6 +109,44 @@ class PurchasesConfiguringTests: BasePurchasesTests {
         expect(self.purchases.preferredLocales) == ["zh-Hans"]
     }
 
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func testPublicConfigurationStartsAdTrackingDisabled() {
+        let configuration = Configuration.Builder(withAPIKey: "")
+            .with(userDefaults: self.userDefaults)
+            .with(adTrackingEnabled: false)
+            .build()
+
+        let purchases = Purchases.configure(with: configuration)
+
+        expect(purchases.adTracker.isEnabled) == false
+        expect(Purchases.shared.adTracker.isEnabled) == false
+    }
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func testPublicConfigurationStartsAdTrackingEnabledByDefault() {
+        let configuration = Configuration.Builder(withAPIKey: "")
+            .with(userDefaults: self.userDefaults)
+            .build()
+
+        let purchases = Purchases.configure(with: configuration)
+
+        expect(purchases.adTracker.isEnabled) == true
+    }
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func testReconfiguringWithSameConfigurationPreservesRuntimeAdRecordingFlag() {
+        let configuration = Configuration.Builder(withAPIKey: "")
+            .with(userDefaults: self.userDefaults)
+            .build()
+        let purchases = Purchases.configure(with: configuration)
+        purchases.adTracker.isEnabled = false
+
+        let reconfigured = Purchases.configure(with: configuration)
+
+        expect(reconfigured) === purchases
+        expect(reconfigured.adTracker.isEnabled) == false
+    }
+
     func testIsAbleToBeInitialized() {
         self.setupPurchases()
         expect(self.purchases).toNot(beNil())

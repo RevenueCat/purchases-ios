@@ -314,7 +314,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
                 return tracker
             }
             let tracker = AdTracker(eventsManager: self.eventsManager,
-                                    enabled: true,
+                                    enabled: self.currentConfiguration?.adTrackingEnabled ?? true,
                                     operationDispatcher: self.operationDispatcher)
             cachedTracker = tracker
             return tracker

@@ -39,10 +39,6 @@ import Foundation
  */
 @objc(RCConfiguration) public final class Configuration: NSObject {
 
-    static let storeKitRequestTimeoutDefault: TimeInterval = 30
-    static let networkTimeoutDefault: TimeInterval = 60
-    static let introEligibilityWarmupPriorityDefault: TaskPriority = .userInitiated
-
     /// `UserDefaults` is included and compared by reference identity (the default `NSObject`
     /// equality). This dedups the common case (both `nil`, both `.standard`, or the same cached
     /// suite) while still rebuilding the SDK if a different `UserDefaults` instance is provided.
@@ -62,6 +58,7 @@ import Foundation
         let showStoreMessagesAutomatically: Bool
         let preferredLocale: String?
         let deviceIdentifierCollectionMode: DeviceIdentifierCollectionMode
+        let adTrackingEnabled: Bool
         let diagnosticsEnabled: Bool
         let iamEnabled: Bool
         let keychainAccessGroup: String?
@@ -91,6 +88,7 @@ import Foundation
     var deviceIdentifierCollectionMode: DeviceIdentifierCollectionMode {
         self.storage.deviceIdentifierCollectionMode
     }
+    var adTrackingEnabled: Bool { self.storage.adTrackingEnabled }
     internal var diagnosticsEnabled: Bool { self.storage.diagnosticsEnabled }
     internal var iamEnabled: Bool { self.storage.iamEnabled }
     internal var keychainAccessGroup: String? { self.storage.keychainAccessGroup }
@@ -113,6 +111,7 @@ import Foundation
             showStoreMessagesAutomatically: builder.showStoreMessagesAutomatically,
             preferredLocale: builder.preferredLocale,
             deviceIdentifierCollectionMode: builder.deviceIdentifierCollectionMode,
+            adTrackingEnabled: builder.adTrackingEnabled,
             diagnosticsEnabled: builder.diagnosticsEnabled,
             iamEnabled: builder.iamEnabled,
             keychainAccessGroup: builder.keychainAccessGroup,
@@ -167,6 +166,7 @@ import Foundation
         private(set) var platformInfo: Purchases.PlatformInfo?
         private(set) var entitlementVerificationMode: EntitlementVerificationMode = .informational
         private(set) var showStoreMessagesAutomatically: Bool = true
+        private(set) var adTrackingEnabled = true
         private(set) var diagnosticsEnabled: Bool = false
         private(set) var iamEnabled: Bool = false
         private(set) var keychainAccessGroup: String?
@@ -483,7 +483,29 @@ import Foundation
 
 // MARK: - Public Keys
 
+extension Configuration.Builder {
+
+    // Ad tracking APIs are intentionally Swift-only.
+    /// Sets whether recording new RevenueCat ad events is initially enabled. Defaults to `true`.
+    ///
+    /// Pass the app's current decision on each launch; the SDK does not persist this setting
+    /// or infer it from ATT or an ad network. Pass `false` while the decision is unknown.
+    ///
+    /// Change this setting at runtime with ``AdTracker/isEnabled``. It does not affect purchases,
+    /// ad presentation, or reward verification. Reward analytics obey this setting.
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    public func with(adTrackingEnabled: Bool) -> Configuration.Builder {
+        self.adTrackingEnabled = adTrackingEnabled
+        return self
+    }
+
+}
+
 extension Configuration {
+
+    static let storeKitRequestTimeoutDefault: TimeInterval = 30
+    static let networkTimeoutDefault: TimeInterval = 60
+    static let introEligibilityWarmupPriorityDefault: TaskPriority = .userInitiated
 
     /// Defines how strict ``EntitlementInfo`` verification ought to be.
     ///

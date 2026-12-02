@@ -79,6 +79,7 @@ public final class AdTracker: NSObject {
     /// Events tracked while disabled are ignored. Events recorded before disabling are still sent.
     ///
     /// This setting persists across login and logout, but not app launches.
+    /// Set the initial value at configure time with ``Configuration/Builder/with(adTrackingEnabled:)``.
     /// Purchases and ad presentation are unaffected.
     public var isEnabled: Bool {
         get { self.enabled.value }

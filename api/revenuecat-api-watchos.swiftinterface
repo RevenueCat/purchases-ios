@@ -1826,6 +1826,10 @@ extension RevenueCat.PaywallViewMode : Swift.Codable {
   }
   @objc deinit
 }
+extension RevenueCat.Configuration.Builder {
+  @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+  public func with(adTrackingEnabled: Swift.Bool) -> RevenueCat.Configuration.Builder
+}
 extension RevenueCat.Configuration {
   @objc(RCEntitlementVerificationMode) public enum EntitlementVerificationMode : Swift.Int {
     case disabled = 0
