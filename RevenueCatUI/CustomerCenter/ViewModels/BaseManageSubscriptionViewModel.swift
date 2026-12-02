@@ -136,7 +136,7 @@ class BaseManageSubscriptionViewModel: ObservableObject {
 
 #if os(iOS) || targetEnvironment(macCatalyst)
     func handleHelpPath(_ path: CustomerCenterConfigData.HelpPath, withActiveProductId: String? = nil) async {
-        guard previewActions?.isRunning != true else { return }
+        guard self.loadingPath == nil, previewActions?.isRunning != true else { return }
         if let action = path.asAction() {
             self.actionWrapper.handleAction(.buttonTapped(action: action))
         }
@@ -164,9 +164,9 @@ class BaseManageSubscriptionViewModel: ObservableObject {
                 case .success(let promotionalOfferData):
                     self.promotionalOfferData = promotionalOfferData
                 case .failure:
-                    await self.onPathSelected(path: path, withActiveProductId: withActiveProductId)
                     self.loadingPath = nil
                     self.loadingActiveProductId = nil
+                    await self.onPathSelected(path: path, withActiveProductId: withActiveProductId)
                 }
             } else {
                 Logger.debug(Strings.promo_offer_not_eligible_for_product(
@@ -227,7 +227,7 @@ private extension BaseManageSubscriptionViewModel {
             self.showRestoreAlert = true
 
         case .refundRequest:
-            await handleRefundRequest()
+            await handleRefundRequest(path: path)
 
         case .cancel where purchaseInformation?.store != .appStore:
             handleNonAppStoreCancel()
@@ -283,8 +283,11 @@ private extension BaseManageSubscriptionViewModel {
         }
     }
 
-    private func handleRefundRequest() async {
-        guard let purchaseInformation = self.purchaseInformation else { return }
+    private func handleRefundRequest(path: CustomerCenterConfigData.HelpPath) async {
+        guard self.loadingPath == nil, let purchaseInformation = self.purchaseInformation else { return }
+        self.loadingPath = path
+        defer { self.loadingPath = nil }
+
         let productId = purchaseInformation.productIdentifier
         do {
             self.actionWrapper.handleAction(.refundRequestStarted(productId))

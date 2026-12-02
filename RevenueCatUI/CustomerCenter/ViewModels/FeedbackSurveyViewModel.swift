@@ -63,6 +63,8 @@ final class FeedbackSurveyViewModel: ObservableObject {
         locale: Locale = .current,
         dismissView: () -> Void
     ) async {
+        guard self.loadingOption == nil else { return }
+
         trackSurveyAnswerSubmitted(option: option, darkMode: darkMode, displayMode: displayMode, locale: locale)
 
         self.actionWrapper.handleAction(.feedbackSurveyCompleted(option.id))

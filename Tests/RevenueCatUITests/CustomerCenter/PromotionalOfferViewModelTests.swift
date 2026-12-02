@@ -37,7 +37,7 @@ final class PromotionalOfferViewModelTests: TestCase {
 
     @MainActor
     private func makeViewModel(
-        mockPurchases: MockCustomerCenterPurchases,
+        mockPurchases: CustomerCenterPurchasesType,
         actionWrapper: CustomerCenterActionWrapper,
         onComplete: @escaping (PromotionalOfferViewAction) -> Void
     ) -> PromotionalOfferViewModel {
@@ -87,6 +87,39 @@ final class PromotionalOfferViewModelTests: TestCase {
     }
 
     // MARK: - Tests
+
+    @MainActor
+    func testRepeatedTapWhileOfferPurchaseIsPendingCompletesOnlyOnce() async {
+        let provider = OfferPurchaseProvider()
+        var completionCount = 0
+        let viewModel = makeViewModel(mockPurchases: provider, actionWrapper: .init()) { _ in
+            completionCount += 1
+        }
+        var purchaseCount = 0
+        provider.onPurchase = { [weak viewModel] in
+            purchaseCount += 1
+            if purchaseCount == 1 {
+                viewModel?.declineOffer()
+                await viewModel?.purchasePromo()
+            }
+        }
+
+        await viewModel.purchasePromo()
+
+        XCTAssertEqual(purchaseCount, 1)
+        XCTAssertEqual(completionCount, 1)
+    }
+
+    private final class OfferPurchaseProvider: CustomerCenterStateTestProvider, @unchecked Sendable {
+        var onPurchase: (@MainActor () async -> Void)?
+
+        override func purchase(
+            product: StoreProduct, promotionalOffer: PromotionalOffer?
+        ) async throws -> PurchaseResultData {
+            await onPurchase?()
+            throw ErrorCode.purchaseCancelledError
+        }
+    }
 
     @MainActor
     func testThrownCancellationDeclinesOfferWithoutShowingError() async {

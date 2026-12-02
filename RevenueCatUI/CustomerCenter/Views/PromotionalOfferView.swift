@@ -34,8 +34,6 @@ struct PromotionalOfferView: View {
     @Environment(\.localization)
     private var localization: CustomerCenterConfigData.Localization
 
-    @State private var isLoading: Bool = false
-
     @StateObject
     private var viewModel: PromotionalOfferViewModel
 
@@ -81,17 +79,17 @@ struct PromotionalOfferView: View {
                     Spacer()
 
                     PromoOfferButtonView(
-                        isLoading: $isLoading,
                         viewModel: self.viewModel,
                         appearance: self.appearance
                     )
                     .padding(.horizontal, horizontalPadding)
 
                     Button {
-                        self.dismissPromotionalOfferView(.declinePromotionalOffer)
+                        self.viewModel.declineOffer()
                     } label: {
                         Text(self.localization[.noThanks])
                     }
+                    .disabled(self.viewModel.isPurchasing)
                     .padding()
                     .frame(maxWidth: .infinity)
                 }
@@ -100,15 +98,8 @@ struct PromotionalOfferView: View {
         .navigationBarBackButtonHidden(true)
         .applyIfLet(appearance.tintColor(colorScheme: colorScheme), apply: { $0.tint($1)})
         .onAppear {
-            self.viewModel.onPromotionalOfferPurchaseFlowComplete = self.dismissPromotionalOfferView
+            self.viewModel.onPromotionalOfferPurchaseFlowComplete = self.onDismissPromotionalOfferView
         }
-    }
-
-    // Called when the promotional offer flow is purchased, successfully or not
-    private func dismissPromotionalOfferView(
-        _ action: PromotionalOfferViewAction
-    ) {
-        self.onDismissPromotionalOfferView(action) // Forward results to parent view
     }
 
     private struct AppIconView: View {
@@ -190,8 +181,6 @@ struct PromotionalOfferHeaderView: View {
 @available(watchOS, unavailable)
 struct PromoOfferButtonView: View {
 
-    @Binding var isLoading: Bool
-
     @Environment(\.locale)
     private var locale
 
@@ -210,15 +199,9 @@ struct PromoOfferButtonView: View {
             let localizedProductPricePerPeriod = product.localizedPricePerPeriod(.current)
 
             AsyncButton {
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    isLoading = true
-                }
                 await viewModel.purchasePromo()
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    isLoading = false
-                }
             } label: {
-                if isLoading {
+                if viewModel.isPurchasing {
                     TintedProgressView()
                 } else {
                     VStack {
@@ -236,9 +219,9 @@ struct PromoOfferButtonView: View {
             .accessibilityIdentifier("promo-offer-primary-button")
             .buttonStyle(ProminentButtonStyle())
             .padding(.horizontal)
-            .disabled(isLoading)
-            .opacity(isLoading ? 0.5 : 1)
-            .animation(.easeInOut(duration: 0.3), value: isLoading)
+            .disabled(viewModel.isPurchasing)
+            .opacity(viewModel.isPurchasing ? 0.5 : 1)
+            .animation(.easeInOut(duration: 0.3), value: viewModel.isPurchasing)
         }
     }
 

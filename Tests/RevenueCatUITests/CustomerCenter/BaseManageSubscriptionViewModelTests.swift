@@ -56,6 +56,32 @@ final class BaseManageSubscriptionViewModelTests: TestCase {
         expect(viewModel.showAllInAppCurrenciesScreen).to(equal(false))
     }
 
+    func testRefundRequestIgnoresRepeatedTapUntilRequestCompletes() async {
+        let provider = CustomerCenterStateTestProvider()
+        let viewModel = BaseManageSubscriptionViewModel(
+            screen: Self.default,
+            actionWrapper: CustomerCenterActionWrapper(),
+            purchaseInformation: .lifetime,
+            purchasesProvider: provider
+        )
+        let path = CustomerCenterConfigData.HelpPath(id: "refund", title: "Refund", type: .refundRequest, detail: nil)
+        var requestCount = 0
+        provider.refundRequest = { [weak viewModel] in
+            requestCount += 1
+            if requestCount == 1 {
+                await viewModel?.handleHelpPath(path)
+                XCTAssertEqual(requestCount, 1)
+                XCTAssertEqual(viewModel?.loadingPath?.id, path.id)
+            }
+            return .userCancelled
+        }
+
+        await viewModel.handleHelpPath(path)
+        XCTAssertNil(viewModel.loadingPath)
+        await viewModel.handleHelpPath(path)
+        XCTAssertEqual(requestCount, 2)
+    }
+
     func testNoPurchaseOnlyMissingPurchasePath() {
         let viewModel = BaseManageSubscriptionViewModel(
             screen: BaseManageSubscriptionViewModelTests.default,

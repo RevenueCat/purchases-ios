@@ -30,19 +30,38 @@ class FeedbackSurveyViewModelTests: TestCase {
     let mockLoadPromotionalOfferUseCase = MockLoadPromotionalOfferUseCase()
     let mockPurchases = MockCustomerCenterPurchases()
 
-    func testInitialState() {
-        let data = FeedbackSurveyData(
-            productIdentifier: "",
-            configuration: Self.feedbackSurvey,
-            path: Self.path,
-            onOptionSelected: {}
+    func testSecondAnswerWhileOfferLoadsDoesNotContinueTheSurveyTwice() async {
+        let loader = SurveyOfferLoader()
+        var continuationCount = 0
+        var continuationCountDuringLoad: Int?
+        let viewModel = FeedbackSurveyViewModel(
+            feedbackSurveyData: .init(productIdentifier: "product", configuration: Self.feedbackSurvey,
+                                      path: Self.path, onOptionSelected: { continuationCount += 1 }),
+            purchasesProvider: mockPurchases,
+            loadPromotionalOfferUseCase: loader,
+            actionWrapper: .init()
         )
+        loader.onLoad = { [weak viewModel] in
+            await viewModel?.handleAction(for: Self.option, darkMode: false, displayMode: .fullScreen) {}
+            continuationCountDuringLoad = continuationCount
+        }
 
-        let viewModel = FeedbackSurveyViewModel(feedbackSurveyData: data,
-                                                purchasesProvider: MockCustomerCenterPurchases(),
-                                                actionWrapper: CustomerCenterActionWrapper())
+        await viewModel.handleAction(for: Self.optionWithPromo, darkMode: false, displayMode: .fullScreen) {}
 
-        expect(viewModel.feedbackSurveyData).to(equal(data))
+        XCTAssertEqual(continuationCountDuringLoad, 0)
+        XCTAssertEqual(continuationCount, 1)
+    }
+
+    private final class SurveyOfferLoader: LoadPromotionalOfferUseCaseType {
+        var onLoad: (@MainActor () async -> Void)?
+
+        func execute(
+            promoOfferDetails: CustomerCenterConfigData.HelpPath.PromotionalOffer,
+            forProductId productIdentifier: String?
+        ) async -> Result<PromotionalOfferData, Error> {
+            await onLoad?()
+            return .failure(CustomerCenterError.couldNotFindOfferForActiveProducts)
+        }
     }
 
     func testHandleActionWithoutPromotionalOfferDismissesView() async {
@@ -396,39 +415,6 @@ class FeedbackSurveyViewModelTests: TestCase {
         }
 
         expect(optionCalled).to(beFalse())
-    }
-
-    func testHandleActionWithPromotionalOfferTriggersMainActionIfLoadingFails() async throws {
-        let option = Self.optionWithPromo
-        let path = Self.path
-        var optionCalled: Bool = false
-        let data = FeedbackSurveyData(
-            productIdentifier: "",
-            configuration: Self.feedbackSurvey,
-            path: path,
-            onOptionSelected: {
-                optionCalled = true
-            }
-        )
-
-        mockLoadPromotionalOfferUseCase.mockedProduct = Self.product
-        mockLoadPromotionalOfferUseCase.mockedPromoOfferDetails = Self.promoOfferDetails
-        mockLoadPromotionalOfferUseCase.mockedPromotionalOffer = nil
-
-        let viewModel = FeedbackSurveyViewModel(
-            feedbackSurveyData: data,
-            purchasesProvider: mockPurchases,
-            loadPromotionalOfferUseCase: mockLoadPromotionalOfferUseCase,
-            actionWrapper: CustomerCenterActionWrapper(legacyActionHandler: { _ in })
-        )
-
-        await viewModel.handleAction(for: option,
-                                     darkMode: false,
-                                     displayMode: CustomerCenterPresentationMode.fullScreen,
-                                     locale: Locale(identifier: "en_US")) {
-        }
-
-        expect(optionCalled).to(beTrue())
     }
 
 }

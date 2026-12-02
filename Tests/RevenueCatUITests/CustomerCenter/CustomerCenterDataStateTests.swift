@@ -259,7 +259,10 @@ class CustomerCenterStateTestProvider: CustomerCenterPurchasesType, @unchecked S
     func virtualCurrencies() async throws -> VirtualCurrencies { try await mock.virtualCurrencies() }
     func offerings() async throws -> Offerings { try await mock.offerings() }
     func createTicket(customerEmail: String, ticketDescription: String) async throws -> Bool { true }
-    func beginRefundRequest(forProduct productID: String) async throws -> RefundRequestStatus { .success }
+    @MainActor var refundRequest: @MainActor () async -> RefundRequestStatus = { .success }
+    func beginRefundRequest(forProduct productID: String) async throws -> RefundRequestStatus {
+        await refundRequest()
+    }
     @MainActor func manageSubscriptionsSheetViewModifier(
         isPresented: Binding<Bool>, subscriptionGroupID: String?
     ) -> ManageSubscriptionSheetModifier {

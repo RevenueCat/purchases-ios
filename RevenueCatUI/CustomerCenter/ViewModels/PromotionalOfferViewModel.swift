@@ -33,6 +33,9 @@ final class PromotionalOfferViewModel: ObservableObject {
     @Published
     private(set) var error: Error?
 
+    @Published
+    private(set) var isPurchasing = false
+
     private var purchasesProvider: CustomerCenterPurchasesType
     private let actionWrapper: CustomerCenterActionWrapper
 
@@ -51,12 +54,21 @@ final class PromotionalOfferViewModel: ObservableObject {
         self.onPromotionalOfferPurchaseFlowComplete = onPromotionalOfferPurchaseFlowComplete
     }
 
+    func declineOffer() {
+        guard !self.isPurchasing else { return }
+        self.onPromotionalOfferPurchaseFlowComplete?(.declinePromotionalOffer)
+    }
+
     func purchasePromo() async {
+        guard !self.isPurchasing else { return }
         guard let promotionalOffer = self.promotionalOfferData?.promotionalOffer,
               let product = self.promotionalOfferData?.product else {
             Logger.warning(Strings.promo_offer_not_loaded)
             return
         }
+
+        self.isPurchasing = true
+        defer { self.isPurchasing = false }
 
         let productId = product.productIdentifier
         let offerId = promotionalOffer.signedData.identifier
