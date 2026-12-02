@@ -1201,6 +1201,125 @@ class VariableHandlerV2Test: TestCase {
         ].joined(separator: "|")
     }
 
+    func testUsesStorefrontCurrencySymbolForBaseOfferAndDerivedPrices() {
+        let result = self.process(
+            "{{ product.price }}|{{ product.price_per_month }}|{{ product.offer_price }}|"
+                + "{{ product.offer_absolute_discount }}|{{ product.currency_symbol }}|{{ product.currency_code }}",
+            self.polishStoreKitPackage(),
+            priceLocale: Locale(identifier: "en_PL"),
+            numberingSystem: nil
+        )
+
+        expect(result.replacingOccurrences(of: "\u{00a0}", with: " ")) ==
+            "120,00 zł|40,00 zł|60,00 zł|60,00 zł|zł|PLN"
+    }
+
+    func testStorefrontCurrencySymbolPreservesExplicitNumberingAndWholePrices() {
+        let result = self.process(
+            "{{ product.price }}",
+            self.polishStoreKitPackage(),
+            priceLocale: Locale(identifier: "en_PL"),
+            numberingSystem: "arab",
+            showZeroDecimalPlacePrices: true
+        )
+
+        expect(result.replacingOccurrences(of: "\u{00a0}", with: " ")) == "١٢٠ zł"
+    }
+
+    func testEnglishPaywallKeepsLocaleFormattingForArabicStorefrontPricesAndOffers() {
+        let package = Package(
+            identifier: "saudi_storefront",
+            packageType: .monthly,
+            storeProduct: TestStoreProduct(
+                localizedTitle: "Monthly",
+                price: 299.99,
+                currencyCode: "SAR",
+                localizedPriceString: "\u{200f}٢٩٩٫٩٩\u{00a0}ر.س.\u{200f}",
+                productIdentifier: "com.revenuecat.product.saudi_storefront",
+                productType: .autoRenewableSubscription,
+                localizedDescription: "PRO monthly",
+                subscriptionGroupIdentifier: "group",
+                subscriptionPeriod: .init(value: 1, unit: .month),
+                introductoryDiscount: .init(
+                    identifier: "intro",
+                    price: 149.99,
+                    localizedPriceString: "\u{200f}١٤٩٫٩٩\u{00a0}ر.س.\u{200f}",
+                    paymentMode: .payUpFront,
+                    subscriptionPeriod: .init(value: 1, unit: .month),
+                    numberOfPeriods: 1,
+                    type: .introductory
+                ),
+                locale: Locale(identifier: "ar_SA")
+            ).toStoreProduct(),
+            offeringIdentifier: "offering",
+            webCheckoutUrl: nil
+        )
+
+        let result = self.process(
+            "{{ product.price }}|{{ product.offer_price }}|{{ product.offer_price_per_month }}",
+            package,
+            priceLocale: Locale(identifier: "en_SA"),
+            numberingSystem: nil
+        )
+
+        // Foundation uses the Saudi riyal sign on iOS 27, so the ISO-code override no longer runs.
+        let expectedEnglishSymbol: String
+        let expectedArabicSymbol: String
+        if #available(iOS 27.0, macOS 27.0, tvOS 27.0, watchOS 27.0, visionOS 27.0, *) {
+            expectedEnglishSymbol = "\u{20c1}"
+            expectedArabicSymbol = expectedEnglishSymbol
+        } else {
+            expectedEnglishSymbol = "SAR"
+            expectedArabicSymbol = "ر.س."
+        }
+
+        let normalizedResult = result
+            .replacingOccurrences(of: "\u{200e}", with: "")
+            .replacingOccurrences(of: "\u{00a0}", with: " ")
+        expect(normalizedResult) == ["299.99", "149.99", "149.99"]
+            .map { "\(expectedEnglishSymbol) \($0)" }
+            .joined(separator: "|")
+
+        let arabicPaywallPrice = self.process(
+            "{{ product.offer_price }}",
+            package,
+            paywallLocale: Locale(identifier: "ar_SA"),
+            priceLocale: Locale(identifier: "en_SA"),
+            numberingSystem: nil
+        )
+        expect(arabicPaywallPrice).to(contain(expectedArabicSymbol, "149.99"))
+    }
+
+    private func polishStoreKitPackage() -> Package {
+        return Package(
+            identifier: "polish_storefront",
+            packageType: .threeMonth,
+            storeProduct: TestStoreProduct(
+                localizedTitle: "Quarterly",
+                price: 120,
+                currencyCode: "PLN",
+                localizedPriceString: "120,00 zł",
+                productIdentifier: "com.revenuecat.product.polish_storefront",
+                productType: .autoRenewableSubscription,
+                localizedDescription: "PRO quarterly",
+                subscriptionGroupIdentifier: "group",
+                subscriptionPeriod: .init(value: 3, unit: .month),
+                introductoryDiscount: .init(
+                    identifier: "intro",
+                    price: 60,
+                    localizedPriceString: "60,00 zł",
+                    paymentMode: .payUpFront,
+                    subscriptionPeriod: .init(value: 3, unit: .month),
+                    numberOfPeriods: 1,
+                    type: .introductory
+                ),
+                locale: Locale(identifier: "pl_PL")
+            ).toStoreProduct(),
+            offeringIdentifier: "offering",
+            webCheckoutUrl: nil
+        )
+    }
+
     func testPeriodVariablesUsePriceLocale() {
         let package = self.monthlyPackage(storeKitLocale: Locale(identifier: "en_US"), periodValue: 3)
 
@@ -1418,6 +1537,7 @@ class VariableHandlerV2Test: TestCase {
     private func process(
         _ text: String,
         _ package: Package,
+        paywallLocale: Locale? = nil,
         priceLocale: Locale? = nil,
         numberingSystem: String?,
         discountRelativeToMostExpensivePerMonth: Decimal? = nil,
@@ -1431,7 +1551,7 @@ class VariableHandlerV2Test: TestCase {
         ).processVariables(
             in: text,
             with: package,
-            locale: locale,
+            locale: paywallLocale ?? self.locale,
             priceLocale: priceLocale,
             numberingSystem: numberingSystem,
             localizations: localizations["en_US"]!,
