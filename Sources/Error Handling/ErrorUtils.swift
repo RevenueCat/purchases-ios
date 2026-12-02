@@ -85,9 +85,9 @@ enum ErrorUtils {
      *
      * - Parameter backendCode: The code of the error.
      * - Parameter originalBackendErrorCode: the original numerical value of this error.
-     * - Parameter backendMessage: The message of the errror contained under the `NSUnderlyingErrorKey` key.
+     * - Parameter backendMessage: The message of the error contained under the `NSUnderlyingErrorKey` key.
      *
-     * - Note: This error is used when an network request returns an error. The backend error returned is wrapped in
+     * - Note: This error is used when a network request returns an error. The backend error returned is wrapped in
      * this internal error code.
      */
     static func backendError(
@@ -185,8 +185,8 @@ enum ErrorUtils {
     /**
      * Constructs an Error with the ``ErrorCode/productDiscountMissingIdentifierError`` code.
      *
-     * - Note: This error code is used when attemping to post data about product discounts but the discount is
-     * missing an indentifier.
+     * - Note: This error code is used when attempting to post data about product discounts but the discount is
+     * missing an identifier.
      */
     static func productDiscountMissingIdentifierError(
         fileName: String = #fileID, functionName: String = #function, line: UInt = #line
@@ -198,7 +198,7 @@ enum ErrorUtils {
     /**
      * Constructs an Error with the ``ErrorCode/productDiscountMissingSubscriptionGroupIdentifierError`` code.
      *
-     * - Note: This error code is used when attemping to post data about product discounts but the discount is
+     * - Note: This error code is used when attempting to post data about product discounts but the discount is
      * missing a subscriptionGroupIndentifier.
      */
     static func productDiscountMissingSubscriptionGroupIdentifierError(
@@ -275,7 +275,8 @@ enum ErrorUtils {
     }
 
     /**
-     * Maps an `SKError` to a Error with an ``ErrorCode``. Adds a underlying error in the `NSError.userInfo` dictionary.
+     * Maps an `SKError` to an Error with an ``ErrorCode``.
+     * Adds an underlying error in the `NSError.userInfo` dictionary.
      *
      * - Parameter skError: The originating `SKError`.
      */
@@ -307,7 +308,7 @@ enum ErrorUtils {
 
     /**
      * Maps a `StoreKitError` or `Product.PurchaseError`  to an `Error` with an ``ErrorCode``.
-     * Adds a underlying error in the `NSError.userInfo` dictionary.
+     * Adds an underlying error in the `NSError.userInfo` dictionary.
      *
      * - Parameter storeKitError: The originating `StoreKitError` or `Product.PurchaseError`.
      */

@@ -35,7 +35,7 @@ extension UserDefaults {
 
     /// Determines the "default" `UserDefaults` to use for the SDK.
     ///
-    /// Moving foward, this default is `UserDefaults.revenueCatSuite`,
+    /// Moving forward, this default is `UserDefaults.revenueCatSuite`,
     /// but existing users will continue using `UserDefaults.standard` for compatibility.
     /// This is determined by the presence of an app user ID in `UserDefaults.standard`.
     static func computeDefault() -> UserDefaults {

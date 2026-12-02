@@ -32,14 +32,14 @@ public enum StoreKitVersion: Int {
 
 public extension StoreKitVersion {
 
-    /// Let RevenueCat use the most appropiate version of StoreKit
+    /// Let RevenueCat use the most appropriate version of StoreKit
     static let `default` = Self.storeKit2
 
 }
 
 extension StoreKitVersion: CustomDebugStringConvertible {
 
-    /// Returns a spurtring representation of the StoreKit version
+    /// Returns a string representation of the StoreKit version
     public var debugDescription: String {
         switch self {
         case .storeKit1: return "1"

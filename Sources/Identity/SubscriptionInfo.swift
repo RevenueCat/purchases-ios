@@ -36,7 +36,7 @@ import Foundation
     /// Whether or not the purchase was made in sandbox mode.
     @objc public let isSandbox: Bool
 
-    /// Date when RevenueCat detected that auto-renewal was turned off for this subsription.
+    /// Date when RevenueCat detected that auto-renewal was turned off for this subscription.
     /// Note the subscription may still be active, check the ``expiresDate`` attribute.
     @objc public let unsubscribeDetectedAt: Date?
 

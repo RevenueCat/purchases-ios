@@ -29,7 +29,7 @@ import Foundation
         return self._storeFrontCountryCode()
     }
 
-    /// Get the the RevenueCat configured entitlement provider
+    /// Get the RevenueCat configured entitlement provider
     @_spi(Internal) public func entitlementProviderName() -> String {
         if self.apiKey.starts(with: "mac_") {
             return "mac_app_store"

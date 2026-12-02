@@ -250,7 +250,7 @@ import Foundation
     }
 
     /**
-     * - Parameter string: A string that maps to a enumeration value of type ``PackageType``
+     * - Parameter string: A string that maps to an enumeration value of type ``PackageType``
      * - Returns: a ``PackageType`` for the given string.
      */
     static func packageType(from string: String) -> PackageType {

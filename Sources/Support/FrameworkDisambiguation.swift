@@ -12,7 +12,7 @@
 //  Created by Nacho Soto on 4/25/23.w
 
 /**
- Purpose: this file is needed because several parts of the SDK need to explicitily reference a type or value
+ Purpose: this file is needed because several parts of the SDK need to explicitly reference a type or value
  from the `RevenueCat` target. However, we expose 2 variants of the framework from SPM:
  `RevenueCat` and `RevenueCat_CustomEntitlementComputation` (see `Package.swift`).
   Because of that, we can't simply do `RevenueCat.ErrorCode` for example, since the other variant

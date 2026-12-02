@@ -159,7 +159,7 @@ import AppKit
         #if ENABLE_TRANSACTION_METADATA
         /**
          * Set `metadata`.
-         * - Parameter metadata: Key-value pairs of metadata to attatch to the purchase.
+         * - Parameter metadata: Key-value pairs of metadata to attach to the purchase.
          */
         @objc public func with(metadata: [String: String]) -> Self {
             self.metadata = metadata

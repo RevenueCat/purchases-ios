@@ -236,7 +236,7 @@ extension StoreKit2TransactionFetcher {
         }
     }
 
-    /// Returns an an array of  all verified `StoreTransaction`s, making sure `transaction` is contained in it.
+    /// Returns an array of all verified `StoreTransaction`s, making sure `transaction` is contained in it.
     ///
     /// When using SKTestSession / SK config files, a newly generated transaction may not appear immediately
     /// in `Transaction.all`, so we need to retry and introduce a small synthetic delay to make sure it is.s

@@ -117,7 +117,7 @@ internal protocol StoreTransactionType: Sendable {
     /// - Note: this is only available for StoreKit 2 transactions starting with iOS 17.
     var storefront: Storefront? { get }
 
-    /// The raw JWS repesentation of the transaction.
+    /// The raw JWS representation of the transaction.
     /// - Note: this is only available for StoreKit 2 transactions.
     var jwsRepresentation: String? { get }
 

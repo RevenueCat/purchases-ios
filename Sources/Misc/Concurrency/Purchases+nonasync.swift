@@ -16,7 +16,7 @@ import Foundation
 // Docs inherited from `PurchasesSwiftType`.
 // swiftlint:disable missing_docs
 
-/// This extension holds the biolerplate logic to convert async methods to completion blocks APIs.
+/// This extension holds the boilerplate logic to convert async methods to completion blocks APIs.
 /// Because `async` APIs are implicitly available in Objective-C, these can be Swift only.
 public extension Purchases {
 

@@ -13,7 +13,7 @@
 
 import Foundation
 
-/// This extension holds the biolerplate logic to convert methods with completion blocks into async / await syntax.
+/// This extension holds the boilerplate logic to convert methods with completion blocks into async / await syntax.
 extension Purchases {
 
     // Note: We're using UnsafeContinuation instead of Checked because

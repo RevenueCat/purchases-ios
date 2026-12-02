@@ -405,7 +405,7 @@ public extension Purchases {
      * use ``Purchases/checkPromotionalDiscountEligibility(forProductDiscount:product:completion:)``.
      *
      * - Note: Subscription groups are automatically collected for determining eligibility. If RevenueCat can't
-     * definitively compute the eligibilty, most likely because of missing group information, it will return
+     * definitively compute the eligibility, most likely because of missing group information, it will return
      * ``IntroEligibilityStatus/unknown``. The best course of action on unknown status is to display the non-intro
      * pricing, to not create a misleading situation. To avoid this, make sure you are testing with the latest
      * version of iOS so that the subscription group can be collected by the SDK.

@@ -41,7 +41,7 @@ enum PaywallError: Error {
     /// when `purchasesAreCompletedBy` is `.myApp`.
     case performPurchaseAndRestoreHandlersNotDefined(missingBlocks: String)
 
-    /// The PaywallView need not be initizlied with performPurchase and performRestore
+    /// The PaywallView need not be initialized with performPurchase and performRestore
     /// when ``purchasesAreCompletedBy`` is ``.revenueCat``
     case purchaseAndRestoreDefinedForRevenueCat
 

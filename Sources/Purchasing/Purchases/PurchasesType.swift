@@ -1257,7 +1257,7 @@ public protocol PurchasesSwiftType: AnyObject {
      *
      * - Throws: An error of type ``ErrorCode`` is thrown if a failure occurs while handling the purchase.
      *
-     * - Returns: A ``StoreTransaction`` if there was a transacton found and handled for the provided product ID.
+     * - Returns: A ``StoreTransaction`` if there was a transaction found and handled for the provided product ID.
      *
      * - Important: This should only be used if you are processing transactions directly within your app, configuring
      * the SDK by passing ``PurchasesAreCompletedBy/myApp`` to `purchasesAreCompletedBy`: in

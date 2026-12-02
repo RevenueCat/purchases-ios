@@ -14,7 +14,7 @@
 
 import Foundation
 
-/// Represents a delay for asynchonous operations.
+/// Represents a delay for asynchronous operations.
 ///
 /// These delays prevent DDOS if a notification leads to many users opening an app at the same time,
 /// by spreading asynchronous operations over time.

@@ -39,7 +39,7 @@ public struct Checksum: Codable, Sendable, Hashable {
         case value
     }
 
-    /// The algoritms supported for generating a checksum
+    /// The algorithms supported for generating a checksum
     public enum Algorithm: String, Codable, Sendable {
         // swiftlint:disable:next missing_docs
         case sha256, sha384, sha512, md5

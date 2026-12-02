@@ -197,7 +197,7 @@ public class PaywallViewController: UIViewController {
     /// - Parameter offering: The `Offering` containing the desired paywall to display.
     /// `Offerings.current` will be used by default.
     /// - Parameter displayCloseButton: Set this to `true` to automatically include a close button.
-    /// - Parameter shouldBlockTouchEvents: Whether to interecept all touch events propagated through this VC
+    /// - Parameter shouldBlockTouchEvents: Whether to intercept all touch events propagated through this VC
     /// - Parameter dismissRequestedHandler: If this is not set, the paywall will close itself automatically
     /// after a successful purchase. Otherwise use this handler to handle dismissals of the paywall
     @objc
@@ -280,7 +280,7 @@ public class PaywallViewController: UIViewController {
     /// has been configured with `.with(purchasesAreCompletedBy: .myApp)`.
     /// - Parameter performRestore: Closure to perform a restore action. Only used when `Purchases`
     /// has been configured with `.with(purchasesAreCompletedBy: .myApp)`.
-    /// - Parameter shouldBlockTouchEvents: Whether to interecept all touch events propagated through this VC.
+    /// - Parameter shouldBlockTouchEvents: Whether to intercept all touch events propagated through this VC.
     /// - Parameter dismissRequestedHandler: If this is not set, the paywall will close itself automatically
     /// after a successful purchase. Otherwise use this handler to handle dismissals of the paywall.
     @available(*, deprecated, message: "Use the initializer with performPurchaseWithContext instead.")
@@ -389,7 +389,7 @@ public class PaywallViewController: UIViewController {
     /// - Parameter offeringIdentifier: The identifier for the offering with paywall to display.
     /// - Parameter fonts: A ``PaywallFontProvider``.
     /// - Parameter displayCloseButton: Set this to `true` to automatically include a close button.
-    /// - Parameter shouldBlockTouchEvents: Whether to interecept all touch events propagated through this VC
+    /// - Parameter shouldBlockTouchEvents: Whether to intercept all touch events propagated through this VC
     /// - Parameter dismissRequestedHandler: If this is not set, the paywall will close itself automatically
     /// after a successful purchase. Otherwise use this handler to handle dismissals of the paywall
     @available(*, deprecated, message: "use init with Offering instead")
@@ -416,7 +416,7 @@ public class PaywallViewController: UIViewController {
     /// - Parameter presentedOfferingContext: Information about how the offering is presented.
     /// - Parameter fonts: A ``PaywallFontProvider``.
     /// - Parameter displayCloseButton: Set this to `true` to automatically include a close button.
-    /// - Parameter shouldBlockTouchEvents: Whether to interecept all touch events propagated through this VC
+    /// - Parameter shouldBlockTouchEvents: Whether to intercept all touch events propagated through this VC
     /// - Parameter performPurchase: Closure to perform a purchase action. Only used when `Purchases`
     /// has been configured with `.with(purchasesAreCompletedBy: .myApp)`.
     /// - Parameter performRestore: Closure to perform a restore action only used when `Purchases`

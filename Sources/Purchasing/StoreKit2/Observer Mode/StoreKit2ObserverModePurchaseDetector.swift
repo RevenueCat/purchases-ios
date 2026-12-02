@@ -37,7 +37,7 @@ protocol StoreKit2ObserverModePurchaseDetectorType: Actor {
     ) async
 }
 
-/// Actor responsibile for detecting purchases from StoreKit2 that should be processed by observer mode.
+/// Actor responsible for detecting purchases from StoreKit2 that should be processed by observer mode.
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 actor StoreKit2ObserverModePurchaseDetector: StoreKit2ObserverModePurchaseDetectorType {
 
@@ -140,7 +140,7 @@ protocol AllTransactionsProviderType: Sendable {
     ) async -> StoreKit.VerificationResult<StoreKit.Transaction>?
 }
 
-/// A concretete implementation of `AllTransactionsProviderType` that fetches 
+/// A concrete implementation of `AllTransactionsProviderType` that fetches 
 /// transactions from StoreKit's ``StoreKit/Transaction/all``
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 struct SK2AllTransactionsProvider: AllTransactionsProviderType, Sendable {

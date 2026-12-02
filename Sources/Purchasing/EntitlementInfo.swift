@@ -82,7 +82,7 @@ extension Store: DefaultValueProvider {
     /// If the entitlement is not under an introductory or trial period.
     @objc(RCNormal) case normal = 0
 
-    /// If the entitlement is under a introductory price period.
+    /// If the entitlement is under an introductory price period.
     @objc(RCIntro) case intro = 1
 
     /// If the entitlement is under a trial period.

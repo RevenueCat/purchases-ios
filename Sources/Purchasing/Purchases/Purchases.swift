@@ -1893,7 +1893,7 @@ public extension Purchases {
     ///   The key is virtual currency's `code`, and the value is how much of that currency to spend.
     ///   All values should be greater than zero. Values less than or equal to zero are ignored.
     ///
-    ///   If the dictionary is empty or all values are less thn or equal to zero, then no currencies
+    ///   If the dictionary is empty or all values are less than or equal to zero, then no currencies
     ///   will be spent, and this will return the result of invoking ``virtualCurrencies()``.
     ///
     ///   You may specify multiple currencies to spend in a single transaction.

@@ -137,7 +137,7 @@ extension PurchasesDiagnostics {
         /// The person is not authorized to make In-App Purchases
         case notAuthorizedToMakePayments
 
-        /// Any other not identifier error. You can check the undelying error for details.
+        /// Any other unidentified error. You can check the underlying error for details.
         case unknown(Swift.Error)
     }
 
@@ -197,7 +197,7 @@ extension PurchasesDiagnostics {
         /// Failure performing a signed request
         case failedMakingSignedRequest(Swift.Error)
 
-        /// Any other not identifier error. You can check the undelying error for details.
+        /// Any other unidentified error. You can check the underlying error for details.
         case unknown(Swift.Error)
 
     }

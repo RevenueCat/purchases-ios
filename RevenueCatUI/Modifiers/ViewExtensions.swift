@@ -331,7 +331,7 @@ private struct ScrollableIfNecessaryModifier: ViewModifier {
 
 extension View {
 
-    /// Invokes the given closure whethever the view size changes.
+    /// Invokes the given closure whenever the view size changes.
     func onSizeChange(_ closure: @escaping (CGSize) -> Void) -> some View {
         self
             .overlay(
