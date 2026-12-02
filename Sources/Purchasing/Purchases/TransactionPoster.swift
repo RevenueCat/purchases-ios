@@ -537,6 +537,7 @@ private extension TransactionPoster {
             originalPurchaseCompletedBy: metadata.originalPurchasesAreCompletedBy,
             appTransaction: appTransaction,
             associatedTransactionId: metadata.transactionId,
+            sdkOriginated: metadata.sdkOriginated,
             appUserID: appUserID
         ) { result in
             // Clear metadata on success or finishable error

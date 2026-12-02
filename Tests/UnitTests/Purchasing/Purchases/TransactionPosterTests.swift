@@ -1409,6 +1409,29 @@ class TransactionPosterTests: TestCase {
         expect(self.backend.invokedPostReceiptDataParameters?.originalPurchaseCompletedBy) == .myApp
     }
 
+    func testPostRemainingCachedTransactionMetadataPreservesStoredSDKOriginated() async {
+        for sdkOriginated in [true, false] {
+            let transactionId = "test_transaction_\(sdkOriginated)"
+            let metadata = self.createCachedMetadata(
+                transactionId: transactionId,
+                productIdentifier: "product_1",
+                sdkOriginated: sdkOriginated
+            )
+
+            self.localTransactionMetadataStore.storeMetadata(metadata, forTransactionId: transactionId)
+            self.backend.stubbedPostReceiptResult = .success(Self.mockCustomerInfo)
+
+            let stream = self.poster.postRemainingCachedTransactionMetadata(
+                appUserID: "user",
+                isRestore: false
+            )
+
+            for await _ in stream { }
+
+            expect(self.backend.invokedPostReceiptDataParameters?.sdkOriginated) == sdkOriginated
+        }
+    }
+
     func testPostRemainingCachedTransactionMetadataReturnsTransactionDataInResults() async {
         let transactionId = "test_transaction_1"
         let transactionData = PurchasedTransactionData(
@@ -1543,7 +1566,8 @@ private extension TransactionPosterTests {
 
     func createCachedMetadata(
         transactionId: String,
-        productIdentifier: String
+        productIdentifier: String,
+        sdkOriginated: Bool = true
     ) -> LocalTransactionMetadata {
         return LocalTransactionMetadata(
             transactionId: transactionId,
@@ -1563,7 +1587,7 @@ private extension TransactionPosterTests {
             transactionData: PurchasedTransactionData(),
             encodedAppleReceipt: .receipt("test_receipt_\(transactionId)".asData),
             originalPurchasesAreCompletedBy: .revenueCat,
-            sdkOriginated: true
+            sdkOriginated: sdkOriginated
         )
     }
 
