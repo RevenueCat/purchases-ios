@@ -56,9 +56,17 @@ import Foundation
 public final class AdTracker: NSObject {
 
     private let eventsManager: EventsManagerType?
+    private let clock: ClockType
+    private let operationDispatcher: OperationDispatcher
 
-    internal init(eventsManager: EventsManagerType?) {
+    init(
+        eventsManager: EventsManagerType?,
+        clock: ClockType = Clock.default,
+        operationDispatcher: OperationDispatcher = .default
+    ) {
         self.eventsManager = eventsManager
+        self.clock = clock
+        self.operationDispatcher = operationDispatcher
         super.init()
     }
 
@@ -87,10 +95,7 @@ public final class AdTracker: NSObject {
 
     /// Adapter entry point that stamps the event's `capture_method`.
     @_spi(Internal) public func trackAdFailedToLoad(_ data: AdFailedToLoad, captureMethod: AdEventCaptureMethod) {
-        Task {
-            let event = AdEvent.failedToLoad(.init(captureMethod: captureMethod), data)
-            await self.eventsManager?.track(adEvent: event)
-        }
+        self.track(AdEvent.failedToLoad(.init(date: self.clock.now, captureMethod: captureMethod), data))
     }
 
     /**
@@ -112,10 +117,7 @@ public final class AdTracker: NSObject {
      ```
      */
     public func trackRewardedAdPromptShown(_ data: AdRewardPromptShown) {
-        Task {
-            let event = AdEvent.rewardedAdPromptShown(.init(captureMethod: .manual), data)
-            await self.eventsManager?.track(adEvent: event)
-        }
+        self.track(AdEvent.rewardedAdPromptShown(.init(date: self.clock.now, captureMethod: .manual), data))
     }
 
     /**
@@ -137,10 +139,7 @@ public final class AdTracker: NSObject {
      ```
      */
     public func trackRewardedAdPromptAccepted(_ data: AdRewardPromptAccepted) {
-        Task {
-            let event = AdEvent.rewardedAdPromptAccepted(.init(captureMethod: .manual), data)
-            await self.eventsManager?.track(adEvent: event)
-        }
+        self.track(AdEvent.rewardedAdPromptAccepted(.init(date: self.clock.now, captureMethod: .manual), data))
     }
 
     /**
@@ -168,10 +167,7 @@ public final class AdTracker: NSObject {
 
     /// Adapter entry point that stamps the event's `capture_method`.
     @_spi(Internal) public func trackAdLoaded(_ data: AdLoaded, captureMethod: AdEventCaptureMethod) {
-        Task {
-            let event = AdEvent.loaded(.init(captureMethod: captureMethod), data)
-            await self.eventsManager?.track(adEvent: event)
-        }
+        self.track(AdEvent.loaded(.init(date: self.clock.now, captureMethod: captureMethod), data))
     }
 
     /**
@@ -199,10 +195,7 @@ public final class AdTracker: NSObject {
 
     /// Adapter entry point that stamps the event's `capture_method`.
     @_spi(Internal) public func trackAdDisplayed(_ data: AdDisplayed, captureMethod: AdEventCaptureMethod) {
-        Task {
-            let event = AdEvent.displayed(.init(captureMethod: captureMethod), data)
-            await self.eventsManager?.track(adEvent: event)
-        }
+        self.track(AdEvent.displayed(.init(date: self.clock.now, captureMethod: captureMethod), data))
     }
 
     /**
@@ -229,10 +222,7 @@ public final class AdTracker: NSObject {
 
     /// Adapter entry point that stamps the event's `capture_method`.
     @_spi(Internal) public func trackAdOpened(_ data: AdOpened, captureMethod: AdEventCaptureMethod) {
-        Task {
-            let event = AdEvent.opened(.init(captureMethod: captureMethod), data)
-            await self.eventsManager?.track(adEvent: event)
-        }
+        self.track(AdEvent.opened(.init(date: self.clock.now, captureMethod: captureMethod), data))
     }
 
     /**
@@ -263,10 +253,7 @@ public final class AdTracker: NSObject {
 
     /// Adapter entry point that stamps the event's `capture_method`.
     @_spi(Internal) public func trackAdRevenue(_ data: AdRevenue, captureMethod: AdEventCaptureMethod) {
-        Task {
-            let event = AdEvent.revenue(.init(captureMethod: captureMethod), data)
-            await self.eventsManager?.track(adEvent: event)
-        }
+        self.track(AdEvent.revenue(.init(date: self.clock.now, captureMethod: captureMethod), data))
     }
 
     /**
@@ -301,10 +288,7 @@ public final class AdTracker: NSObject {
      */
     @_spi(Internal) public func trackAdRewardEarnedUnverified(_ data: AdRewardEarnedUnverified,
                                                               captureMethod: AdEventCaptureMethod) {
-        Task {
-            let event = AdEvent.rewardEarnedUnverified(.init(captureMethod: captureMethod), data)
-            await self.eventsManager?.track(adEvent: event)
-        }
+        self.track(AdEvent.rewardEarnedUnverified(.init(date: self.clock.now, captureMethod: captureMethod), data))
     }
 
     /**
@@ -314,10 +298,7 @@ public final class AdTracker: NSObject {
      */
     @_spi(Internal) public func trackAdRewardVerified(_ data: AdRewardVerified,
                                                       captureMethod: AdEventCaptureMethod) {
-        Task {
-            let event = AdEvent.rewardVerified(.init(captureMethod: captureMethod), data)
-            await self.eventsManager?.track(adEvent: event)
-        }
+        self.track(AdEvent.rewardVerified(.init(date: self.clock.now, captureMethod: captureMethod), data))
     }
 
     /**
@@ -327,10 +308,7 @@ public final class AdTracker: NSObject {
      */
     @_spi(Internal) public func trackAdRewardFailedToVerify(_ data: AdRewardFailedToVerify,
                                                             captureMethod: AdEventCaptureMethod) {
-        Task {
-            let event = AdEvent.rewardFailedToVerify(.init(captureMethod: captureMethod), data)
-            await self.eventsManager?.track(adEvent: event)
-        }
+        self.track(AdEvent.rewardFailedToVerify(.init(date: self.clock.now, captureMethod: captureMethod), data))
     }
 
     /**
@@ -340,8 +318,16 @@ public final class AdTracker: NSObject {
      */
     @_spi(Internal) public func trackAdRewardGranted(_ data: AdRewardGranted,
                                                      captureMethod: AdEventCaptureMethod) {
-        Task {
-            let event = AdEvent.rewardGranted(.init(captureMethod: captureMethod), data)
+        self.track(AdEvent.rewardGranted(.init(date: self.clock.now, captureMethod: captureMethod), data))
+    }
+
+}
+
+@available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+private extension AdTracker {
+
+    func track(_ event: AdEvent) {
+        self.operationDispatcher.dispatchOnWorkerThread(priority: Task.currentPriority) {
             await self.eventsManager?.track(adEvent: event)
         }
     }

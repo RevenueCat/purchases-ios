@@ -312,7 +312,8 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
         if let tracker = _adTracker as? AdTracker {
             return tracker
         }
-        let tracker = AdTracker(eventsManager: self.eventsManager)
+        let tracker = AdTracker(eventsManager: self.eventsManager,
+                                operationDispatcher: self.operationDispatcher)
         _adTracker = tracker
         return tracker
     }

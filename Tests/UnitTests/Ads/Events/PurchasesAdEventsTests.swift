@@ -11,6 +11,7 @@
 //
 //  Created by RevenueCat on 1/8/25.
 
+import Foundation
 import Nimble
 import StoreKit
 import XCTest
@@ -26,6 +27,27 @@ class PurchasesAdEventsTests: BasePurchasesTests {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
 
         self.setupPurchases()
+    }
+
+    func testTrackAdDisplayedCapturesDateBeforeReturning() async throws {
+        let callDate = Date(timeIntervalSince1970: 1_000)
+        let clock = TestClock(now: callDate)
+        let dispatcher = MockOperationDispatcher()
+        dispatcher.shouldInvokeDispatchOnWorkerThreadBlock = false
+        let tracker = AdTracker(
+            eventsManager: try self.mockEventsManager,
+            clock: clock,
+            operationDispatcher: dispatcher
+        )
+        let data = AdDisplayed.random()
+
+        tracker.trackAdDisplayed(data)
+        clock.advance(by: .seconds(60))
+        await dispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+
+        let events = try await self.mockEventsManager.trackedAdEvents
+        expect(events).to(haveCount(1))
+        expect(events.first?.creationData.date) == callDate
     }
 
     func testTrackAdFailedToLoadStoresEvent() async throws {
