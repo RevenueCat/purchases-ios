@@ -57,6 +57,24 @@ class JWTTests: TestCase {
         expect(jwt.amr) == ["pwd", "otp"]
     }
 
+    func testExpirationDateProperty() throws {
+        let token = try Self.makeToken(header: ["alg": "none", "typ": "JWT"], payload: ["exp": 1_800_000_000])
+
+        expect(try JWT(from: token).expirationDate) == Date(timeIntervalSince1970: 1_800_000_000)
+    }
+
+    func testExpirationDateIsNilWhenNotPresent() throws {
+        expect(try JWT(from: Self.validToken()).expirationDate).to(beNil())
+    }
+
+    func testExpirationDateIsNilWhenNotANumber() throws {
+        for value: Any in [true, false, "1800000000"] {
+            let token = try Self.makeToken(header: ["alg": "none", "typ": "JWT"], payload: ["exp": value])
+
+            expect(try JWT(from: token).expirationDate).to(beNil())
+        }
+    }
+
     func testOptionalClaimsAreNilWhenNotPresent() throws {
         let token = try Self.makeToken(header: ["alg": "none"], payload: ["sub": "abc"])
         let jwt = try JWT(from: token)

@@ -20,6 +20,12 @@ struct JWT {
     var issuer: String? { payload["iss"] as? String }
     var appUserID: String? { payload["rc.app_user_id"] as? String }
     var amr: [String]? { payload["amr"] as? [String] }
+    var expirationDate: Date? {
+        // A JSON `true` also casts to `NSNumber`, and would read as one second after the epoch.
+        guard let value = payload["exp"] as? NSNumber, value.jsonNumberKind != .boolean else { return nil }
+
+        return Date(timeIntervalSince1970: value.doubleValue)
+    }
 
     /// The `cnf.jkt` claim (RFC 9449): the thumbprint of the DPoP key this token is bound to, if any.
     var dpopKeyThumbprint: String? {

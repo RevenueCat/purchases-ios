@@ -19,6 +19,8 @@ struct ErrorResponse: Equatable {
     var code: BackendErrorCode
     var originalCode: Int
     var message: String?
+    /// The name of the request parameter that the backend rejected, if it reported one.
+    var param: String?
     var attributeErrors: [String: String] = [:]
     var purchaseRedemptionErrorInfo: PurchaseRedemptionErrorInfo?
 
@@ -83,6 +85,7 @@ extension ErrorResponse: Decodable {
 
         case code
         case message
+        case param
         case attributeErrors
         case purchaseRedemptionErrorInfo
 
@@ -104,6 +107,7 @@ extension ErrorResponse: Decodable {
         self.code = BackendErrorCode(code: codeAsInteger ?? codeAsString)
         self.originalCode = codeAsInteger ?? BackendErrorCode.unknownBackendError.rawValue
         self.message = try container.decodeIfPresent(String.self, forKey: .message)
+        self.param = try? container.decodeIfPresent(String.self, forKey: .param)
         self.purchaseRedemptionErrorInfo = try container.decodeIfPresent(PurchaseRedemptionErrorInfo.self,
                                                                          forKey: .purchaseRedemptionErrorInfo)
 
