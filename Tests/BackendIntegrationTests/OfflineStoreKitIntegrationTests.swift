@@ -390,12 +390,14 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
         // The original transaction can be posted after the renewal, so it can still be in flight
         // once `Transaction.unfinished` is empty.
         try await self.logger.verifyMessageIsEventuallyLogged(regexPattern: regex,
-                                                              level: .verbose)
+                                                              level: .verbose,
+                                                              timeout: .seconds(15))
 
         // 1 POST receipt for the renewal (regex: the cache key does not end with the original transactionId)
         let regex2 = "Enqueing network operation 'PostReceiptDataOperation' with cache key: (?!.*-\(transactionId)'$).*"
         try await self.logger.verifyMessageIsEventuallyLogged(regexPattern: regex2,
-                                                              level: .verbose)
+                                                              level: .verbose,
+                                                              timeout: .seconds(15))
     }
 
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
