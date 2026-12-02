@@ -171,6 +171,25 @@ platform :ios do
 
   desc "Write the purchases-ios-admob release notes to changelog_path"
   lane :admob_changelog do |options|
+    adapter_changelog(options.merge(filter_label: 'pr:admob'))
+  end
+
+  desc "Make github release for purchases-ios-admob from the notes written by admob_changelog"
+  lane :admob_github_release do |options|
+    adapter_github_release(options.merge(repo_name: 'purchases-ios-admob'))
+  end
+
+  desc "Write the purchases-ios-ads release notes to changelog_path"
+  lane :ads_changelog do |options|
+    adapter_changelog(options.merge(filter_label: 'pr:rcads'))
+  end
+
+  desc "Make github release for purchases-ios-ads from the notes written by ads_changelog"
+  lane :ads_github_release do |options|
+    adapter_github_release(options.merge(repo_name: 'purchases-ios-ads'))
+  end
+
+  private_lane :adapter_changelog do |options|
     version = options[:version] || current_version_number
     changelog_path = options[:changelog_path] || UI.user_error!("Missing changelog_path")
     changelog = Fastlane::Helper::VersioningHelper.auto_generate_changelog_variants(
@@ -181,32 +200,32 @@ platform :ios do
       nil,
       nil,
       version,
-      filter_labels: ['pr:admob']
+      filter_labels: [options[:filter_label]]
     )[:without_pr_references]
     File.write(changelog_path, changelog.empty? ? "Release #{version}" : changelog)
   end
 
-  desc "Make github release for purchases-ios-admob from the notes written by admob_changelog"
-  lane :admob_github_release do |options|
+  private_lane :adapter_github_release do |options|
     version = options[:version] || current_version_number
     changelog_path = options[:changelog_path] || UI.user_error!("Missing changelog_path")
+    repo_name = options[:repo_name]
 
-    # Resolve the commit SHA for the tag on purchases-ios-admob, since the current
+    # Resolve the commit SHA for the tag on the adapter repo, since the current
     # repo HEAD belongs to purchases-ios and would be invalid for that repo.
     tag_ref_resp = Fastlane::Helper::GitHubHelper.github_api_call_with_retry(
       server_url: 'https://api.github.com',
       api_token: ENV["GITHUB_TOKEN"],
       http_method: 'GET',
-      path: "/repos/RevenueCat/purchases-ios-admob/git/ref/tags/#{version}"
+      path: "/repos/RevenueCat/#{repo_name}/git/ref/tags/#{version}"
     )
-    admob_commitish = JSON.parse(tag_ref_resp[:body])['object']['sha']
+    adapter_commitish = JSON.parse(tag_ref_resp[:body])['object']['sha']
 
     create_github_release(
       version: version,
-      repo_name: 'purchases-ios-admob',
+      repo_name: repo_name,
       github_api_token: ENV["GITHUB_TOKEN"],
       changelog_latest_path: changelog_path,
-      commitish: admob_commitish
+      commitish: adapter_commitish
     )
   end
 

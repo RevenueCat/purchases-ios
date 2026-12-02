@@ -1,25 +1,45 @@
 #!/bin/bash
 set -euo pipefail
 
-# Deploys the RevenueCatAdMob adapter to the purchases-ios-admob SPM repo.
+# Deploys a standalone package under AdapterSDKs/ to its own SPM repo.
 # Rewrites the local path dependency to a versioned dependency, then commits, tags, and pushes.
 #
 # Usage:
-#   ci_scripts/deploy-admob-spm.sh <version>              # commits, tags, and pushes
-#   ci_scripts/deploy-admob-spm.sh <version> --dry-run    # preview changes without pushing
+#   ci_scripts/deploy-adapter-spm.sh <adapter> <target-repo> <version>              # commits, tags, and pushes
+#   ci_scripts/deploy-adapter-spm.sh <adapter> <target-repo> <version> --dry-run    # preview changes without pushing
+#
+# Example:
+#   ci_scripts/deploy-adapter-spm.sh RevenueCatAdMob purchases-ios-admob 5.0.0 --dry-run
 
-VERSION="${1:?Usage: deploy-admob-spm.sh <version> [--dry-run]}"
-DRY_RUN="${2:-}"
+USAGE="Usage: deploy-adapter-spm.sh <adapter> <target-repo> <version> [--dry-run]"
+ADAPTER="${1:?${USAGE}}"
+TARGET_REPO="${2:?${USAGE}}"
+VERSION="${3:?${USAGE}}"
+DRY_RUN="${4:-}"
+
+case "${ADAPTER}:${TARGET_REPO}" in
+    RevenueCatAdMob:purchases-ios-admob | RevenueCatAds:purchases-ios-ads) ;;
+    *)
+        echo "Unsupported adapter/target-repo: ${ADAPTER}/${TARGET_REPO}" >&2
+        echo "Supported: RevenueCatAdMob/purchases-ios-admob, RevenueCatAds/purchases-ios-ads" >&2
+        exit 1
+        ;;
+esac
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ADAPTER_DIR="${REPO_ROOT}/AdapterSDKs/RevenueCatAdMob"
+ADAPTER_DIR="${REPO_ROOT}/AdapterSDKs/${ADAPTER}"
+if [ ! -f "${ADAPTER_DIR}/Package.swift" ]; then
+    echo "No Package.swift found in ${ADAPTER_DIR}" >&2
+    exit 1
+fi
+
 WORK_DIR="$(mktemp -d)"
 if [ "${DRY_RUN}" != "--dry-run" ]; then
     trap 'rm -rf "${WORK_DIR}"' EXIT
 fi
 
 # Clone the target repo
-git clone git@github.com:RevenueCat/purchases-ios-admob.git "${WORK_DIR}"
+git clone "git@github.com:RevenueCat/${TARGET_REPO}.git" "${WORK_DIR}"
 cd "${WORK_DIR}"
 
 # Clear existing contents (except .git)
