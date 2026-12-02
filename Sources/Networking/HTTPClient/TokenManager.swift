@@ -257,9 +257,19 @@ class TokenManager {
             return .noAction
         }
 
+        return self.startOrJoinRefresh(for: user, refreshToken: refreshToken, waiter: duplicateRequestHandler)
+    }
+
+    /// Joins the refresh that is in flight, or registers a new one if there is none.
+    ///
+    /// - Parameter waiter: invoked with the outcome of the refresh, but only if this call joined one.
+    ///   The request that starts a refresh hears about its outcome from the refresh request itself.
+    private func startOrJoinRefresh(for user: String,
+                                    refreshToken: String,
+                                    waiter: @escaping (Bool) -> Void) -> TokenRefreshAction {
         return self.currentRefreshState.modify {
             if $0 != nil {
-                $0?.completions.append(duplicateRequestHandler)
+                $0?.completions.append(waiter)
                 return .waitingForOtherRequest
             } else {
                 let body = TokenRefreshOperation.Body(refreshToken: refreshToken)

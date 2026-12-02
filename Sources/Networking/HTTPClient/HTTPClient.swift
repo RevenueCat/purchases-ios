@@ -451,32 +451,37 @@ private extension HTTPClient {
 
     func perform(request: Request) {
         if !request.retried {
-            let requestEnqueued: Bool = self.state.modify {
-                if $0.currentSerialRequest != nil {
-                    Logger.debug(Strings.network.serial_request_queued(httpMethod: request.method.httpMethod,
-                                                                       path: request.path,
-                                                                       queuedRequestsCount: $0.queuedRequests.count))
-
-                    $0.queuedRequests.append(request)
-                    return true
-                } else if $0.paused == true {
-                    Logger.debug(Strings.network.serial_request_paused(httpMethod: request.method.httpMethod,
-                                                                       path: request.path))
-
-                    $0.queuedRequests.append(request)
-                    return true
-                } else {
-                    Logger.debug(Strings.network.starting_request(httpMethod: request.method.httpMethod,
-                                                                  path: request.path))
-                    $0.currentSerialRequest = request
-                    return false
-                }
-            }
+            let requestEnqueued: Bool = self.state.modify { self.enqueue(request, in: &$0) }
 
             guard !requestEnqueued else { return }
         }
 
         self.start(request: request)
+    }
+
+    /// Makes `request` the current serial request, or queues it if this client is busy or paused.
+    ///
+    /// - Returns: whether the request was queued. If it wasn't, the caller has to start it.
+    func enqueue(_ request: Request, in state: inout State) -> Bool {
+        if state.currentSerialRequest != nil {
+            Logger.debug(Strings.network.serial_request_queued(httpMethod: request.method.httpMethod,
+                                                               path: request.path,
+                                                               queuedRequestsCount: state.queuedRequests.count))
+
+            state.queuedRequests.append(request)
+            return true
+        } else if state.paused == true {
+            Logger.debug(Strings.network.serial_request_paused(httpMethod: request.method.httpMethod,
+                                                               path: request.path))
+
+            state.queuedRequests.append(request)
+            return true
+        } else {
+            Logger.debug(Strings.network.starting_request(httpMethod: request.method.httpMethod,
+                                                          path: request.path))
+            state.currentSerialRequest = request
+            return false
+        }
     }
 
     /// - Returns: `nil` if the request must be retried
@@ -1023,18 +1028,11 @@ extension HTTPClient {
         case .noAction:
             return false
         case .refresh(let reauthRequest):
-            let clientRequest = Request(httpRequest: reauthRequest,
-                                        authHeaders: self.authHeaders,
-                                        defaultHeaders: self.defaultHeaders,
-                                        verificationMode: self.systemInfo.responseVerificationMode,
-                                        preferIAMPath: self.tokenManager.enabled,
-                                        internalSettings: self.systemInfo.dangerousSettings.internalSettings,
-                                        completionHandler: { (result: VerifiedHTTPResponse<TokenResponse>.Result) in
-                let wasSuccessful = self.tokenManager.handleTokenRefreshResponse(result)
+            let clientRequest = self.tokenRefreshClientRequest(for: reauthRequest) { wasSuccessful in
                 self.reauthorizationDidComplete(wasSuccessful: wasSuccessful,
                                                 originalRequest: request,
                                                 originalResult: originalResult)
-            })
+            }
 
             self.state.modify {
                 $0.queuedRequests.insert(clientRequest, at: 0)
@@ -1047,6 +1045,24 @@ extension HTTPClient {
             // return true to indicate that the request *will* be retried
             return true
         }
+    }
+
+    /// Wraps a token refresh `HTTPRequest` into a request that hands its response to the `TokenManager`.
+    ///
+    /// - Parameter completion: invoked after the `TokenManager` handled the response, with whether
+    ///   it got new tokens.
+    private func tokenRefreshClientRequest(for refreshRequest: HTTPRequest,
+                                           completion: ((Bool) -> Void)? = nil) -> Request {
+        return Request(httpRequest: refreshRequest,
+                       authHeaders: self.authHeaders,
+                       defaultHeaders: self.defaultHeaders,
+                       verificationMode: self.systemInfo.responseVerificationMode,
+                       preferIAMPath: self.tokenManager.enabled,
+                       internalSettings: self.systemInfo.dangerousSettings.internalSettings,
+                       completionHandler: { (result: VerifiedHTTPResponse<TokenResponse>.Result) in
+            let wasSuccessful = self.tokenManager.handleTokenRefreshResponse(result)
+            completion?(wasSuccessful)
+        })
     }
 
     private func reauthorizationDidComplete(wasSuccessful: Bool,
