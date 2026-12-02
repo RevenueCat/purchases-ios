@@ -14,6 +14,26 @@ import SwiftUI
 
 #if !os(tvOS)
 
+#if RC_CPU_MEASUREMENT
+@MainActor
+private enum WorkflowNavigationCPU {
+    static var start: (destination: String, ns: UInt64)?
+
+    static func begin(destination: String) {
+        precondition(Thread.isMainThread && self.start == nil)
+        self.start = (destination, clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID))
+    }
+
+    static func end(destination: String?) {
+        guard let start = self.start, start.destination == destination else { return }
+        precondition(Thread.isMainThread)
+        let elapsed = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start.ns
+        self.start = nil
+        FileHandle.standardOutput.write(Data("WORKFLOW_CPU_NS \(start.destination) \(elapsed)\n".utf8))
+    }
+}
+#endif
+
 struct WorkflowPageTransitionState<Page> {
 
     enum Direction {
@@ -1032,6 +1052,9 @@ struct WorkflowPaywallView: View {
             return true
         }
 
+        #if RC_CPU_MEASUREMENT
+        WorkflowNavigationCPU.begin(destination: destination.step.id)
+        #endif
         self.enterThroughGate(step: destination.step) {
             self.navigateForward(to: destination, from: fromStep)
         }
@@ -1121,6 +1144,9 @@ struct WorkflowPaywallView: View {
         }
 
         self.transitionState.completeTransition()
+        #if RC_CPU_MEASUREMENT
+        WorkflowNavigationCPU.end(destination: self.transitionState.currentPage?.stepId)
+        #endif
         self.activeTransitionID = nil
         self.handlePendingBackNavigationRequest()
     }

@@ -77,7 +77,6 @@ extension E2ETestFlowView {
                     }
                 case .loadedWorkflow(let makeContext):
                     Button("Present Paywall") {
-                        WorkflowProfile.present()
                         do {
                             presentedWorkflow = try PresentedWorkflow(context: makeContext())
                         } catch {

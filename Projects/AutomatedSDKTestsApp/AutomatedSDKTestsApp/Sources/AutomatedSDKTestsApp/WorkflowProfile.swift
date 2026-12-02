@@ -1,22 +1,13 @@
 import CryptoKit
-import os
 @_spi(Internal) @testable import RevenueCat
 @_spi(Internal) import RevenueCatUI
 import SwiftUI
 
 /// Supports the workflow performance benchmark in AutomatedSDKTestsApp.
 /// Loads workflow content before capture and records its configuration and display settings for comparison.
-/// Marks workflow presentation in Instruments.
 enum WorkflowProfile {
 
     static var isEnabled: Bool { UserDefaults.standard.bool(forKey: "workflow_profile") }
-
-    private static let log = OSLog(subsystem: "com.revenuecat.workflow-profile", category: .pointsOfInterest)
-
-    static func present() {
-        guard Self.isEnabled else { return }
-        os_signpost(.event, log: Self.log, name: "Present workflow")
-    }
 
     @MainActor
     static func prepare(
@@ -49,8 +40,6 @@ enum WorkflowProfile {
         try JSONSerialization.data(withJSONObject: metadata, options: [.sortedKeys])
             .write(to: directory.appendingPathComponent("workflow-profile.json"), options: .atomic)
         return {
-            os_signpost(.begin, log: Self.log, name: "Build workflow context")
-            defer { os_signpost(.end, log: Self.log, name: "Build workflow context") }
             return try WorkflowPreview.makeContext(
                 workflow: result.workflow, offerings: offerings, uiConfig: result.uiConfig,
                 workflowBlobRef: blobRef
