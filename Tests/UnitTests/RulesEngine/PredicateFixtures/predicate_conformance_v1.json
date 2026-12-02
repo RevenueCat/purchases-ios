@@ -2929,6 +2929,1474 @@
           }
         ]
       }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_string_isEmpty_missing",
+      "predicate": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": [
+                  "custom.plan",
+                  null
+                ]
+              },
+              null
+            ]
+          },
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.plan",
+                  null
+                ]
+              },
+              [
+                ""
+              ]
+            ]
+          }
+        ]
+      },
+      "variables": {}
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_string_isEmpty_empty_string",
+      "predicate": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": [
+                  "custom.plan",
+                  null
+                ]
+              },
+              null
+            ]
+          },
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.plan",
+                  null
+                ]
+              },
+              [
+                ""
+              ]
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": ""
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_string_isEmpty_false",
+      "predicate": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": [
+                  "custom.plan",
+                  null
+                ]
+              },
+              null
+            ]
+          },
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.plan",
+                  null
+                ]
+              },
+              [
+                ""
+              ]
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": false
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_string_isEmpty_zero",
+      "predicate": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": [
+                  "custom.plan",
+                  null
+                ]
+              },
+              null
+            ]
+          },
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.plan",
+                  null
+                ]
+              },
+              [
+                ""
+              ]
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": 0
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_string_isEmpty_pro",
+      "predicate": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": [
+                  "custom.plan",
+                  null
+                ]
+              },
+              null
+            ]
+          },
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.plan",
+                  null
+                ]
+              },
+              [
+                ""
+              ]
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": "pro"
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_string_isNotEmpty_missing",
+      "predicate": {
+        "!": [
+          {
+            "or": [
+              {
+                "==": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    ""
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {}
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_string_isNotEmpty_empty_string",
+      "predicate": {
+        "!": [
+          {
+            "or": [
+              {
+                "==": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    ""
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": ""
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_string_isNotEmpty_false",
+      "predicate": {
+        "!": [
+          {
+            "or": [
+              {
+                "==": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    ""
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": false
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_string_isNotEmpty_zero",
+      "predicate": {
+        "!": [
+          {
+            "or": [
+              {
+                "==": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    ""
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": 0
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_string_isNotEmpty_pro",
+      "predicate": {
+        "!": [
+          {
+            "or": [
+              {
+                "==": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    ""
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": "pro"
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_string_is_missing",
+      "predicate": {
+        "in": [
+          {
+            "var": [
+              "custom.plan",
+              null
+            ]
+          },
+          [
+            "pro"
+          ]
+        ]
+      },
+      "variables": {}
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_string_is_pro",
+      "predicate": {
+        "in": [
+          {
+            "var": [
+              "custom.plan",
+              null
+            ]
+          },
+          [
+            "pro"
+          ]
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": "pro"
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_string_is_free",
+      "predicate": {
+        "in": [
+          {
+            "var": [
+              "custom.plan",
+              null
+            ]
+          },
+          [
+            "pro"
+          ]
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": "free"
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_string_isNot_missing",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    "pro"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {}
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_string_isNot_empty_string",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    "pro"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": ""
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_string_isNot_false",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    "pro"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": false
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_string_isNot_zero",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    "pro"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": 0
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_string_isNot_pro",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    "pro"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": "pro"
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_string_isNot_free",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    "pro"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": "free"
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_boolean_is_missing",
+      "predicate": {
+        "in": [
+          {
+            "var": [
+              "custom.plan",
+              null
+            ]
+          },
+          [
+            true
+          ]
+        ]
+      },
+      "variables": {}
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_boolean_is_true",
+      "predicate": {
+        "in": [
+          {
+            "var": [
+              "custom.plan",
+              null
+            ]
+          },
+          [
+            true
+          ]
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": true
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_boolean_is_false",
+      "predicate": {
+        "in": [
+          {
+            "var": [
+              "custom.plan",
+              null
+            ]
+          },
+          [
+            true
+          ]
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": false
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_boolean_is_string_true",
+      "predicate": {
+        "in": [
+          {
+            "var": [
+              "custom.plan",
+              null
+            ]
+          },
+          [
+            true
+          ]
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": "true"
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_boolean_isNot_missing",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    true
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {}
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_boolean_isNot_true",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    true
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": true
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_boolean_isNot_false",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    true
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": false
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_boolean_isNot_string_true",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    true
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": "true"
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_equal_missing",
+      "predicate": {
+        "in": [
+          {
+            "var": [
+              "custom.plan",
+              null
+            ]
+          },
+          [
+            5.0
+          ]
+        ]
+      },
+      "variables": {}
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_number_equal_five",
+      "predicate": {
+        "in": [
+          {
+            "var": [
+              "custom.plan",
+              null
+            ]
+          },
+          [
+            5.0
+          ]
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": 5
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_equal_six",
+      "predicate": {
+        "in": [
+          {
+            "var": [
+              "custom.plan",
+              null
+            ]
+          },
+          [
+            5.0
+          ]
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": 6
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_equal_string_five",
+      "predicate": {
+        "in": [
+          {
+            "var": [
+              "custom.plan",
+              null
+            ]
+          },
+          [
+            5.0
+          ]
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": "5"
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_notEqual_missing",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    5.0
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {}
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_notEqual_five",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    5.0
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": 5
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_number_notEqual_six",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    5.0
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": 6
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_number_notEqual_string_five",
+      "predicate": {
+        "and": [
+          {
+            "!": [
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      null
+                    ]
+                  },
+                  {
+                    "in": [
+                      {
+                        "var": [
+                          "custom.plan",
+                          null
+                        ]
+                      },
+                      [
+                        ""
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": [
+                      "custom.plan",
+                      null
+                    ]
+                  },
+                  [
+                    5.0
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "plan": "5"
+        }
+      }
     }
   ],
   "generated_at": "2026-05-08T00:00:00Z",
