@@ -13,6 +13,14 @@ For _fastlane_ installation instructions, see [Installing _fastlane_](https://do
 
 # Available Actions
 
+### test_cocoapods_installation
+
+```sh
+[bundle exec] fastlane test_cocoapods_installation
+```
+
+Test Git-sourced CocoaPods installation without trunk specifications
+
 ### check_pods
 
 ```sh

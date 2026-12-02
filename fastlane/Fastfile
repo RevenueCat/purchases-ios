@@ -24,8 +24,8 @@ def current_version_number
   File.read("#{File.dirname(__FILE__)}/../.version").strip
 end
 
-# Carthage and SwiftPM need the package at the root of a Git source, and this SDK can be a folder of a
-# larger repository, so they read a scratch repository holding only this folder's tree at HEAD.
+# Installation tests need the SDK at the root of a Git source. This SDK can be a folder of a larger
+# repository, so they read a scratch repository holding only this folder's tree at HEAD.
 def sdk_folder_repository
   sdk_root = File.expand_path('..', __dir__)
   git = lambda do |*args, env: {}|
@@ -3329,6 +3329,39 @@ end
 def check_no_github_release_exists(version_number)
   found_release_number = get_github_release(url: "RevenueCat/#{PUBLIC_REPO_NAME}", version: version_number)
   raise "Release with version #{version_number} already exists!" unless found_release_number.nil?
+end
+
+desc "Test Git-sourced CocoaPods installation without trunk specifications"
+lane :test_cocoapods_installation do
+  require 'cocoapods'
+  sdk_root = File.expand_path('..', __dir__)
+  directory = File.join(sdk_root, 'Tests/InstallationTests/CocoapodsInstallation')
+  repository = sdk_folder_repository
+  expected_source = { git: repository.fetch(:url), commit: repository.fetch(:commit) }
+
+  Dir.chdir(directory) do
+    # This fixture normally locks local pods; resolve the exact Git commit afresh.
+    FileUtils.rm_f('Podfile.lock')
+    sh('env', "RC_COCOAPODS_GIT_URL=#{expected_source[:git]}",
+       "RC_COCOAPODS_GIT_COMMIT=#{expected_source[:commit]}", 'bundle', 'exec', 'pod', 'install')
+
+    lockfile = Pod::Lockfile.from_file(Pathname('Podfile.lock'))
+    sources = lockfile.to_hash.fetch('EXTERNAL SOURCES')
+    %w[RevenueCat RevenueCatUI].each do |name|
+      UI.user_error!("#{name} must come from the SDK snapshot at HEAD") unless sources.fetch(name) == expected_source
+      expected_version = Pod::Specification.from_file(File.join(sdk_root, "#{name}.podspec")).version
+      UI.user_error!("#{name} does not match the checkout's podspec") unless lockfile.version(name) == expected_version
+    end
+
+    scan(
+      workspace: File.join(directory, 'CocoapodsInstallation.xcworkspace'),
+      scheme: 'GitCocoapodsIntegration',
+      destination: ENV['COCOAPODS_TEST_DESTINATION'],
+      derived_data_path: File.join(directory, 'build'),
+      output_directory: File.join(directory, 'fastlane/test_output'),
+      xcargs: 'CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET=15.0'
+    )
+  end
 end
 
 lane :check_pods do

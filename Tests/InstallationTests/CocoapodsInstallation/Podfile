@@ -1,8 +1,14 @@
+source = if ENV.key?('RC_COCOAPODS_GIT_URL')
+  { git: ENV.fetch('RC_COCOAPODS_GIT_URL'), commit: ENV.fetch('RC_COCOAPODS_GIT_COMMIT') }
+else
+  { path: '../../../' }
+end
+
 target 'CocoapodsInstallation' do
   use_frameworks!
-  platform :ios, '11.0'
+  platform :ios, '13.0'
 
-  pod 'RevenueCat', path: '../../../'
+  pod 'RevenueCat', **source
   
   target 'CocoapodsInstallationTests' do
     inherit! :search_paths
@@ -12,10 +18,10 @@ end
 
 target 'CocoapodsRevenueCatUIInstallation' do
   use_frameworks!
-  platform :ios, '11.0'
+  platform :ios, '13.0'
 
-  pod 'RevenueCat', path: '../../../'
-  pod 'RevenueCatUI', path: '../../../'
+  pod 'RevenueCat', **source
+  pod 'RevenueCatUI', **source
   
   target 'CocoapodsRevenueCatUIInstallationTests' do
     inherit! :search_paths

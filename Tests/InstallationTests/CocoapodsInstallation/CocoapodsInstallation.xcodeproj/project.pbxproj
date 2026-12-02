@@ -30,7 +30,7 @@
 		4F3810A82AF1BAA100441136 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 2DC6CF1D2548A890009C7F3A /* LaunchScreen.storyboard */; };
 		4F3810A92AF1BAA100441136 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2DC6CF1B2548A890009C7F3A /* Assets.xcassets */; };
 		4F3810AA2AF1BAA100441136 /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 2DC6CF182548A88F009C7F3A /* Main.storyboard */; };
-		4F3810B62AF1BAA500441136 /* InstallationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC19153255F1B9D0039389A /* InstallationTests.swift */; };
+		4F3810B62AF1BAA500441136 /* GitCocoapodsInstallationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A4605000000000000000001 /* GitCocoapodsInstallationTests.swift */; };
 		D363B9499C9A2C3C3575796A /* Pods_CocoapodsInstallationTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D26DEF0C5AFE3BC541D8D50C /* Pods_CocoapodsInstallationTests.framework */; };
 		EFC8B347DAF2E16F6AEC80BD /* Pods_CocoapodsRevenueCatUIInstallation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 81A7819A39ED096217FCAAE6 /* Pods_CocoapodsRevenueCatUIInstallation.framework */; };
 /* End PBXBuildFile section */
@@ -47,12 +47,13 @@
 			isa = PBXContainerItemProxy;
 			containerPortal = 2DC6CF042548A88F009C7F3A /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 2DC6CF0B2548A88F009C7F3A;
-			remoteInfo = CocoapodsInstallation;
+			remoteGlobalIDString = 4F38109A2AF1BAA100441136;
+			remoteInfo = CocoapodsRevenueCatUIInstallation;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		9A4605000000000000000001 /* GitCocoapodsInstallationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitCocoapodsInstallationTests.swift; sourceTree = "<group>"; };
 		02758286075BD3F718AFC991 /* Pods-CocoapodsRevenueCatUIInstallationTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-CocoapodsRevenueCatUIInstallationTests.debug.xcconfig"; path = "Target Support Files/Pods-CocoapodsRevenueCatUIInstallationTests/Pods-CocoapodsRevenueCatUIInstallationTests.debug.xcconfig"; sourceTree = "<group>"; };
 		249E469175EA84C0DDB7979C /* Pods_CocoapodsRevenueCatUIInstallationTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_CocoapodsRevenueCatUIInstallationTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		2D6C03A9254A05570039CB92 /* CocoapodsInstallation-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "CocoapodsInstallation-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -197,6 +198,7 @@
 		2DC6CF592548CDA8009C7F3A /* CocoapodsInstallationTests */ = {
 			isa = PBXGroup;
 			children = (
+				9A4605000000000000000001 /* GitCocoapodsInstallationTests.swift */,
 				2DC6CF6C2548CF9C009C7F3A /* InstallationTests-Bridging-Header.h */,
 				2DC6CF5C2548CDA8009C7F3A /* Info.plist */,
 			);
@@ -555,7 +557,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				4F3810B62AF1BAA500441136 /* InstallationTests.swift in Sources */,
+				4F3810B62AF1BAA500441136 /* GitCocoapodsInstallationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -569,7 +571,7 @@
 		};
 		4F3810B22AF1BAA500441136 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 2DC6CF0B2548A88F009C7F3A /* CocoapodsInstallation */;
+			target = 4F38109A2AF1BAA100441136 /* CocoapodsRevenueCatUIInstallation */;
 			targetProxy = 4F3810B32AF1BAA500441136 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -886,7 +888,7 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CocoapodsInstallation.app/CocoapodsInstallation";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CocoapodsRevenueCatUIInstallation.app/CocoapodsRevenueCatUIInstallation";
 			};
 			name = Debug;
 		};
@@ -912,7 +914,7 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CocoapodsInstallation.app/CocoapodsInstallation";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CocoapodsRevenueCatUIInstallation.app/CocoapodsRevenueCatUIInstallation";
 			};
 			name = Release;
 		};
