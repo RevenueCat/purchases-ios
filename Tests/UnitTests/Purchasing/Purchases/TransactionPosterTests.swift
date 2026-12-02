@@ -1197,6 +1197,7 @@ class TransactionPosterTests: TestCase {
         expect(self.backend.invokedPostReceiptData) == true
         expect(self.backend.invokedPostReceiptDataParameters?.productData?.productIdentifier) == "product_1"
         expect(self.backend.invokedPostReceiptDataParameters?.associatedTransactionId) == transactionId
+        expect(self.backend.invokedPostReceiptDataParameters?.containsAttributionData) == true
     }
 
     func testPostRemainingCachedTransactionMetadataPostsMultipleMetadataEntriesSequentially() async {
