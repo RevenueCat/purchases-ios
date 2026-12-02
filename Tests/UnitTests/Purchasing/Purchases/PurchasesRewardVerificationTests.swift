@@ -42,6 +42,13 @@ final class PurchasesRewardVerificationTests: BasePurchasesTests {
         )
     }
 
+    /// Holds ad-event blocks so the test runs them in order with `invokeAllDispatchedAsyncWorkerThreadBlocks()`.
+    /// Running them inline blocks a Swift concurrency thread, which deadlocks with a single-threaded
+    /// cooperative pool (iOS 15/16 simulators).
+    private func holdAdEventDispatches() {
+        self.mockOperationDispatcher.shouldInvokeDispatchOnWorkerThreadBlock = false
+    }
+
     private func pollRewardVerification(
         clientTransactionID: String,
         trackingMetadata: RewardedAdTrackingMetadata? = nil,
@@ -456,6 +463,7 @@ extension PurchasesRewardVerificationTests {
 
     func testPollRewardVerificationTracksEarnedUnverifiedEvent() async throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+        self.holdAdEventDispatches()
         let reward = try XCTUnwrap(VirtualCurrencyReward(code: "coins", amount: 3))
         let poller = self.makeStubPoller(statuses: [.verified(.virtualCurrency(reward))])
 
@@ -465,7 +473,8 @@ extension PurchasesRewardVerificationTests {
             poller: poller
         )
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(3))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(3))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents // earned, verified, granted
         guard case let .rewardEarnedUnverified(_, eventData) = trackedEvents.first else {
@@ -482,6 +491,7 @@ extension PurchasesRewardVerificationTests {
 
     func testPollRewardVerificationTracksVerifiedAndGrantedEventsOnVirtualCurrencyReward() async throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+        self.holdAdEventDispatches()
         let reward = try XCTUnwrap(VirtualCurrencyReward(code: "coins", amount: 3))
         let poller = self.makeStubPoller(statuses: [.verified(.virtualCurrency(reward))])
 
@@ -491,7 +501,8 @@ extension PurchasesRewardVerificationTests {
             poller: poller
         )
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(3))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(3))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents // earned, verified, granted
         guard case .rewardVerified = trackedEvents[1] else {
@@ -506,6 +517,7 @@ extension PurchasesRewardVerificationTests {
 
     func testPollRewardVerificationDoesNotTrackGrantedEventOnNoReward() async throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+        self.holdAdEventDispatches()
         let poller = self.makeStubPoller(statuses: [.verified(.noReward)])
 
         _ = await self.pollRewardVerification(
@@ -514,7 +526,8 @@ extension PurchasesRewardVerificationTests {
             poller: poller
         )
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(2))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(2))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents // earned, verified — no granted
         expect(trackedEvents.contains { if case .rewardGranted = $0 { return true }; return false }) == false
@@ -522,6 +535,7 @@ extension PurchasesRewardVerificationTests {
 
     func testPollRewardVerificationTracksOneGrantedEventPerRewardOnMultiGrant() async throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+        self.holdAdEventDispatches()
         let virtualCurrency = try XCTUnwrap(VirtualCurrencyReward(code: "coins", amount: 5))
         let entitlement = try XCTUnwrap(EntitlementReward(identifier: "pro", expiresAt: Date()))
         let poller = self.makeStubPoller(statuses: [
@@ -536,7 +550,8 @@ extension PurchasesRewardVerificationTests {
             poller: poller
         )
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(4))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(4))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
         let grantedEvents = trackedEvents.compactMap { event -> AdRewardGranted? in
@@ -551,6 +566,7 @@ extension PurchasesRewardVerificationTests {
 
     func testPollRewardVerificationTracksFailedToVerifyEvent() async throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+        self.holdAdEventDispatches()
         let poller = self.makeStubPoller(statuses: [.failed(reason: "no_reward_rule", message: "nope")])
 
         _ = await self.pollRewardVerification(
@@ -559,7 +575,8 @@ extension PurchasesRewardVerificationTests {
             poller: poller
         )
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(2))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(2))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents // earned, failed-to-verify
         guard case let .rewardFailedToVerify(_, failedData) = trackedEvents[1] else {
@@ -570,6 +587,7 @@ extension PurchasesRewardVerificationTests {
 
     func testPollRewardVerificationTracksCancellation() async throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+        self.holdAdEventDispatches()
         let poller = self.makeStubPoller(statuses: [.pending, .verified(.noReward)])
 
         let task = Task {
@@ -582,7 +600,8 @@ extension PurchasesRewardVerificationTests {
         task.cancel()
         _ = await task.value
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(2))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(2))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents // earned, failed-to-verify
         guard case let .rewardFailedToVerify(_, failedData) = trackedEvents[1] else {

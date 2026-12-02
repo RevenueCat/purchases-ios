@@ -27,6 +27,10 @@ class PurchasesAdEventsTests: BasePurchasesTests {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
 
         self.setupPurchases()
+        // Hold ad-event blocks and run them in order with `invokeAllDispatchedAsyncWorkerThreadBlocks()`.
+        // Running them inline blocks a Swift concurrency thread, which deadlocks with a single-threaded
+        // cooperative pool (iOS 15/16 simulators).
+        self.mockOperationDispatcher.shouldInvokeDispatchOnWorkerThreadBlock = false
     }
 
     func testConcurrentAdTrackerAccessReturnsTheSameInstance() throws {
@@ -87,7 +91,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
         expect(tracker.isEnabled) == true
         let newEvent = AdDisplayed.random()
         tracker.trackAdDisplayed(newEvent)
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
         let events = try await self.mockEventsManager.trackedAdEvents
         guard case let .displayed(_, data) = events.first else {
             XCTFail("Expected the event recorded after re-enabling")
@@ -152,7 +157,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackAdFailedToLoad(failedData)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
 
@@ -177,7 +183,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackRewardedAdPromptShown(promptShownData)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
 
@@ -201,7 +208,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackRewardedAdPromptAccepted(promptAcceptedData)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
 
@@ -228,7 +236,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackAdLoaded(loadedData)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
 
@@ -257,7 +266,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackAdDisplayed(displayedData)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
 
@@ -286,7 +296,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackAdOpened(openedData)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
 
@@ -318,7 +329,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackAdRevenue(revenueData)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
 
@@ -351,7 +363,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackAdRewardEarnedUnverified(data, captureMethod: .iosAdMobAdapter)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
 
@@ -381,7 +394,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackAdRewardEarnedUnverified(data)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
 
@@ -412,7 +426,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackAdRewardVerified(data, captureMethod: .iosAdMobAdapter)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
 
@@ -442,7 +457,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackAdRewardFailedToVerify(data, captureMethod: .iosAdMobAdapter)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
 
@@ -473,7 +489,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackAdRewardGranted(data, captureMethod: .iosAdMobAdapter)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
 
@@ -517,7 +534,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
         self.purchases.adTracker.trackRewardedAdPromptShown(promptShownData)
         self.purchases.adTracker.trackRewardedAdPromptAccepted(promptAcceptedData)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(3))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(3))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
         expect(trackedEvents.map(\.creationData.captureMethod)) == [.manual, .manual, .manual]
@@ -534,7 +552,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackAdDisplayed(displayedData, captureMethod: .iosAdMobAdapter)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
         expect(trackedEvents.first?.creationData.captureMethod) == .iosAdMobAdapter
@@ -552,7 +571,8 @@ class PurchasesAdEventsTests: BasePurchasesTests {
 
         self.purchases.adTracker.trackAdRewardVerified(data, captureMethod: .iosAdMobAdapter)
 
-        await expect { try await self.mockEventsManager.trackedAdEvents }.toEventually(haveCount(1))
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+        await expect { try await self.mockEventsManager.trackedAdEvents }.to(haveCount(1))
 
         let trackedEvents = try await self.mockEventsManager.trackedAdEvents
         expect(trackedEvents.first?.creationData.captureMethod) == .iosAdMobAdapter
