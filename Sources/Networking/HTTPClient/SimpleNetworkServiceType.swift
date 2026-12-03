@@ -18,18 +18,25 @@ import Foundation
 protocol SimpleNetworkServiceType {
 
     /// Downloads a file from the network to a temporary location.
-    /// - Parameter url: The URL to fetch data from
+    /// - Parameters:
+    ///   - url: The URL to fetch data from
+    ///   - timeout: Seconds to wait for data before failing with `URLError.timedOut`, or `nil` for the
+    ///     session's default. The wait restarts whenever data arrives, so a slow download isn't cut off.
     /// - Returns: A temporary local file URL that the caller is responsible for consuming or removing.
     /// - Throws: `URLError.badServerResponse` when an HTTP response is outside the 2xx range.
-    func downloadFile(from url: URL) async throws -> URL
+    func downloadFile(from url: URL, timeout: TimeInterval?) async throws -> URL
 }
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, visionOS 1.0, watchOS 8.0, *)
 extension URLSession: SimpleNetworkServiceType {
 
     /// Downloads a file to a temporary location without loading the complete response into memory.
-    func downloadFile(from url: URL) async throws -> URL {
-        let (temporaryURL, response) = try await self.download(from: url)
+    func downloadFile(from url: URL, timeout: TimeInterval? = nil) async throws -> URL {
+        guard let timeout else {
+            let (temporaryURL, response) = try await self.download(from: url)
+            return try validatedDownloadedFileURL(temporaryURL, response: response)
+        }
+        let (temporaryURL, response) = try await self.download(for: URLRequest(url: url, timeoutInterval: timeout))
         return try validatedDownloadedFileURL(temporaryURL, response: response)
     }
 }

@@ -1948,6 +1948,16 @@ public extension Purchases {
 
 // swiftlint:enable missing_docs
 
+extension Purchases {
+
+    /// Returns the CDN URLs configured for `url`, in the order to try them, using cached config.
+    static func paywallAssetDownloadURLs(_ url: URL) async -> [URL] {
+        guard let purchases = Self.purchases.value else { return [url] }
+        return await PaywallAssetURLResolver.resolve(url, manager: purchases.remoteConfigManager)
+    }
+
+}
+
 // MARK: - Paywalls & Customer Center
 
 @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)

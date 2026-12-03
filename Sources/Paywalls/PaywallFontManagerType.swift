@@ -94,10 +94,19 @@ struct DefaultFontFileManager: FontsFileManaging {
 }
 
 protocol FontDownloadSession {
-    func data(from url: URL) async throws -> (Data, URLResponse)
+    /// - Parameter timeout: Seconds to wait for data before failing with `URLError.timedOut`, or `nil` for the
+    ///   session's default.
+    func data(from url: URL, timeout: TimeInterval?) async throws -> (Data, URLResponse)
 }
 
-extension URLSession: FontDownloadSession {}
+extension URLSession: FontDownloadSession {
+
+    func data(from url: URL, timeout: TimeInterval?) async throws -> (Data, URLResponse) {
+        guard let timeout else { return try await self.data(from: url) }
+        return try await self.data(for: URLRequest(url: url, timeoutInterval: timeout))
+    }
+
+}
 
 actor DefaultPaywallFontsManager: PaywallFontManagerType {
 
@@ -112,15 +121,18 @@ actor DefaultPaywallFontsManager: PaywallFontManagerType {
     private let fileManager: FontsFileManaging
     private let session: FontDownloadSession
     private let registrar: FontRegistrar
+    private let assetURLResolver: @Sendable (URL) async -> [URL]
 
     init(
         fileManager: FontsFileManaging = DefaultFontFileManager(),
         session: FontDownloadSession = URLSession.shared,
-        registrar: FontRegistrar = SystemFontRegistry()
+        registrar: FontRegistrar = SystemFontRegistry(),
+        assetURLResolver: @escaping @Sendable (URL) async -> [URL] = { await Purchases.paywallAssetDownloadURLs($0) }
     ) {
         self.fileManager = fileManager
         self.session = session
         self.registrar = registrar
+        self.assetURLResolver = assetURLResolver
         do {
             self.fontsDirectory = try DefaultPaywallFontsManager.fontsDirectory(fileManager: fileManager)
         } catch {
@@ -147,23 +159,7 @@ actor DefaultPaywallFontsManager: PaywallFontManagerType {
 
         if !fileManager.fileExists(atPath: destination.path) {
             Logger.verbose(Strings.paywalls.triggering_font_download(fontURL: remoteURL))
-            let (data, urlResponse) = try await session.data(from: remoteURL)
-
-            guard let httpResponse = urlResponse as? HTTPURLResponse else {
-                throw FontsManagerError.invalidResponse
-            }
-
-            let httpStatusCode = HTTPStatusCode(rawValue: httpResponse.statusCode)
-            guard httpStatusCode.isSuccessfulResponse else {
-                throw FontsManagerError.downloadError(httpStatusCode)
-            }
-
-            let expectedHash = font.hash
-            let actualHash = data.md5String
-            guard actualHash == expectedHash else {
-                throw FontsManagerError.hashValidationError(expected: expectedHash, actual: actualHash)
-            }
-
+            let data = try await self.downloadFont(font)
             try fileManager.write(data, to: destination)
             Logger.debug(Strings.paywalls.font_downloaded_sucessfully(name: font.name, fontURL: remoteURL))
         }
@@ -172,6 +168,30 @@ actor DefaultPaywallFontsManager: PaywallFontManagerType {
     }
 
     // MARK: - Private
+
+    private func downloadFont(_ font: DownloadableFont) async throws -> Data {
+        let candidates = await self.assetURLResolver(font.url)
+        return try await PaywallAssetFailover.performWithFailover(
+            original: font.url,
+            candidates: candidates,
+            attempt: { [self] url, timeout in try await self.downloadFont(font, from: url, timeout: timeout) }
+        )
+    }
+
+    private func downloadFont(_ font: DownloadableFont, from url: URL, timeout: TimeInterval?) async throws -> Data {
+        try Task.checkCancellation()
+        let (data, response) = try await self.session.data(from: url, timeout: timeout)
+        try Task.checkCancellation()
+        guard let response = response as? HTTPURLResponse else {
+            throw FontsManagerError.invalidResponse
+        }
+        let status = HTTPStatusCode(rawValue: response.statusCode)
+        guard status.isSuccessfulResponse else { throw FontsManagerError.downloadError(status) }
+        guard data.md5String == font.hash else {
+            throw FontsManagerError.hashValidationError(expected: font.hash, actual: data.md5String)
+        }
+        return data
+    }
 
     /// Whether a font face with this name is already available to the process.
     private static func fontFaceExists(named fontName: String) -> Bool {

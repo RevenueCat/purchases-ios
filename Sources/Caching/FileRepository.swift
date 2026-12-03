@@ -26,6 +26,7 @@ import Foundation
     private let store = KeyedDeferredValueStore<JobKey, OutputURL>()
     private let fileManager: LargeItemCacheType
     private let cacheURL: URL?
+    private let assetURLResolver: @Sendable (URL) async -> [URL]
 
     /// Create a file repository
     /// - Parameters:
@@ -34,10 +35,12 @@ import Foundation
     init(
         networkService: SimpleNetworkServiceType = URLSession.shared,
         fileManager: LargeItemCacheType = FileManager.default,
-        basePath: String = FileRepository.defaultBasePath
+        basePath: String = FileRepository.defaultBasePath,
+        assetURLResolver: @escaping @Sendable (URL) async -> [URL] = { await Purchases.paywallAssetDownloadURLs($0) }
     ) {
         self.networkService = networkService
         self.fileManager = fileManager
+        self.assetURLResolver = assetURLResolver
 
         self.cacheURL = fileManager.createCacheDirectoryIfNeeded(
             basePath: basePath,
@@ -91,12 +94,7 @@ import Foundation
                     return cachedUrl
                 }
 
-                let downloadedFileURL = try await self.downloadFile(from: url)
-                try self.saveCachedFile(
-                    downloadedFileURL,
-                    to: cachedUrl,
-                    withChecksum: checksum
-                )
+                try await self.downloadFile(from: url, to: cachedUrl, withChecksum: checksum)
                 return cachedUrl
             },
             forKey: JobKey(url, checksum)
@@ -116,12 +114,36 @@ import Foundation
         return nil
     }
 
-    private func downloadFile(from url: URL) async throws -> URL {
+    private func downloadFile(from url: URL, to cachedURL: URL, withChecksum checksum: Checksum?) async throws {
+        let candidates = await self.assetURLResolver(url)
         do {
-            return try await networkService.downloadFile(from: url)
-        } catch {
-            let message = Strings.fileRepository.failedToFetchFileFromRemoteSource(url, error)
+            try await PaywallAssetFailover.performWithFailover(
+                original: url,
+                candidates: candidates,
+                isRetryable: { error in
+                    // A local write failure will not be repaired by downloading from another CDN.
+                    if case Error.failedToSaveCachedFile = error { return false }
+                    return true
+                },
+                attempt: { [self] downloadURL, timeout in
+                    try Task.checkCancellation()
+                    let downloadedFileURL = try await self.downloadFile(from: downloadURL, timeout: timeout)
+                    try self.saveCachedFile(downloadedFileURL, to: cachedURL, withChecksum: checksum)
+                }
+            )
+        } catch Error.failedToFetchFileFromRemoteSource(let message) {
+            // Logged here rather than per attempt, so a failure that a fallback CDN recovers stays a warning.
             Logger.error(message)
+            throw Error.failedToFetchFileFromRemoteSource(message)
+        }
+    }
+
+    private func downloadFile(from url: URL, timeout: TimeInterval?) async throws -> URL {
+        do {
+            return try await self.networkService.downloadFile(from: url, timeout: timeout)
+        } catch {
+            if PaywallAssetFailover.isCancellation(error) { throw error }
+            let message = Strings.fileRepository.failedToFetchFileFromRemoteSource(url, error)
             throw Error.failedToFetchFileFromRemoteSource(message.description)
         }
     }
@@ -141,6 +163,7 @@ import Foundation
         } catch is Checksum.ChecksumValidationFailure {
             throw Error.checksumMismatch
         } catch {
+            if PaywallAssetFailover.isCancellation(error) { throw error }
             let message = Strings.fileRepository.failedToSaveCachedFile(cachedURL, error)
             Logger.error(message)
             throw Error.failedToSaveCachedFile(message.description)

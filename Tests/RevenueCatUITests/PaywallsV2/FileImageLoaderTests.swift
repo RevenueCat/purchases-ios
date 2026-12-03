@@ -368,7 +368,7 @@ private actor ImageDownloadStub: SimpleNetworkServiceType {
         self.responses = responses
     }
 
-    func downloadFile(from url: URL) async throws -> URL {
+    func downloadFile(from url: URL, timeout: TimeInterval?) async throws -> URL {
         self.requests.append(url)
         guard let data = self.responses[url] else { throw URLError(.resourceUnavailable) }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -18,12 +18,14 @@ class MockSimpleNetworkService: SimpleNetworkServiceType, @unchecked Sendable {
 
     let lock = NSLock()
     var invocations: [URL] = []
+    var timeouts: [TimeInterval?] = []
     var stubResponses: [Result<String, Error>] = []
 
-    func downloadFile(from url: URL) async throws -> URL {
+    func downloadFile(from url: URL, timeout: TimeInterval?) async throws -> URL {
         let response = try lock.withLock {
             let count = invocations.count
             self.invocations.append(url)
+            self.timeouts.append(timeout)
             switch stubResponses[count] {
             case .success(let data):
                 return data
