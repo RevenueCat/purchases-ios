@@ -68,7 +68,7 @@ struct CustomVariableKeyValidatorTests {
             "my.property": .string("dropped"),
             "2fast": .string("also kept"),
             "has space": .string("dropped")
-        ])
+        ], entryCheckpointIdentifier: nil)
 
         #expect(snapshot.values["custom"] == .object([
             "valid_key": .string("kept"),
@@ -83,7 +83,7 @@ struct CustomVariableKeyValidatorTests {
             currentAppUserIDProvider: { "user" }
         ).snapshot(customVariables: [
             "invalid.key": .string("dropped")
-        ])
+        ], entryCheckpointIdentifier: nil)
 
         #expect(snapshot.values["custom"] == nil)
     }
@@ -98,7 +98,7 @@ struct CustomVariableKeyValidatorTests {
             "kéy": .string("unicode"),
             "١valid": .string("digit"),
             longKey: .string("long")
-        ])
+        ], entryCheckpointIdentifier: nil)
 
         guard case let .object(custom)? = snapshot.values["custom"] else {
             Issue.record("Expected custom variables to be present")

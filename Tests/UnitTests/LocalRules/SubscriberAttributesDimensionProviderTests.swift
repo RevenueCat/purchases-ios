@@ -89,7 +89,7 @@ struct SubscriberAttributesProviderTests {
                 )
             ],
             currentAppUserIDProvider: { "user" }
-        ).snapshot()
+        ).snapshot(entryCheckpointIdentifier: nil)
 
         guard case .object(let attributes) = snapshot.values["subscriber_attributes"] else {
             Issue.record("Expected subscriber attribute dimensions")
@@ -103,7 +103,7 @@ struct SubscriberAttributesProviderTests {
         let snapshot = try await DimensionResolver(
             dimensionProviders: [Self.provider()],
             currentAppUserIDProvider: { "user" }
-        ).snapshot()
+        ).snapshot(entryCheckpointIdentifier: nil)
 
         #expect(snapshot.values["subscriber_attributes"] == nil)
     }
@@ -120,7 +120,7 @@ struct SubscriberAttributesProviderTests {
             ],
             currentAppUserIDProvider: { "user" },
             dateProvider: MockDateProvider(stubbedNow: Self.evaluationDate)
-        ).snapshot()
+        ).snapshot(entryCheckpointIdentifier: nil)
 
         #expect(snapshot.values == [
             "evaluated_at": .int(1_718_452_800_000),

@@ -307,6 +307,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
             in: rules,
             // Already filtered to valid keys by `DimensionResolver`, which exposes them under `custom.*`.
             customVariables: params.customVariables.mapValues(\.dimensionValue),
+            entryCheckpointIdentifier: nil,
             logPrefix: "[Checkpoint '\(identifier)'] "
         ) { rule in
             guard let audience = audienceConfiguration.audiences[rule.audienceId] else {

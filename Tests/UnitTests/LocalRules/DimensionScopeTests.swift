@@ -61,7 +61,8 @@ struct DimensionScopeTests {
             currentAppUserIDProvider: { "user" },
             dateProvider: MockDateProvider(stubbedNow: date)
         ).snapshot(
-            customVariables: ["attempt": .int(3)]
+            customVariables: ["attempt": .int(3)],
+            entryCheckpointIdentifier: nil
         )
 
         #expect(snapshot.values == Self.expectedValues)

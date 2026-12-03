@@ -125,7 +125,7 @@ struct LocalRulesEvaluatorTests {
             dimensionProviders: [identity, environment, store],
             currentAppUserIDProvider: { "user" },
             dateProvider: MockDateProvider(stubbedNow: date)
-        ).snapshot()
+        ).snapshot(entryCheckpointIdentifier: nil)
 
         #expect(snapshot.evaluationDate == date)
         #expect(snapshot.values == [
@@ -177,7 +177,7 @@ struct LocalRulesEvaluatorTests {
         let snapshot = try await DimensionResolver(
             dimensionProviders: [provider],
             currentAppUserIDProvider: { "user" }
-        ).snapshot()
+        ).snapshot(entryCheckpointIdentifier: nil)
 
         #expect(snapshot.values.filter { $0.key != "evaluated_at" } == [
             "platform": .string("ios"),
@@ -262,7 +262,7 @@ struct LocalRulesEvaluatorTests {
             _ = try await DimensionResolver(
                 dimensionProviders: [first, second],
                 currentAppUserIDProvider: { "user" }
-            ).snapshot()
+            ).snapshot(entryCheckpointIdentifier: nil)
             Issue.record("Expected duplicate ownership to fail")
         } catch let error as DimensionResolutionError {
             #expect(error == .conflictingValue(path: "app_version"))
@@ -282,7 +282,7 @@ struct LocalRulesEvaluatorTests {
             _ = try await DimensionResolver(
                 dimensionProviders: [provider],
                 currentAppUserIDProvider: { "user" }
-            ).snapshot()
+            ).snapshot(entryCheckpointIdentifier: nil)
             Issue.record("Expected reserved root ownership to fail")
         } catch let error as DimensionResolutionError {
             #expect(error == .conflictingValue(path: reservedRoot))
@@ -331,7 +331,7 @@ struct LocalRulesEvaluatorTests {
         )
 
         do {
-            _ = try await resolver.snapshot()
+            _ = try await resolver.snapshot(entryCheckpointIdentifier: nil)
             Issue.record("Expected an app user change to fail the snapshot")
         } catch let error as DimensionResolutionError {
             #expect(error == .appUserChanged)
@@ -356,7 +356,7 @@ struct LocalRulesEvaluatorTests {
             currentAppUserIDProvider: { currentAppUserID.value }
         )
 
-        _ = try await resolver.snapshot()
+        _ = try await resolver.snapshot(entryCheckpointIdentifier: nil)
     }
 
     @Test
@@ -573,7 +573,7 @@ struct LocalRulesEvaluatorTests {
         let evaluator = Self.evaluator(dimensionProviders: [])
         let resolved = Atomic<[String]>([])
 
-        let rule = try await evaluator.match(in: ["first", "second", "third"]) { rule in
+        let rule = try await evaluator.match(in: ["first", "second", "third"], entryCheckpointIdentifier: nil) { rule in
             resolved.modify { $0.append(rule) }
             return rule == "first" ? "false" : "true"
         }
@@ -588,7 +588,7 @@ struct LocalRulesEvaluatorTests {
         let resolved = Atomic<[String]>([])
 
         do {
-            _ = try await evaluator.match(in: ["unreadable", "would-match"]) { rule in
+            _ = try await evaluator.match(in: ["unreadable", "would-match"], entryCheckpointIdentifier: nil) { rule in
                 resolved.modify { $0.append(rule) }
                 guard rule != "unreadable" else { throw TestPredicateLookupError.failed }
                 return "true"
@@ -611,7 +611,7 @@ struct LocalRulesEvaluatorTests {
         )
         let evaluator = Self.evaluator(dimensionProviders: [provider])
 
-        let rule = try await evaluator.match(in: ["a", "b"]) { _ in
+        let rule = try await evaluator.match(in: ["a", "b"], entryCheckpointIdentifier: nil) { _ in
             #"{"==":[{"var":"launch_count"},1]}"#
         }
 
@@ -624,7 +624,7 @@ struct LocalRulesEvaluatorTests {
         let evaluator = Self.evaluator(dimensionProviders: [])
         let resolved = Atomic<Int>(0)
 
-        let rule = try await evaluator.match(in: [String]()) { _ in
+        let rule = try await evaluator.match(in: [String](), entryCheckpointIdentifier: nil) { _ in
             resolved.modify { $0 += 1 }
             return "true"
         }
@@ -641,7 +641,7 @@ struct LocalRulesEvaluatorTests {
         let cancelled = Atomic<Bool>(false)
 
         let task = Task {
-            try await evaluator.match(in: ["first", "second"]) { rule in
+            try await evaluator.match(in: ["first", "second"], entryCheckpointIdentifier: nil) { rule in
                 resolved.modify { $0.append(rule) }
                 lookupStarted.value = true
                 // Stands in for an audience read that suspends while the task is cancelled. Nothing on this

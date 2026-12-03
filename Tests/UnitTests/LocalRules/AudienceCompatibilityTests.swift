@@ -14,7 +14,9 @@ struct AudienceCompatibilityTests {
     private func khepriConditionMatchesSDKResult(_ testCase: CompatibilityCase) async throws {
         let bundle = try Self.loadBundle()
         let profile = try #require(bundle.profiles[testCase.profile], "Profile for \(testCase.id)")
-        let result = try await profile.evaluator().match(in: [testCase])
+        let result = try await profile.evaluator().match(
+            in: [testCase], entryCheckpointIdentifier: profile.entryCheckpointIdentifier
+        ) { $0.predicate }
         let expected = testCase.expectedIos ?? testCase.expected
         #expect((result != nil) == expected, "Case \(testCase.id)")
     }
@@ -136,6 +138,7 @@ extension CompatibilityCase: CustomTestStringConvertible {
 private struct CompatibilityProfile: Decodable {
 
     let appUserId: String
+    let entryCheckpointIdentifier: String?
     let evaluatedAt: TimeInterval
     let device: Device
     let storeCountry: String?

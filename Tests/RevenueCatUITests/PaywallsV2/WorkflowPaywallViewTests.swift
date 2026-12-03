@@ -838,7 +838,8 @@ private extension WorkflowPaywallViewTests {
         initialStepId: String = "step_initial",
         initialRouteStepId: String? = nil,
         terminalScreenJSON: String? = nil,
-        extraOfferings: [Offering] = []
+        extraOfferings: [Offering] = [],
+        entryCheckpointIdentifier: String? = nil
     ) throws -> WorkflowContext {
         let offeringId = "offering_test"
         let workflow = try makeWorkflow(
@@ -889,7 +890,8 @@ private extension WorkflowPaywallViewTests {
             uiConfig: PreviewUIConfig.make(),
             offerings: WorkflowOfferings(offerings: offerings, developerProvidedOffering: nil),
             initialOffering: offering,
-            presentedOfferingContext: nil
+            presentedOfferingContext: nil,
+            checkpointIdentifier: entryCheckpointIdentifier
         )
     }
 
@@ -995,7 +997,7 @@ private extension WorkflowPaywallViewTests {
         id: String,
         screenId: String,
         componentId: String,
-        destinationStepId: String
+        actionJSON: String = #"{ "type": "step", "step_id": "step_terminal" }"#
     ) -> String {
         return """
         "\(id)": {
@@ -1009,7 +1011,7 @@ private extension WorkflowPaywallViewTests {
                 "component_id": "\(componentId)"
             }],
             "trigger_actions": {
-                "continue_action": { "type": "step", "step_id": "\(destinationStepId)" }
+                "continue_action": \(actionJSON)
             }
         },
         """
@@ -1228,8 +1230,7 @@ extension WorkflowPaywallViewTests {
             initialStepJSON: Self.workflowStepJSON(
                 id: "step_initial",
                 screenId: "screen_initial",
-                componentId: componentId,
-                destinationStepId: "step_terminal"
+                componentId: componentId
             ),
             terminalScreenJSON: Self.makeScreenJSON(offeringId: "missing_offering")
         )
@@ -1327,7 +1328,8 @@ extension WorkflowPaywallViewTests {
             singleStepFallbackId: "step_terminal",
             initialRouteStepId: "step_terminal",
             terminalScreenJSON: Self.makeScreenJSON(offeringId: routedOffering.identifier),
-            extraOfferings: [routedOffering]
+            extraOfferings: [routedOffering],
+            entryCheckpointIdentifier: "settings"
         )
         let offeringProvider = PaywallPresentationBridge()
         let branchResolution: Atomic<CheckedContinuation<WorkflowStepID, Never>?> = .init(nil)
@@ -1335,8 +1337,9 @@ extension WorkflowPaywallViewTests {
         let view = WorkflowPaywallView(
             context: context,
             purchaseHandler: .mock(
-                resolveBranch: { _ in
-                    await withCheckedContinuation { continuation in
+                resolveBranch: { _, entryCheckpointIdentifier in
+                    guard entryCheckpointIdentifier == "settings" else { return "step_initial" }
+                    return await withCheckedContinuation { continuation in
                         branchResolution.modify { $0 = continuation }
                     }
                 },
@@ -1372,11 +1375,23 @@ extension WorkflowPaywallViewTests {
         let nextOffering = Offering(
             identifier: "next_offering", serverDescription: "Next", availablePackages: [], webCheckoutUrl: nil
         )
-        let context = try Self.makeNavigationContext(nextOffering: nextOffering)
+        let context = try Self.makeNavigationContext(
+            nextOffering: nextOffering,
+            actionJSON: """
+                { "type": "branch", "routes": [{"audience_id": "aud_a", "step_id": "step_terminal"}],
+                  "fallback_step_id": "step_initial" }
+                """,
+            entryCheckpointIdentifier: "settings"
+        )
+        let resolvedCheckpoints: Atomic<[String?]> = .init([])
         let provider = PaywallPresentationBridge()
         let coordinator = NativePaywallCloseCoordinator()
         let view = WorkflowPaywallView(
-            context: context, purchaseHandler: .mock(),
+            context: context,
+            purchaseHandler: .mock(resolveBranch: { branch, checkpoint in
+                resolvedCheckpoints.modify { $0.append(checkpoint) }
+                return checkpoint == "settings" ? "step_terminal" : branch.fallbackStepId
+            }),
             introEligibilityChecker: .producing(eligibility: .eligible),
             showZeroDecimalPlacePrices: false, displayCloseButton: false, promoOfferCache: nil,
             onDismiss: {}, presentationBridge: provider
@@ -1388,6 +1403,7 @@ extension WorkflowPaywallViewTests {
         expect(provider.displayedOffering?.identifier) == context.initialOffering.identifier
         await expect(coordinator.action(for: .close)).toEventuallyNot(beNil())
 
+        await expect(resolvedCheckpoints.value).toEventually(equal(["settings"]))
         let action = try XCTUnwrap(coordinator.action(for: .close))
         try await action.perform()
         await expect(provider.displayedOffering?.identifier).toEventually(equal(nextOffering.identifier))
@@ -1396,6 +1412,8 @@ extension WorkflowPaywallViewTests {
         expect(provider.navigateBack()) == true
         await expect(provider.displayedOffering?.identifier).toEventually(equal(context.initialOffering.identifier))
         expect(provider.displayedOffering?.internalPaywallComponents?.data.id) == "screen_initial"
+
+        await expect(resolvedCheckpoints.value).toEventually(equal(["settings", "settings"]))
     }
 
     @MainActor
@@ -1596,17 +1614,20 @@ extension WorkflowPaywallViewTests {
             terminalScreenJSON: Self.makeScreenJSON(offeringId: offering.identifier),
             extraOfferings: [offering]
         )
+        let entryOffering = rawContext.initialOffering.withPresentedCheckpointIdentifier("settings", traceID: "hit")
         let context = try PurchaseHandler.makeWorkflowContext(
             workflow: rawContext.workflow,
             uiConfig: rawContext.uiConfig,
             allOfferings: rawContext.offerings.offerings,
-            presentedOfferingContext: nil,
-            developerProvidedOffering: nil
+            presentedOfferingContext: entryOffering.presentedOfferingContext,
+            developerProvidedOffering: entryOffering
         )
         var configuration = PaywallViewConfiguration(
             content: .offering(context.initialOffering),
             introEligibility: .producing(eligibility: .eligible),
-            purchaseHandler: .mock(resolveBranch: { _ in "step_terminal" })
+            purchaseHandler: .mock(resolveBranch: { _, checkpoint in
+                checkpoint == "settings" ? "step_terminal" : "step_initial"
+            })
         )
         configuration.workflowContext = context
         let provider = configuration.presentationBridge
@@ -1621,6 +1642,46 @@ extension WorkflowPaywallViewTests {
         dispose?()
         dispose = nil
         await expect(provider.displayedOffering).toEventually(beNil())
+    }
+
+    @MainActor
+    func testMountedPaywallRoutesAgainWhenItsEntryCheckpointChanges() async throws {
+        let routed = Offering(identifier: "routed", serverDescription: "", availablePackages: [], webCheckoutUrl: nil)
+        let raw = try Self.makeContext(
+            singleStepFallbackId: "step_terminal", initialRouteStepId: "step_terminal",
+            terminalScreenJSON: Self.makeScreenJSON(offeringId: routed.identifier), extraOfferings: [routed]
+        )
+        let bridge = PaywallPresentationBridge()
+        let handler = PurchaseHandler.mock(resolveBranch: { _, checkpoint in
+            checkpoint == "profile" ? "step_initial" : "step_terminal"
+        })
+        func paywall(_ checkpoint: String?) throws -> PaywallView {
+            let offering = checkpoint.map { raw.initialOffering.withPresentedCheckpointIdentifier($0, traceID: nil) }
+                ?? raw.initialOffering
+            let context = try PurchaseHandler.makeWorkflowContext(
+                workflow: raw.workflow, uiConfig: raw.uiConfig, allOfferings: raw.offerings.offerings,
+                presentedOfferingContext: offering.presentedOfferingContext, developerProvidedOffering: offering
+            )
+            var config = PaywallViewConfiguration(
+                content: .offering(offering), introEligibility: .producing(eligibility: .eligible),
+                purchaseHandler: handler
+            )
+            config.workflowContext = context
+            config.presentationBridge = bridge
+            return PaywallView(configuration: config)
+        }
+
+        let controller = try UIHostingController(rootView: paywall("settings"))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        await expect(bridge.displayedOffering?.identifier).toEventually(equal(routed.identifier))
+
+        controller.rootView = try paywall("profile")
+        await expect(bridge.displayedOffering?.identifier).toEventually(equal(raw.initialOffering.identifier))
+        controller.rootView = try paywall(nil)
+        await expect(bridge.displayedOffering?.identifier).toEventually(equal(routed.identifier))
     }
 
     @MainActor
@@ -1756,7 +1817,7 @@ extension WorkflowPaywallViewTests {
         )
         let view = WorkflowPaywallView(
             context: context,
-            purchaseHandler: .mock(resolveBranch: { _ in "step_terminal" }),
+            purchaseHandler: .mock(resolveBranch: { _, _ in "step_terminal" }),
             introEligibilityChecker: .producing(eligibility: .eligible),
             showZeroDecimalPlacePrices: false,
             displayCloseButton: false,
@@ -2677,7 +2738,11 @@ private struct WorkflowPurchaseObserver: View {
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 private extension WorkflowPaywallViewTests {
 
-    static func makeNavigationContext(nextOffering: Offering) throws -> WorkflowContext {
+    static func makeNavigationContext(
+        nextOffering: Offering,
+        actionJSON: String = #"{ "type": "step", "step_id": "step_terminal" }"#,
+        entryCheckpointIdentifier: String? = nil
+    ) throws -> WorkflowContext {
         let buttonJSON = """
         { "type": "button", "id": "continue_button",
           "action": { "type": "close_workflow", "use_native_if_possible": true },
@@ -2691,10 +2756,10 @@ private extension WorkflowPaywallViewTests {
             initialScreenJSON: screenJSON,
             initialStepJSON: Self.workflowStepJSON(
                 id: "step_initial", screenId: "screen_initial",
-                componentId: "continue_button", destinationStepId: "step_terminal"
+                componentId: "continue_button", actionJSON: actionJSON
             ),
             terminalScreenJSON: Self.makeScreenJSON(offeringId: nextOffering.identifier),
-            extraOfferings: [nextOffering]
+            extraOfferings: [nextOffering], entryCheckpointIdentifier: entryCheckpointIdentifier
         )
     }
 
@@ -3383,7 +3448,7 @@ private final class WorkflowGateHarness: @unchecked Sendable {
         }
         self.purchaseHandler = PurchaseHandler(
             purchases: purchases,
-            resolveBranch: { $0.fallbackStepId },
+            resolveBranch: { branch, _ in branch.fallbackStepId },
             eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
         )
     }

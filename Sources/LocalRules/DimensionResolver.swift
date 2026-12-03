@@ -53,14 +53,21 @@ struct DimensionResolver: Sendable {
     /// Collects each provider once and merges its values into the canonical root scope.
     ///
     /// `custom` remains a nested reserved object. Every other value is flat.
+    ///
+    /// - Parameter entryCheckpointIdentifier: The identifier of the checkpoint that opened this flow.
+    ///   Each branch in the flow uses that same value. When it is `nil`, the snapshot omits
+    ///   `entry_checkpoint_identifier`, as it does for a direct launch.
     func snapshot(
-        customVariables: [String: DimensionValue] = [:]
+        customVariables: [String: DimensionValue] = [:],
+        entryCheckpointIdentifier: String?
     ) async throws -> DimensionSnapshot {
         let appUserID = self.currentAppUserIDProvider()
         let date = self.dateProvider.now()
         var values: RulesEngine.ObjectValue = [
             Self.evaluatedAtKey: .int(Int64(date.timeIntervalSince1970 * 1_000))
         ]
+
+        values[Self.entryCheckpointKey] = entryCheckpointIdentifier.map(RulesEngine.Value.string)
 
         for provider in self.dimensionProviders {
             try Task.checkCancellation()
@@ -117,7 +124,10 @@ struct DimensionResolver: Sendable {
 
     private static let evaluatedAtKey = "evaluated_at"
     private static let customKey = "custom"
-    private static let reservedRootKeys: Set<String> = [Self.evaluatedAtKey, Self.customKey]
+    private static let entryCheckpointKey = "entry_checkpoint_identifier"
+
+    // Providers cannot supply an absent reserved key, such as the entry checkpoint on a direct launch.
+    private static let reservedRootKeys: Set<String> = [Self.evaluatedAtKey, Self.customKey, Self.entryCheckpointKey]
 }
 
 private enum DimensionValueConverter {

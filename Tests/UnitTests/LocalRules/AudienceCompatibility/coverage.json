@@ -6,6 +6,7 @@
     "appVersion",
     "country",
     "customerId",
+    "entryCheckpointId",
     "firstPurchaseAt",
     "firstSeenAt",
     "isRcPromo",
@@ -39,6 +40,7 @@
     "conditions/app_version.json",
     "conditions/country.json",
     "conditions/customer_id.json",
+    "conditions/entry_checkpoint_id.json",
     "conditions/first_purchase_at.json",
     "conditions/first_seen_at.json",
     "conditions/is_rc_promo.json",
@@ -2913,6 +2915,42 @@
     },
     {
       "field": "lastSeenAppConfigId",
+      "operator": "isNotEmpty",
+      "status": "covered",
+      "errors": []
+    },
+    {
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "status": "covered",
+      "errors": []
+    },
+    {
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "status": "covered",
+      "errors": []
+    },
+    {
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "status": "covered",
+      "errors": []
+    },
+    {
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "status": "covered",
+      "errors": []
+    },
+    {
+      "field": "entryCheckpointId",
+      "operator": "isEmpty",
+      "status": "covered",
+      "errors": []
+    },
+    {
+      "field": "entryCheckpointId",
       "operator": "isNotEmpty",
       "status": "covered",
       "errors": []

@@ -178,7 +178,7 @@ struct CustomerInfoDimensionProviderTests {
         )
 
         await #expect(throws: DimensionResolutionError.appUserChanged) {
-            _ = try await resolver.snapshot()
+            _ = try await resolver.snapshot(entryCheckpointIdentifier: nil)
         }
     }
 
@@ -198,7 +198,7 @@ struct CustomerInfoDimensionProviderTests {
         )
 
         await #expect(throws: DimensionResolutionError.appUserChanged) {
-            _ = try await resolver.snapshot()
+            _ = try await resolver.snapshot(entryCheckpointIdentifier: nil)
         }
     }
 

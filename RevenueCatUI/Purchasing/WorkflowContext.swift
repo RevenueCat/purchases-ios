@@ -28,6 +28,10 @@ import Foundation
     let presentedOfferingContext: PresentedOfferingContext?
     /// Set only for a checkpoint-launched workflow invocation.
     let checkpointIdentifier: String?
+
+    var entryCheckpointIdentifier: String? {
+        self.checkpointIdentifier ?? self.presentedOfferingContext?.checkpointIdentifier
+    }
     /// Package context from `singleStepFallbackId`, precomputed because it is stable for a workflow.
     let workflowPackageContext: WorkflowPackageContext?
     let workflowBlobRef: String?

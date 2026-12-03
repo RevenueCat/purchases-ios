@@ -44,6 +44,15 @@ struct PaywallViewConfiguration {
     var workflowContext: WorkflowContext?
     /// Set only for a checkpoint-launched workflow, which reports whether its gate lets the checkpoint pass.
     var checkpointGateController: CheckpointWorkflowGateController?
+
+    var entryCheckpointIdentifier: String? {
+        if let workflowContext = self.workflowContext { return workflowContext.entryCheckpointIdentifier }
+        switch self.content {
+        case .defaultOffering: return nil
+        case let .offering(offering): return offering.presentedOfferingContext?.checkpointIdentifier
+        case let .offeringIdentifier(_, context): return context?.checkpointIdentifier
+        }
+    }
     #endif
 
     init(

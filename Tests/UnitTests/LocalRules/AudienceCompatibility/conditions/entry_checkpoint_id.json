@@ -1,0 +1,789 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "entryCheckpointId/is/settings/new",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/settings/renewed",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/settings/first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/settings/unavailable",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/settings/entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/is/settings/entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/settings/entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/profile/new",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/profile/renewed",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/profile/first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/profile/unavailable",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/profile/entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/profile/entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/is/profile/entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/settings,profile/new",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings,profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/settings,profile/renewed",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings,profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/settings,profile/first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings,profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/settings,profile/unavailable",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings,profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/settings,profile/entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings,profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/settings,profile/entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings,profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/is/settings,profile/entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "is",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"==\": [{\"var\": \"entry_checkpoint_identifier\"}, \"settings,profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings/new",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings/renewed",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings/first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings/unavailable",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings/entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings/entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings/entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/profile/new",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/profile/renewed",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/profile/first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/profile/unavailable",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/profile/entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/profile/entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"profile\"]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isNot/profile/entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings,profile/new",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings,profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings,profile/renewed",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings,profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings,profile/first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings,profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings,profile/unavailable",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings,profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings,profile/entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings,profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings,profile/entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings,profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNot/settings,profile/entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "isNot",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, \"settings,profile\"]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings/new",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "new",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings/renewed",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings/first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings/unavailable",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings/entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings/entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings/entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/profile/new",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "new",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/profile/renewed",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/profile/first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/profile/unavailable",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/profile/entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/profile/entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/profile/entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings,profile/new",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "new",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings,profile/renewed",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings,profile/first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings,profile/unavailable",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings,profile/entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings,profile/entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isAnyOf/settings,profile/entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "isAnyOf",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings/new",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings/renewed",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings/first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings/unavailable",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings/entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings/entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings/entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/profile/new",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/profile/renewed",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/profile/first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/profile/unavailable",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/profile/entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/profile/entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/profile/entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"profile\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings,profile/new",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings,profile/renewed",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings,profile/first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings,profile/unavailable",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings,profile/entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings,profile/entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isNotAnyOf/settings,profile/entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "isNotAnyOf",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"entry_checkpoint_identifier\"}, [\"settings\", \"profile\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isEmpty//new",
+      "field": "entryCheckpointId",
+      "operator": "isEmpty",
+      "profile": "new",
+      "predicate": "{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isEmpty//renewed",
+      "field": "entryCheckpointId",
+      "operator": "isEmpty",
+      "profile": "renewed",
+      "predicate": "{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isEmpty//first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "isEmpty",
+      "profile": "first_purchase",
+      "predicate": "{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isEmpty//unavailable",
+      "field": "entryCheckpointId",
+      "operator": "isEmpty",
+      "profile": "unavailable",
+      "predicate": "{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isEmpty//entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "isEmpty",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isEmpty//entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "isEmpty",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isEmpty//entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "isEmpty",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"==\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotEmpty//new",
+      "field": "entryCheckpointId",
+      "operator": "isNotEmpty",
+      "profile": "new",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isNotEmpty//renewed",
+      "field": "entryCheckpointId",
+      "operator": "isNotEmpty",
+      "profile": "renewed",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isNotEmpty//first_purchase",
+      "field": "entryCheckpointId",
+      "operator": "isNotEmpty",
+      "profile": "first_purchase",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isNotEmpty//unavailable",
+      "field": "entryCheckpointId",
+      "operator": "isNotEmpty",
+      "profile": "unavailable",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": false
+    },
+    {
+      "id": "entryCheckpointId/isNotEmpty//entry_checkpoint_settings",
+      "field": "entryCheckpointId",
+      "operator": "isNotEmpty",
+      "profile": "entry_checkpoint_settings",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotEmpty//entry_checkpoint_profile",
+      "field": "entryCheckpointId",
+      "operator": "isNotEmpty",
+      "profile": "entry_checkpoint_profile",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": true
+    },
+    {
+      "id": "entryCheckpointId/isNotEmpty//entry_checkpoint_absent",
+      "field": "entryCheckpointId",
+      "operator": "isNotEmpty",
+      "profile": "entry_checkpoint_absent",
+      "predicate": "{\"!=\": [{\"var\": [\"entry_checkpoint_identifier\", null]}, null]}",
+      "expected": false
+    }
+  ]
+}

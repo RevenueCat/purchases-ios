@@ -427,7 +427,9 @@ struct WorkflowPaywallView: View {
         )
         self._navigator = .init(wrappedValue: WorkflowNavigator(
             workflow: context.workflow,
-            resolveBranch: purchaseHandler.resolveBranch
+            resolveBranch: { [resolveBranch = purchaseHandler.resolveBranch] branch in
+                await resolveBranch(branch, context.entryCheckpointIdentifier)
+            }
         ))
         self._stateStore = .init(
             wrappedValue: PaywallStateStore(declarations: Self.mergedStateDeclarations(in: context.workflow))

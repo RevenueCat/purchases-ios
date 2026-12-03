@@ -1241,8 +1241,8 @@ public extension Purchases {
     }
 
     @_spi(Internal)
-    func resolveBranch(_ branch: WorkflowBranch) async -> WorkflowStepID {
-        return await self.branchResolver.resolve(branch)
+    func resolveBranch(_ branch: WorkflowBranch, entryCheckpointIdentifier: String?) async -> WorkflowStepID {
+        return await self.branchResolver.resolve(branch, entryCheckpointIdentifier: entryCheckpointIdentifier)
     }
 
     @_spi(Internal)

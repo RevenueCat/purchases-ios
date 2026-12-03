@@ -22,57 +22,10 @@ import SwiftUI
 /// [Documentation](https://rev.cat/paywalls)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 @available(tvOS, unavailable, message: "RevenueCatUI does not support tvOS yet")
-// swiftlint:disable:next type_body_length
 public struct PaywallView: View {
 
-    private let contentToDisplay: PaywallViewConfiguration.Content
-    private let mode: PaywallViewMode
-    private let fonts: PaywallFontProvider
-    private let displayCloseButton: Bool
-    private let paywallViewOwnsPurchaseHandler: Bool
-    @StateObject
-    private var internalPurchaseHandler: PurchaseHandler
-
-    @ObservedObject
-    private var externalPurchaseHandler: PurchaseHandler
-
-    private var purchaseHandler: PurchaseHandler {
-        paywallViewOwnsPurchaseHandler ? internalPurchaseHandler : externalPurchaseHandler
-    }
-
-    @StateObject
-    private var introEligibility: TrialOrIntroEligibilityChecker
-
-    @State
-    private var offering: Offering?
-
-    @State
-    private var workflowContext: WorkflowContext?
-
-    @State
-    private var error: NSError?
-
-    private var promoOfferCache: PaywallPromoOfferCache?
-
-    private var displaysPurchaseAndRestoreErrors: Bool
-
-    private var workflowPresentationErrorHandler: WorkflowPresentationErrorHandler?
-
-    @State
-    private var presentationBridge: PaywallPresentationBridge
-
-    private var checkpointGateController: CheckpointWorkflowGateController?
-
-    private var initializationError: NSError?
-
-    @Environment(\.onRequestedDismissal)
-    private var onRequestedDismissal: (() -> Void)?
-
-    @Environment(\.dismiss)
-    private var dismiss
-
-    @Environment(\.colorScheme)
-    private var colorScheme
+    private let presentation: PaywallPresentationView
+    private let entryCheckpointIdentifier: String?
 
     /// Create a view to display the paywall in `Offerings.current`.
     ///
@@ -254,6 +207,74 @@ public struct PaywallView: View {
     }
 
     init(configuration: PaywallViewConfiguration, paywallViewOwnsPurchaseHandler: Bool = true) {
+        self.presentation = PaywallPresentationView(
+            configuration: configuration, paywallViewOwnsPurchaseHandler: paywallViewOwnsPurchaseHandler
+        )
+        self.entryCheckpointIdentifier = configuration.entryCheckpointIdentifier
+    }
+
+    // swiftlint:disable:next missing_docs
+    public var body: some View {
+        // The same offering can open from different checkpoints. A new entry checkpoint needs a fresh navigator.
+        self.presentation.id(self.entryCheckpointIdentifier)
+    }
+
+}
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+@available(tvOS, unavailable)
+private struct PaywallPresentationView: View {
+
+    private let contentToDisplay: PaywallViewConfiguration.Content
+    private let mode: PaywallViewMode
+    private let fonts: PaywallFontProvider
+    private let displayCloseButton: Bool
+    private let paywallViewOwnsPurchaseHandler: Bool
+    @StateObject
+    private var internalPurchaseHandler: PurchaseHandler
+
+    @ObservedObject
+    private var externalPurchaseHandler: PurchaseHandler
+
+    private var purchaseHandler: PurchaseHandler {
+        paywallViewOwnsPurchaseHandler ? internalPurchaseHandler : externalPurchaseHandler
+    }
+
+    @StateObject
+    private var introEligibility: TrialOrIntroEligibilityChecker
+
+    @State
+    private var offering: Offering?
+
+    @State
+    private var workflowContext: WorkflowContext?
+
+    @State
+    private var error: NSError?
+
+    private var promoOfferCache: PaywallPromoOfferCache?
+
+    private var displaysPurchaseAndRestoreErrors: Bool
+
+    private var workflowPresentationErrorHandler: WorkflowPresentationErrorHandler?
+
+    @State
+    private var presentationBridge: PaywallPresentationBridge
+
+    private var checkpointGateController: CheckpointWorkflowGateController?
+
+    private var initializationError: NSError?
+
+    @Environment(\.onRequestedDismissal)
+    private var onRequestedDismissal: (() -> Void)?
+
+    @Environment(\.dismiss)
+    private var dismiss
+
+    @Environment(\.colorScheme)
+    private var colorScheme
+
+    init(configuration: PaywallViewConfiguration, paywallViewOwnsPurchaseHandler: Bool) {
         self.paywallViewOwnsPurchaseHandler = paywallViewOwnsPurchaseHandler
         if paywallViewOwnsPurchaseHandler {
             self._internalPurchaseHandler = .init(wrappedValue: configuration.purchaseHandler)
@@ -320,8 +341,7 @@ public struct PaywallView: View {
         return nil
     }
 
-    // swiftlint:disable:next missing_docs
-    public var body: some View {
+    var body: some View {
         self.content
             .environment(\.asyncButtonDisplaysErrors, self.displaysPurchaseAndRestoreErrors)
             .displayError(self.$error) {
@@ -401,6 +421,12 @@ public struct PaywallView: View {
         }
     }
 
+}
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+@available(tvOS, unavailable)
+private extension PaywallPresentationView {
+
     func showZeroDecimalPlacePrices(countries: [String]?) -> Bool {
         if let countries, let currentCountry = purchaseHandler.configuredStoreEnvironment.storeFrontCountryCode {
             return countries.contains(currentCountry)
@@ -419,7 +445,7 @@ public struct PaywallView: View {
 
     @ViewBuilder
     // swiftlint:disable:next function_body_length
-    private func paywallView(
+    func paywallView(
         for offering: Offering,
         workflowContext: WorkflowContext?,
         fonts: PaywallFontProvider,
@@ -529,13 +555,7 @@ public struct PaywallView: View {
 
     // MARK: - Transition
 
-    private static let transition: AnyTransition = .opacity.animation(Constants.defaultAnimation)
-
-}
-
-@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
-@available(tvOS, unavailable)
-private extension PaywallView {
+    static let transition: AnyTransition = .opacity.animation(Constants.defaultAnimation)
 
     func loadPaywallData() async throws -> PurchaseHandler.ResolvedPaywallViewData {
         return try await self.purchaseHandler.resolvePaywallViewData(for: self.contentToDisplay)

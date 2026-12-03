@@ -49,7 +49,7 @@ final class PurchaseHandler: ObservableObject {
     private let purchases: PaywallPurchasesType
     private let customerCenterPreviewContext: (@Sendable () -> (appUserID: String, isSandbox: Bool))?
     private let customerCenterPreviewURLHandler: (@Sendable (URL) async throws -> Void)?
-    let resolveBranch: @Sendable (WorkflowBranch) async -> WorkflowStepID
+    let resolveBranch: @Sendable (WorkflowBranch, String?) async -> WorkflowStepID
     private let paywallEventTracker: PaywallEventTracker
     private var flowEventNotifier = FlowEventNotifier()
     private let keyWindowFocusResigner: KeyWindowFocusResigning
@@ -214,7 +214,7 @@ final class PurchaseHandler: ObservableObject {
     ) {
         self.init(isConfigured: true,
                   purchases: purchases,
-                  resolveBranch: { [purchases] branch in await purchases.resolveBranch(branch) },
+                  resolveBranch: { [purchases] in await purchases.resolveBranch($0, entryCheckpointIdentifier: $1) },
                   performPurchase: performPurchase,
                   performRestore: performRestore,
                   performPurchaseWithContext: performPurchaseWithContext,
@@ -227,7 +227,9 @@ final class PurchaseHandler: ObservableObject {
     init(
         isConfigured: Bool = true,
         purchases: PaywallPurchasesType,
-        resolveBranch: @escaping @Sendable (WorkflowBranch) async -> WorkflowStepID = { $0.fallbackStepId },
+        resolveBranch: @escaping @Sendable (WorkflowBranch, String?) async -> WorkflowStepID = { branch, _ in
+            branch.fallbackStepId
+        },
         customerCenterPreviewContext: (@Sendable () -> (appUserID: String, isSandbox: Bool))? = nil,
         customerCenterPreviewURLHandler: (@Sendable (URL) async throws -> Void)? = nil,
         performPurchase: PerformPurchase? = nil,

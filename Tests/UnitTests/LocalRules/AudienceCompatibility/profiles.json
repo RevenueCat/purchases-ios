@@ -6624,6 +6624,203 @@
         "as_of": 0
       }
     },
+    "entry_checkpoint_settings": {
+      "app_user_id": "compatibility-user",
+      "evaluated_at": 1717200000,
+      "device": {
+        "app_version": "1.0.0",
+        "platform": "ios",
+        "platform_version": [
+          26,
+          0,
+          0
+        ],
+        "sdk_version": "10.0.0",
+        "locale": null
+      },
+      "store_country": null,
+      "entry_checkpoint_identifier": "settings",
+      "attributes": {},
+      "customer_info": {
+        "request_date": "2024-06-01T00:00:00+00:00",
+        "subscriber": {
+          "first_seen": "1970-01-01T00:00:01Z",
+          "original_app_user_id": "compatibility-user",
+          "original_application_version": "1.0",
+          "subscriptions": {},
+          "non_subscriptions": {},
+          "entitlements": {}
+        }
+      },
+      "subscriber_dimensions": {
+        "dimensions": {
+          "country": null,
+          "sdk_flavor": null,
+          "app_config_public_id": null,
+          "last_seen_at": null,
+          "subscription_status": null,
+          "total_renewals": null,
+          "total_spent": null,
+          "first_purchase_at": null,
+          "most_recent_purchase_at": null,
+          "most_recent_renewal_at": null,
+          "latest_expiration_at": null,
+          "trial_start_at": null,
+          "trial_end_at": null,
+          "subscription_opt_out_at": null,
+          "trial_opt_out_at": null,
+          "latest_product_identifier": null,
+          "latest_offer": null,
+          "latest_store": null,
+          "is_rc_promo": false,
+          "latest_ownership_type": null,
+          "latest_purchased_offering": null,
+          "price_experiment_id": null,
+          "price_experiment_variant": null,
+          "latest_auto_renew_intent": false,
+          "latest_offer_type": null,
+          "latest_store_country": null,
+          "total_ad_impressions": null,
+          "total_ad_revenue": null,
+          "total_rewarded_ad_completions": null,
+          "last_ad_impression_at": null,
+          "last_rewarded_ad_completion_at": null,
+          "latest_subscription_group": null
+        },
+        "as_of": 0
+      }
+    },
+    "entry_checkpoint_profile": {
+      "app_user_id": "compatibility-user",
+      "evaluated_at": 1717200000,
+      "device": {
+        "app_version": "1.0.0",
+        "platform": "ios",
+        "platform_version": [
+          26,
+          0,
+          0
+        ],
+        "sdk_version": "10.0.0",
+        "locale": null
+      },
+      "store_country": null,
+      "entry_checkpoint_identifier": "profile",
+      "attributes": {},
+      "customer_info": {
+        "request_date": "2024-06-01T00:00:00+00:00",
+        "subscriber": {
+          "first_seen": "1970-01-01T00:00:01Z",
+          "original_app_user_id": "compatibility-user",
+          "original_application_version": "1.0",
+          "subscriptions": {},
+          "non_subscriptions": {},
+          "entitlements": {}
+        }
+      },
+      "subscriber_dimensions": {
+        "dimensions": {
+          "country": null,
+          "sdk_flavor": null,
+          "app_config_public_id": null,
+          "last_seen_at": null,
+          "subscription_status": null,
+          "total_renewals": null,
+          "total_spent": null,
+          "first_purchase_at": null,
+          "most_recent_purchase_at": null,
+          "most_recent_renewal_at": null,
+          "latest_expiration_at": null,
+          "trial_start_at": null,
+          "trial_end_at": null,
+          "subscription_opt_out_at": null,
+          "trial_opt_out_at": null,
+          "latest_product_identifier": null,
+          "latest_offer": null,
+          "latest_store": null,
+          "is_rc_promo": false,
+          "latest_ownership_type": null,
+          "latest_purchased_offering": null,
+          "price_experiment_id": null,
+          "price_experiment_variant": null,
+          "latest_auto_renew_intent": false,
+          "latest_offer_type": null,
+          "latest_store_country": null,
+          "total_ad_impressions": null,
+          "total_ad_revenue": null,
+          "total_rewarded_ad_completions": null,
+          "last_ad_impression_at": null,
+          "last_rewarded_ad_completion_at": null,
+          "latest_subscription_group": null
+        },
+        "as_of": 0
+      }
+    },
+    "entry_checkpoint_absent": {
+      "app_user_id": "compatibility-user",
+      "evaluated_at": 1717200000,
+      "device": {
+        "app_version": "1.0.0",
+        "platform": "ios",
+        "platform_version": [
+          26,
+          0,
+          0
+        ],
+        "sdk_version": "10.0.0",
+        "locale": null
+      },
+      "store_country": null,
+      "attributes": {},
+      "customer_info": {
+        "request_date": "2024-06-01T00:00:00+00:00",
+        "subscriber": {
+          "first_seen": "1970-01-01T00:00:01Z",
+          "original_app_user_id": "compatibility-user",
+          "original_application_version": "1.0",
+          "subscriptions": {},
+          "non_subscriptions": {},
+          "entitlements": {}
+        }
+      },
+      "subscriber_dimensions": {
+        "dimensions": {
+          "country": null,
+          "sdk_flavor": null,
+          "app_config_public_id": null,
+          "last_seen_at": null,
+          "subscription_status": null,
+          "total_renewals": null,
+          "total_spent": null,
+          "first_purchase_at": null,
+          "most_recent_purchase_at": null,
+          "most_recent_renewal_at": null,
+          "latest_expiration_at": null,
+          "trial_start_at": null,
+          "trial_end_at": null,
+          "subscription_opt_out_at": null,
+          "trial_opt_out_at": null,
+          "latest_product_identifier": null,
+          "latest_offer": null,
+          "latest_store": null,
+          "is_rc_promo": false,
+          "latest_ownership_type": null,
+          "latest_purchased_offering": null,
+          "price_experiment_id": null,
+          "price_experiment_variant": null,
+          "latest_auto_renew_intent": false,
+          "latest_offer_type": null,
+          "latest_store_country": null,
+          "total_ad_impressions": null,
+          "total_ad_revenue": null,
+          "total_rewarded_ad_completions": null,
+          "last_ad_impression_at": null,
+          "last_rewarded_ad_completion_at": null,
+          "latest_subscription_group": null
+        },
+        "as_of": 0
+      }
+    },
     "ios_device": {
       "app_user_id": "compatibility-user",
       "evaluated_at": 1717200000,

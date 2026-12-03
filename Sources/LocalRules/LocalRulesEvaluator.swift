@@ -56,6 +56,7 @@ final class LocalRulesEvaluator: Sendable {
         return try await self.match(
             in: rules,
             customVariables: customVariables,
+            entryCheckpointIdentifier: nil,
             logPrefix: logPrefix
         ) { $0.predicate }
     }
@@ -69,6 +70,7 @@ final class LocalRulesEvaluator: Sendable {
     func match<Rule: Sendable>(
         in rules: [Rule],
         customVariables: [String: DimensionValue] = [:],
+        entryCheckpointIdentifier: String?,
         logPrefix: String = "",
         predicate resolvePredicate: (Rule) async throws -> String
     ) async throws -> Rule? {
@@ -80,7 +82,8 @@ final class LocalRulesEvaluator: Sendable {
         let snapshot: DimensionSnapshot
         do {
             snapshot = try await self.dimensionResolver.snapshot(
-                customVariables: customVariables
+                customVariables: customVariables,
+                entryCheckpointIdentifier: entryCheckpointIdentifier
             )
         } catch is CancellationError {
             throw CancellationError()
