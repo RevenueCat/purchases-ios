@@ -98,8 +98,6 @@ struct AdCheckpointView: View {
     }
 
     private func refreshBalances() async {
-        // A verified reward can change balances, and the SDK caches them.
-        Purchases.shared.invalidateVirtualCurrenciesCache()
         guard let currencies = try? await Purchases.shared.virtualCurrencies() else { return }
         balances = currencies.all.mapValues(\.balance)
     }
