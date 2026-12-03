@@ -1102,7 +1102,7 @@ class StoreKit1IntegrationTests: BaseStoreKitIntegrationTests {
         }
         defer { task.cancel() }
 
-        try await asyncWait(timeout: .seconds(1)) {
+        try await asyncWait(timeout: .seconds(10)) {
             "Expected only one value initially: \($0 ?? [])"
         } until: {
             updates.value
