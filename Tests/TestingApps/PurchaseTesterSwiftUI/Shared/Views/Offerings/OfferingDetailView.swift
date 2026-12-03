@@ -324,11 +324,20 @@ struct OfferingDetailView: View {
                 #endif
             }
 
-            #if compiler(>=6.4.4)
             if let seats = self.seats {
-                builder = builder.with(seats: seats)
+                #if compiler(>=6.4.4)
+                if #available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *) {
+                    builder = builder.with(seats: seats)
+                } else {
+                    print("⚠️ Warning - Seats require iOS 16.0+, macOS 13.0+, tvOS 16.0+ or watchOS 9.0+")
+                    print("⚠️ Warning - Seats will not be sent with the purchase")
+                }
+                #else
+                _ = seats
+                print("⚠️ Warning - Seats require building with Xcode 27.3+ (Swift 6.4.4+)")
+                print("⚠️ Warning - Seats will not be sent with the purchase")
+                #endif
             }
-            #endif
 
             return builder
         }
