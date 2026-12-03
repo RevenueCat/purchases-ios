@@ -4,7 +4,8 @@ require 'tmpdir'
 require 'fastlane'
 require_relative 'workflow_trace'
 
-Fastlane::Actions.load_default_actions
+Fastlane.load_actions
+Fastlane.plugin_manager.load_plugins
 
 class WorkflowTraceLaneTest < Minitest::Test
   FASTFILE = Fastlane::FastFile.new(File.expand_path('Fastfile', __dir__))

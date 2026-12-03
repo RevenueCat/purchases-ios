@@ -82,7 +82,7 @@ files_to_update_on_latest_stable_releases = {
   './Examples/SampleCat/SampleCat.xcodeproj/project.pbxproj' => PACKAGE_VERSION_PATTERNS
 }
 
-INTERNAL_REPO_NAME = 'purchases-ios_internal'
+INTERNAL_REPO_NAME = current_repo_name
 CURRENT_REPOSITORY = "#{ENV.fetch('CIRCLE_PROJECT_USERNAME', 'RevenueCat')}/#{ENV.fetch('CIRCLE_PROJECT_REPONAME', INTERNAL_REPO_NAME)}"
 PUBLIC_REPO_NAME = 'purchases-ios'
 PAYWALL_PREVIEW_RESOURCES_REPO_NAME = 'paywall-preview-resources'
@@ -1693,11 +1693,7 @@ platform :ios do
 
   desc "Tag current branch with current version number"
   lane :tag_current_branch do |options|
-    version_number = current_version_number
-    check_no_git_tag_exists(version_number)
-
-    add_git_tag(tag: version_number)
-    push_git_tags(tag: version_number)
+    create_release_tag(version: current_version_number)
   end
 
   desc "Trigger bump"
@@ -3319,10 +3315,11 @@ platform :mac do
 end
 
 def check_no_git_tag_exists(version_number)
-  if git_tag_exists(tag: version_number, remote: true, remote_name: 'origin')
-    raise "git tag with version #{version_number} already exists!"
+  tag = Fastlane::Helper::ReleaseTagsHelper.tag_for_version(version_number)
+  if git_tag_exists(tag: tag, remote: true, remote_name: 'origin')
+    raise "git tag #{tag} already exists!"
   else
-    UI.message("✅ git tag with version #{version_number} doesn't exist")
+    UI.message("✅ git tag #{tag} doesn't exist")
   end
 end
 
