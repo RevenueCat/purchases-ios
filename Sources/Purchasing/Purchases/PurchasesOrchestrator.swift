@@ -537,6 +537,7 @@ final class PurchasesOrchestrator {
                  metadata: metadata,
                  quantity: params.quantity,
                  seats: params.seats,
+                 suppressStoreMultiSeatInvitationSheet: params.suppressStoreMultiSeatInvitationSheet,
                  trackDiagnostics: trackDiagnostics,
                  completion: completion)
     }
@@ -553,6 +554,7 @@ final class PurchasesOrchestrator {
                   paywallEvent: PaywallEvent? = nil,
                   quantity: Int? = nil,
                   seats: Int? = nil,
+                  suppressStoreMultiSeatInvitationSheet: Bool? = nil,
                   trackDiagnostics: Bool,
                   completion: @escaping PurchaseCompletedBlock) {
         Self.logPurchase(product: product, package: package, offer: promotionalOffer)
@@ -605,6 +607,7 @@ final class PurchasesOrchestrator {
                           paywallEvent: paywallEvent,
                           quantity: quantity,
                           seats: seats,
+                          suppressStoreMultiSeatInvitationSheet: suppressStoreMultiSeatInvitationSheet,
                           completion: completionWithTracking)
         } else if let simulatedStoreProduct = product.testStoreProduct {
             let context = SimulatedStorePurchaseContext(
@@ -743,6 +746,7 @@ final class PurchasesOrchestrator {
                   paywallEvent: PaywallEvent? = nil,
                   quantity: Int? = nil,
                   seats: Int? = nil,
+                  suppressStoreMultiSeatInvitationSheet: Bool? = nil,
                   completion: @escaping PurchaseCompletedBlock) {
         _ = Task<Void, Never> {
             do {
@@ -758,6 +762,7 @@ final class PurchasesOrchestrator {
                     paywallEvent: paywallEvent,
                     quantity: quantity,
                     seats: seats,
+                    suppressStoreMultiSeatInvitationSheet: suppressStoreMultiSeatInvitationSheet,
                     presentationContext: presentationContext
                 )
 
@@ -801,6 +806,7 @@ final class PurchasesOrchestrator {
                   paywallEvent: PaywallEvent? = nil,
                   quantity: Int? = nil,
                   seats: Int? = nil,
+                  suppressStoreMultiSeatInvitationSheet: Bool? = nil,
                   presentationContext: PresentationContext? = nil) async throws -> PurchaseResultData {
         // Run the purchase + receipt post as a task that a concurrent queue-initiated receipt post for
         // the same product can await, so the attributed purchase post reaches the backend first. The
@@ -819,6 +825,7 @@ final class PurchasesOrchestrator {
                 paywallEvent: paywallEvent,
                 quantity: quantity,
                 seats: seats,
+                suppressStoreMultiSeatInvitationSheet: suppressStoreMultiSeatInvitationSheet,
                 presentationContext: presentationContext
             )
         }
@@ -857,6 +864,7 @@ final class PurchasesOrchestrator {
         paywallEvent: PaywallEvent? = nil,
         quantity: Int? = nil,
         seats: Int? = nil,
+        suppressStoreMultiSeatInvitationSheet: Bool? = nil,
         presentationContext: PresentationContext? = nil
     ) async throws -> PurchaseResultData {
         let result: Product.PurchaseResult
@@ -917,6 +925,15 @@ final class PurchasesOrchestrator {
                     Strings.storeKit.sk2_purchasing_added_seats(seats)
                 )
                 options.insert(.seats(seats))
+            }
+
+            if let suppressStoreMultiSeatInvitationSheet {
+                Logger.debug(
+                    Strings.storeKit.sk2_purchasing_suppress_store_multi_seat_invitation_sheet(
+                        suppressStoreMultiSeatInvitationSheet
+                    )
+                )
+                options.insert(.multiSeatInvitationSheetSuppressed(suppressStoreMultiSeatInvitationSheet))
             }
             #endif
 

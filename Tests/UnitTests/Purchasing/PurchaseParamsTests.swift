@@ -190,6 +190,70 @@ class PurchaseParamsTests: TestCase {
         expect(params.seats).to(equal(4))
     }
 
+    @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *)
+    func testPurchaseParamsBuilderWithSuppressStoreMultiSeatInvitationSheet() throws {
+        try AvailabilityChecks.iOS16APIAvailableOrSkipTest()
+
+        let product = MockSK1Product(mockProductIdentifier: "com.product.id1")
+        let storeProduct = StoreProduct(sk1Product: product)
+
+        let paramsDefault = PurchaseParams.Builder(product: storeProduct).build()
+        expect(paramsDefault.suppressStoreMultiSeatInvitationSheet).to(beNil())
+
+        let paramsWithSuppress = PurchaseParams.Builder(product: storeProduct)
+            .with(suppressStoreMultiSeatInvitationSheet: true)
+            .build()
+        expect(paramsWithSuppress.suppressStoreMultiSeatInvitationSheet).to(beTrue())
+        expect(paramsWithSuppress.product).to(equal(storeProduct))
+        expect(paramsWithSuppress.package).to(beNil())
+
+        let paramsWithoutSuppress = PurchaseParams.Builder(product: storeProduct)
+            .with(suppressStoreMultiSeatInvitationSheet: false)
+            .build()
+        expect(paramsWithoutSuppress.suppressStoreMultiSeatInvitationSheet).to(beFalse())
+
+        let package = Package(identifier: "package",
+                              packageType: .monthly,
+                              storeProduct: storeProduct,
+                              offeringIdentifier: "offering",
+                              webCheckoutUrl: nil)
+        let packageParams = PurchaseParams.Builder(package: package)
+            .with(suppressStoreMultiSeatInvitationSheet: true)
+            .build()
+        expect(packageParams.suppressStoreMultiSeatInvitationSheet).to(beTrue())
+        expect(packageParams.package).to(equal(package))
+        expect(packageParams.product).to(beNil())
+    }
+
+    @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *)
+    func testPurchaseParamsBuilderWithSuppressStoreMultiSeatInvitationSheetLastValueWins() throws {
+        try AvailabilityChecks.iOS16APIAvailableOrSkipTest()
+
+        let package = buildMockPackage()
+
+        let params = PurchaseParams.Builder(package: package)
+            .with(suppressStoreMultiSeatInvitationSheet: true)
+            .with(suppressStoreMultiSeatInvitationSheet: false)
+            .build()
+        expect(params.suppressStoreMultiSeatInvitationSheet).to(beFalse())
+    }
+
+    // The invitation sheet is only presented for multiseat purchases, so this flag
+    // will most likely be set alongside `.with(seats:)`.
+    @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *)
+    func testPurchaseParamsBuilderWithSuppressStoreMultiSeatInvitationSheetAndSeats() throws {
+        try AvailabilityChecks.iOS16APIAvailableOrSkipTest()
+
+        let package = buildMockPackage()
+
+        let params = PurchaseParams.Builder(package: package)
+            .with(seats: 4)
+            .with(suppressStoreMultiSeatInvitationSheet: true)
+            .build()
+        expect(params.seats).to(equal(4))
+        expect(params.suppressStoreMultiSeatInvitationSheet).to(beTrue())
+    }
+
     #if ENABLE_CUSTOM_ENTITLEMENT_COMPUTATION
     func testPurchaseParamsBuilderWithIntoOfferJWS() async throws {
         if #available(iOS 15.0, macOS 15.4, tvOS 18.4, watchOS 11.4, visionOS 2.4, *) {

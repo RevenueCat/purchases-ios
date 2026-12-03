@@ -179,6 +179,10 @@ NSURL *url;
                                                            withSeats:3] build];
         RCPurchaseParams * __unused productSeatsParams = [[[[RCPurchaseParamsBuilder alloc] initWithProduct:storeProduct]
                                                            withSeats:3] build];
+        RCPurchaseParams * __unused packageSuppressInvitationSheetParams = [[[[RCPurchaseParamsBuilder alloc] initWithPackage:pack]
+                                                                            withSuppressStoreMultiSeatInvitationSheet:YES] build];
+        RCPurchaseParams * __unused productSuppressInvitationSheetParams = [[[[RCPurchaseParamsBuilder alloc] initWithProduct:storeProduct]
+                                                                            withSuppressStoreMultiSeatInvitationSheet:YES] build];
     }
 
     // Win-back offers

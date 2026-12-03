@@ -14,6 +14,7 @@
 import Foundation
 import Nimble
 @testable import RevenueCat
+import StoreKit
 
 // MARK: - Dates
 
@@ -73,4 +74,22 @@ extension Data {
         return Self.encodeJSON(json)
     }
 
+}
+
+// MARK: - StoreKit Purchase Options
+
+/// Like `contain(_:)`, but also compares the option's associated value.
+///
+/// `Product.PurchaseOption`'s `==` and `hash(into:)` only consider which option it is, not its value
+/// (`.quantity(1) == .quantity(2)` is `true`), so `contain(.seats(10))` matches any seat count.
+/// StoreKit doesn't expose the value, but the option's description includes it.
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+func containPurchaseOption(
+    _ expected: Product.PurchaseOption
+) -> Nimble.Matcher<Set<Product.PurchaseOption>> {
+    let expectedDescription = String(describing: expected)
+    return Matcher.simple("contain purchase option <\(expectedDescription)>") { actualExpression in
+        guard let actual = try actualExpression.evaluate() else { return .fail }
+        return MatcherStatus(bool: actual.contains { String(describing: $0) == expectedDescription })
+    }
 }

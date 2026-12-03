@@ -43,6 +43,8 @@ enum StoreKitStrings {
 
     case sk2_purchasing_added_seats(Int)
 
+    case sk2_purchasing_suppress_store_multi_seat_invitation_sheet(Bool)
+
     case sk2_purchasing_added_custom_promotional_offer_jws(offerID: String)
 
     case sk2_purchasing_added_uuid_option(UUID)
@@ -179,6 +181,10 @@ extension StoreKitStrings: LogMessage {
 
         case let .sk2_purchasing_added_seats(seats):
             return "Adding Product.PurchaseOption for seats (\(seats) seats)"
+
+        case let .sk2_purchasing_suppress_store_multi_seat_invitation_sheet(suppress):
+            return "Adding Product.PurchaseOption for suppressing the multiseat purchase " +
+            "invitation sheet: \(suppress)"
 
         case let .sk2_purchasing_added_custom_promotional_offer_jws(offerID):
             return "Adding Product.PurchaseOption for developer-provided promotionalOfferJWS with offer ID '\(offerID)'"

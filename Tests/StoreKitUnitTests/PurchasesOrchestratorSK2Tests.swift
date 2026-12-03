@@ -466,7 +466,7 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
         let receivedProduct = try XCTUnwrap(self.mockStoreKit2ProductPurchaser.receivedProduct as? SK2Product)
         expect(receivedProduct) == product
         let receivedOptions = try XCTUnwrap(self.mockStoreKit2ProductPurchaser.receivedOptions)
-        expect(receivedOptions).to(contain(.seats(10)))
+        expect(receivedOptions).to(containPurchaseOption(.seats(10)))
     }
 
     @available(iOS 16.0, tvOS 16.0, watchOS 9.0, macOS 13.0, *)
@@ -501,7 +501,129 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
         let receivedProduct = try XCTUnwrap(self.mockStoreKit2ProductPurchaser.receivedProduct as? SK2Product)
         expect(receivedProduct) == product
         let receivedOptions = try XCTUnwrap(self.mockStoreKit2ProductPurchaser.receivedOptions)
-        expect(receivedOptions).to(contain(.seats(10)))
+        expect(receivedOptions).to(containPurchaseOption(.seats(10)))
+    }
+
+    @available(iOS 16.0, tvOS 16.0, watchOS 9.0, macOS 13.0, *)
+    func testPurchaseWithPurchaseParamsPassesSuppressStoreMultiSeatInvitationSheetToProductPurchaser() async throws {
+        try AvailabilityChecks.iOS16APIAvailableOrSkipTest()
+
+        let product = try await self.fetchSk2Product()
+
+        self.mockStoreKit2ProductPurchaser = MockStoreKit2ProductPurchaser()
+        self.setUpOrchestrator(storeKit2ProductPurchaser: self.mockStoreKit2ProductPurchaser)
+        self.setUpStoreKit2Listener()
+        self.customerInfoManager.stubbedCustomerInfoResult = .success(self.mockCustomerInfo)
+
+        let params = PurchaseParams.Builder(product: StoreProduct(sk2Product: product))
+            .with(suppressStoreMultiSeatInvitationSheet: true)
+            .build()
+
+        _ = await withCheckedContinuation { continuation in
+            self.orchestrator.purchase(
+                params: params, trackDiagnostics: false
+            ) { transaction, customerInfo, error, userCancelled in
+                continuation.resume(returning: (transaction, customerInfo, error, userCancelled))
+            }
+        }
+
+        expect(self.mockStoreKit2ProductPurchaser.invokedPurchaseCount) == 1
+        let receivedProduct = try XCTUnwrap(self.mockStoreKit2ProductPurchaser.receivedProduct as? SK2Product)
+        expect(receivedProduct) == product
+        let receivedOptions = try XCTUnwrap(self.mockStoreKit2ProductPurchaser.receivedOptions)
+        expect(receivedOptions).to(containPurchaseOption(.multiSeatInvitationSheetSuppressed(true)))
+    }
+
+    @available(iOS 16.0, tvOS 16.0, watchOS 9.0, macOS 13.0, *)
+    func testPurchaseWithPackagePurchaseParamsPassesSuppressStoreMultiSeatInvitationSheetToProductPurchaser(
+    ) async throws {
+        try AvailabilityChecks.iOS16APIAvailableOrSkipTest()
+
+        let product = try await self.fetchSk2Product()
+        let package = Package(identifier: "package",
+                              packageType: .monthly,
+                              storeProduct: StoreProduct(sk2Product: product),
+                              offeringIdentifier: "offering",
+                              webCheckoutUrl: nil)
+
+        self.mockStoreKit2ProductPurchaser = MockStoreKit2ProductPurchaser()
+        self.setUpOrchestrator(storeKit2ProductPurchaser: self.mockStoreKit2ProductPurchaser)
+        self.setUpStoreKit2Listener()
+        self.customerInfoManager.stubbedCustomerInfoResult = .success(self.mockCustomerInfo)
+
+        let params = PurchaseParams.Builder(package: package)
+            .with(suppressStoreMultiSeatInvitationSheet: true)
+            .build()
+
+        _ = await withCheckedContinuation { continuation in
+            self.orchestrator.purchase(
+                params: params, trackDiagnostics: false
+            ) { transaction, customerInfo, error, userCancelled in
+                continuation.resume(returning: (transaction, customerInfo, error, userCancelled))
+            }
+        }
+
+        expect(self.mockStoreKit2ProductPurchaser.invokedPurchaseCount) == 1
+        let receivedProduct = try XCTUnwrap(self.mockStoreKit2ProductPurchaser.receivedProduct as? SK2Product)
+        expect(receivedProduct) == product
+        let receivedOptions = try XCTUnwrap(self.mockStoreKit2ProductPurchaser.receivedOptions)
+        expect(receivedOptions).to(containPurchaseOption(.multiSeatInvitationSheetSuppressed(true)))
+    }
+
+    @available(iOS 16.0, tvOS 16.0, watchOS 9.0, macOS 13.0, *)
+    func testPurchaseWithPurchaseParamsPassesFalseSuppressStoreMultiSeatInvitationSheetToProductPurchaser(
+    ) async throws {
+        try AvailabilityChecks.iOS16APIAvailableOrSkipTest()
+
+        let product = try await self.fetchSk2Product()
+
+        self.mockStoreKit2ProductPurchaser = MockStoreKit2ProductPurchaser()
+        self.setUpOrchestrator(storeKit2ProductPurchaser: self.mockStoreKit2ProductPurchaser)
+        self.setUpStoreKit2Listener()
+        self.customerInfoManager.stubbedCustomerInfoResult = .success(self.mockCustomerInfo)
+
+        let params = PurchaseParams.Builder(product: StoreProduct(sk2Product: product))
+            .with(suppressStoreMultiSeatInvitationSheet: false)
+            .build()
+
+        _ = await withCheckedContinuation { continuation in
+            self.orchestrator.purchase(
+                params: params, trackDiagnostics: false
+            ) { transaction, customerInfo, error, userCancelled in
+                continuation.resume(returning: (transaction, customerInfo, error, userCancelled))
+            }
+        }
+
+        expect(self.mockStoreKit2ProductPurchaser.invokedPurchaseCount) == 1
+        let receivedOptions = try XCTUnwrap(self.mockStoreKit2ProductPurchaser.receivedOptions)
+        expect(receivedOptions).to(containPurchaseOption(.multiSeatInvitationSheetSuppressed(false)))
+    }
+
+    @available(iOS 16.0, tvOS 16.0, watchOS 9.0, macOS 13.0, *)
+    func testPurchaseWithPurchaseParamsWithoutSuppressStoreMultiSeatInvitationSheetDoesNotPassOption() async throws {
+        try AvailabilityChecks.iOS16APIAvailableOrSkipTest()
+
+        let product = try await self.fetchSk2Product()
+
+        self.mockStoreKit2ProductPurchaser = MockStoreKit2ProductPurchaser()
+        self.setUpOrchestrator(storeKit2ProductPurchaser: self.mockStoreKit2ProductPurchaser)
+        self.setUpStoreKit2Listener()
+        self.customerInfoManager.stubbedCustomerInfoResult = .success(self.mockCustomerInfo)
+
+        let params = PurchaseParams.Builder(product: StoreProduct(sk2Product: product))
+            .build()
+
+        _ = await withCheckedContinuation { continuation in
+            self.orchestrator.purchase(
+                params: params, trackDiagnostics: false
+            ) { transaction, customerInfo, error, userCancelled in
+                continuation.resume(returning: (transaction, customerInfo, error, userCancelled))
+            }
+        }
+
+        expect(self.mockStoreKit2ProductPurchaser.invokedPurchaseCount) == 1
+        let receivedOptions = try XCTUnwrap(self.mockStoreKit2ProductPurchaser.receivedOptions)
+        expect(receivedOptions).toNot(contain(.multiSeatInvitationSheetSuppressed(false)))
     }
     #endif
 

@@ -42,6 +42,7 @@ import AppKit
     let promotionalOffer: PromotionalOffer?
     let quantity: Int?
     let introductoryOfferEligibilityJWS: String?
+    let suppressStoreMultiSeatInvitationSheet: Bool?
 
     #if !ENABLE_CUSTOM_ENTITLEMENT_COMPUTATION
 
@@ -80,6 +81,7 @@ import AppKit
         #endif
 
         self.seats = builder.seats
+        self.suppressStoreMultiSeatInvitationSheet = builder.suppressStoreMultiSeatInvitationSheet
         self.presentationContext = builder.presentationContext
     }
 
@@ -105,6 +107,7 @@ import AppKit
         #endif
 
         private(set) var seats: Int?
+        private(set) var suppressStoreMultiSeatInvitationSheet: Bool?
         private(set) var presentationContext: PresentationContext?
 
         /**
@@ -260,6 +263,30 @@ import AppKit
         @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *)
         @_spi(Experimental) @objc public func with(seats: Int) -> Self {
             self.seats = seats
+            return self
+        }
+
+        /**
+         * Suppresses the store's multiseat invitation sheet that the system presents after
+         * a multiseat subscription purchase with Apple-hosted invitations.
+         *
+         * - Parameter suppressStoreMultiSeatInvitationSheet: Whether to suppress
+         *   the system invitation sheet. If not specified, the store's default behavior is used.
+         *
+         * Only applied to StoreKit 2 purchases. This option is ignored for StoreKit 1 purchases
+         * and Test Store products.
+         *
+         * Availability: iOS 16.0+, macOS 13.0+, tvOS 16.0+, watchOS 9.0+, visionOS 1.0+
+         *
+         * Suppressing the invitation sheet is supported on iOS 16+, but requires that you
+         * build your app with Xcode 27.3+. If your app is built with an earlier version
+         * of Xcode, this option is ignored.
+         */
+        @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *)
+        @_spi(Experimental) @objc public func with(
+            suppressStoreMultiSeatInvitationSheet: Bool
+        ) -> Self {
+            self.suppressStoreMultiSeatInvitationSheet = suppressStoreMultiSeatInvitationSheet
             return self
         }
 
