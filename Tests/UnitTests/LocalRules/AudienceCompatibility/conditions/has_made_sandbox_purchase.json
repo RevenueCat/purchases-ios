@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "hasMadeSandboxPurchase/is/true/new",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/true/renewed",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/true/first_purchase",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/true/unavailable",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/true/one_time_only",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "one_time_only",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/true/sandbox_one_time_purchase",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "sandbox_one_time_purchase",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/true/active_store_app_store",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "active_store_app_store",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/true/active_store_sandbox_only",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/false/new",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/false/renewed",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/false/first_purchase",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/false/unavailable",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/false/one_time_only",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "one_time_only",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/false/sandbox_one_time_purchase",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "sandbox_one_time_purchase",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/false/active_store_app_store",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "active_store_app_store",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/is/false/active_store_sandbox_only",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "is",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/true/new",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/true/renewed",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/true/first_purchase",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/true/unavailable",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/true/one_time_only",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "one_time_only",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/true/sandbox_one_time_purchase",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "sandbox_one_time_purchase",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/true/active_store_app_store",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "active_store_app_store",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/true/active_store_sandbox_only",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/false/new",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/false/renewed",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/false/first_purchase",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/false/unavailable",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/false/one_time_only",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "one_time_only",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/false/sandbox_one_time_purchase",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "sandbox_one_time_purchase",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/false/active_store_app_store",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "active_store_app_store",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeSandboxPurchase/isNot/false/active_store_sandbox_only",
+      "field": "hasMadeSandboxPurchase",
+      "operator": "isNot",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"==\": [{\"var\": \"is_sandbox\"}, true]}]}]}]}",
+      "expected": true
+    }
+  ]
+}

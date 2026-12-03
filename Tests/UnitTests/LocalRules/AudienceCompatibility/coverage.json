@@ -9,6 +9,8 @@
     "entryCheckpointId",
     "firstPurchaseAt",
     "firstSeenAt",
+    "hasMadeNonSubscriptionPurchase",
+    "hasMadeSandboxPurchase",
     "isRcPromo",
     "lastSeenAppConfigId",
     "latestAutoRenewIntent",
@@ -43,6 +45,8 @@
     "conditions/entry_checkpoint_id.json",
     "conditions/first_purchase_at.json",
     "conditions/first_seen_at.json",
+    "conditions/has_made_non_subscription_purchase.json",
+    "conditions/has_made_sandbox_purchase.json",
     "conditions/is_rc_promo.json",
     "conditions/last_seen_app_config_id.json",
     "conditions/latest_auto_renew_intent.json",
@@ -2400,13 +2404,13 @@
     {
       "field": "hasMadeSandboxPurchase",
       "operator": "is",
-      "status": "unverified",
+      "status": "covered",
       "errors": []
     },
     {
       "field": "hasMadeSandboxPurchase",
       "operator": "isNot",
-      "status": "unverified",
+      "status": "covered",
       "errors": []
     },
     {
@@ -2466,13 +2470,13 @@
     {
       "field": "hasMadeNonSubscriptionPurchase",
       "operator": "is",
-      "status": "unverified",
+      "status": "covered",
       "errors": []
     },
     {
       "field": "hasMadeNonSubscriptionPurchase",
       "operator": "isNot",
-      "status": "unverified",
+      "status": "covered",
       "errors": []
     },
     {

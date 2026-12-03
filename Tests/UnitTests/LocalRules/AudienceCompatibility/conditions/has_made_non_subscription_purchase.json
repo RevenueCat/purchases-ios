@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/true/new",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/true/renewed",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/true/first_purchase",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/true/unavailable",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/true/one_time_only",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "one_time_only",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/true/sandbox_one_time_purchase",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "sandbox_one_time_purchase",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/true/active_store_app_store",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "active_store_app_store",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/true/active_store_sandbox_only",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/false/new",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/false/renewed",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/false/first_purchase",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/false/unavailable",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/false/one_time_only",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "one_time_only",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/false/sandbox_one_time_purchase",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "sandbox_one_time_purchase",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/false/active_store_app_store",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "active_store_app_store",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/is/false/active_store_sandbox_only",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "is",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/true/new",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/true/renewed",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/true/first_purchase",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/true/unavailable",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/true/one_time_only",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "one_time_only",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/true/sandbox_one_time_purchase",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "sandbox_one_time_purchase",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/true/active_store_app_store",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "active_store_app_store",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/true/active_store_sandbox_only",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/false/new",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/false/renewed",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/false/first_purchase",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/false/unavailable",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/false/one_time_only",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "one_time_only",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/false/sandbox_one_time_purchase",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "sandbox_one_time_purchase",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/false/active_store_app_store",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "active_store_app_store",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "hasMadeNonSubscriptionPurchase/isNot/false/active_store_sandbox_only",
+      "field": "hasMadeNonSubscriptionPurchase",
+      "operator": "isNot",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"!\": [{\"!\": [{\"some\": [{\"var\": \"purchases\"}, {\"and\": [{\"==\": [{\"var\": \"kind\"}, \"non_subscription\"]}, {\"==\": [{\"var\": \"is_sandbox\"}, false]}]}]}]}]}",
+      "expected": false
+    }
+  ]
+}

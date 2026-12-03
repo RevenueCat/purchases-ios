@@ -34,6 +34,30 @@
       "expected": false
     },
     {
+      "id": "status/is/active/status_trial_grace_period",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/active/status_trial_expired",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_expired",
+      "predicate": "{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/active/status_trial_billing_retry",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}",
+      "expected": false
+    },
+    {
       "id": "status/is/active/active_store_app_store",
       "field": "status",
       "operator": "is",
@@ -86,6 +110,30 @@
       "field": "status",
       "operator": "is",
       "profile": "unavailable",
+      "predicate": "{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/expired/status_trial_grace_period",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/expired/status_trial_expired",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_expired",
+      "predicate": "{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}",
+      "expected": true
+    },
+    {
+      "id": "status/is/expired/status_trial_billing_retry",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_billing_retry",
       "predicate": "{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}",
       "expected": false
     },
@@ -146,6 +194,30 @@
       "expected": false
     },
     {
+      "id": "status/is/in_grace_period/status_trial_grace_period",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}",
+      "expected": true
+    },
+    {
+      "id": "status/is/in_grace_period/status_trial_expired",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_expired",
+      "predicate": "{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/in_grace_period/status_trial_billing_retry",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}",
+      "expected": false
+    },
+    {
       "id": "status/is/in_grace_period/active_store_app_store",
       "field": "status",
       "operator": "is",
@@ -168,6 +240,246 @@
       "profile": "active_store_grace_period",
       "predicate": "{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}",
       "expected": true
+    },
+    {
+      "id": "status/is/trial_in_grace_period/new",
+      "field": "status",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_grace_period/renewed",
+      "field": "status",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_grace_period/first_purchase",
+      "field": "status",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_grace_period/unavailable",
+      "field": "status",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_grace_period/status_trial_grace_period",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/is/trial_in_grace_period/status_trial_expired",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_expired",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_grace_period/status_trial_billing_retry",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_grace_period/active_store_app_store",
+      "field": "status",
+      "operator": "is",
+      "profile": "active_store_app_store",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_grace_period/active_store_sandbox_only",
+      "field": "status",
+      "operator": "is",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_grace_period/active_store_grace_period",
+      "field": "status",
+      "operator": "is",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_billing_retry/new",
+      "field": "status",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_billing_retry/renewed",
+      "field": "status",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_billing_retry/first_purchase",
+      "field": "status",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_billing_retry/unavailable",
+      "field": "status",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_billing_retry/status_trial_grace_period",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_billing_retry/status_trial_expired",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_expired",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_billing_retry/status_trial_billing_retry",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/is/trial_in_billing_retry/active_store_app_store",
+      "field": "status",
+      "operator": "is",
+      "profile": "active_store_app_store",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_billing_retry/active_store_sandbox_only",
+      "field": "status",
+      "operator": "is",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/trial_in_billing_retry/active_store_grace_period",
+      "field": "status",
+      "operator": "is",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/expired_trial/new",
+      "field": "status",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/expired_trial/renewed",
+      "field": "status",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/expired_trial/first_purchase",
+      "field": "status",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/expired_trial/unavailable",
+      "field": "status",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/expired_trial/status_trial_grace_period",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/expired_trial/status_trial_expired",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_expired",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/is/expired_trial/status_trial_billing_retry",
+      "field": "status",
+      "operator": "is",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/expired_trial/active_store_app_store",
+      "field": "status",
+      "operator": "is",
+      "profile": "active_store_app_store",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/expired_trial/active_store_sandbox_only",
+      "field": "status",
+      "operator": "is",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/is/expired_trial/active_store_grace_period",
+      "field": "status",
+      "operator": "is",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
     },
     {
       "id": "status/isNot/active/new",
@@ -198,6 +510,30 @@
       "field": "status",
       "operator": "isNot",
       "profile": "unavailable",
+      "predicate": "{\"!=\": [{\"var\": [\"subscription_status\", null]}, \"active\"]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/active/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"!=\": [{\"var\": [\"subscription_status\", null]}, \"active\"]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/active/status_trial_expired",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_expired",
+      "predicate": "{\"!=\": [{\"var\": [\"subscription_status\", null]}, \"active\"]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/active/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_billing_retry",
       "predicate": "{\"!=\": [{\"var\": [\"subscription_status\", null]}, \"active\"]}",
       "expected": true
     },
@@ -258,6 +594,30 @@
       "expected": true
     },
     {
+      "id": "status/isNot/expired/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"!=\": [{\"var\": [\"subscription_status\", null]}, \"expired\"]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/expired/status_trial_expired",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_expired",
+      "predicate": "{\"!=\": [{\"var\": [\"subscription_status\", null]}, \"expired\"]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNot/expired/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"!=\": [{\"var\": [\"subscription_status\", null]}, \"expired\"]}",
+      "expected": true
+    },
+    {
       "id": "status/isNot/expired/active_store_app_store",
       "field": "status",
       "operator": "isNot",
@@ -314,6 +674,30 @@
       "expected": true
     },
     {
+      "id": "status/isNot/in_grace_period/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"!=\": [{\"var\": [\"subscription_status\", null]}, \"in_grace_period\"]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNot/in_grace_period/status_trial_expired",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_expired",
+      "predicate": "{\"!=\": [{\"var\": [\"subscription_status\", null]}, \"in_grace_period\"]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/in_grace_period/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"!=\": [{\"var\": [\"subscription_status\", null]}, \"in_grace_period\"]}",
+      "expected": true
+    },
+    {
       "id": "status/isNot/in_grace_period/active_store_app_store",
       "field": "status",
       "operator": "isNot",
@@ -336,6 +720,246 @@
       "profile": "active_store_grace_period",
       "predicate": "{\"!=\": [{\"var\": [\"subscription_status\", null]}, \"in_grace_period\"]}",
       "expected": false
+    },
+    {
+      "id": "status/isNot/trial_in_grace_period/new",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_grace_period/renewed",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_grace_period/first_purchase",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_grace_period/unavailable",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_grace_period/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNot/trial_in_grace_period/status_trial_expired",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_grace_period/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_grace_period/active_store_app_store",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "active_store_app_store",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_grace_period/active_store_sandbox_only",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_grace_period/active_store_grace_period",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_billing_retry/new",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_billing_retry/renewed",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_billing_retry/first_purchase",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_billing_retry/unavailable",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_billing_retry/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_billing_retry/status_trial_expired",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_billing_retry/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNot/trial_in_billing_retry/active_store_app_store",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "active_store_app_store",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_billing_retry/active_store_sandbox_only",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/trial_in_billing_retry/active_store_grace_period",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/expired_trial/new",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/expired_trial/renewed",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/expired_trial/first_purchase",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/expired_trial/unavailable",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/expired_trial/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/expired_trial/status_trial_expired",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNot/expired_trial/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/expired_trial/active_store_app_store",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "active_store_app_store",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/expired_trial/active_store_sandbox_only",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNot/expired_trial/active_store_grace_period",
+      "field": "status",
+      "operator": "isNot",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
     },
     {
       "id": "status/isAnyOf/active/new",
@@ -366,6 +990,30 @@
       "field": "status",
       "operator": "isAnyOf",
       "profile": "unavailable",
+      "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"active\"]]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/active/status_trial_grace_period",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"active\"]]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/active/status_trial_expired",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"active\"]]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/active/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_billing_retry",
       "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"active\"]]}",
       "expected": false
     },
@@ -426,6 +1074,30 @@
       "expected": false
     },
     {
+      "id": "status/isAnyOf/expired/status_trial_grace_period",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"expired\"]]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/expired/status_trial_expired",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"expired\"]]}",
+      "expected": true
+    },
+    {
+      "id": "status/isAnyOf/expired/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"expired\"]]}",
+      "expected": false
+    },
+    {
       "id": "status/isAnyOf/expired/active_store_app_store",
       "field": "status",
       "operator": "isAnyOf",
@@ -482,6 +1154,30 @@
       "expected": false
     },
     {
+      "id": "status/isAnyOf/in_grace_period/status_trial_grace_period",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"in_grace_period\"]]}",
+      "expected": true
+    },
+    {
+      "id": "status/isAnyOf/in_grace_period/status_trial_expired",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"in_grace_period\"]]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/in_grace_period/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"in_grace_period\"]]}",
+      "expected": false
+    },
+    {
       "id": "status/isAnyOf/in_grace_period/active_store_app_store",
       "field": "status",
       "operator": "isAnyOf",
@@ -504,6 +1200,246 @@
       "profile": "active_store_grace_period",
       "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"in_grace_period\"]]}",
       "expected": true
+    },
+    {
+      "id": "status/isAnyOf/trial_in_grace_period/new",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_grace_period/renewed",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_grace_period/first_purchase",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_grace_period/unavailable",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_grace_period/status_trial_grace_period",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isAnyOf/trial_in_grace_period/status_trial_expired",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_grace_period/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_grace_period/active_store_app_store",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "active_store_app_store",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_grace_period/active_store_sandbox_only",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_grace_period/active_store_grace_period",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_billing_retry/new",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_billing_retry/renewed",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_billing_retry/first_purchase",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_billing_retry/unavailable",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_billing_retry/status_trial_grace_period",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_billing_retry/status_trial_expired",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_billing_retry/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isAnyOf/trial_in_billing_retry/active_store_app_store",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "active_store_app_store",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_billing_retry/active_store_sandbox_only",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/trial_in_billing_retry/active_store_grace_period",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/expired_trial/new",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/expired_trial/renewed",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/expired_trial/first_purchase",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/expired_trial/unavailable",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/expired_trial/status_trial_grace_period",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/expired_trial/status_trial_expired",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isAnyOf/expired_trial/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/expired_trial/active_store_app_store",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "active_store_app_store",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/expired_trial/active_store_sandbox_only",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/expired_trial/active_store_grace_period",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}",
+      "expected": false
     },
     {
       "id": "status/isAnyOf/active,expired/new",
@@ -538,6 +1474,30 @@
       "expected": false
     },
     {
+      "id": "status/isAnyOf/active,expired/status_trial_grace_period",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"active\", \"expired\"]]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/active,expired/status_trial_expired",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"active\", \"expired\"]]}",
+      "expected": true
+    },
+    {
+      "id": "status/isAnyOf/active,expired/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"active\", \"expired\"]]}",
+      "expected": false
+    },
+    {
       "id": "status/isAnyOf/active,expired/active_store_app_store",
       "field": "status",
       "operator": "isAnyOf",
@@ -559,6 +1519,86 @@
       "operator": "isAnyOf",
       "profile": "active_store_grace_period",
       "predicate": "{\"in\": [{\"var\": \"subscription_status\"}, [\"active\", \"expired\"]]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/active,expired_trial/new",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/active,expired_trial/renewed",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/active,expired_trial/first_purchase",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/active,expired_trial/unavailable",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/active,expired_trial/status_trial_grace_period",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/active,expired_trial/status_trial_expired",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isAnyOf/active,expired_trial/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/active,expired_trial/active_store_app_store",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "active_store_app_store",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isAnyOf/active,expired_trial/active_store_sandbox_only",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isAnyOf/active,expired_trial/active_store_grace_period",
+      "field": "status",
+      "operator": "isAnyOf",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}",
       "expected": false
     },
     {
@@ -590,6 +1630,30 @@
       "field": "status",
       "operator": "isNotAnyOf",
       "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"active\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/active/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"active\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/active/status_trial_expired",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"active\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/active/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_billing_retry",
       "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"active\"]]}]}]}",
       "expected": true
     },
@@ -650,6 +1714,30 @@
       "expected": true
     },
     {
+      "id": "status/isNotAnyOf/expired/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"expired\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/expired/status_trial_expired",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"expired\"]]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNotAnyOf/expired/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"expired\"]]}]}]}",
+      "expected": true
+    },
+    {
       "id": "status/isNotAnyOf/expired/active_store_app_store",
       "field": "status",
       "operator": "isNotAnyOf",
@@ -706,6 +1794,30 @@
       "expected": true
     },
     {
+      "id": "status/isNotAnyOf/in_grace_period/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"in_grace_period\"]]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNotAnyOf/in_grace_period/status_trial_expired",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"in_grace_period\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/in_grace_period/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"in_grace_period\"]]}]}]}",
+      "expected": true
+    },
+    {
       "id": "status/isNotAnyOf/in_grace_period/active_store_app_store",
       "field": "status",
       "operator": "isNotAnyOf",
@@ -728,6 +1840,246 @@
       "profile": "active_store_grace_period",
       "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"in_grace_period\"]]}]}]}",
       "expected": false
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_grace_period/new",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_grace_period/renewed",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_grace_period/first_purchase",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_grace_period/unavailable",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_grace_period/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_grace_period/status_trial_expired",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_grace_period/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_grace_period/active_store_app_store",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "active_store_app_store",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_grace_period/active_store_sandbox_only",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_grace_period/active_store_grace_period",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_grace_period\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_billing_retry/new",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_billing_retry/renewed",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_billing_retry/first_purchase",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_billing_retry/unavailable",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_billing_retry/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_billing_retry/status_trial_expired",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_billing_retry/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_billing_retry/active_store_app_store",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "active_store_app_store",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_billing_retry/active_store_sandbox_only",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/trial_in_billing_retry/active_store_grace_period",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"in_billing_retry\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/expired_trial/new",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/expired_trial/renewed",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/expired_trial/first_purchase",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/expired_trial/unavailable",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/expired_trial/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/expired_trial/status_trial_expired",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNotAnyOf/expired_trial/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/expired_trial/active_store_app_store",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "active_store_app_store",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/expired_trial/active_store_sandbox_only",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/expired_trial/active_store_grace_period",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}",
+      "expected": true
     },
     {
       "id": "status/isNotAnyOf/active,expired/new",
@@ -762,6 +2114,30 @@
       "expected": true
     },
     {
+      "id": "status/isNotAnyOf/active,expired/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"active\", \"expired\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/active,expired/status_trial_expired",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"active\", \"expired\"]]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNotAnyOf/active,expired/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"active\", \"expired\"]]}]}]}",
+      "expected": true
+    },
+    {
       "id": "status/isNotAnyOf/active,expired/active_store_app_store",
       "field": "status",
       "operator": "isNotAnyOf",
@@ -783,6 +2159,86 @@
       "operator": "isNotAnyOf",
       "profile": "active_store_grace_period",
       "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"in\": [{\"var\": \"subscription_status\"}, [\"active\", \"expired\"]]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/active,expired_trial/new",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "new",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/active,expired_trial/renewed",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "renewed",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/active,expired_trial/first_purchase",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "first_purchase",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/active,expired_trial/unavailable",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "unavailable",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/active,expired_trial/status_trial_grace_period",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/active,expired_trial/status_trial_expired",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNotAnyOf/active,expired_trial/status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/active,expired_trial/active_store_app_store",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "active_store_app_store",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isNotAnyOf/active,expired_trial/active_store_sandbox_only",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "active_store_sandbox_only",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotAnyOf/active,expired_trial/active_store_grace_period",
+      "field": "status",
+      "operator": "isNotAnyOf",
+      "profile": "active_store_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"!\": [{\"or\": [{\"==\": [{\"var\": \"subscription_status\"}, \"active\"]}, {\"and\": [{\"==\": [{\"var\": \"subscription_status\"}, \"expired\"]}, {\"==\": [{\"var\": \"status_subscription_is_trial\"}, true]}]}]}]}]}",
       "expected": true
     },
     {
@@ -816,6 +2272,30 @@
       "profile": "unavailable",
       "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"==\": [{\"var\": \"subscription_status\"}, \"\"]}]}",
       "expected": true
+    },
+    {
+      "id": "status/isEmpty//status_trial_grace_period",
+      "field": "status",
+      "operator": "isEmpty",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"==\": [{\"var\": \"subscription_status\"}, \"\"]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isEmpty//status_trial_expired",
+      "field": "status",
+      "operator": "isEmpty",
+      "profile": "status_trial_expired",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"==\": [{\"var\": \"subscription_status\"}, \"\"]}]}",
+      "expected": false
+    },
+    {
+      "id": "status/isEmpty//status_trial_billing_retry",
+      "field": "status",
+      "operator": "isEmpty",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"==\": [{\"var\": \"subscription_status\"}, \"\"]}]}",
+      "expected": false
     },
     {
       "id": "status/isEmpty//active_store_app_store",
@@ -872,6 +2352,30 @@
       "profile": "unavailable",
       "predicate": "{\"!\": [{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"==\": [{\"var\": \"subscription_status\"}, \"\"]}]}]}",
       "expected": false
+    },
+    {
+      "id": "status/isNotEmpty//status_trial_grace_period",
+      "field": "status",
+      "operator": "isNotEmpty",
+      "profile": "status_trial_grace_period",
+      "predicate": "{\"!\": [{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"==\": [{\"var\": \"subscription_status\"}, \"\"]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotEmpty//status_trial_expired",
+      "field": "status",
+      "operator": "isNotEmpty",
+      "profile": "status_trial_expired",
+      "predicate": "{\"!\": [{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"==\": [{\"var\": \"subscription_status\"}, \"\"]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "status/isNotEmpty//status_trial_billing_retry",
+      "field": "status",
+      "operator": "isNotEmpty",
+      "profile": "status_trial_billing_retry",
+      "predicate": "{\"!\": [{\"or\": [{\"==\": [{\"var\": [\"subscription_status\", null]}, null]}, {\"==\": [{\"var\": \"subscription_status\"}, \"\"]}]}]}",
+      "expected": true
     },
     {
       "id": "status/isNotEmpty//active_store_app_store",
