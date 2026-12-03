@@ -324,6 +324,19 @@ final class PaywallAssetURLResolverTests: TestCase {
         ])
     }
 
+    func testVideoDownloadsUseTheirOwnOrderedSources() throws {
+        let url = try XCTUnwrap(URL(string: "https://video.pawwalls.com/abc_processed_highres.mp4"))
+        let sources: RemoteConfiguration.ConfigTopic = [
+            "assets": .init(content: ["base_url_sources": .object([
+                "https://video.pawwalls.com": Self.sourceList(["https://video.8-lives-cat.io"])
+            ])])
+        ]
+        XCTAssertEqual(PaywallAssetURLResolver.resolve(url, sources: sources).map(\.absoluteString), [
+            "https://video.8-lives-cat.io/abc_processed_highres.mp4",
+            "https://video.pawwalls.com/abc_processed_highres.mp4"
+        ])
+    }
+
     func testEmptyOrWronglyTypedSourceListsKeepOriginalURL() throws {
         let url = try XCTUnwrap(URL(string: "https://assets.pawwalls.com/image.heic"))
         let values: [AnyDecodable] = [.array([]), .array([.bool(true)]), .string("https://assets.8-lives-cat.io")]

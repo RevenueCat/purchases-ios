@@ -376,6 +376,8 @@ private actor ImageDownloadStub: SimpleNetworkServiceType {
         return file
     }
 
+    func checkAvailability(of url: URL, timeout: TimeInterval?) async throws {}
+
 }
 
 private final class ImageLoaderFileManager: FileManager, @unchecked Sendable {

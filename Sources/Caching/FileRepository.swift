@@ -24,6 +24,7 @@ import Foundation
     let networkService: SimpleNetworkServiceType
 
     private let store = KeyedDeferredValueStore<JobKey, OutputURL>()
+    private let streamingURLStore = KeyedDeferredValueStore<InputURL, URL>()
     private let fileManager: LargeItemCacheType
     private let cacheURL: URL?
     private let assetURLResolver: @Sendable (URL) async -> [URL]
@@ -100,6 +101,38 @@ import Foundation
             forKey: JobKey(url, checksum)
         ).value
     }
+
+    /// Returns the URL to stream `url` from: the first configured CDN that answers, checked without
+    /// downloading the file. Returns `url` without any request when no other CDN is configured for it.
+    @_spi(Internal) public func streamingURL(for url: InputURL) async -> URL {
+        let candidates = await self.assetURLResolver(url)
+        guard candidates.count > 1 else { return candidates.first ?? url }
+        // Shared per video, so several views of it, or a view appearing again, don't each check every CDN.
+        // Only a CDN that answered is remembered: when the checks throw, the store forgets them and the last
+        // CDN is streamed without a check this time, since there's nothing left to fall back to.
+        return (try? await self.streamingURLStore.getOrPut(
+            Task { [self] in try await self.firstAvailableSource(candidates) },
+            forKey: url
+        ).value) ?? candidates[candidates.count - 1]
+    }
+
+    /// The first of `candidates`, except the last, that answers a one-byte request. Throws when none answers,
+    /// maybe because the device is offline, or when a check is cancelled, so neither result is remembered.
+    private func firstAvailableSource(_ candidates: [URL]) async throws -> URL {
+        for (candidate, next) in zip(candidates, candidates.dropFirst()) {
+            do {
+                try await self.networkService.checkAvailability(of: candidate,
+                                                                timeout: Self.streamingCheckTimeout)
+                return candidate
+            } catch {
+                if PaywallAssetFailover.isCancellation(error) { throw error }
+                Logger.warn(Strings.paywalls.video_source_unavailable(url: candidate, nextURL: next, error))
+            }
+        }
+        throw URLError(.cannotConnectToHost)
+    }
+
+    static let streamingCheckTimeout: TimeInterval = 3
 
     /// Get the cached file url (if it exists)
     /// - Parameters:

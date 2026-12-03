@@ -34,6 +34,7 @@ enum PaywallsStrings {
     case error_creating_fonts_directory(Error)
     case error_installing_font(URL, Error)
     case asset_download_retrying_next_source(failedURL: URL, nextURL: URL, Error)
+    case video_source_unavailable(url: URL, nextURL: URL, Error)
     case error_prefetching_font_invalid_url(name: String, invalidURLString: String)
 
     case caching_purchase_initiated_paywall
@@ -112,6 +113,10 @@ extension PaywallsStrings: LogMessage {
         case let .asset_download_retrying_next_source(failedURL, nextURL, error):
             return "Failed to download paywall asset from '\(failedURL.absoluteString)', " +
             "retrying from '\(nextURL.absoluteString)': \((error as NSError).description)"
+
+        case let .video_source_unavailable(url, nextURL, error):
+            return "Paywall video source '\(url.absoluteString)' didn't answer, " +
+            "streaming from '\(nextURL.absoluteString)' instead: \((error as NSError).description)"
 
         case let .error_prefetching_font_invalid_url(name, invalidURLString):
             return "Error installing font \(name). Malformed url: \(invalidURLString)"

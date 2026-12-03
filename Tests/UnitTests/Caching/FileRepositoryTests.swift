@@ -305,6 +305,154 @@ class FileRepositoryTests: TestCase {
         XCTAssertEqual(sut.cache.saveDataInvocations.first?.checksum, checksum)
     }
 
+    func testStreamingURLWithoutFallbacksMakesNoRequest() async throws {
+        let sut = await self.makeSystemUnderTest()
+        let repository = FileRepository(networkService: sut.networkService, fileManager: sut.cache,
+                                        assetURLResolver: { [someURL = self.someURL] _ in [someURL] })
+
+        let result = await repository.streamingURL(for: self.someURL)
+
+        XCTAssertEqual(result, self.someURL)
+        XCTAssertEqual(sut.networkService.availabilityChecks, [])
+    }
+
+    func testStreamingURLUsesTheFirstSourceThatAnswers() async throws {
+        let sut = await self.makeSystemUnderTest()
+        let canonical = try XCTUnwrap(URL(string: "https://video.pawwalls.com/video.mp4"))
+        let cloudflare = try XCTUnwrap(URL(string: "https://video.8-lives-cat.io/video.mp4"))
+        let repository = FileRepository(networkService: sut.networkService, fileManager: sut.cache,
+                                        assetURLResolver: { _ in [cloudflare, canonical] })
+
+        let result = await repository.streamingURL(for: canonical)
+
+        XCTAssertEqual(result, cloudflare)
+        XCTAssertEqual(sut.networkService.availabilityChecks, [cloudflare])
+        XCTAssertEqual(sut.networkService.availabilityCheckTimeouts, [FileRepository.streamingCheckTimeout])
+        XCTAssertEqual(sut.networkService.invocations, [])
+    }
+
+    func testStreamingURLSkipsSourcesThatFailAndStreamsTheLastOneWithoutChecking() async throws {
+        let sut = await self.makeSystemUnderTest()
+        let cloudflare = try XCTUnwrap(URL(string: "https://video.8-lives-cat.io/video.mp4"))
+        let fastly = try XCTUnwrap(URL(string: "https://rc-paywall-video.global.ssl.fastly.net/video.mp4"))
+        let canonical = try XCTUnwrap(URL(string: "https://video.pawwalls.com/video.mp4"))
+        let repository = FileRepository(networkService: sut.networkService, fileManager: sut.cache,
+                                        assetURLResolver: { _ in [cloudflare, fastly, canonical] })
+        sut.networkService.stubAvailabilityResults = [
+            .failure(URLError(.cannotConnectToHost)),
+            .failure(URLError(.timedOut))
+        ]
+
+        let result = await repository.streamingURL(for: canonical)
+
+        XCTAssertEqual(result, canonical)
+        XCTAssertEqual(sut.networkService.availabilityChecks, [cloudflare, fastly])
+        self.logger.verifyMessageWasLogged(regexPattern: "didn't answer", level: .warn, expectedCount: 2)
+        self.logger.verifyMessageWasNotLogged(regexPattern: "Failed to download paywall asset", level: .warn)
+    }
+
+    func testStreamingURLChecksEachVideoOnce() async throws {
+        let sut = await self.makeSystemUnderTest()
+        let cloudflare = try XCTUnwrap(URL(string: "https://video.8-lives-cat.io/video.mp4"))
+        let canonical = try XCTUnwrap(URL(string: "https://video.pawwalls.com/video.mp4"))
+        let repository = FileRepository(networkService: sut.networkService, fileManager: sut.cache,
+                                        assetURLResolver: { _ in [cloudflare, canonical] })
+
+        async let first = repository.streamingURL(for: canonical)
+        async let second = repository.streamingURL(for: canonical)
+        let results = await [first, second]
+        let third = await repository.streamingURL(for: canonical)
+
+        XCTAssertEqual(results + [third], [cloudflare, cloudflare, cloudflare])
+        XCTAssertEqual(sut.networkService.availabilityChecks, [cloudflare])
+    }
+
+    func testStreamingURLChecksAgainAfterNoSourceAnswered() async throws {
+        let sut = await self.makeSystemUnderTest()
+        let cloudflare = try XCTUnwrap(URL(string: "https://video.8-lives-cat.io/video.mp4"))
+        let canonical = try XCTUnwrap(URL(string: "https://video.pawwalls.com/video.mp4"))
+        let repository = FileRepository(networkService: sut.networkService, fileManager: sut.cache,
+                                        assetURLResolver: { _ in [cloudflare, canonical] })
+        sut.networkService.stubAvailabilityResults = [.failure(URLError(.notConnectedToInternet))]
+
+        let whileOffline = await repository.streamingURL(for: canonical)
+        let whenBackOnline = await repository.streamingURL(for: canonical)
+
+        XCTAssertEqual(whileOffline, canonical)
+        XCTAssertEqual(whenBackOnline, cloudflare)
+        XCTAssertEqual(sut.networkService.availabilityChecks, [cloudflare, cloudflare])
+    }
+
+    func testStreamingURLDoesNotRememberACancelledCheck() async throws {
+        let sut = await self.makeSystemUnderTest()
+        let cloudflare = try XCTUnwrap(URL(string: "https://video.8-lives-cat.io/video.mp4"))
+        let fastly = try XCTUnwrap(URL(string: "https://rc-paywall-video.global.ssl.fastly.net/video.mp4"))
+        let canonical = try XCTUnwrap(URL(string: "https://video.pawwalls.com/video.mp4"))
+        let repository = FileRepository(networkService: sut.networkService, fileManager: sut.cache,
+                                        assetURLResolver: { _ in [cloudflare, fastly, canonical] })
+        sut.networkService.stubAvailabilityResults = [.failure(URLError(.cancelled))]
+
+        let cancelled = await repository.streamingURL(for: canonical)
+        let retried = await repository.streamingURL(for: canonical)
+
+        XCTAssertEqual(cancelled, canonical)
+        XCTAssertEqual(retried, cloudflare)
+        XCTAssertEqual(sut.networkService.availabilityChecks, [cloudflare, cloudflare])
+    }
+
+    func test_urlSessionCheckAvailability_requestsOnlyTheFirstByte() async throws {
+        let rangeHeader = Atomic<String?>(nil)
+        MockFileDownloadURLProtocol.handler = { request in
+            rangeHeader.value = request.value(forHTTPHeaderField: "Range")
+            return (try Self.response(for: request, statusCode: 206), Data("x".utf8))
+        }
+        let session = self.fileDownloadSession()
+        defer {
+            session.invalidateAndCancel()
+            MockFileDownloadURLProtocol.handler = nil
+        }
+
+        try await session.checkAvailability(of: self.someURL, timeout: 3)
+
+        XCTAssertEqual(rangeHeader.value, "bytes=0-0")
+    }
+
+    func test_urlSessionCheckAvailability_rejectsNonSuccessfulResponse() async throws {
+        MockFileDownloadURLProtocol.handler = { request in
+            return (try Self.response(for: request, statusCode: 503), Data())
+        }
+        let session = self.fileDownloadSession()
+        defer {
+            session.invalidateAndCancel()
+            MockFileDownloadURLProtocol.handler = nil
+        }
+
+        do {
+            try await session.checkAvailability(of: self.someURL, timeout: nil)
+            XCTFail("Expected a bad server response")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .badServerResponse)
+        }
+    }
+
+    func test_urlSessionCheckAvailability_rejectsNoContentResponse() async throws {
+        MockFileDownloadURLProtocol.handler = { request in
+            return (try Self.response(for: request, statusCode: 204), Data())
+        }
+        let session = self.fileDownloadSession()
+        defer {
+            session.invalidateAndCancel()
+            MockFileDownloadURLProtocol.handler = nil
+        }
+
+        do {
+            try await session.checkAvailability(of: self.someURL, timeout: nil)
+            XCTFail("Expected a bad server response")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .badServerResponse)
+        }
+    }
+
     func test_urlSessionDownloadFile_rejectsNonSuccessfulResponse() async throws {
         MockFileDownloadURLProtocol.handler = { request in
             return (try Self.response(for: request, statusCode: 404), Data("not found".utf8))
@@ -371,6 +519,15 @@ class FileRepositoryTests: TestCase {
 
         XCTAssertEqual(try validatedDownloadedFileURL(temporaryURL, response: response299), temporaryURL)
         XCTAssertEqual(try validatedDownloadedFileURL(temporaryURL, response: nonHTTPResponse), temporaryURL)
+    }
+
+    func test_validateDownloadedFile_rejectsPartialContent() throws {
+        let temporaryURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data("x".utf8).write(to: temporaryURL)
+        let response = try Self.response(for: URLRequest(url: self.someURL), statusCode: 206)
+
+        XCTAssertThrowsError(try validatedDownloadedFileURL(temporaryURL, response: response))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: temporaryURL.path))
     }
 
     func test_validateDownloadedFile_rejectsHTTPRedirectBoundary() throws {

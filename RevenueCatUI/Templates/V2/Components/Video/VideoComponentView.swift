@@ -58,6 +58,8 @@ struct VideoComponentView: View {
     @State var size: CGSize = .zero
 
     @State private var cachedURL: URL?
+    /// The remote video the player streams, or will stream once a CDN is picked for it.
+    @State private var streamedRemoteURL: URL?
     @State var imageSource: PaywallComponent.ThemeImageUrls?
 
     init(
@@ -192,6 +194,7 @@ struct VideoComponentView: View {
             for: viewData.url,
             withChecksum: viewData.checksum
         ) {
+            self.streamedRemoteURL = nil
             self.cachedURL = fullResCachedURL
             self.imageSource = nil
             return
@@ -204,15 +207,18 @@ struct VideoComponentView: View {
                for: lowResUrl,
                withChecksum: viewData.lowResChecksum
            ) {
+            self.streamedRemoteURL = nil
             self.cachedURL = lowResCachedURL
             self.imageSource = nil
             cacheVideo(fileRepository: fileRepository, url: viewData.url, checksum: viewData.checksum)
             return
         }
 
-        // 3. Nothing cached → stream remote URL, cache in background
-        self.cachedURL = viewData.url
+        // 3. Nothing cached → stream from the first CDN that answers, cache in background
         self.imageSource = viewModel.imageSource
+        if self.streamedRemoteURL != viewData.url {
+            self.startStreaming(viewData.url, fileRepository: fileRepository)
+        }
 
         // Cache both resolutions as a failsafe: if the high-res
         // download fails or is canceled, the low-res version is
@@ -224,6 +230,18 @@ struct VideoComponentView: View {
                 url: lowResUrl,
                 checksum: viewData.lowResChecksum
             )
+        }
+    }
+
+    /// Shows the thumbnail until a CDN is picked for `remoteURL`, then hands that CDN's URL to the player.
+    private func startStreaming(_ remoteURL: URL, fileRepository: FileRepository) {
+        self.streamedRemoteURL = remoteURL
+        self.cachedURL = nil
+        Task { @MainActor in
+            let streamingURL = await fileRepository.streamingURL(for: remoteURL)
+            // A newer source may have been picked while the CDN check ran.
+            guard self.streamedRemoteURL == remoteURL else { return }
+            self.cachedURL = streamingURL
         }
     }
 

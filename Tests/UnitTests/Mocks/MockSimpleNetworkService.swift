@@ -20,6 +20,10 @@ class MockSimpleNetworkService: SimpleNetworkServiceType, @unchecked Sendable {
     var invocations: [URL] = []
     var timeouts: [TimeInterval?] = []
     var stubResponses: [Result<String, Error>] = []
+    var availabilityChecks: [URL] = []
+    var availabilityCheckTimeouts: [TimeInterval?] = []
+    /// Results for successive availability checks; checks past the end succeed.
+    var stubAvailabilityResults: [Result<Void, Error>] = []
 
     func downloadFile(from url: URL, timeout: TimeInterval?) async throws -> URL {
         let response = try lock.withLock {
@@ -38,6 +42,17 @@ class MockSimpleNetworkService: SimpleNetworkServiceType, @unchecked Sendable {
             .appendingPathComponent(UUID().uuidString)
         try Data(response.utf8).write(to: temporaryURL)
         return temporaryURL
+    }
+
+    func checkAvailability(of url: URL, timeout: TimeInterval?) async throws {
+        try lock.withLock {
+            let count = availabilityChecks.count
+            self.availabilityChecks.append(url)
+            self.availabilityCheckTimeouts.append(timeout)
+            if count < stubAvailabilityResults.count {
+                try stubAvailabilityResults[count].get()
+            }
+        }
     }
 
     func stubResponse(at index: Int, result: Result<String, Error>) {
