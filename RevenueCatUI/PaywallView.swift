@@ -20,6 +20,8 @@ import SwiftUI
 ///
 /// ### Related Articles
 /// [Documentation](https://rev.cat/paywalls)
+@MainActor
+@preconcurrency
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 @available(tvOS, unavailable, message: "RevenueCatUI does not support tvOS yet")
 public struct PaywallView: View {
