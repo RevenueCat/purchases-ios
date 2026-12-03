@@ -70,19 +70,21 @@ class PurchasesFallbackURLBackendStoreKit2IntegrationTests: BaseStoreKitIntegrat
         XCTAssertTrue(offlineEntitlementInfo.isActive)
         verifySpecificTransactionWasNotFinished(transaction)
 
-        try await asyncWait(description: "Purchased transaction is not available for recovery", timeout: .seconds(10)) {
-            let expectedIdentifier = await self.storeKitIdentifier(for: transaction)
-            guard let expectedIdentifier else { return false }
+        try await self.waitUntilUnfinishedTransactions(
+            matching: { transactions in
+                let expectedIdentifier = await self.storeKitIdentifier(for: transaction)
+                guard let expectedIdentifier else { return false }
 
-            for await result in StoreKit.Transaction.unfinished {
-                if case let .verified(pending) = result,
-                   String(pending.id) == expectedIdentifier,
-                   pending.productID == transaction.productIdentifier {
-                    return true
+                return transactions.contains { result in
+                    if case let .verified(pending) = result {
+                        return String(pending.id) == expectedIdentifier &&
+                            pending.productID == transaction.productIdentifier
+                    }
+                    return false
                 }
-            }
-            return false
-        }
+            },
+            description: "Purchased transaction is not available for recovery"
+        )
         let transactionIdentifier = try XCTUnwrap(self.storeKitIdentifier(for: transaction))
 
         self.allServersUp() // Simulate main server recovery
@@ -92,17 +94,14 @@ class PurchasesFallbackURLBackendStoreKit2IntegrationTests: BaseStoreKitIntegrat
 
         verifyCustomerInfoWasNotComputedOffline(customerInfo: onlineCustomerInfo)
         try await self.verifyTransactionWasFinished(transaction)
-        try await asyncWait(description: "Recovered transaction is still unfinished", timeout: .seconds(5)) {
-            for await result in StoreKit.Transaction.unfinished {
-                switch result {
-                case let .verified(pending), let .unverified(pending, _):
-                    if String(pending.id) == transactionIdentifier {
-                        return false
-                    }
+        try await self.waitUntilUnfinishedTransactions(
+            matching: { transactions in
+                return !transactions.contains { result in
+                    String(result.underlyingTransaction.id) == transactionIdentifier
                 }
-            }
-            return true
-        }
+            },
+            description: "Recovered transaction is still unfinished"
+        )
 
         XCTAssertFalse(onlineCustomerInfo.isComputedOffline)
         let onlineEntitlementInfo = try XCTUnwrap(onlineCustomerInfo.entitlements[Self.entitlementIdentifier])

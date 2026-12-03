@@ -359,15 +359,16 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
             productIdentifier: await self.monthlyPackage.storeProduct.productIdentifier
         )
 
-        try await self.waitUntilUnfinishedTransactions { $0 >= 2 }
+        try await self.waitUntilUnfinishedTransactions(
+            matching: { unfinishedTransactions in
+                let allTransactions = await MainActor.run { self.testSession.allTransactions() }
+                guard allTransactions.count == 2 else { return false }
 
-        let allTransactions = self.testSession.allTransactions()
-        expect(allTransactions.count) == 2 // Purchase + renewal
-
-        let expectedTransactionIDs = Set(allTransactions.map { String($0.identifier) })
-        let unfinishedTransactions = await StoreKit.Transaction.unfinished.extractValues()
-        let unfinishedTransactionIDs = Set(unfinishedTransactions.map { String($0.underlyingTransaction.id) })
-        expect(unfinishedTransactionIDs) == expectedTransactionIDs
+                let expected = Set(allTransactions.map { String($0.identifier) })
+                let unfinished = Set(unfinishedTransactions.map { String($0.underlyingTransaction.id) })
+                return unfinished == expected
+            }
+        )
 
         self.logger.clearMessages()
         self.allServersUp()

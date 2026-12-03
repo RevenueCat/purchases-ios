@@ -80,7 +80,24 @@ extension XCTestCase {
 
     func waitUntilUnfinishedTransactions(
         condition: @Sendable @escaping (Int) -> Bool,
-        timeout: NimbleTimeInterval = defaultTimeout,
+        description: String? = nil,
+        timeout: NimbleTimeInterval = .seconds(10),
+        file: FileString = #fileID,
+        line: UInt = #line
+    ) async throws {
+        try await self.waitUntilUnfinishedTransactions(
+            matching: { condition($0.count) },
+            description: description,
+            timeout: timeout,
+            file: file,
+            line: line
+        )
+    }
+
+    func waitUntilUnfinishedTransactions(
+        matching condition: @Sendable @escaping ([StoreKit.VerificationResult<Transaction>]) async -> Bool,
+        description: String? = nil,
+        timeout: NimbleTimeInterval = .seconds(10),
         file: FileString = #fileID,
         line: UInt = #line
     ) async throws {
@@ -88,14 +105,14 @@ extension XCTestCase {
             timeout: timeout,
             file: file,
             line: line,
-            description: { "Transaction expectation never met: \($0 ?? [])" },
+            description: { description ?? "Transaction expectation never met: \($0 ?? [])" },
             until: { await Transaction.unfinished.extractValues() },
-            condition: { condition($0.count) }
+            condition: condition
         )
     }
 
     func waitUntilNoUnfinishedTransactions(
-        timeout: NimbleTimeInterval = defaultTimeout,
+        timeout: NimbleTimeInterval = .seconds(10),
         file: FileString = #fileID,
         line: UInt = #line
     ) async throws {

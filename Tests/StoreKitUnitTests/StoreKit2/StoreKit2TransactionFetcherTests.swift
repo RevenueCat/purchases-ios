@@ -57,14 +57,15 @@ class StoreKit2TransactionFetcherTests: StoreKitConfigTestCase {
         let transaction2 = try await self.createTransactionInTestSession(productID: Self.product2, finished: false)
         let transactionIdentifiers = [String(transaction1.id), String(transaction2.id)]
         if #available(iOS 27.0, tvOS 27.0, watchOS 27.0, macOS 27.0, *) {
-            try await asyncWait(description: "Fixture purchases did not appear in StoreKit's unfinished queue",
-                                timeout: .seconds(10)) {
-                var unfinishedIdentifiers: Set<String> = []
-                for await transaction in StoreKit.Transaction.unfinished {
-                    unfinishedIdentifiers.insert(String(transaction.underlyingTransaction.id))
-                }
-                return Set(transactionIdentifiers).isSubset(of: unfinishedIdentifiers)
-            }
+            try await self.waitUntilUnfinishedTransactions(
+                matching: { transactions in
+                    let unfinishedIdentifiers = Set(
+                        transactions.map { String($0.underlyingTransaction.id) }
+                    )
+                    return Set(transactionIdentifiers).isSubset(of: unfinishedIdentifiers)
+                },
+                description: "Fixture purchases did not appear in StoreKit's unfinished queue"
+            )
         }
 
         let result = await self.fetcher.unfinishedVerifiedTransactions
@@ -75,12 +76,12 @@ class StoreKit2TransactionFetcherTests: StoreKitConfigTestCase {
     func testFiltersOutFinishedTransaction() async throws {
         let finishedTransaction = try await self.createTransaction(productID: Self.product1, finished: false)
         // On iOS 17, finish() can be lost if purchase() returns before the transaction enters this queue.
-        try await self.waitUntilUnfinishedTransactions(condition: { $0 == 1 }, timeout: .seconds(10))
+        try await self.waitUntilUnfinishedTransactions(condition: { $0 == 1 })
         try await XCTUnwrap(finishedTransaction.sk2Transaction).finish()
         let transaction = try await self.createTransaction(productID: Self.product2, finished: false)
 
         // On iOS 27, finish() is eventually consistent. This also waits for the second transaction to appear.
-        try await self.waitUntilUnfinishedTransactions(condition: { $0 == 1 }, timeout: .seconds(10))
+        try await self.waitUntilUnfinishedTransactions(condition: { $0 == 1 })
 
         let result = await self.fetcher.unfinishedVerifiedTransactions
         expect(result) == [transaction]
@@ -252,13 +253,15 @@ private extension StoreKit2TransactionFetcherTests {
         if #available(iOS 27.0, tvOS 27.0, watchOS 27.0, macOS 27.0, *) {
             let transaction = try await self.testSession.buyProduct(identifier: productID)
             if finished {
-                try await asyncWait(description: "Fixture transaction did not appear in StoreKit's unfinished queue") {
-                    await StoreKit.Transaction.unfinished.contains { $0.underlyingTransaction.id == transaction.id }
-                }
+                try await self.waitUntilUnfinishedTransactions(
+                    matching: { $0.contains { $0.underlyingTransaction.id == transaction.id } },
+                    description: "Fixture transaction did not appear in StoreKit's unfinished queue"
+                )
                 await transaction.finish()
-                try await asyncWait(description: "Fixture transaction remained unfinished after finish()") {
-                    await !StoreKit.Transaction.unfinished.contains { $0.underlyingTransaction.id == transaction.id }
-                }
+                try await self.waitUntilUnfinishedTransactions(
+                    matching: { !$0.contains { $0.underlyingTransaction.id == transaction.id } },
+                    description: "Fixture transaction remained unfinished after finish()"
+                )
             }
             return transaction
         }
