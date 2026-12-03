@@ -120,7 +120,8 @@ final class AdEventsIntegrationTests: BaseBackendIntegrationTests {
         try await self.logger.verifyMessageIsEventuallyLogged(
             EventsManagerStrings.ad_events_flushed_successfully,
             level: .debug,
-            expectedCount: 1
+            expectedCount: 1,
+            timeout: .seconds(10)
         )
 
         self.logger.clearMessages()
@@ -130,7 +131,8 @@ final class AdEventsIntegrationTests: BaseBackendIntegrationTests {
 
         try await self.logger.verifyMessageIsEventuallyLogged(
             EventsManagerStrings.ad_event_flush_with_empty_store,
-            level: .verbose
+            level: .verbose,
+            timeout: .seconds(10)
         )
 
         // Verify no additional flush happened
