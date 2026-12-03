@@ -185,6 +185,21 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
         let purchase = try await self.purchaseMonthlyProduct(allowOfflineEntitlements: true)
         let transaction = try XCTUnwrap(purchase.transaction)
 
+        try await self.waitUntilUnfinishedTransactions(
+            matching: { unfinishedTransactions in
+                let expectedIdentifier = await self.storeKitIdentifier(for: transaction)
+                guard let expectedIdentifier else { return false }
+
+                return unfinishedTransactions.contains { result in
+                    guard case let .verified(pending) = result else { return false }
+
+                    return String(pending.id) == expectedIdentifier &&
+                        pending.productID == transaction.productIdentifier
+                }
+            },
+            description: "Purchased transaction is not available for recovery"
+        )
+        let transactionIdentifier = try XCTUnwrap(self.storeKitIdentifier(for: transaction))
         self.verifySpecificTransactionWasNotFinished(transaction)
 
         // 2. "Re-open" the app after the server is back
@@ -203,6 +218,14 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
 
         // 4. Ensure transaction is eventually finished
         try await self.verifyTransactionWasFinished(transaction, count: nil)
+        try await self.waitUntilUnfinishedTransactions(
+            matching: { unfinishedTransactions in
+                !unfinishedTransactions.contains {
+                    String($0.underlyingTransaction.id) == transactionIdentifier
+                }
+            },
+            description: "Recovered transaction is still unfinished"
+        )
 
         // 5. Restart app again
         try self.purchases.invalidateCustomerInfoCache()
