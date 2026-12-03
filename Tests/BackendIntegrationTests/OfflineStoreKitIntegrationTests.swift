@@ -291,6 +291,10 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
         // 1. Online purchase: posted to the backend and finished.
         try await self.purchaseMonthlyProduct()
 
+        // Wait until the transaction no longer appears unfinished before using that state to
+        // determine which purchases are synced.
+        try await self.waitUntilNoUnfinishedTransactions()
+
         // 2. Offline purchase: the transaction stays unfinished and CustomerInfo is computed on device.
         self.serverDown()
         let offlineData = try await self.purchases.purchase(product: unsyncedProduct)
