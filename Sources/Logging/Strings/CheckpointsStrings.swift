@@ -9,7 +9,7 @@ import Foundation
 
 enum CheckpointsStrings {
 
-    case audiencesNotEvaluated(checkpointID: String, reason: String)
+    case rulesNotEvaluated(checkpointID: String, reason: String)
     case resolutionRepeatedlyStale(identifier: String)
     case resolutionRetry(identifier: String)
     case ruleSkipped(reason: String)
@@ -22,8 +22,8 @@ extension CheckpointsStrings: LogMessage {
 
     var description: String {
         switch self {
-        case let .audiencesNotEvaluated(checkpointID, reason):
-            return "The audiences for checkpoint '\(checkpointID)' could not be evaluated: \(reason)."
+        case let .rulesNotEvaluated(checkpointID, reason):
+            return "The rules for checkpoint '\(checkpointID)' could not be evaluated: \(reason)."
         case let .resolutionRepeatedlyStale(identifier):
             return "Remote configuration kept changing while resolving checkpoint '\(identifier)'."
         case let .resolutionRetry(identifier):

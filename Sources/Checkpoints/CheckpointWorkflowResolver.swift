@@ -103,7 +103,7 @@ final class DisabledCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 }
 
 /// Resolves checkpoints through the ordered rules served by the `checkpoint_rules` remote-config topic, taking
-/// the first rule whose audience the customer matches.
+/// the first rule whose audience and optional timing/frequency predicate match.
 ///
 /// The matched rule's workflow body is read first, because its shape decides what else the rule needs: a
 /// workflow whose only step is a terminal `offering` step is handed back to the app as an offering, with
@@ -117,6 +117,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 
     private let checkpointsConfigProvider: CheckpointsConfigProviderType
     private let audiencesConfigProvider: AudiencesConfigProviderType
+    private let eventCountSourceAt: (Date) -> RulesEngine.EventCountSource?
     private let localRulesEvaluator: LocalRulesEvaluator
     private let workflowManager: WorkflowManager
     private let offeringsProvider: () async throws -> Offerings
@@ -128,10 +129,12 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
         localRulesEvaluator: LocalRulesEvaluator,
         workflowManager: WorkflowManager,
         offeringsProvider: @escaping () async throws -> Offerings,
+        eventCountSourceAt: @escaping (Date) -> RulesEngine.EventCountSource? = { _ in nil },
         trackWorkflowEvent: @escaping (WorkflowEvent) async -> Void
     ) {
         self.checkpointsConfigProvider = checkpointsConfigProvider
         self.audiencesConfigProvider = audiencesConfigProvider
+        self.eventCountSourceAt = eventCountSourceAt
         self.localRulesEvaluator = localRulesEvaluator
         self.workflowManager = workflowManager
         self.offeringsProvider = offeringsProvider
@@ -211,7 +214,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
             throw error
         } catch {
             guard self.checkpointsConfigProvider.isCurrent(rulesSnapshot) else { return nil }
-            Logger.error(Strings.checkpoints.audiencesNotEvaluated(
+            Logger.error(Strings.checkpoints.rulesNotEvaluated(
                 checkpointID: identifier,
                 reason: "\(error)"
             ))
@@ -240,7 +243,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
             // Only return `noMatch` when audience evaluation succeeds and no rule matches. If evaluation fails,
             // the SDK can't determine whether the app user matches, so treat the checkpoint configuration as
             // unavailable.
-            Logger.error(Strings.checkpoints.audiencesNotEvaluated(
+            Logger.error(Strings.checkpoints.rulesNotEvaluated(
                 checkpointID: identifier,
                 reason: "\(error)"
             ))
@@ -296,7 +299,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
         }
     }
 
-    /// Walks the served rules in priority order and returns the first one whose audience matches.
+    /// Walks the rules in priority order and returns the first whose audience and timing/frequency predicate match.
     private func matchingRule(
         for identifier: String,
         in rules: [CheckpointRule],
@@ -308,7 +311,8 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
             // Already filtered to valid keys by `DimensionResolver`, which exposes them under `custom.*`.
             customVariables: params.customVariables.mapValues(\.dimensionValue),
             entryCheckpointIdentifier: nil,
-            logPrefix: "[Checkpoint '\(identifier)'] "
+            logPrefix: "[Checkpoint '\(identifier)'] ",
+            additionalCondition: self.matchesTimingFrequencyPredicate
         ) { rule in
             guard let audience = audienceConfiguration.audiences[rule.audienceId] else {
                 throw AudienceUnavailableError(audienceID: rule.audienceId)
@@ -414,4 +418,29 @@ private struct AudienceUnavailableError: Error, CustomStringConvertible {
 private enum AudienceRuleEvaluation {
     case completed(CheckpointRule?)
     case unavailable(any Error)
+}
+
+private extension DefaultCheckpointWorkflowResolver {
+
+    func matchesTimingFrequencyPredicate(_ rule: CheckpointRule, snapshot: DimensionSnapshot) throws -> Bool {
+        guard let predicate = rule.timingFrequencyPredicate else { return true }
+        guard case .object(let expression) = predicate, expression.count == 1 else {
+            throw RulesEngine.EvaluationError.typeMismatch(
+                message: "timing_frequency_predicate expected one operator"
+            )
+        }
+        do {
+            return try RulesEngine.Evaluator.evaluate(
+                predicate: predicate,
+                variables: snapshot.values,
+                eventCountSource: self.eventCountSourceAt(snapshot.evaluationDate)
+            )
+        } catch let cancellation as CancellationError {
+            throw cancellation
+        } catch {
+            // Operator diagnostics may include evaluated arguments from customer dimensions.
+            throw RulesEngine.EvaluationError.unknown(message: "timing_frequency_predicate evaluation failed")
+        }
+    }
+
 }

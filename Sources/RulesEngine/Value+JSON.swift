@@ -71,3 +71,26 @@ extension RulesEngine.Value {
         )
     }
 }
+
+extension RulesEngine.Value: Decodable {
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            self = .null
+        } else if let value = try? container.decode(Bool.self) {
+            self = .bool(value)
+        } else if let value = try? container.decode(Int64.self) {
+            self = .int(value)
+        } else if let value = try? container.decode(Double.self) {
+            self = .float(value)
+        } else if let value = try? container.decode(String.self) {
+            self = .string(value)
+        } else if let values = try? container.decode([Self].self) {
+            self = .array(values)
+        } else {
+            self = .object(try .init(container.decode([String: Self].self)))
+        }
+    }
+
+}

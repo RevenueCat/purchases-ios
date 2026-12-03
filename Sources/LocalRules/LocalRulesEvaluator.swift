@@ -72,6 +72,7 @@ final class LocalRulesEvaluator: Sendable {
         customVariables: [String: DimensionValue] = [:],
         entryCheckpointIdentifier: String?,
         logPrefix: String = "",
+        additionalCondition: (Rule, DimensionSnapshot) throws -> Bool = { _, _ in true },
         predicate resolvePredicate: (Rule) async throws -> String
     ) async throws -> Rule? {
         guard !rules.isEmpty else {
@@ -107,6 +108,10 @@ final class LocalRulesEvaluator: Sendable {
                 predicate: predicate,
                 variables: snapshot.values
             )
+            if case .success(true) = result, try !additionalCondition(rule, snapshot) {
+                Logger.verbose(Strings.localRules.ruleDidNotMatch(logPrefix: logPrefix, ruleIndex: index + 1))
+                continue
+            }
             let outcome = self.logEvaluationResult(
                 result,
                 logPrefix: logPrefix,

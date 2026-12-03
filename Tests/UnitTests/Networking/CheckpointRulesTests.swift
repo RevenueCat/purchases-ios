@@ -16,8 +16,7 @@ import Nimble
 @testable import RevenueCat
 import XCTest
 
-/// Decoding tests for a checkpoint's payload, run through `JSONDecoder.default` so the key and date
-/// strategies the topic manager uses are exercised for real.
+/// Decodes the same checkpoint blob format used by the config provider.
 final class CheckpointRulesTests: TestCase {
 
     // MARK: - Wire contract
@@ -48,6 +47,46 @@ final class CheckpointRulesTests: TestCase {
         expect(first.audienceId) == "aud_4412"
 
         expect(ruleSet.rules.last?.audienceId) == "aud_4419"
+    }
+
+    func testRetainsAbsentMalformedAndCompiledTimingFrequencyPredicates() throws {
+        let rules = try Self.decode("""
+        {"rules":[
+            {"audience_id":"a","workflow_id":"w"},
+            {"audience_id":"a","workflow_id":"w","timing_frequency_predicate":null},
+            {"audience_id":"a","workflow_id":"w","timing_frequency_predicate":"invalid"},
+            {"audience_id":"a","workflow_id":"w","timing_frequency_predicate":{"rc.eventCount":[
+                "rule_delivered","a","period",300
+            ]}}
+        ]}
+        """).rules
+        let count = try RulesEngine.Value.fromJSONString(
+            #"{"rc.eventCount":["rule_delivered","a","period",300]}"#
+        )
+        XCTAssertEqual(rules.map(\.timingFrequencyPredicate), [nil, .null, .string("invalid"), count])
+    }
+
+    func testDecodesEventCountModesWithTheirExpectedArguments() throws {
+        let cases: [(String, RulesEngine.EventCountMode)] = [
+            (#""period",300"#, .period(windowSeconds: 300)),
+            (#""period",1.0"#, .period(windowSeconds: 1)),
+            (#""ever""#, .ever),
+            (#""session""#, .session)
+        ]
+        for (arguments, expectedMode) in cases {
+            let ruleSet = try Self.decode("""
+            {"rules":[{"audience_id":"a","workflow_id":"w","timing_frequency_predicate":{"rc.eventCount":[
+                "rule_delivered","a",\(arguments)
+            ]}}]}
+            """)
+            let predicate = try XCTUnwrap(ruleSet.rules.first?.timingFrequencyPredicate)
+            let matches = try RulesEngine.Evaluator.evaluate(predicate: predicate, variables: [:]) { ruleID, mode in
+                XCTAssertEqual(ruleID, "a")
+                XCTAssertEqual(mode, expectedMode)
+                return 1
+            }
+            XCTAssertTrue(matches)
+        }
     }
 
     func testDecodesACheckpointWithNoRules() throws {

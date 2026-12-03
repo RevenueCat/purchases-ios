@@ -27,11 +27,8 @@ struct CheckpointRule: Equatable, Sendable {
     let audienceId: String
     let workflowId: String
 
-    init(id: String? = nil, audienceId: String, workflowId: String) {
-        self.id = id
-        self.audienceId = audienceId
-        self.workflowId = workflowId
-    }
+    /// Omission leaves the rule uncapped. Explicit null stays invalid until its audience matches.
+    let timingFrequencyPredicate: RulesEngine.Value?
 
 }
 
@@ -60,6 +57,7 @@ extension CheckpointRule: Decodable {
         case id
         case audienceId
         case workflowId
+        case timingFrequencyPredicate
     }
 
     /// An empty reference is treated the same as a missing one: it can't resolve to anything, so the rule is
@@ -70,6 +68,14 @@ extension CheckpointRule: Decodable {
         self.id = try container.decodeIfPresent(String.self, forKey: .id)
         self.audienceId = try container.decode(String.self, forKey: .audienceId)
         self.workflowId = try container.decode(String.self, forKey: .workflowId)
+
+        if container.contains(.timingFrequencyPredicate) {
+            // Keep an unreadable predicate invalid until its audience matches.
+            self.timingFrequencyPredicate = (try? container.decode(RulesEngine.Value.self,
+                                                                   forKey: .timingFrequencyPredicate)) ?? .null
+        } else {
+            self.timingFrequencyPredicate = nil
+        }
 
         for (key, value) in [(CodingKeys.audienceId, self.audienceId), (.workflowId, self.workflowId)]
         where value.isEmpty {

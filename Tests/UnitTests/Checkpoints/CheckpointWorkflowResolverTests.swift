@@ -153,7 +153,14 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
     func testMatchedWorkflowReportsNoRuleWhenTheRulesTopicOmitsIt() async throws {
         self.checkpointsProvider.result = .success(
-            CheckpointRuleSet(rules: [CheckpointRule(audienceId: "audience", workflowId: self.workflowID)])
+            CheckpointRuleSet(rules: [
+                CheckpointRule(
+                    id: nil,
+                    audienceId: "audience",
+                    workflowId: self.workflowID,
+                    timingFrequencyPredicate: nil
+                )
+            ])
         )
 
         let resolved = try await self.resolveCheckpoint()
@@ -225,6 +232,113 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         XCTAssertEqual(resolved.offerings.all[self.offeringID], self.offering)
     }
 
+    func testEventCountsUseOneSnapshotAndFallThroughInOrder() async throws {
+        let date = Date(timeIntervalSince1970: 1234)
+        let clock = MockDateProvider(stubbedNow: date)
+        let evaluator = LocalRulesEvaluator(dimensionProviders: [], currentAppUserIDProvider: { "user" },
+                                            dateProvider: clock)
+        let hits = Atomic<[String]>([])
+        let resolver = self.makeResolver(eventCountSourceAt: { snapshotDate in
+            XCTAssertEqual(snapshotDate, date)
+            return { rule, mode in
+                hits.modify { $0.append(rule) }
+                XCTAssertEqual(mode, .period(windowSeconds: 300))
+                return rule == "first" ? 1 : 0
+            }
+        }, localRulesEvaluator: evaluator)
+        self.checkpointsProvider.result = .success(.init(rules: [
+            try self.cappedRule("first", workflowID: "capped"),
+            try self.cappedRule("next", workflowID: self.workflowID)
+        ]))
+
+        let result = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
+        XCTAssertEqual(hits.value, ["first", "next"])
+        XCTAssertEqual(clock.invokedNowCount, 1)
+    }
+
+    func testMissedAudienceAndLegacyRuleNeverRequestCounts() async throws {
+        self.audiencesProvider.rulesByAudienceID["miss"] = "false"
+        self.checkpointsProvider.result = .success(.init(rules: [
+            Self.rule(workflowID: "skip", audienceID: "miss", timingFrequencyPredicate: .null),
+            Self.rule(workflowID: self.workflowID)
+        ]))
+        let resolver = self.makeResolver(eventCountSourceAt: { _ in
+            XCTFail("Unexpected count source request")
+            return nil
+        })
+        let result = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
+    }
+
+    func testInvalidPredicatesAndReadFailuresBlockFallback() async throws {
+        let cap = try self.cappedRule("first", workflowID: "skip")
+        let unavailableCount = self.makeResolver(eventCountSourceAt: { _ in
+            { _, _ in throw CheckpointRulesProviderError.payloadUnavailable }
+        })
+        for rule in [
+            Self.rule(workflowID: "skip", timingFrequencyPredicate: .null),
+            Self.rule(workflowID: "skip", timingFrequencyPredicate: .object([:])),
+            Self.rule(workflowID: "skip", timingFrequencyPredicate: .object(["future": .null])),
+            cap
+        ] {
+            self.checkpointsProvider.result = .success(.init(rules: [rule, Self.rule(workflowID: self.workflowID)]))
+            let result = try await unavailableCount.resolve(identifier: self.checkpointIdentifier, params: self.params)
+            XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable)
+        }
+        let missingSource = try await self.resolve()
+        XCTAssertEqual(Self.noActionReason(missingSource), .configurationUnavailable)
+        XCTAssertTrue(self.workflowsProvider.invokedGetWorkflowParameters.isEmpty)
+    }
+
+    func testCountCancellationPropagatesBeforeFallback() async throws {
+        self.checkpointsProvider.result = .success(.init(rules: [
+            try self.cappedRule("first", workflowID: "skip"), Self.rule(workflowID: self.workflowID)
+        ]))
+        let resolver = self.makeResolver(eventCountSourceAt: { _ in { _, _ in throw CancellationError() } })
+        do {
+            _ = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+            XCTFail("Expected count cancellation")
+        } catch is CancellationError {
+            XCTAssertTrue(self.workflowsProvider.invokedGetWorkflowParameters.isEmpty)
+        }
+    }
+
+    func testStaleCountFailureRetriesWithFreshSnapshot() async throws {
+        self.checkpointsProvider.result = .success(.init(rules: [
+            try self.cappedRule("first", workflowID: self.workflowID)
+        ]))
+        let first = Date(timeIntervalSince1970: 1)
+        let second = Date(timeIntervalSince1970: 2)
+        let evaluator = LocalRulesEvaluator(dimensionProviders: [], currentAppUserIDProvider: { "user" },
+                                            dateProvider: MockDateProvider(stubbedNow: first, subsequentNows: second))
+        let resolver = self.makeResolver(eventCountSourceAt: { date in
+            return { _, _ in
+                if date == first {
+                    self.checkpointsProvider.configGeneration += 1
+                    self.audiencesProvider.configGeneration += 1
+                    throw CheckpointRulesProviderError.payloadUnavailable
+                }
+                XCTAssertEqual(date, second)
+                return 0
+            }
+        }, localRulesEvaluator: evaluator)
+        let result = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
+        XCTAssertEqual(self.workflowsProvider.invokedGetWorkflowParameters, [self.workflowID])
+    }
+
+    private func cappedRule(_ name: String, workflowID: String) throws -> CheckpointRule {
+        let predicate = try RulesEngine.Value.fromJSONString(
+            #"""
+            {"===":[{"rc.eventCount":[
+                "rule_delivered","\#(name)","period",300
+            ]},0]}
+            """#
+        )
+        return Self.rule(workflowID: workflowID, timingFrequencyPredicate: predicate)
+    }
+
     func testCheckpointResolvesFirstRuleInServedOrder() async throws {
         let secondWorkflowID = "wf5678"
         self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
@@ -264,7 +378,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         XCTAssertEqual(fetchCount.value, 0)
         XCTAssertTrue(self.workflowsProvider.invokedGetWorkflowParameters.isEmpty)
         self.logger.verifyMessageWasLogged(
-            "The audiences for checkpoint '\(self.checkpointIdentifier)' could not be evaluated:",
+            "The rules for checkpoint '\(self.checkpointIdentifier)' could not be evaluated:",
             level: .error
         )
     }
@@ -502,7 +616,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         XCTAssertEqual(Self.resolvedWorkflow(resolution)?.workflow.id, self.workflowID)
         XCTAssertEqual(evaluationCount.value, 2)
         self.logger.verifyMessageWasNotLogged(
-            "The audiences for checkpoint '\(self.checkpointIdentifier)' could not be evaluated:",
+            "The rules for checkpoint '\(self.checkpointIdentifier)' could not be evaluated:",
             level: .error,
             allowNoMessages: true
         )
@@ -1381,6 +1495,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
     private func makeResolver(
         offeringsProvider: (() async throws -> Offerings)? = nil,
+        eventCountSourceAt: @escaping (Date) -> RulesEngine.EventCountSource? = { _ in nil },
         localRulesEvaluator: LocalRulesEvaluator = LocalRulesEvaluator(
             dimensionProviders: [],
             currentAppUserIDProvider: { "user" }
@@ -1392,6 +1507,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             localRulesEvaluator: localRulesEvaluator,
             workflowManager: self.workflowManager,
             offeringsProvider: offeringsProvider ?? { self.offerings },
+            eventCountSourceAt: eventCountSourceAt,
             trackWorkflowEvent: { event in self.trackedEvents.append(event) }
         )
     }
@@ -1416,8 +1532,13 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         return step
     }
 
-    private static func rule(workflowID: String, audienceID: String = "audience") -> CheckpointRule {
-        return CheckpointRule(id: "rule_\(workflowID)", audienceId: audienceID, workflowId: workflowID)
+    private static func rule(
+        workflowID: String,
+        audienceID: String = "audience",
+        timingFrequencyPredicate: RulesEngine.Value? = nil
+    ) -> CheckpointRule {
+        return CheckpointRule(id: "rule_\(workflowID)", audienceId: audienceID, workflowId: workflowID,
+                              timingFrequencyPredicate: timingFrequencyPredicate)
     }
 
     private static func workflowDataResult(
