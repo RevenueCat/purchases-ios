@@ -137,7 +137,7 @@ final class CustomerAPI {
               originalPurchaseCompletedBy: PurchasesAreCompletedBy?,
               appTransaction: String?,
               associatedTransactionId: String?,
-              sdkOriginated: Bool = false,
+              sdkOriginated: Bool,
               appUserID: String,
               containsAttributionData: Bool,
               completion: @escaping CustomerAPI.CustomerInfoResponseHandler) {

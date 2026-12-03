@@ -224,7 +224,7 @@ extension PostReceiptDataOperation.PostData {
         transactionId: String?,
         /// Whether it contains attribution data for `transactionId`. This field is not included in the request
         containsAttributionData: Bool,
-        sdkOriginated: Bool = false
+        sdkOriginated: Bool
     ) {
         self.init(
             appUserID: appUserID,

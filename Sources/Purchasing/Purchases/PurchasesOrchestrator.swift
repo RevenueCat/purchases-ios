@@ -1974,7 +1974,9 @@ private extension PurchasesOrchestrator {
                         postReceiptSource: .init(isRestore: isRestore, initiationSource: initiationSource),
                         observerMode: self.observerMode,
                         originalPurchaseCompletedBy: nil,
-                        appUserID: currentAppUserID
+                        sdkOriginated: false,
+                        appUserID: currentAppUserID,
+                        containsAttributionData: false
                     ) { result in
                         self.handlePostReceiptResult(result,
                                                      transactionData: transactionData,
@@ -2062,7 +2064,9 @@ private extension PurchasesOrchestrator {
                                   observerMode: self.observerMode,
                                   originalPurchaseCompletedBy: nil,
                                   appTransaction: appTransactionJWS,
-                                  appUserID: currentAppUserID) { result in
+                                  sdkOriginated: false,
+                                  appUserID: currentAppUserID,
+                                  containsAttributionData: false) { result in
 
                     self.handlePostReceiptResult(result,
                                                  transactionData: transactionData,

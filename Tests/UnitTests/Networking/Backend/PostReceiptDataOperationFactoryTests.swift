@@ -61,7 +61,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let data = try JSONEncoder.default.encode(postData)
@@ -87,7 +88,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let data = try JSONEncoder.default.encode(postData)
@@ -117,7 +119,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
                 testReceiptIdentifier: nil,
                 appTransaction: nil,
                 transactionId: nil,
-                containsAttributionData: false
+                containsAttributionData: false,
+                sdkOriginated: false
             )
         }
         let factoryA = PostReceiptDataOperation.createFactory(
@@ -179,7 +182,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let postData2 = PostReceiptDataOperation.PostData(
@@ -197,7 +201,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let factory1 = PostReceiptDataOperation.createFactory(
@@ -254,7 +259,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let postData2 = PostReceiptDataOperation.PostData(
@@ -272,7 +278,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let factory1 = PostReceiptDataOperation.createFactory(
@@ -314,7 +321,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: "transaction_id_1",
-            containsAttributionData: true
+            containsAttributionData: true,
+            sdkOriginated: false
         )
 
         let postData2 = PostReceiptDataOperation.PostData(
@@ -332,7 +340,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: "transaction_id_2",
-            containsAttributionData: true
+            containsAttributionData: true,
+            sdkOriginated: false
         )
 
         let factory1 = PostReceiptDataOperation.createFactory(
@@ -374,7 +383,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: "transaction_id_1",
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let postData2 = PostReceiptDataOperation.PostData(
@@ -392,7 +402,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: "transaction_id_2",
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let factory1 = PostReceiptDataOperation.createFactory(
@@ -435,7 +446,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: transactionId,
-            containsAttributionData: true
+            containsAttributionData: true,
+            sdkOriginated: false
         )
 
         let postData2 = PostReceiptDataOperation.PostData(
@@ -453,7 +465,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: transactionId,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let factory1 = PostReceiptDataOperation.createFactory(
@@ -496,7 +509,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let postData2 = PostReceiptDataOperation.PostData(
@@ -514,7 +528,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let factory1 = PostReceiptDataOperation.createFactory(
@@ -566,7 +581,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let encoder = JSONEncoder()
@@ -635,7 +651,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let data = try JSONEncoder.default.encode(postData)
@@ -661,7 +678,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let encoder = JSONEncoder()
@@ -705,7 +723,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let encoder = JSONEncoder()
@@ -748,7 +767,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let postDataWithWorkflow = PostReceiptDataOperation.PostData(
@@ -767,7 +787,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let factory1 = PostReceiptDataOperation.createFactory(
@@ -820,7 +841,8 @@ class PostReceiptDataOperationFactoryTests: TestCase {
             testReceiptIdentifier: nil,
             appTransaction: nil,
             transactionId: nil,
-            containsAttributionData: false
+            containsAttributionData: false,
+            sdkOriginated: false
         )
 
         let encoder = JSONEncoder()

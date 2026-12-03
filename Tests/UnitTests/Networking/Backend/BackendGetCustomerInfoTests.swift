@@ -280,7 +280,9 @@ class BackendGetCustomerInfoTests: BaseBackendTests {
                           postReceiptSource: .init(isRestore: false, initiationSource: .queue),
                           observerMode: false,
                           originalPurchaseCompletedBy: nil,
-                          appUserID: appUserID) { _ in }
+                          sdkOriginated: false,
+                          appUserID: appUserID,
+                          containsAttributionData: false) { _ in }
     }
 
 }

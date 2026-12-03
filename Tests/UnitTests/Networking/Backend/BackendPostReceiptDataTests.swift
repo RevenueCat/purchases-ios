@@ -53,7 +53,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               postReceiptSource: .init(isRestore: isRestore, initiationSource: .queue),
                               observerMode: observerMode,
                               originalPurchaseCompletedBy: purchaseCompletedBy,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -90,7 +92,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               postReceiptSource: .init(isRestore: isRestore, initiationSource: .purchase),
                               observerMode: observerMode,
                               originalPurchaseCompletedBy: purchaseCompletedBy,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -127,7 +131,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               observerMode: observerMode,
                               originalPurchaseCompletedBy: purchaseCompletedBy,
                               appTransaction: appTransaction,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -163,7 +169,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               observerMode: observerMode,
                               originalPurchaseCompletedBy: purchaseCompletedBy,
                               appTransaction: appTransaction,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -200,6 +208,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               associatedTransactionId: associatedTransactionId,
                               sdkOriginated: true,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -234,7 +243,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               postReceiptSource: .init(isRestore: false, initiationSource: .purchase),
                               observerMode: true,
                               originalPurchaseCompletedBy: .myApp,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -265,7 +276,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: isRestore, initiationSource: .purchase),
                      observerMode: observerMode,
                      originalPurchaseCompletedBy: purchaseCompletedBy,
-                     appUserID: Self.userID) { _ in
+                     sdkOriginated: false,
+                     appUserID: Self.userID,
+                     containsAttributionData: false) { _ in
             completionCalled.value += 1
         }
 
@@ -279,7 +292,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: isRestore, initiationSource: .queue),
                      observerMode: observerMode,
                      originalPurchaseCompletedBy: purchaseCompletedBy,
+                     sdkOriginated: false,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -311,7 +326,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: isRestore, initiationSource: .purchase),
                      observerMode: observerMode,
                      originalPurchaseCompletedBy: purchaseCompletedBy,
+                     sdkOriginated: false,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -326,7 +343,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: !isRestore, initiationSource: .queue),
                      observerMode: observerMode,
                      originalPurchaseCompletedBy: purchaseCompletedBy,
+                     sdkOriginated: false,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -357,7 +376,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: isRestore, initiationSource: .queue),
                      observerMode: observerMode,
                      originalPurchaseCompletedBy: purchaseCompletedBy,
+                     sdkOriginated: false,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -372,7 +393,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: isRestore, initiationSource: .queue),
                      observerMode: observerMode,
                      originalPurchaseCompletedBy: purchaseCompletedBy,
+                     sdkOriginated: false,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -403,7 +426,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: isRestore, initiationSource: .purchase),
                      observerMode: observerMode,
                      originalPurchaseCompletedBy: purchaseCompletedBy,
+                     sdkOriginated: false,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -419,7 +444,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: isRestore, initiationSource: .purchase),
                      observerMode: observerMode,
                      originalPurchaseCompletedBy: purchaseCompletedBy,
+                     sdkOriginated: false,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -452,6 +479,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      originalPurchaseCompletedBy: purchaseCompletedBy,
                      sdkOriginated: true,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -468,6 +496,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      originalPurchaseCompletedBy: purchaseCompletedBy,
                      sdkOriginated: true,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -510,6 +539,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               originalPurchaseCompletedBy: .revenueCat,
                               sdkOriginated: true,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -558,6 +588,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               originalPurchaseCompletedBy: .revenueCat,
                               sdkOriginated: true,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -614,6 +645,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               originalPurchaseCompletedBy: .revenueCat,
                               sdkOriginated: true,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -670,6 +702,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               originalPurchaseCompletedBy: .revenueCat,
                               sdkOriginated: true,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -698,7 +731,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               postReceiptSource: .init(isRestore: false, initiationSource: .queue),
                               observerMode: false,
                               originalPurchaseCompletedBy: .revenueCat,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -799,7 +834,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: false, initiationSource: .queue),
                      observerMode: true,
                      originalPurchaseCompletedBy: .myApp,
-                     appUserID: Self.userID) { result in
+                     sdkOriginated: false,
+                     appUserID: Self.userID,
+                     containsAttributionData: false) { result in
             self.httpClient.mock(requestPath: getCustomerInfoPath, response: updatedCustomerInfoResponse)
             callOrder.value.postResponse = true
             postSubscriberInfo.value = result.value
@@ -840,7 +877,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               postReceiptSource: .init(isRestore: false, initiationSource: .purchase),
                               observerMode: false,
                               originalPurchaseCompletedBy: .revenueCat,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { result in
                 completed(result.value)
             })
@@ -868,7 +907,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               postReceiptSource: .init(isRestore: true, initiationSource: .queue),
                               observerMode: false,
                               originalPurchaseCompletedBy: .revenueCat,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { result in
                 completed(result.error)
             })
@@ -899,7 +940,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: isRestore, initiationSource: .queue),
                      observerMode: observerMode,
                      originalPurchaseCompletedBy: purchaseCompletedBy,
+                     sdkOriginated: false,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -923,7 +966,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: isRestore, initiationSource: .queue),
                      observerMode: observerMode,
                      originalPurchaseCompletedBy: purchaseCompletedBy,
+                     sdkOriginated: false,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -970,7 +1015,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               postReceiptSource: .init(isRestore: false, initiationSource: .queue),
                               observerMode: false,
                               originalPurchaseCompletedBy: .revenueCat,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -1000,7 +1047,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: isRestore, initiationSource: .queue),
                      observerMode: observerMode,
                      originalPurchaseCompletedBy: purchaseCompletedBy,
+                     sdkOriginated: false,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -1015,7 +1064,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      postReceiptSource: .init(isRestore: isRestore, initiationSource: .queue),
                      observerMode: observerMode,
                      originalPurchaseCompletedBy: purchaseCompletedBy,
+                     sdkOriginated: false,
                      appUserID: Self.userID,
+                     containsAttributionData: false,
                      completion: { _ in
             completionCalled.value += 1
         })
@@ -1047,7 +1098,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               postReceiptSource: .init(isRestore: false, initiationSource: .purchase),
                               observerMode: false,
                               originalPurchaseCompletedBy: .revenueCat,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { result in
                 completed(result)
             })
@@ -1083,7 +1136,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               postReceiptSource: .init(isRestore: false, initiationSource: .purchase),
                               observerMode: false,
                               originalPurchaseCompletedBy: .revenueCat,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { result in
                 completed(result)
             })
@@ -1120,7 +1175,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               postReceiptSource: .init(isRestore: isRestore, initiationSource: .purchase),
                               observerMode: observerMode,
                               originalPurchaseCompletedBy: purchaseCompletedBy,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -1153,7 +1210,9 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                               postReceiptSource: .init(isRestore: isRestore, initiationSource: .purchase),
                               observerMode: observerMode,
                               originalPurchaseCompletedBy: purchaseCompletedBy,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -1188,7 +1247,9 @@ class BackendPostReceiptWithSignatureVerificationTests: BaseBackendPostReceiptDa
                               postReceiptSource: .init(isRestore: false, initiationSource: .purchase),
                               observerMode: false,
                               originalPurchaseCompletedBy: .revenueCat,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { result in
                 completed(result)
             })
@@ -1217,7 +1278,9 @@ class BackendPostReceiptWithSignatureVerificationTests: BaseBackendPostReceiptDa
                               postReceiptSource: .init(isRestore: false, initiationSource: .purchase),
                               observerMode: false,
                               originalPurchaseCompletedBy: .revenueCat,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { result in
                 completed(result)
             })
@@ -1259,7 +1322,9 @@ class BackendPostReceiptCustomEntitlementsTests: BaseBackendPostReceiptDataTests
                               postReceiptSource: .init(isRestore: false, initiationSource: .queue),
                               observerMode: false,
                               originalPurchaseCompletedBy: .revenueCat,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })
@@ -1291,7 +1356,9 @@ class BackendPostReceiptCustomEntitlementsTests: BaseBackendPostReceiptDataTests
                               postReceiptSource: .init(isRestore: false, initiationSource: .purchase),
                               observerMode: false,
                               originalPurchaseCompletedBy: .revenueCat,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { result in
                 completed(result)
             })
@@ -1339,7 +1406,9 @@ private extension BaseBackendPostReceiptDataTests {
                               postReceiptSource: .init(isRestore: false, initiationSource: .queue),
                               observerMode: false,
                               originalPurchaseCompletedBy: .revenueCat,
+                              sdkOriginated: false,
                               appUserID: Self.userID,
+                              containsAttributionData: false,
                               completion: { _ in
                 completed()
             })

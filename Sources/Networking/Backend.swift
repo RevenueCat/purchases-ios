@@ -197,9 +197,9 @@ class Backend {
               originalPurchaseCompletedBy: PurchasesAreCompletedBy?,
               appTransaction: String? = nil,
               associatedTransactionId: String? = nil,
-              sdkOriginated: Bool = false,
+              sdkOriginated: Bool,
               appUserID: String,
-              containsAttributionData: Bool = false,
+              containsAttributionData: Bool,
               completion: @escaping CustomerAPI.CustomerInfoResponseHandler) {
         self.customer.post(receipt: receipt,
                            productData: productData,

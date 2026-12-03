@@ -1177,7 +1177,11 @@ class TransactionPosterTests: TestCase {
 
     func testPostRemainingCachedTransactionMetadataPostsSingleMetadataEntry() async {
         let transactionId = "test_transaction_1"
-        let metadata = self.createCachedMetadata(transactionId: transactionId, productIdentifier: "product_1")
+        let metadata = self.createCachedMetadata(
+            transactionId: transactionId,
+            productIdentifier: "product_1",
+            sdkOriginated: true
+        )
 
         self.localTransactionMetadataStore.storeMetadata(metadata, forTransactionId: transactionId)
         self.backend.stubbedPostReceiptResult = .success(Self.mockCustomerInfo)
@@ -1205,9 +1209,21 @@ class TransactionPosterTests: TestCase {
         let transactionId2 = "test_transaction_2"
         let transactionId3 = "test_transaction_3"
 
-        let metadata1 = self.createCachedMetadata(transactionId: transactionId1, productIdentifier: "product_1")
-        let metadata2 = self.createCachedMetadata(transactionId: transactionId2, productIdentifier: "product_2")
-        let metadata3 = self.createCachedMetadata(transactionId: transactionId3, productIdentifier: "product_3")
+        let metadata1 = self.createCachedMetadata(
+            transactionId: transactionId1,
+            productIdentifier: "product_1",
+            sdkOriginated: true
+        )
+        let metadata2 = self.createCachedMetadata(
+            transactionId: transactionId2,
+            productIdentifier: "product_2",
+            sdkOriginated: true
+        )
+        let metadata3 = self.createCachedMetadata(
+            transactionId: transactionId3,
+            productIdentifier: "product_3",
+            sdkOriginated: true
+        )
 
         self.localTransactionMetadataStore.storeMetadata(metadata1, forTransactionId: transactionId1)
         self.localTransactionMetadataStore.storeMetadata(metadata2, forTransactionId: transactionId2)
@@ -1232,7 +1248,11 @@ class TransactionPosterTests: TestCase {
 
     func testPostRemainingCachedTransactionMetadataRemovesMetadataOnSuccess() async {
         let transactionId = "test_transaction_1"
-        let metadata = self.createCachedMetadata(transactionId: transactionId, productIdentifier: "product_1")
+        let metadata = self.createCachedMetadata(
+            transactionId: transactionId,
+            productIdentifier: "product_1",
+            sdkOriginated: true
+        )
 
         self.localTransactionMetadataStore.storeMetadata(metadata, forTransactionId: transactionId)
         self.backend.stubbedPostReceiptResult = .success(Self.mockCustomerInfo)
@@ -1250,7 +1270,11 @@ class TransactionPosterTests: TestCase {
 
     func testPostRemainingCachedTransactionMetadataRemovesMetadataOnFinishableError() async {
         let transactionId = "test_transaction_1"
-        let metadata = self.createCachedMetadata(transactionId: transactionId, productIdentifier: "product_1")
+        let metadata = self.createCachedMetadata(
+            transactionId: transactionId,
+            productIdentifier: "product_1",
+            sdkOriginated: true
+        )
 
         self.localTransactionMetadataStore.storeMetadata(metadata, forTransactionId: transactionId)
 
@@ -1284,7 +1308,11 @@ class TransactionPosterTests: TestCase {
 
     func testPostRemainingCachedTransactionMetadataDoesNotRemoveMetadataOnNonFinishableError() async {
         let transactionId = "test_transaction_1"
-        let metadata = self.createCachedMetadata(transactionId: transactionId, productIdentifier: "product_1")
+        let metadata = self.createCachedMetadata(
+            transactionId: transactionId,
+            productIdentifier: "product_1",
+            sdkOriginated: true
+        )
 
         self.localTransactionMetadataStore.storeMetadata(metadata, forTransactionId: transactionId)
 
@@ -1313,8 +1341,16 @@ class TransactionPosterTests: TestCase {
         let transactionId1 = "test_transaction_1"
         let transactionId2 = "test_transaction_2"
 
-        let metadata1 = self.createCachedMetadata(transactionId: transactionId1, productIdentifier: "product_1")
-        let metadata2 = self.createCachedMetadata(transactionId: transactionId2, productIdentifier: "product_2")
+        let metadata1 = self.createCachedMetadata(
+            transactionId: transactionId1,
+            productIdentifier: "product_1",
+            sdkOriginated: true
+        )
+        let metadata2 = self.createCachedMetadata(
+            transactionId: transactionId2,
+            productIdentifier: "product_2",
+            sdkOriginated: true
+        )
 
         self.localTransactionMetadataStore.storeMetadata(metadata1, forTransactionId: transactionId1)
         self.localTransactionMetadataStore.storeMetadata(metadata2, forTransactionId: transactionId2)
@@ -1355,7 +1391,11 @@ class TransactionPosterTests: TestCase {
 
     func testPostRemainingCachedTransactionMetadataUsesCorrectPostReceiptSource() async {
         let transactionId = "test_transaction_1"
-        let metadata = self.createCachedMetadata(transactionId: transactionId, productIdentifier: "product_1")
+        let metadata = self.createCachedMetadata(
+            transactionId: transactionId,
+            productIdentifier: "product_1",
+            sdkOriginated: true
+        )
 
         self.localTransactionMetadataStore.storeMetadata(metadata, forTransactionId: transactionId)
         self.backend.stubbedPostReceiptResult = .success(Self.mockCustomerInfo)
@@ -1568,7 +1608,7 @@ private extension TransactionPosterTests {
     func createCachedMetadata(
         transactionId: String,
         productIdentifier: String,
-        sdkOriginated: Bool = true
+        sdkOriginated: Bool
     ) -> LocalTransactionMetadata {
         return LocalTransactionMetadata(
             transactionId: transactionId,

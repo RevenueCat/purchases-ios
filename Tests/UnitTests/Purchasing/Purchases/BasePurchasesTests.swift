@@ -621,9 +621,9 @@ extension BasePurchasesTests {
                            originalPurchaseCompletedBy: PurchasesAreCompletedBy?,
                            appTransaction: String? = nil,
                            associatedTransactionId: String? = nil,
-                           sdkOriginated: Bool = false,
+                           sdkOriginated: Bool,
                            appUserID: String,
-                           containsAttributionData: Bool = false,
+                           containsAttributionData: Bool,
                            completion: @escaping CustomerAPI.CustomerInfoResponseHandler) {
             self.callOrder.append(.postReceipt)
             self.postReceiptDataCalled = true
