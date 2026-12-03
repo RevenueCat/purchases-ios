@@ -80,6 +80,8 @@ class BaseBackendIntegrationTests: TestCase {
     }
 
     var apiKey: String { return Constants.apiKey }
+    var configuredAppUserID: String? { return nil }
+    var customEntitlementComputation: Bool { return false }
     var proxyURL: String? { return Constants.proxyURL }
 
     func configurePurchases() {
@@ -87,7 +89,7 @@ class BaseBackendIntegrationTests: TestCase {
         Purchases.logLevel = .verbose
 
         Purchases.configure(withAPIKey: self.apiKey,
-                            appUserID: nil,
+                            appUserID: self.configuredAppUserID,
                             observerMode: Self.observerMode,
                             userDefaults: self.userDefaults,
                             applicationSupportDirectory: self.applicationSupportDirectory,
@@ -294,6 +296,7 @@ private extension BaseBackendIntegrationTests {
 
     private var dangerousSettings: DangerousSettings {
         return .init(autoSyncPurchases: true,
+                     customEntitlementComputation: self.customEntitlementComputation,
                      internalSettings: self)
     }
 

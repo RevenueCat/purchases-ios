@@ -22,6 +22,11 @@ import XCTest
 final class CustomEntitlementsComputationIntegrationTests: BaseStoreKitIntegrationTests {
 
     override var apiKey: String { return Constants.customEntitlementComputationApiKey }
+    override var configuredAppUserID: String? { return Self.userID }
+    override var customEntitlementComputation: Bool { return true }
+    override class var responseVerificationMode: Signing.ResponseVerificationMode {
+        return .informational(Signing.loadPublicKey())
+    }
 
     override func setUp() async throws {
         try await super.setUp()
@@ -30,10 +35,6 @@ final class CustomEntitlementsComputationIntegrationTests: BaseStoreKitIntegrati
             // No `GetCustomerInfoOperation` requests should be made
             logger.verifyMessageWasNotLogged("GetCustomerInfoOperation")
         }
-    }
-
-    override func configurePurchases() {
-        Purchases.configureInCustomEntitlementsComputationMode(apiKey: self.apiKey, appUserID: Self.userID)
     }
 
     private static let userID = UUID().uuidString
