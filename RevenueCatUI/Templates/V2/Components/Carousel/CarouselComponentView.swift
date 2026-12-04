@@ -181,6 +181,9 @@ private struct CarouselView<Content: View>: View {
     @Environment(\.carouselState)
     private var ancestorCarouselState
 
+    @Environment(\.isPaywallPageActive)
+    private var isPaywallPageActive
+
     private let pageAlignment: VerticalAlignment
     private let width: CGFloat
     private let initialIndex: Int
@@ -372,7 +375,7 @@ private struct CarouselView<Content: View>: View {
         }
         .onAppear {
             setupData()
-            startAutoPlayIfNeeded()
+            self.updateAutoPlay(isActive: self.isPaywallPageActive)
 
             DispatchQueue.main.async {
                 self.isInitialized = true
@@ -383,11 +386,8 @@ private struct CarouselView<Content: View>: View {
 
             self.onPageIndexChange?(self.loop ? newIndex % self.originalCount : newIndex)
         }
-        .onDisappear {
-            // Stop the timer if view disappears
-            autoTimer?.invalidate()
-            autoTimer = nil
-        }
+        .onChangeOf(self.isPaywallPageActive, perform: self.updateAutoPlay(isActive:))
+        .onDisappear { self.updateAutoPlay(isActive: false) }
     }
 
     // MARK: - Setup
@@ -441,19 +441,21 @@ private struct CarouselView<Content: View>: View {
         return TimeInterval(msTransitionTime) / 1000
     }
 
-    private func startAutoPlayIfNeeded() {
+    private func updateAutoPlay(isActive: Bool) {
+        autoTimer?.invalidate()
+        autoTimer = nil
+        opacity = 1
         guard
+            isActive,
             let autoPlayTimerDuration,
             let msTransitionTime,
             let fadeDuration
         else { return }
 
-        autoTimer?.invalidate()
-
         autoTimer = Timer.scheduledTimer(
             withTimeInterval: autoPlayTimerDuration,
             repeats: true
-        ) { _ in
+        ) { timer in
             guard !isPaused else {
                 // If paused, check if 10 seconds have passed
                 if let pauseEndDate = pauseEndDate, Date() >= pauseEndDate {
@@ -470,6 +472,7 @@ private struct CarouselView<Content: View>: View {
                 }
 
                 DispatchQueue.main.asyncAfter(deadline: .now() + fadeDuration) {
+                    guard timer.isValid else { return }
                     index = (index + 1) % data.count
                     if loop {
                         expandDataIfNeeded()
@@ -536,7 +539,7 @@ private struct CarouselView<Content: View>: View {
         pauseAutoPlay(for: 10)
 
         // `onUserInitiatedPageIndexChange` is only invoked from here so timer-driven auto-advance does not emit
-        // paywall_component_interacted events (see `startAutoPlayIfNeeded`).
+        // paywall_component_interacted events.
         guard self.isInitialized,
               let originalPageIndexBefore,
               self.originalCount > 0 else { return }

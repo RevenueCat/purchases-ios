@@ -37,6 +37,8 @@ struct FixtureRootView: View {
                 #else
                 NativeNavigationFixtureView(workflow: true)
                 #endif
+            } else if requestedFixture == NativeNavigationFixture.carouselWorkflowName {
+                NativeNavigationFixtureView(workflow: true, workflowContext: NativeNavigationFixture.carouselContext)
             } else if requestedFixture == NativeNavigationFixtureView.sheetName {
                 NativeNavigationFixtureView(workflow: false)
             } else if let fixture = PaywallFixture(rawValue: requestedFixture) {
@@ -50,6 +52,9 @@ struct FixtureRootView: View {
                 List {
                     NavigationLink("Video with Close button") {
                         VideoCloseFixtureView()
+                    }
+                    NavigationLink("Carousel on a workflow page") {
+                        NativeNavigationFixtureView(workflow: true, workflowContext: NativeNavigationFixture.carouselContext)
                     }
                     ForEach(PaywallFixture.allCases, id: \.self) { fixture in
                         NavigationLink(fixture.title) {

@@ -20,6 +20,34 @@ final class NativeNavigationUITests: XCTestCase {
     }
 
     #if os(iOS)
+    func testWorkflowCarouselKeepsItsSlideWhenReturningFromAnotherScreen() {
+        self.assertWorkflowCarouselResumes(transition: "slide")
+    }
+
+    func testWorkflowCarouselKeepsItsSlideWithFadeTransitions() {
+        self.assertWorkflowCarouselResumes(transition: "fade")
+    }
+
+    private func assertWorkflowCarouselResumes(transition: String) {
+        let app = XCUIApplication()
+        app.launchEnvironment["PAYWALL_FIXTURE"] = "workflow_carousel"
+        app.launchEnvironment["PAYWALL_CAROUSEL_TRANSITION"] = transition
+        app.launch()
+        app.buttons["Show native paywall"].tap()
+
+        let secondSlide = app.staticTexts["Slide 2"]
+        self.assertVisible(secondSlide, in: app)
+        app.buttons["Continue"].tap()
+        self.assertVisible(app.staticTexts["Workflow detail"], in: app)
+        // Stay on the next screen longer than the carousel's 2.7-second interval.
+        Thread.sleep(forTimeInterval: 4)
+        app.buttons[self.backIdentifier].tap()
+
+        self.assertVisible(app.staticTexts["Workflow root"], in: app)
+        XCTAssertTrue(secondSlide.isHittable, "Back must return to Slide 2.")
+        self.assertVisible(app.staticTexts["Slide 3"], in: app)
+    }
+
     func testNativeWorkflowControlsPreventCallerPopAtRootAndLaterPages() {
         let app = self.launch("native_workflow_navigation")
         self.assertVisible(app.staticTexts["Workflow root"], in: app)

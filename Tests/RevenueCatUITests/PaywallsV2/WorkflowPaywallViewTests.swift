@@ -24,6 +24,43 @@ final class WorkflowPaywallViewTests: TestCase {
 
 #if os(iOS)
     @MainActor
+    func testCarouselPausesAndResumesWithWorkflowPage() async throws {
+        let uiConfig = UIConfigProvider(uiConfig: PreviewUIConfig.make())
+        let pages = Array(repeating: PaywallComponent.StackComponent(components: []), count: 3)
+        let carousel = CarouselComponentViewModel(
+            localizationProvider: .init(locale: .current, localizedStrings: [:]),
+            uiConfigProvider: uiConfig,
+            component: .init(pages: pages, loop: true, autoAdvance: .init(
+                msTimePerPage: 150, msTransitionTime: 0, transitionType: .slide
+            )),
+            pageStackViewModels: pages.map {
+                StackComponentViewModel(component: $0, viewModels: [], badgeViewModels: [], uiConfigProvider: uiConfig)
+            }
+        )
+        let view = CarouselComponentView(viewModel: carousel, onDismiss: {})
+            .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
+            .environmentObject(IntroOfferEligibilityContext(introEligibilityChecker: BaseSnapshotTest.eligibleChecker))
+            .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
+        let controller = UIHostingController(rootView: view.environment(\.isPaywallPageActive, true))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 240))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        await expect(carousel.lastVisiblePageIndex).toEventually(equal(1))
+        controller.rootView = view.environment(\.isPaywallPageActive, false)
+        controller.view.layoutIfNeeded()
+        let pausedPage = try XCTUnwrap(carousel.lastVisiblePageIndex)
+        await expect(carousel.lastVisiblePageIndex).toAlways(equal(pausedPage), until: .milliseconds(500))
+
+        controller.rootView = view.environment(\.isPaywallPageActive, true)
+        await expect(carousel.lastVisiblePageIndex).toEventuallyNot(equal(pausedPage))
+    }
+
+    @MainActor
     func testVideoWithoutControlsPausesAndResumesWithWorkflowPage() async throws {
         try await self.assertVideoPausesAndResumesWithWorkflowPage(showControls: false)
     }

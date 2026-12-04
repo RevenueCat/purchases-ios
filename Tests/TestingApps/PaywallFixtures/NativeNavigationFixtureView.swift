@@ -17,6 +17,7 @@ struct NativeNavigationFixtureView: View {
     static let workflowName = "native_workflow_navigation"
     static let sheetName = "native_inline_sheet"
     let workflow: Bool
+    var workflowContext: WorkflowContext?
     @State private var dismissed = false
     @State private var path: [Bool] = []
     @State private var modalPresented = false
@@ -73,7 +74,7 @@ struct NativeNavigationFixtureView: View {
     @ViewBuilder private var paywall: some View {
         if self.workflow {
             PaywallView(
-                workflowContext: NativeNavigationFixture.context,
+                workflowContext: self.workflowContext ?? NativeNavigationFixture.context,
                 performPurchase: { _ in (userCancelled: true, error: nil) },
                 performRestore: { (success: false, error: nil) }
             )
@@ -91,9 +92,26 @@ struct NativeNavigationFixtureView: View {
 enum NativeNavigationFixture {
     static let context = Self.makeContext()
 
-    static func makeContext(native: Bool = true, rootBack: Bool = false, analytics: Bool = false) -> WorkflowContext {
+    static let carouselWorkflowName = "workflow_carousel"
+    private static let slideLabels = (1...6).map { "Slide " + String($0) }
+
+    static let carouselContext: WorkflowContext = {
+        let fade = ProcessInfo.processInfo.environment["PAYWALL_CAROUSEL_TRANSITION"] == "fade"
+        let carousel = PaywallComponent.carousel(.init(
+            pages: Self.slideLabels.map {
+                .init(components: [Self.text($0)], size: .init(width: .fill, height: .fixed(90)))
+            },
+            pagePeek: 0,
+            autoAdvance: .init(msTimePerPage: 2500, msTransitionTime: 200, transitionType: fade ? .fade : .slide)
+        ))
+        return Self.makeContext(rootComponents: [carousel])
+    }()
+
+    static func makeContext(
+        native: Bool = true, rootBack: Bool = false, analytics: Bool = false, rootComponents: [PaywallComponent] = []
+    ) -> WorkflowContext {
         do {
-            let root = Self.data(title: "Workflow root", buttons: [
+            let root = Self.data(title: "Workflow root", buttons: rootComponents + [
                 Self.button("Continue", action: .workflowTrigger, id: "continue")
             ], headerClose: rootBack
                 ? Self.button("Designed Back", action: .navigateBack, native: native)
@@ -228,11 +246,11 @@ enum NativeNavigationFixture {
                 },
                 stickyFooter: nil, background: .color(.init(light: .hex("#ffffff")))
             )),
-            componentsLocalizations: ["en_US": Dictionary(uniqueKeysWithValues: [
+            componentsLocalizations: ["en_US": Dictionary(uniqueKeysWithValues: (Self.slideLabels + [
                 "Workflow root", "Workflow detail", "Workflow without Close", "Continue", "Continue without Close",
                 "Designed Back", "Designed Close",
                 "Outer paywall", "Designed outer Close", "Open inline sheet", "Sheet content", "Designed sheet Close"
-            ].map { ($0, .string($0)) })], revision: 1, defaultLocaleIdentifier: "en_US"
+            ]).map { ($0, .string($0)) })], revision: 1, defaultLocaleIdentifier: "en_US"
         )
     }
 
