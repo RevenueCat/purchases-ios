@@ -204,9 +204,12 @@ class EnforcedSignatureVerificationIntegrationTests: BaseSignatureVerificationIn
     func testOfferingsWithInvalidSignature() async throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
 
+        // The offerings request made during setup is shared by several callers, and each one caches
+        // the result when it finishes. One of them can still be pending at this point, and a request
+        // that fails verification falls back to cached offerings.
+        // Start over with a new user and failing signatures, so no offerings are ever cached for it.
         self.invalidSignature = true
-
-        try self.purchases.invalidateOfferingsCache()
+        await self.resetSingletonWithNewUser()
 
         try await Self.verifyThrowsSignatureVerificationFailed {
             _ = try await self.purchases.offerings()

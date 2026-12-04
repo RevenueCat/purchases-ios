@@ -161,6 +161,15 @@ class BaseBackendIntegrationTests: TestCase {
         await self.createPurchases()
     }
 
+    /// Same as `resetSingleton`, but with empty `UserDefaults`, so the SDK starts with a new anonymous user.
+    final func resetSingletonWithNewUser() async {
+        Logger.warn(TestMessage.resetting_purchases_singleton)
+
+        Purchases.clearSingleton()
+        self.createUserDefaults()
+        await self.createPurchases()
+    }
+
     /// - Returns: `Purchases.shared` if it's currently configured
     /// - Throws: `ErrorCode` if it's not
     /// - Note: This is the recomended way of accessing `Purchases.shared`, as it won't make the test crash.
