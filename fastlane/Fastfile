@@ -923,19 +923,21 @@ platform :ios do
   # Needs no API key. The paywalls are local fixtures.
   desc "Runs the PaywallFixtures UI tests"
   lane :paywall_fixtures_ui_tests do
-    scan(
-      step_name: "scan - paywall fixture UI tests",
-      workspace: "RevenueCat-Tuist.xcworkspace",
-      scheme: "PaywallFixturesUITests",
-      device: ENV['SCAN_DEVICE'] || "iPhone 16 Pro",
-      ensure_devices_found: true,
-      prelaunch_simulator: true,
-      output_types: 'junit',
-      result_bundle: true,
-      configuration: 'Debug',
-      output_directory: "fastlane/test_output/paywall_fixtures",
-      number_of_retries: 2
-    )
+    %w[PaywallFixturesUITests ExternalPaywallFixtureUITests].each do |scheme|
+      scan(
+        step_name: "scan - #{scheme}",
+        workspace: "RevenueCat-Tuist.xcworkspace",
+        scheme: scheme,
+        device: ENV['SCAN_DEVICE'] || "iPhone 16 Pro",
+        ensure_devices_found: true,
+        prelaunch_simulator: true,
+        output_types: 'junit',
+        result_bundle: true,
+        configuration: 'Debug',
+        output_directory: "fastlane/test_output/#{scheme}",
+        number_of_retries: 2
+      )
+    end
   end
 
   desc "Runs all the tvOS tests"

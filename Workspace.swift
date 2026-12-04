@@ -13,6 +13,7 @@ var projects: [Path] = [
     "./Projects/APITesters",
     "./Projects/PaywallValidationTester",
     "./Projects/PaywallFixtures",
+    "./Projects/ExternalPaywallFixture",
     "./Projects/BinarySizeTest",
     "./Projects/RCTTester"
 ]

@@ -13,8 +13,10 @@ EXCLUDED_SWIFT_PATH_PREFIXES = [
   'Tests/PerformanceTests/',
   # Installation fixtures use their own Xcode projects.
   'Tests/InstallationTests/',
-  # Tuist-only: these targets exist solely in Projects/PaywallFixtures/Project.swift and are
+  # Tuist-only: these targets use Tuist project manifests and are
   # deliberately absent from RevenueCat.xcodeproj.
+  'Tests/TestingApps/ExternalPaywallFixture/',
+  'Tests/TestingApps/ExternalPaywallFixtureUITests/',
   'Tests/TestingApps/PaywallFixtures/',
   'Tests/TestingApps/PaywallFixturesUITests/',
   # SPM / Tuist-only: Release-stripped integration tests are not in RevenueCat.xcodeproj.
