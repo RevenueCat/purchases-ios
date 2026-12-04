@@ -354,30 +354,6 @@ final class PurchaseHandler: ObservableObject {
         cancellables.removeAll()
     }
 
-    /// Resets purchase state for a new paywall session.
-    ///
-    /// This is called when a paywall appears to ensure we track purchases for the current session only.
-    /// We reset `sessionPurchaseResult` (used for exit offer logic), `purchaseResult`
-    /// (used for `onPurchaseCompleted` preference), and `restoredCustomerInfo` (a successful restore is a
-    /// per-session completion signal) to avoid stale values triggering handlers. The handler is held as a
-    /// `@StateObject` by the presenting modifier and reused across present/dismiss cycles, so without this
-    /// a prior session's restore would leak into the next one.
-    @MainActor
-    func resetForNewSession() {
-        if let sessionID = self.activePaywallSessionID {
-            self.paywallEventTracker.discardSession(sessionID: sessionID)
-        }
-        self.sessionPurchaseResult = nil
-        self.consecutiveCancellationRequestID = nil
-        self.purchaseResult = nil
-        self.restoredCustomerInfo = nil
-        self.activePaywallSessionID = nil
-        #if os(iOS) && canImport(WebKit)
-        self.keptHostedCheckout = nil
-        self.hostedCheckoutResolutionToShow = nil
-        #endif
-    }
-
 }
 
 #if (canImport(UIKit) && !os(watchOS)) || canImport(AppKit)
@@ -407,6 +383,30 @@ extension PurchaseHandler {
     /// The override as set, since `Locale(identifier:)` can drop BCP 47 extensions such as `-u-nu-arab`.
     var preferredLocaleOverrideIdentifier: String? {
         return purchases.preferredLocaleOverride
+    }
+
+    /// Resets purchase state for a new paywall session.
+    ///
+    /// This is called when a paywall appears to ensure we track purchases for the current session only.
+    /// We reset `sessionPurchaseResult` (used for exit offer logic), `purchaseResult`
+    /// (used for `onPurchaseCompleted` preference), and `restoredCustomerInfo` (a successful restore is a
+    /// per-session completion signal) to avoid stale values triggering handlers. The handler is held as a
+    /// `@StateObject` by the presenting modifier and reused across present/dismiss cycles, so without this
+    /// a prior session's restore would leak into the next one.
+    @MainActor
+    func resetForNewSession() {
+        if let sessionID = self.activePaywallSessionID {
+            self.paywallEventTracker.discardSession(sessionID: sessionID)
+        }
+        self.sessionPurchaseResult = nil
+        self.consecutiveCancellationRequestID = nil
+        self.purchaseResult = nil
+        self.restoredCustomerInfo = nil
+        self.activePaywallSessionID = nil
+        #if os(iOS) && canImport(WebKit)
+        self.keptHostedCheckout = nil
+        self.hostedCheckoutResolutionToShow = nil
+        #endif
     }
 
 }

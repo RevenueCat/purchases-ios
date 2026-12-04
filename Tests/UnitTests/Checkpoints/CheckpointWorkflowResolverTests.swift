@@ -254,7 +254,11 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             try self.cappedRule("next", workflowID: self.workflowID)
         ]))
 
-        let result = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+        let result = try await resolver.resolve(
+            identifier: self.checkpointIdentifier,
+            params: self.params,
+            traceID: self.traceID
+        )
         XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
         XCTAssertEqual(hits.value, ["first", "next"])
         XCTAssertEqual(clock.invokedNowCount, 1)
@@ -270,7 +274,11 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             XCTFail("Unexpected count source request")
             return nil
         })
-        let result = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+        let result = try await resolver.resolve(
+            identifier: self.checkpointIdentifier,
+            params: self.params,
+            traceID: self.traceID
+        )
         XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
     }
 
@@ -286,7 +294,11 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             cap
         ] {
             self.checkpointsProvider.result = .success(.init(rules: [rule, Self.rule(workflowID: self.workflowID)]))
-            let result = try await unavailableCount.resolve(identifier: self.checkpointIdentifier, params: self.params)
+            let result = try await unavailableCount.resolve(
+                identifier: self.checkpointIdentifier,
+                params: self.params,
+                traceID: self.traceID
+            )
             XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable)
         }
         let missingSource = try await self.resolve()
@@ -300,7 +312,11 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         ]))
         let resolver = self.makeResolver(eventCountSourceAt: { _ in { _, _ in throw CancellationError() } })
         do {
-            _ = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+            _ = try await resolver.resolve(
+                identifier: self.checkpointIdentifier,
+                params: self.params,
+                traceID: self.traceID
+            )
             XCTFail("Expected count cancellation")
         } catch is CancellationError {
             XCTAssertTrue(self.workflowsProvider.invokedGetWorkflowParameters.isEmpty)
@@ -326,7 +342,11 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
                 return 0
             }
         }, localRulesEvaluator: evaluator)
-        let result = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+        let result = try await resolver.resolve(
+            identifier: self.checkpointIdentifier,
+            params: self.params,
+            traceID: self.traceID
+        )
         XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
         XCTAssertEqual(self.workflowsProvider.invokedGetWorkflowParameters, [self.workflowID])
     }

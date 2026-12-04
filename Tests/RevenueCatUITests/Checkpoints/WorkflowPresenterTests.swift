@@ -134,7 +134,7 @@ final class WorkflowPresenterTests: TestCase {
         XCTAssertEqual(Array(listener.events.prefix(2)), ["hit", "resolved"])
         XCTAssertEqual(Array(listener.events.suffix(3)), ["completed", "passed", "end"])
         let closes = listener.flowEvents.filter { $0.type == .flowClosed }
-        XCTAssertEqual(closes.map(\.scope), usesFlow ? [.paywall, .flow] : [.paywall])
+        XCTAssertEqual(closes.map(\.scope), usesFlow ? [.flow, .paywall] : [.paywall])
         let paywallEvents = closes.filter { $0.scope == .paywall }
         XCTAssertEqual(paywallEvents.map { $0.property(for: FlowEvent.Keys.eventType) },
                        [FlowEvent.EventTypes.paywallClose])
