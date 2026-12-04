@@ -20,6 +20,7 @@ import Foundation
 protocol CheckpointListener: AnyObject {
     func onCheckpointHit(_ event: CheckpointListenerEvent.CheckpointHit)
     func onCheckpointResolved(_ event: CheckpointListenerEvent.CheckpointResolved)
+    func onFlowEvent(_ event: CheckpointListenerEvent.FlowEvent)
     func onCheckpointCompleted(_ event: CheckpointListenerEvent.CheckpointCompleted)
     func onCheckpointError(_ event: CheckpointListenerEvent.CheckpointError)
 }
@@ -28,6 +29,7 @@ protocol CheckpointListener: AnyObject {
 extension CheckpointListener {
     func onCheckpointHit(_ event: CheckpointListenerEvent.CheckpointHit) {}
     func onCheckpointResolved(_ event: CheckpointListenerEvent.CheckpointResolved) {}
+    func onFlowEvent(_ event: CheckpointListenerEvent.FlowEvent) {}
     func onCheckpointCompleted(_ event: CheckpointListenerEvent.CheckpointCompleted) {}
     func onCheckpointError(_ event: CheckpointListenerEvent.CheckpointError) {}
 }
@@ -41,6 +43,49 @@ struct CheckpointContext {
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 enum CheckpointListenerEvent {
+    struct FlowEvent {
+
+        let checkpoint: CheckpointContext
+        let type: EventType
+        let timestamp: Date
+        let timestampMilliseconds: UInt64
+        let flowIdentifier: String?
+        let stepIdentifier: String?
+        let stepType: String?
+        private let source: RevenueCatUI.FlowEvent
+
+        init?(checkpoint: CheckpointContext, source: RevenueCatUI.FlowEvent) {
+            guard let type = source.property(for: RevenueCatUI.FlowEvent.Keys.eventType),
+                  let timestamp = source.property(for: RevenueCatUI.FlowEvent.Keys.timestamp) else {
+                return nil
+            }
+            self.checkpoint = checkpoint
+            self.type = EventType(rawValue: type)
+            self.timestampMilliseconds = timestamp
+            self.timestamp = Date(timeIntervalSince1970: TimeInterval(timestamp) / 1000)
+            self.flowIdentifier = source.property(for: RevenueCatUI.FlowEvent.Keys.flowId)
+            self.stepIdentifier = source.property(for: RevenueCatUI.FlowEvent.Keys.stepId)
+            self.stepType = source.property(for: RevenueCatUI.FlowEvent.Keys.stepType)
+            self.source = source
+        }
+
+        func property<Value>(for key: RevenueCatUI.FlowEvent.Key<Value>) -> Value? {
+            guard key.name != RevenueCatUI.FlowEvent.Keys.traceId.name else { return nil }
+            return self.source.property(for: key)
+        }
+
+        // swiftlint:disable:next nesting
+        struct EventType: RawRepresentable, Hashable, Sendable {
+
+            let rawValue: String
+            static let flowStepStarted = Self(rawValue: RevenueCatUI.FlowEvent.EventTypes.flowStepStarted)
+            static let flowStepCompleted = Self(rawValue: RevenueCatUI.FlowEvent.EventTypes.flowStepCompleted)
+            static let flowClose = Self(rawValue: RevenueCatUI.FlowEvent.EventTypes.flowClose)
+
+        }
+
+    }
+
     struct CheckpointCompleted {
         let checkpoint: CheckpointContext
         let result: CheckpointResult

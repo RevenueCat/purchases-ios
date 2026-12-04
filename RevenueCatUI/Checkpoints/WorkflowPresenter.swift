@@ -301,6 +301,7 @@ final class WorkflowPresenter: NSObject, WorkflowPresenterType {
             },
             checkpointGateController: gateController
         )
+        viewController.checkpointFlowEventHandler = presentation.onFlowEvent
         self.presentedViewController = viewController
         viewController.disableExitOffers()
         viewController.customVariables = presentation.customVariables

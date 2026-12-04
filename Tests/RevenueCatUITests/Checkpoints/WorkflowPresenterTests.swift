@@ -23,10 +23,130 @@ import UIKit
 
 // swiftlint:disable file_length
 
+@available(iOS 15.0, *)
+@MainActor
+private final class CheckpointFlowRecorder: CheckpointListener {
+
+    var events: [String] = []
+    var traceID: String?
+    var flowEvents: [CheckpointListenerEvent.FlowEvent] = []
+    private let onStart: () -> Void
+
+    init(onStart: @escaping () -> Void) {
+        self.onStart = onStart
+    }
+
+    func onCheckpointHit(_ event: CheckpointListenerEvent.CheckpointHit) {
+        self.events.append("hit")
+        self.traceID = event.checkpoint.traceID
+    }
+
+    func onCheckpointResolved(_ event: CheckpointListenerEvent.CheckpointResolved) {
+        self.events.append("resolved")
+    }
+
+    func onFlowEvent(_ event: CheckpointListenerEvent.FlowEvent) {
+        self.flowEvents.append(event)
+        self.events.append(event.type.rawValue)
+        if event.type == .flowStepStarted {
+            self.onStart()
+        }
+    }
+
+    func onCheckpointCompleted(_ event: CheckpointListenerEvent.CheckpointCompleted) {
+        self.events.append("completed")
+    }
+
+}
+
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 @MainActor
 // swiftlint:disable:next type_body_length
 final class WorkflowPresenterTests: TestCase {
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    func testCheckpointFlowClosePrecedesCompletionAndPassedCallback() async throws {
+        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let suiteName = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let originalProxyURL = Purchases.proxyURL
+        let previousWindow = scene.windows.first(where: \.isKeyWindow)
+        let host = UIViewController()
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        Purchases.clearSingleton()
+        Purchases.proxyURL = try XCTUnwrap(URL(string: "http://127.0.0.1:1"))
+        defer {
+            host.dismiss(animated: false)
+            window.isHidden = true
+            window.rootViewController = nil
+            previousWindow?.makeKeyAndVisible()
+            Purchases.clearSingleton()
+            Purchases.proxyURL = originalProxyURL
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_checkpoint_flow_listener")
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
+        let fixture = try Self.renderablePresentation(customVariables: [:]).workflow
+        let customer = try CheckpointTestFixtures.customerInfo(activeEntitlements: [])
+        let manager: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
+            CheckpointsManager(resolveCheckpoint: { _, params in
+                .matchedWorkflow(.init(
+                    workflow: fixture.workflow,
+                    uiConfig: fixture.uiConfig,
+                    offerings: fixture.offerings,
+                    traceId: params.traceID
+                ))
+            }, customerInfoProvider: { customer })
+        }
+        let started = self.expectation(description: "Flow started")
+        let passed = self.expectation(description: "Checkpoint passed")
+        let listener = CheckpointFlowRecorder(onStart: { started.fulfill() })
+        let global = CheckpointFlowRecorder(onStart: {})
+        manager.addCheckpointListener(global)
+
+        purchases.checkpoint("Onboarding", in: scene, listener: listener) { _ in
+            listener.events.append("passed")
+            passed.fulfill()
+        }
+        await self.fulfillment(of: [started], timeout: 3)
+        try XCTUnwrap(host.presentedViewController as? PaywallViewController).dismiss(animated: false)
+        await self.fulfillment(of: [passed], timeout: 3)
+
+        let expected = ["hit", "resolved", "flow_step_started", "flow_step_completed", "flow_close", "completed"]
+        XCTAssertEqual(global.events, expected)
+        XCTAssertEqual(listener.events, expected + ["passed"])
+        let traceID = try XCTUnwrap(listener.traceID)
+        XCTAssertEqual(listener.flowEvents.map(\.checkpoint.traceID), Array(repeating: traceID, count: 3))
+        XCTAssertEqual(listener.flowEvents.map(\.checkpoint.identifier), Array(repeating: "Onboarding", count: 3))
+    }
+    #endif
+
+    func testCheckpointFlowPayloadPreservesSourceMetadataWithoutDuplicatingTrace() throws {
+        let milliseconds: UInt64 = 1_700_000_000_125
+        let source = FlowEvent(rawProperties: [
+            FlowEvent.Keys.eventType.name: FlowEvent.EventTypes.flowClose,
+            FlowEvent.Keys.timestamp.name: milliseconds,
+            FlowEvent.Keys.flowName.name: "Onboarding",
+            FlowEvent.Keys.traceId.name: "invocation"
+        ])
+        let context = CheckpointContext(identifier: "onboarding", traceID: "invocation", customVariables: [:])
+        let event = try XCTUnwrap(CheckpointListenerEvent.FlowEvent(checkpoint: context, source: source))
+
+        XCTAssertEqual(event.type, .flowClose)
+        XCTAssertEqual(event.timestamp, Date(timeIntervalSince1970: 1_700_000_000.125))
+        XCTAssertEqual(event.timestampMilliseconds, milliseconds)
+        XCTAssertEqual(event.property(for: FlowEvent.Keys.flowName), "Onboarding")
+        XCTAssertNil(event.flowIdentifier)
+        XCTAssertNil(event.stepIdentifier)
+        XCTAssertNil(event.stepType)
+        XCTAssertNil(event.property(for: FlowEvent.Keys.toStepId))
+        XCTAssertNil(event.property(for: FlowEvent.Keys.traceId))
+        XCTAssertEqual(source.property(for: FlowEvent.Keys.traceId), context.traceID)
+    }
 
     func testPresenterStagesOutcomeUntilPresentationFinishesDismissing() throws {
         let presenter = WorkflowPresenter { _, _ in true }
@@ -1343,7 +1463,8 @@ final class WorkflowPresenterTests: TestCase {
             presentationMode: .modalSheet,
             initialActiveEntitlementIdentifiers: initialActiveEntitlementIdentifiers,
             errorPresentationHandler: errorPresentationHandler,
-            presentationContext: nil
+            presentationContext: nil,
+            onFlowEvent: nil
         )
     }
 
@@ -1382,7 +1503,8 @@ final class WorkflowPresenterTests: TestCase {
             presentationMode: .modalSheet,
             initialActiveEntitlementIdentifiers: [],
             errorPresentationHandler: errorPresentationHandler,
-            presentationContext: nil
+            presentationContext: nil,
+            onFlowEvent: nil
         )
     }
 

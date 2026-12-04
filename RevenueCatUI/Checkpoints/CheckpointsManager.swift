@@ -141,7 +141,7 @@ private extension CheckpointsManager {
             customerInfoBefore: customerInfoBefore,
             globalPaywallPresenter: globalPaywallPresenter,
             invocation: .init(identifier: identifier, params: params),
-            errorPresentationHandler: self.errorPresentationHandler(for: params, invocation: nil)
+            reportsLifecycleEvents: false
         )
     }
 
@@ -150,19 +150,21 @@ private extension CheckpointsManager {
         customerInfoBefore: CustomerInfo,
         globalPaywallPresenter: PaywallPresenter?,
         invocation: CheckpointInvocation,
-        errorPresentationHandler: @escaping ErrorPresentationHandler
+        reportsLifecycleEvents: Bool
     ) async throws -> CheckpointExecutionResult {
         let identifier = invocation.context.identifier.lowercased()
         let params = invocation.params
+        let observedInvocation = reportsLifecycleEvents ? invocation : nil
+        let errorPresentationHandler = self.errorPresentationHandler(for: params, invocation: observedInvocation)
 
         switch resolution {
         case let .matchedWorkflow(workflow):
             return try await self.presentWorkflow(
                 workflow,
-                identifier: identifier,
-                params: params,
+                invocation: invocation,
                 customerInfoBefore: customerInfoBefore,
-                errorPresentationHandler: errorPresentationHandler
+                errorPresentationHandler: errorPresentationHandler,
+                onFlowEvent: observedInvocation.map { self.flowEventHandler(for: $0) }
             )
         case let .matchedOffering(offering, _):
             return .init(
@@ -205,19 +207,21 @@ private extension CheckpointsManager {
 
     private func presentWorkflow(
         _ workflow: ResolvedCheckpointWorkflow,
-        identifier: String,
-        params: CheckpointCallParams,
+        invocation: CheckpointInvocation,
         customerInfoBefore: CustomerInfo,
-        errorPresentationHandler: @escaping ErrorPresentationHandler
+        errorPresentationHandler: @escaping ErrorPresentationHandler,
+        onFlowEvent: (@MainActor (FlowEvent) -> Void)?
     ) async throws -> CheckpointExecutionResult {
+        let params = invocation.params
         let presentation = WorkflowPresentationRequest(
-            checkpointIdentifier: identifier,
+            checkpointIdentifier: invocation.context.identifier.lowercased(),
             workflow: workflow,
             customVariables: params.customVariables,
             presentationMode: params.presentationMode,
             initialActiveEntitlementIdentifiers: customerInfoBefore.activeEntitlementIdentifiers,
             errorPresentationHandler: errorPresentationHandler,
-            presentationContext: params.presentationContext
+            presentationContext: params.presentationContext,
+            onFlowEvent: onFlowEvent
         )
         return .init(
             outcome: try await self.checkpointPresenter.presentWorkflow(presentation),
@@ -278,7 +282,7 @@ private extension CheckpointsManager {
                 customerInfoBefore: customerInfoBefore,
                 globalPaywallPresenter: globalPaywallPresenter,
                 invocation: invocation,
-                errorPresentationHandler: self.errorPresentationHandler(for: invocation.params, invocation: invocation)
+                reportsLifecycleEvents: true
             )
             switch execution.outcome {
             case let .completed(customerInfo):
@@ -314,6 +318,17 @@ private extension CheckpointsManager {
         }
         if let local, !registered.contains(where: { $0 === local }) {
             notify(local)
+        }
+    }
+
+    private func flowEventHandler(for invocation: CheckpointInvocation) -> @MainActor (FlowEvent) -> Void {
+        return { [weak self] source in
+            guard let self,
+                  !invocation.hasEnded,
+                  let event = CheckpointListenerEvent.FlowEvent(checkpoint: invocation.context, source: source) else {
+                return
+            }
+            self.notifyListeners(local: invocation.listener) { $0.onFlowEvent(event) }
         }
     }
 

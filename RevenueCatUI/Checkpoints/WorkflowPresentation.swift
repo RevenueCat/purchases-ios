@@ -26,6 +26,7 @@ struct WorkflowPresentationRequest {
     let initialActiveEntitlementIdentifiers: Set<String>
     let errorPresentationHandler: ErrorPresentationHandler
     let presentationContext: PresentationContext?
+    let onFlowEvent: (@MainActor (FlowEvent) -> Void)?
 
     init(
         checkpointIdentifier: String,
@@ -34,7 +35,8 @@ struct WorkflowPresentationRequest {
         presentationMode: FlowPresentationMode,
         initialActiveEntitlementIdentifiers: Set<String>,
         errorPresentationHandler: @escaping ErrorPresentationHandler,
-        presentationContext: PresentationContext?
+        presentationContext: PresentationContext?,
+        onFlowEvent: (@MainActor (FlowEvent) -> Void)?
     ) {
         self.checkpointIdentifier = checkpointIdentifier
         self.workflow = workflow
@@ -43,6 +45,7 @@ struct WorkflowPresentationRequest {
         self.initialActiveEntitlementIdentifiers = initialActiveEntitlementIdentifiers
         self.errorPresentationHandler = errorPresentationHandler
         self.presentationContext = presentationContext
+        self.onFlowEvent = onFlowEvent
     }
 
 }

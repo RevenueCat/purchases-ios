@@ -52,6 +52,8 @@ final class PurchaseHandler: ObservableObject {
     let resolveBranch: @Sendable (WorkflowBranch, String?) async -> WorkflowStepID
     private let paywallEventTracker: PaywallEventTracker
     private var flowEventNotifier = FlowEventNotifier()
+    @MainActor
+    var checkpointFlowEventHandler: (@MainActor (FlowEvent) -> Void)?
     private let keyWindowFocusResigner: KeyWindowFocusResigning
 
     #if (canImport(UIKit) && !os(watchOS)) || canImport(AppKit)
@@ -1302,8 +1304,11 @@ extension PurchaseHandler {
     }
 
     /// Tracks a workflow step lifecycle event. Dispatched on the same background path as paywall events.
+    @MainActor
     func track(_ event: WorkflowEvent) {
         self.paywallEventTracker.track(event, flowEventNotifier: self.flowEventNotifier)
+        // Report to the checkpoint before dismissal or a presentation error can end the invocation.
+        self.checkpointFlowEventHandler?(FlowEvent(event))
     }
 
     /// Tracks a purchase error event.

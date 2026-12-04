@@ -179,6 +179,12 @@ public class PaywallViewController: UIViewController {
         return configuration.purchaseHandler
     }
 
+    @MainActor
+    var checkpointFlowEventHandler: (@MainActor (FlowEvent) -> Void)? {
+        get { self.purchaseHandler.checkpointFlowEventHandler }
+        set { self.purchaseHandler.checkpointFlowEventHandler = newValue }
+    }
+
     /// The offering on the currently rendered paywall, or nil while no offering is displayed.
     var displayedOffering: Offering? {
         return self.configuration.presentationBridge.displayedOffering

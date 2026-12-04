@@ -143,7 +143,8 @@ final class WorkflowPresenterExecutionTests: TestCase {
             presentationMode: .modalSheet,
             initialActiveEntitlementIdentifiers: [],
             errorPresentationHandler: { _, completion in completion.complete() },
-            presentationContext: nil
+            presentationContext: nil,
+            onFlowEvent: nil
         )
     }
 
