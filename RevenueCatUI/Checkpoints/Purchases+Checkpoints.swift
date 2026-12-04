@@ -94,7 +94,32 @@ public extension Purchases {
             errorDialogFactory: nil,
             presentationContext: nil
         )
-        self.performCheckpoint(identifier, params: params, onPassed: onPassed)
+        self.performCheckpoint(.init(identifier: identifier, params: params), onPassed: onPassed)
+    }
+
+    /// Starts a checkpoint and signals when its invocation has ended.
+    @_spi(Internal)
+    @MainActor
+    func checkpoint(
+        _ identifier: String,
+        customVariables: [String: CustomVariableValue] = [:],
+        presentationMode: FlowPresentationMode = .default,
+        paywallPresenter: PaywallPresentationHandler? = nil,
+        errorDialogFactory: ErrorDialogFactory?,
+        onInvocationEnd: @escaping @MainActor () -> Void,
+        _ onPassed: @escaping (CheckpointResult) -> Void
+    ) {
+        let params = CheckpointCallParams(
+            customVariables: customVariables,
+            presentationMode: presentationMode,
+            paywallPresenter: paywallPresenter,
+            errorDialogFactory: errorDialogFactory,
+            presentationContext: nil
+        )
+        self.performCheckpoint(
+            .init(identifier: identifier, params: params, listener: nil, onEnd: onInvocationEnd),
+            onPassed: onPassed
+        )
     }
 
     /// Passes a checkpoint and presents SDK-owned UI in a specific window scene.
@@ -127,7 +152,7 @@ public extension Purchases {
             errorDialogFactory: nil,
             presentationContext: .init(scene: windowScene)
         )
-        self.performCheckpoint(identifier, params: params, onPassed: onPassed)
+        self.performCheckpoint(.init(identifier: identifier, params: params), onPassed: onPassed)
     }
 
 }
@@ -157,7 +182,7 @@ public extension Purchases {
             errorDialogFactory: errorDialogFactory,
             presentationContext: nil
         )
-        self.performCheckpoint(identifier, params: params, onPassed: onPassed)
+        self.performCheckpoint(.init(identifier: identifier, params: params), onPassed: onPassed)
     }
 
 }
@@ -166,15 +191,13 @@ public extension Purchases {
 private extension Purchases {
 
     func performCheckpoint(
-        _ identifier: String,
-        params: CheckpointCallParams,
+        _ invocation: CheckpointInvocation,
         onPassed: @escaping (CheckpointResult) -> Void
     ) {
-        Task { @MainActor in
-            switch await self.checkpointsManager.checkpointForCallback(
-                identifier: identifier,
-                params: params
-            ) {
+        _ = Task<Void, Never> { @MainActor in
+            defer { invocation.end() }
+
+            switch await self.checkpointsManager.checkpointForCallback(invocation) {
             case let .completed(result): onPassed(result)
             case .suppressed: break
             }
@@ -214,8 +237,10 @@ extension Purchases {
             errorDialogFactory: nil,
             presentationContext: nil
         )
-        params.listener = listener
-        self.performCheckpoint(identifier, params: params, onPassed: onPassed)
+        self.performCheckpoint(
+            .init(identifier: identifier, params: params, listener: listener, onEnd: nil),
+            onPassed: onPassed
+        )
     }
 
     @MainActor
@@ -237,8 +262,10 @@ extension Purchases {
             errorDialogFactory: nil,
             presentationContext: .init(scene: windowScene)
         )
-        params.listener = listener
-        self.performCheckpoint(identifier, params: params, onPassed: onPassed)
+        self.performCheckpoint(
+            .init(identifier: identifier, params: params, listener: listener, onEnd: nil),
+            onPassed: onPassed
+        )
     }
 
 }

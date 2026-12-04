@@ -88,33 +88,31 @@ final class CheckpointsManager {
         return try await self.executeCheckpointWithContext(identifier: identifier, params: params).outcome
     }
 
-    func checkpointForCallback(
-        identifier: String,
-        params: CheckpointCallParams
-    ) async -> CheckpointCallbackResult {
-        let context = self.notifyHit(identifier: identifier, params: params)
-        let identifier = identifier.lowercased()
+    func checkpointForCallback(_ invocation: CheckpointInvocation) async -> CheckpointCallbackResult {
+        self.notifyListeners(local: invocation.listener) {
+            $0.onCheckpointHit(.init(checkpoint: invocation.context))
+        }
 
-        switch await self.checkpointOutcome(identifier: identifier, params: params, context: context) {
+        switch await self.checkpointOutcome(invocation) {
         case let .completed(result):
+            self.notifyCompleted(result, invocation: invocation)
             return .completed(result)
         case .suppressed:
             return .suppressed
         case let .failed(error):
             await self.presentCheckpointError(
                 error,
-                identifier: identifier,
-                params: params,
+                invocation: invocation,
                 kind: .flowCouldNotBeShown
             )
             return .suppressed
         case let .synchronizationFailed(error, fallback):
             await self.presentCheckpointError(
                 error,
-                identifier: identifier,
-                params: params,
+                invocation: invocation,
                 kind: .flowResultSyncFailed
             )
+            self.notifyCompleted(fallback, invocation: invocation)
             return .completed(fallback)
         }
     }
@@ -139,22 +137,23 @@ private extension CheckpointsManager {
         let resolution = try await self.resolveCheckpoint(identifier, params)
         let customerInfoBefore = try await self.customerInfoBefore(identifier: identifier)
         return try await self.executeCheckpoint(
-            identifier: identifier,
-            params: params,
             resolution: resolution,
             customerInfoBefore: customerInfoBefore,
-            globalPaywallPresenter: globalPaywallPresenter
+            globalPaywallPresenter: globalPaywallPresenter,
+            invocation: .init(identifier: identifier, params: params),
+            errorPresentationHandler: self.errorPresentationHandler(for: params, invocation: nil)
         )
     }
 
     private func executeCheckpoint(
-        identifier: String,
-        params: CheckpointCallParams,
         resolution: CheckpointResolution,
         customerInfoBefore: CustomerInfo,
-        globalPaywallPresenter: PaywallPresenter?
+        globalPaywallPresenter: PaywallPresenter?,
+        invocation: CheckpointInvocation,
+        errorPresentationHandler: @escaping ErrorPresentationHandler
     ) async throws -> CheckpointExecutionResult {
-        let errorPresentationHandler = self.errorPresentationHandler(for: params)
+        let identifier = invocation.context.identifier.lowercased()
+        let params = invocation.params
 
         switch resolution {
         case let .matchedWorkflow(workflow):
@@ -226,11 +225,9 @@ private extension CheckpointsManager {
         )
     }
 
-    private func checkpointOutcome(
-        identifier: String,
-        params: CheckpointCallParams,
-        context: CheckpointContext
-    ) async -> CheckpointOutcome {
+    private func checkpointOutcome(_ invocation: CheckpointInvocation) async -> CheckpointOutcome {
+        let identifier = invocation.context.identifier.lowercased()
+        let params = invocation.params
         let globalPaywallPresenter = self.paywallPresenter
 
         guard CheckpointIdentifierValidator.isValid(identifier) else {
@@ -245,7 +242,7 @@ private extension CheckpointsManager {
             return .failed(error)
         }
 
-        self.notifyResolution(resolution, context: context, local: params.listener)
+        self.notifyResolution(resolution, invocation: invocation)
 
         let customerInfoBefore: CustomerInfo
         do {
@@ -261,29 +258,27 @@ private extension CheckpointsManager {
             return .completed(CheckpointResult(flow: nil, customer: customerInfoBefore))
         case .matchedWorkflow, .matchedOffering, .matchedAd:
             return await self.presentedOutcome(
-                identifier: identifier,
-                params: params,
                 resolution: resolution,
                 customerInfoBefore: customerInfoBefore,
-                globalPaywallPresenter: globalPaywallPresenter
+                globalPaywallPresenter: globalPaywallPresenter,
+                invocation: invocation
             )
         }
     }
 
     private func presentedOutcome(
-        identifier: String,
-        params: CheckpointCallParams,
         resolution: CheckpointResolution,
         customerInfoBefore: CustomerInfo,
-        globalPaywallPresenter: PaywallPresenter?
+        globalPaywallPresenter: PaywallPresenter?,
+        invocation: CheckpointInvocation
     ) async -> CheckpointOutcome {
         do {
             let execution = try await self.executeCheckpoint(
-                identifier: identifier,
-                params: params,
                 resolution: resolution,
                 customerInfoBefore: customerInfoBefore,
-                globalPaywallPresenter: globalPaywallPresenter
+                globalPaywallPresenter: globalPaywallPresenter,
+                invocation: invocation,
+                errorPresentationHandler: self.errorPresentationHandler(for: invocation.params, invocation: invocation)
             )
             switch execution.outcome {
             case let .completed(customerInfo):
@@ -309,18 +304,6 @@ private extension CheckpointsManager {
         }
     }
 
-    private func notifyHit(identifier: String, params: CheckpointCallParams) -> CheckpointContext {
-        let context = CheckpointContext(
-            identifier: identifier,
-            traceID: params.traceID,
-            customVariables: params.customVariables
-        )
-        self.notifyListeners(local: params.listener) {
-            $0.onCheckpointHit(.init(checkpoint: context))
-        }
-        return context
-    }
-
     private func notifyListeners(
         local: CheckpointListener?,
         _ notify: (CheckpointListener) -> Void
@@ -334,10 +317,18 @@ private extension CheckpointsManager {
         }
     }
 
+    private func notifyCompleted(
+        _ result: CheckpointResult,
+        invocation: CheckpointInvocation
+    ) {
+        self.notifyListeners(local: invocation.listener) {
+            $0.onCheckpointCompleted(.init(checkpoint: invocation.context, result: result))
+        }
+    }
+
     private func notifyResolution(
         _ resolution: CheckpointResolution,
-        context: CheckpointContext,
-        local: CheckpointListener?
+        invocation: CheckpointInvocation
     ) {
         let outcome: CheckpointListenerEvent.CheckpointResolved.Outcome?
         switch resolution {
@@ -349,8 +340,8 @@ private extension CheckpointsManager {
         case .noAction(.configurationUnavailable): outcome = nil
         }
         if let outcome {
-            self.notifyListeners(local: local) {
-                $0.onCheckpointResolved(.init(checkpoint: context, outcome: outcome))
+            self.notifyListeners(local: invocation.listener) {
+                $0.onCheckpointResolved(.init(checkpoint: invocation.context, outcome: outcome))
             }
         }
     }
@@ -462,11 +453,12 @@ extension CheckpointsManager {
 
     private func presentCheckpointError(
         _ error: any Error,
-        identifier: String,
-        params: CheckpointCallParams,
+        invocation: CheckpointInvocation,
         kind: CheckpointFailureKind
     ) async {
-        let errorPresentationHandler = self.errorPresentationHandler(for: params)
+        let identifier = invocation.context.identifier.lowercased()
+        let params = invocation.params
+        let errorPresentationHandler = self.errorPresentationHandler(for: params, invocation: invocation)
 
         await withCheckedContinuation { continuation in
             errorPresentationHandler(
@@ -482,8 +474,11 @@ extension CheckpointsManager {
         }
     }
 
-    private func errorPresentationHandler(for params: CheckpointCallParams) -> ErrorPresentationHandler {
-        return self.errorPresentationHandler(
+    private func errorPresentationHandler(
+        for params: CheckpointCallParams,
+        invocation: CheckpointInvocation?
+    ) -> ErrorPresentationHandler {
+        let handler = self.errorPresentationHandler(
             for: params,
             defaultHandler: {
                 let preferredUILocaleProvider = self.preferredUILocaleProvider
@@ -497,6 +492,19 @@ extension CheckpointsManager {
             },
             dialogPresenterFactory: nil
         )
+        guard let invocation else { return handler }
+        return { [weak self] errorParams, completion in
+            if !invocation.hasEnded {
+                self?.notifyListeners(local: invocation.listener) {
+                    $0.onCheckpointError(.init(
+                        checkpoint: invocation.context,
+                        error: errorParams.error,
+                        failureKind: errorParams.kind
+                    ))
+                }
+            }
+            handler(errorParams, completion)
+        }
     }
 
 }

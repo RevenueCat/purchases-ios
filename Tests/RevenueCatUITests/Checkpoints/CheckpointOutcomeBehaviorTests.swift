@@ -179,11 +179,13 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
     // Terminal workflow error: invoke the during-Flow error presenter and do not invoke the callback.
     func testTerminalWorkflowError() async {
         let expectedError = NSError(domain: "CheckpointOutcomeBehaviorTests", code: 3)
+        let listener = RecordingCheckpointListener()
         let errorPresenter = ErrorPresentationRecorder()
         let manager = CheckpointsManager(
             resolveCheckpoint: { _, _ in .matchedWorkflow(Self.workflow()) },
             checkpointPresenter: TerminalErrorCheckpointPresenter(error: expectedError)
         )
+        manager.addCheckpointListener(listener)
 
         let result = await manager.checkpointForCallback(
             identifier: "soft_paywall",
@@ -194,6 +196,33 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
         XCTAssertEqual(errorPresenter.presentations.count, 1)
         XCTAssertEqual(errorPresenter.presentations.first?.error as NSError?, expectedError)
         XCTAssertEqual(errorPresenter.presentations.first?.kind, .flowActionFailed)
+        XCTAssertEqual(listener.eventKinds, [.hit, .resolved(.matchedFlow), .error])
+        guard case let .error(event)? = listener.events.last else {
+            return XCTFail("Expected a terminal listener error")
+        }
+        XCTAssertEqual(event.error as NSError, expectedError)
+        XCTAssertEqual(event.failureKind, .flowActionFailed)
+    }
+
+    func testRecoverableErrorCanBeFollowedByCompletion() async {
+        let listener = RecordingCheckpointListener()
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { _, _ in .matchedWorkflow(Self.workflow()) },
+            checkpointPresenter: TerminalErrorCheckpointPresenter(
+                error: NSError(domain: "test", code: 1),
+                recover: true
+            )
+        )
+        manager.addCheckpointListener(listener)
+        let presenter = ErrorPresentationRecorder()
+
+        _ = await manager.checkpointForCallback(
+            identifier: "soft_paywall",
+            params: self.params(errorPresenter: presenter)
+        )
+
+        XCTAssertEqual(listener.eventKinds, [.hit, .resolved(.matchedFlow), .error, .completed])
+        XCTAssertEqual(presenter.presentations.count, 1)
     }
 
     // Terminal custom paywall error: invoke the during-Flow error presenter and do not invoke the callback.
@@ -284,6 +313,7 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
     // Post-Flow synchronization failure: invoke the after-Flow error presenter, then callback with an empty result.
     func testPostFlowSynchronizationFailure() async {
         let expectedError = NSError(domain: "CheckpointOutcomeBehaviorTests", code: 5)
+        let listener = RecordingCheckpointListener()
         let errorPresenter = ErrorPresentationRecorder()
         let manager = CheckpointsManager(
             resolveCheckpoint: { _, _ in .matchedWorkflow(Self.workflow()) },
@@ -291,6 +321,7 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
                 outcome: .synchronizationFailed(expectedError)
             )
         )
+        manager.addCheckpointListener(listener)
 
         let result = await manager.checkpointForCallback(
             identifier: "soft_paywall",
@@ -306,11 +337,17 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
         XCTAssertEqual(errorPresenter.presentations.count, 1)
         XCTAssertEqual(errorPresenter.presentations.first?.error as NSError?, expectedError)
         XCTAssertEqual(errorPresenter.presentations.first?.kind, .flowResultSyncFailed)
+        XCTAssertEqual(listener.eventKinds, [.hit, .resolved(.matchedFlow), .error, .completed])
+        guard case let .completed(event)? = listener.events.last else {
+            return XCTFail("Expected listener completion with the fallback result")
+        }
+        XCTAssertEqual(event.result.customer, checkpointResult.customer)
     }
 
     // Ad step without a registered ad presenter: do not invoke the callback or the error presenter.
     func testAdStepWithoutAdPresenter() async {
         let errorPresenter = ErrorPresentationRecorder()
+        let listener = RecordingCheckpointListener()
         let manager = CheckpointsManager(
             resolveCheckpoint: { _, _ in
                 .matchedAd(ResolvedAdStep(
@@ -321,6 +358,7 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
                 ))
             }
         )
+        manager.addCheckpointListener(listener)
 
         let result = await manager.checkpointForCallback(
             identifier: "soft_paywall",
@@ -329,6 +367,7 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
 
         self.assertSuppressed(result)
         XCTAssertTrue(errorPresenter.presentations.isEmpty)
+        XCTAssertEqual(listener.eventKinds, [.hit, .resolved(.matchedAd)])
     }
 
     // Ad that could not be shown: invoke the error presenter and do not invoke the callback, like a flow that
@@ -584,9 +623,11 @@ private final class OutcomeCheckpointPresenter: CheckpointPresenterType {
 private final class TerminalErrorCheckpointPresenter: CheckpointPresenterType {
 
     private let error: any Error
+    private let recover: Bool
 
-    init(error: any Error) {
+    init(error: any Error, recover: Bool = false) {
         self.error = error
+        self.recover = recover
     }
 
     func presentWorkflow(_ presentation: WorkflowPresentationRequest) async throws -> CheckpointPresentationOutcome {
@@ -602,7 +643,7 @@ private final class TerminalErrorCheckpointPresenter: CheckpointPresenterType {
                 .init { continuation.resume() }
             )
         }
-        return .failed
+        return self.recover ? .completed(customerInfo: nil) : .failed
     }
 
     func presentOffering(

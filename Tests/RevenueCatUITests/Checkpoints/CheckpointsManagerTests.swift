@@ -25,17 +25,79 @@ import UIKit
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 final class CheckpointsManagerTests: TestCase {
 
+    func testInvocationEndReleasesListenerBeforeCallingBackAndIsIdempotent() {
+        var listener: RecordingCheckpointListener? = .init()
+        weak var retainedListener = listener
+        var invocation: CheckpointInvocation?
+        var endCount = 0
+        invocation = CheckpointInvocation(identifier: "onboarding", params: .init(), listener: listener, onEnd: {
+            endCount += 1
+            XCTAssertNil(retainedListener)
+            invocation?.end()
+        })
+        listener = nil
+
+        XCTAssertNotNil(retainedListener)
+        invocation?.end()
+        invocation?.end()
+
+        XCTAssertEqual(endCount, 1)
+    }
+
+    func testListenerReportsNormalCompletionWithInvocationContext() async throws {
+        let listener = RecordingCheckpointListener()
+        let info = try CheckpointTestFixtures.customerInfo(activeEntitlements: [])
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { _, _ in .noAction(.noMatch) },
+            customerInfoProvider: { info }
+        )
+        let params = CheckpointCallParams()
+        _ = await manager.checkpointForCallback(identifier: "Onboarding", params: params, listener: listener)
+
+        XCTAssertEqual(listener.eventKinds, [.hit, .resolved(.noMatch), .completed])
+        for event in listener.events {
+            XCTAssertEqual(event.context.traceID, params.traceID)
+        }
+    }
+
+    func testListenerReportsInvalidIdentifierOnce() async {
+        let listener = RecordingCheckpointListener()
+        let manager = CheckpointsManager(resolveCheckpoint: { _, _ in .noAction(.noMatch) })
+        let params = CheckpointCallParams(errorPresenter: { _, completion in completion.complete() })
+        _ = await manager.checkpointForCallback(identifier: "!", params: params, listener: listener)
+
+        XCTAssertEqual(listener.eventKinds, [.hit, .error])
+        for event in listener.events {
+            XCTAssertEqual(event.context.traceID, params.traceID)
+        }
+    }
+
+    func testCancelledResolutionReportsErrorWithoutCompletion() async {
+        let listener = RecordingCheckpointListener()
+        let manager = CheckpointsManager(resolveCheckpoint: { _, _ in throw CancellationError() })
+        var presentationCount = 0
+        let params = CheckpointCallParams(errorPresenter: { _, completion in
+            presentationCount += 1
+            completion.complete()
+        })
+        let result = await manager.checkpointForCallback(identifier: "onboarding", params: params, listener: listener)
+
+        guard case .suppressed = result else { return XCTFail("Expected cancellation to suppress onPassed") }
+        XCTAssertEqual(presentationCount, 1)
+        XCTAssertEqual(listener.eventKinds, [.hit, .error])
+    }
+
     func testListenersReceiveOriginalContextAndResolutionBeforeCustomerInfo() async {
         let listener = RecordingCheckpointListener()
         var evaluationIdentifier: String?
         let manager = CheckpointsManager(
             resolveCheckpoint: { identifier, _ in
                 evaluationIdentifier = identifier
-                XCTAssertEqual(listener.events, ["hit"])
+                XCTAssertEqual(listener.eventKinds, [.hit])
                 return .noAction(.noMatch)
             },
             customerInfoProvider: {
-                XCTAssertEqual(listener.events, ["hit", "no_match"])
+                XCTAssertEqual(listener.eventKinds, [.hit, .resolved(.noMatch)])
                 throw NSError(domain: "test", code: 1)
             }
         )
@@ -45,19 +107,19 @@ final class CheckpointsManagerTests: TestCase {
             customVariables: ["valid": "value", "invalid-key": "ignored"],
             errorPresenter: { _, completion in completion.complete() }
         )
-        params.listener = listener
-
-        _ = await manager.checkpointForCallback(identifier: "Onboarding", params: params)
+        _ = await manager.checkpointForCallback(identifier: "Onboarding", params: params, listener: listener)
 
         XCTAssertEqual(evaluationIdentifier, "onboarding")
-        XCTAssertEqual(listener.events, ["hit", "no_match"])
-        XCTAssertEqual(listener.context?.identifier, "Onboarding")
-        XCTAssertEqual(listener.context?.traceID, params.traceID)
-        XCTAssertEqual(listener.context?.customVariables, ["valid": "value"])
+        XCTAssertEqual(listener.eventKinds, [.hit, .resolved(.noMatch), .error])
+        for event in listener.events {
+            XCTAssertEqual(event.context.identifier, "Onboarding")
+            XCTAssertEqual(event.context.traceID, params.traceID)
+            XCTAssertEqual(event.context.customVariables, ["valid": "value"])
+        }
         manager.removeCheckpointListener(listener)
-        _ = await manager.checkpointForCallback(identifier: "!", params: params)
-        XCTAssertEqual(listener.events, ["hit", "no_match", "hit"])
-        XCTAssertEqual(listener.context?.identifier, "!")
+        _ = await manager.checkpointForCallback(identifier: "!", params: params, listener: listener)
+        XCTAssertEqual(listener.eventKinds, [.hit, .resolved(.noMatch), .error, .hit, .error])
+        XCTAssertEqual(listener.events.suffix(2).map { $0.context.identifier }, ["!", "!"])
     }
 
     func testUnavailableConfigurationEmitsHitWithoutResolution() async {
@@ -68,10 +130,10 @@ final class CheckpointsManagerTests: TestCase {
 
         _ = await manager.checkpointForCallback(identifier: "onboarding", params: params)
 
-        XCTAssertEqual(listener.events, ["hit"])
+        XCTAssertEqual(listener.eventKinds, [.hit, .error])
         manager.removeCheckpointListener(listener)
         _ = await manager.checkpointForCallback(identifier: "onboarding", params: params)
-        XCTAssertEqual(listener.events, ["hit"])
+        XCTAssertEqual(listener.eventKinds, [.hit, .error])
     }
 
     func testRemovalDuringHitAffectsNextEventButLocalListenerStillReceivesIt() async {
@@ -85,15 +147,135 @@ final class CheckpointsManagerTests: TestCase {
             manager.removeCheckpointListener(local)
         }
         let params = CheckpointCallParams(errorPresenter: { _, completion in completion.complete() })
-        params.listener = local
+        _ = await manager.checkpointForCallback(identifier: "onboarding", params: params, listener: local)
 
-        _ = await manager.checkpointForCallback(identifier: "onboarding", params: params)
-
-        XCTAssertEqual(global.events, ["hit"])
-        XCTAssertEqual(local.events, ["hit", "unknown_checkpoint"])
+        XCTAssertEqual(global.eventKinds, [.hit])
+        XCTAssertEqual(local.eventKinds, [.hit, .resolved(.unknownCheckpoint), .completed])
     }
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
+    func testMatchedAdWithoutPresenterEndsSilentlyThroughCheckpointEntryPoint() async throws {
+        let suiteName = "checkpoint-ad-end-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let originalProxyURL = Purchases.proxyURL
+        Purchases.clearSingleton()
+        Purchases.proxyURL = try XCTUnwrap(URL(string: "http://127.0.0.1:1"))
+        defer {
+            Purchases.clearSingleton()
+            Purchases.proxyURL = originalProxyURL
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_checkpoint_ad_end")
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
+        let info = try CheckpointTestFixtures.customerInfo(activeEntitlements: [])
+        let manager: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
+            CheckpointsManager(resolveCheckpoint: { _, _ in .matchedAd(Self.adStep()) }, customerInfoProvider: { info })
+        }
+        let listener = RecordingCheckpointListener()
+        manager.addCheckpointListener(listener)
+        let ended = expectation(description: "silent invocation ended")
+        var endCount = 0
+        var errorPresentationCount = 0
+        var passed = false
+        purchases.checkpoint(
+            "onboarding",
+            errorDialogFactory: { _, completion in
+                errorPresentationCount += 1
+                completion.complete(with: .suppress)
+            },
+            onInvocationEnd: {
+                endCount += 1
+                ended.fulfill()
+            },
+            { _ in passed = true }
+        )
+        await fulfillment(of: [ended], timeout: 5)
+        XCTAssertEqual(listener.eventKinds, [.hit, .resolved(.matchedAd)])
+        XCTAssertEqual(endCount, 1)
+        XCTAssertEqual(errorPresentationCount, 0)
+        XCTAssertFalse(passed)
+    }
+
+    func testCancelledInvocationReportsErrorAndEndsThroughCheckpointEntryPoint() async throws {
+        let suiteName = "checkpoint-cancel-end-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let originalProxyURL = Purchases.proxyURL
+        Purchases.clearSingleton()
+        Purchases.proxyURL = try XCTUnwrap(URL(string: "http://127.0.0.1:1"))
+        defer {
+            Purchases.clearSingleton()
+            Purchases.proxyURL = originalProxyURL
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_checkpoint_cancel_end")
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
+        let manager: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
+            CheckpointsManager(resolveCheckpoint: { _, _ in throw CancellationError() })
+        }
+        let listener = RecordingCheckpointListener()
+        manager.addCheckpointListener(listener)
+        let ended = expectation(description: "cancelled invocation ended")
+        var endCount = 0
+        var errorPresentationCount = 0
+        var passed = false
+        purchases.checkpoint(
+            "onboarding",
+            errorDialogFactory: { _, completion in
+                errorPresentationCount += 1
+                completion.complete(with: .suppress)
+            },
+            onInvocationEnd: {
+                endCount += 1
+                ended.fulfill()
+            },
+            { _ in passed = true }
+        )
+        await fulfillment(of: [ended], timeout: 5)
+        XCTAssertEqual(listener.eventKinds, [.hit, .error])
+        XCTAssertEqual(errorPresentationCount, 1)
+        XCTAssertEqual(endCount, 1)
+        XCTAssertFalse(passed)
+    }
+
+    func testInvocationEndFollowsPassedCallback() async throws {
+        let suiteName = "checkpoint-completion-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let originalProxyURL = Purchases.proxyURL
+        Purchases.clearSingleton()
+        Purchases.proxyURL = try XCTUnwrap(URL(string: "http://127.0.0.1:1"))
+        defer {
+            Purchases.clearSingleton()
+            Purchases.proxyURL = originalProxyURL
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_checkpoint_end")
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
+        let info = try CheckpointTestFixtures.customerInfo(activeEntitlements: [])
+        let manager: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
+            CheckpointsManager(resolveCheckpoint: { _, _ in .noAction(.noMatch) }, customerInfoProvider: { info })
+        }
+        let listener = RecordingCheckpointListener()
+        manager.addCheckpointListener(listener)
+        let ended = expectation(description: "invocation ended")
+        var passed = false
+        purchases.checkpoint(
+            "onboarding",
+            errorDialogFactory: nil,
+            onInvocationEnd: {
+                XCTAssertTrue(passed)
+                ended.fulfill()
+            },
+            { _ in
+                XCTAssertEqual(listener.eventKinds, [.hit, .resolved(.noMatch), .completed])
+                passed = true
+            }
+        )
+        await fulfillment(of: [ended], timeout: 5)
+    }
+
     func testPurchasesCheckpointAdapterTracksInvocationTraceID() async throws {
         let suiteName = "checkpoint-adapter-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -136,7 +318,19 @@ final class CheckpointsManagerTests: TestCase {
         let hits = listener.hits.filter { $0.identifier == identifier }
         XCTAssertEqual(hits.count, 1)
         let traceID = try XCTUnwrap(hits.first?.traceID)
-        XCTAssertEqual(checkpointListener.context?.traceID, traceID)
+        XCTAssertEqual(checkpointListener.eventKinds, [.hit, .error])
+        XCTAssertEqual(checkpointListener.events.map { $0.context.traceID }, [traceID, traceID])
+
+        let ended = expectation(description: "unavailable configuration invocation ended")
+        var passed = false
+        purchases.checkpoint(
+            "checkpoint_adapter_trace",
+            errorDialogFactory: { _, completion in completion.complete(with: .suppress) },
+            onInvocationEnd: { ended.fulfill() },
+            { _ in passed = true }
+        )
+        await fulfillment(of: [ended], timeout: 5)
+        XCTAssertFalse(passed)
     }
     #endif
 
@@ -1984,20 +2178,77 @@ private func verifyCheckpointCallForms(
 
 @MainActor
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
-private final class RecordingCheckpointListener: CheckpointListener {
-    var events: [String] = []
-    var context: CheckpointContext?
+final class RecordingCheckpointListener: CheckpointListener {
+
+    enum Event {
+        case hit(CheckpointListenerEvent.CheckpointHit)
+        case resolved(CheckpointListenerEvent.CheckpointResolved)
+        case completed(CheckpointListenerEvent.CheckpointCompleted)
+        case error(CheckpointListenerEvent.CheckpointError)
+
+        var context: CheckpointContext {
+            switch self {
+            case let .hit(event): return event.checkpoint
+            case let .resolved(event): return event.checkpoint
+            case let .completed(event): return event.checkpoint
+            case let .error(event): return event.checkpoint
+            }
+        }
+
+        var kind: EventKind {
+            switch self {
+            case .hit: return .hit
+            case let .resolved(event): return .resolved(event.outcome)
+            case .completed: return .completed
+            case .error: return .error
+            }
+        }
+    }
+
+    enum EventKind: Equatable {
+        case hit
+        case resolved(CheckpointListenerEvent.CheckpointResolved.Outcome)
+        case completed
+        case error
+    }
+
+    private(set) var events: [Event] = []
     var onHit: (() -> Void)?
 
+    var eventKinds: [EventKind] { self.events.map(\.kind) }
+
     func onCheckpointHit(_ event: CheckpointListenerEvent.CheckpointHit) {
-        self.events.append("hit")
-        self.context = event.checkpoint
+        self.events.append(.hit(event))
         self.onHit?()
     }
 
     func onCheckpointResolved(_ event: CheckpointListenerEvent.CheckpointResolved) {
-        self.events.append(event.outcome.rawValue)
+        self.events.append(.resolved(event))
     }
+
+    func onCheckpointCompleted(_ event: CheckpointListenerEvent.CheckpointCompleted) {
+        self.events.append(.completed(event))
+    }
+
+    func onCheckpointError(_ event: CheckpointListenerEvent.CheckpointError) {
+        self.events.append(.error(event))
+    }
+
+}
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+extension CheckpointsManager {
+
+    func checkpointForCallback(
+        identifier: String,
+        params: CheckpointCallParams,
+        listener: CheckpointListener? = nil
+    ) async -> CheckpointCallbackResult {
+        let invocation = CheckpointInvocation(identifier: identifier, params: params, listener: listener, onEnd: nil)
+        defer { invocation.end() }
+        return await self.checkpointForCallback(invocation)
+    }
+
 }
 
 #if os(iOS) && !targetEnvironment(macCatalyst)

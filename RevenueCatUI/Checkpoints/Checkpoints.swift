@@ -20,12 +20,16 @@ import Foundation
 protocol CheckpointListener: AnyObject {
     func onCheckpointHit(_ event: CheckpointListenerEvent.CheckpointHit)
     func onCheckpointResolved(_ event: CheckpointListenerEvent.CheckpointResolved)
+    func onCheckpointCompleted(_ event: CheckpointListenerEvent.CheckpointCompleted)
+    func onCheckpointError(_ event: CheckpointListenerEvent.CheckpointError)
 }
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 extension CheckpointListener {
     func onCheckpointHit(_ event: CheckpointListenerEvent.CheckpointHit) {}
     func onCheckpointResolved(_ event: CheckpointListenerEvent.CheckpointResolved) {}
+    func onCheckpointCompleted(_ event: CheckpointListenerEvent.CheckpointCompleted) {}
+    func onCheckpointError(_ event: CheckpointListenerEvent.CheckpointError) {}
 }
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
@@ -37,6 +41,17 @@ struct CheckpointContext {
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 enum CheckpointListenerEvent {
+    struct CheckpointCompleted {
+        let checkpoint: CheckpointContext
+        let result: CheckpointResult
+    }
+
+    struct CheckpointError {
+        let checkpoint: CheckpointContext
+        let error: any Error
+        let failureKind: CheckpointFailureKind
+    }
+
     struct CheckpointHit {
         let checkpoint: CheckpointContext
     }
@@ -71,12 +86,48 @@ extension CustomVariableValue {
 
 }
 
+@MainActor
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+final class CheckpointInvocation {
+
+    let context: CheckpointContext
+    let params: CheckpointCallParams
+    private(set) var listener: CheckpointListener?
+    private(set) var hasEnded = false
+    private var onEnd: (@MainActor () -> Void)?
+
+    nonisolated init(identifier: String, params: CheckpointCallParams) {
+        self.context = .init(identifier: identifier, traceID: params.traceID, customVariables: params.customVariables)
+        self.params = params
+    }
+
+    convenience init(
+        identifier: String,
+        params: CheckpointCallParams,
+        listener: CheckpointListener?,
+        onEnd: (@MainActor () -> Void)?
+    ) {
+        self.init(identifier: identifier, params: params)
+        self.listener = listener
+        self.onEnd = onEnd
+    }
+
+    func end() {
+        guard !self.hasEnded else { return }
+        self.hasEnded = true
+        self.listener = nil
+        let onEnd = self.onEnd
+        self.onEnd = nil
+        onEnd?()
+    }
+
+}
+
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 final class CheckpointCallParams: @unchecked Sendable {
 
     // These parameters are created at the checkpoint entry point, before validation.
     let traceID = UUID().uuidString
-    var listener: CheckpointListener?
     let customVariables: [String: CustomVariableValue]
     let localPaywallPresentationHandler: PaywallPresentationHandler?
     let presentationMode: FlowPresentationMode
