@@ -56,6 +56,18 @@ struct WebViewComponentView: View {
     @Environment(\.carouselState)
     private var carouselState
 
+    @Environment(\.paywallHeroLayout)
+    private var heroLayout
+
+    @Environment(\.paywallHeroMediaIdentifier)
+    private var heroMediaIdentifier
+
+    /// Same precedence as `StackComponentView`: the root hero layout when resolved, else the header/body hero.
+    private var isHero: Bool {
+        let heroIdentifier = self.heroLayout != nil ? self.heroLayout?.heroIdentifier : self.heroMediaIdentifier
+        return heroIdentifier == ObjectIdentifier(self.viewModel)
+    }
+
     let viewModel: WebViewComponentViewModel
 
     private var style: WebViewComponentStyle {
@@ -98,7 +110,8 @@ struct WebViewComponentView: View {
                 size: style.size,
                 url: url,
                 instance: instance,
-                carouselDistance: self.carouselState?.distanceFromActive ?? 0
+                carouselDistance: self.carouselState?.distanceFromActive ?? 0,
+                isHero: self.isHero
             )
         } else if style.visible {
             // Meant to be shown but not renderable (bad URL / no resolvable origin / missing id):
@@ -151,6 +164,7 @@ private struct HostedWebViewComponentView: View {
     var instance: WebViewInstance
 
     let carouselDistance: Int
+    let isHero: Bool
 
     var body: some View {
         if !self.instance.processTerminated, !self.instance.loadFailed {
@@ -158,7 +172,8 @@ private struct HostedWebViewComponentView: View {
                 url: self.url,
                 instance: self.instance,
                 idStore: .shared,
-                carouselDistance: self.carouselDistance
+                carouselDistance: self.carouselDistance,
+                isHero: self.isHero
             )
             // The host callbacks and coordinator belong to this instance for their entire lifetime.
             .id(ObjectIdentifier(self.instance))
@@ -190,6 +205,7 @@ struct WebViewRepresentable: PlatformViewRepresentable {
     let idStore: WebViewDataStoreIdentifierStore
     /// See ``WebViewHostView/carouselDistance``.
     let carouselDistance: Int
+    let isHero: Bool
 
     var expectedOrigin: WebViewOrigin {
         self.instance.session.expectedOrigin
@@ -217,7 +233,7 @@ struct WebViewRepresentable: PlatformViewRepresentable {
     }
 
     func updateNSView(_ host: WebViewHostView, context: Context) {
-        self.update(host)
+        self.update(host, context: context)
     }
     #else
     func makeUIView(context: Context) -> WebViewHostView {
@@ -225,7 +241,7 @@ struct WebViewRepresentable: PlatformViewRepresentable {
     }
 
     func updateUIView(_ host: WebViewHostView, context: Context) {
-        self.update(host)
+        self.update(host, context: context)
     }
     #endif
 
@@ -257,7 +273,14 @@ struct WebViewRepresentable: PlatformViewRepresentable {
     }
 
     @MainActor
-    private func update(_ host: WebViewHostView) {
+    private func update(_ host: WebViewHostView, context: Context) {
+        #if !os(macOS)
+        // A hero extends under the status bar; automatic insets would push its page down by the safe area.
+        // Other web views keep automatic insets for the home indicator, since the paywall ignores the bottom safe area.
+        self.instance.webView { self.makeWebView(context: context) }
+            .scrollView.contentInsetAdjustmentBehavior = self.isHero ? .never : .automatic
+        #endif
+
         // A carousel page change re-updates every copy; the instance needs the new distance before it re-evaluates.
         host.carouselDistance = self.carouselDistance
         if host.window != nil {

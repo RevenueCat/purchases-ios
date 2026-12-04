@@ -170,7 +170,8 @@ final class WebViewInstanceTests: TestCase {
                 url: Self.url,
                 instance: owned,
                 idStore: store,
-                carouselDistance: 0
+                carouselDistance: 0,
+                isHero: false
             ).makeCoordinator()
 
             instance = owned
