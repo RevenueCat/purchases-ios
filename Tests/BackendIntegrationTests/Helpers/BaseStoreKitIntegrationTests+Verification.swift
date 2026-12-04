@@ -33,6 +33,15 @@ extension BaseStoreKitIntegrationTests {
         }
     }
 
+    // Match StoreKit's current purchase date, not the SDK's captured fallback date.
+    func storeKitPurchaseDate(for transaction: StoreTransaction) -> Date? {
+        if Self.storeKitVersion == .storeKit1 {
+            return transaction.sk1Transaction?.transactionDate
+        } else {
+            return transaction.purchaseDate
+        }
+    }
+
     func verifyTransactionIsEventuallyRemovedFromSK1Queue(
         _ transaction: StoreTransaction,
         file: FileString = #filePath,

@@ -313,28 +313,39 @@ class StoreKit1IntegrationTests: BaseStoreKitIntegrationTests {
 
     func testPurchasingPackageWithPresentedOfferingContext() async throws {
         let package = try await self.monthlyPackage
+        let presentedOfferingContext = PresentedOfferingContext(
+            offeringIdentifier: package.offeringIdentifier,
+            placementIdentifier: "a_placement",
+            targetingContext: nil
+        )
 
         try self.purchases.cachePurchaseData(
-            presentedOfferingContext: PresentedOfferingContext(
-                offeringIdentifier: package.offeringIdentifier,
-                placementIdentifier: "a_placement",
-                targetingContext: nil
-            ),
+            presentedOfferingContext: presentedOfferingContext,
             paywallEvent: nil,
             productIdentifier: package.storeProduct.productIdentifier
         )
 
         let transaction = try await XCTAsyncUnwrap(try await self.purchaseMonthlyProduct().transaction)
 
-        self.logger.verifyMessageWasLogged(
+        try await asyncWait(description: "StoreKit transaction details are not available", timeout: .seconds(5)) {
+            let transactionIdentifier = await self.storeKitIdentifier(for: transaction)
+            let purchaseDate = await self.storeKitPurchaseDate(for: transaction)
+            return transactionIdentifier != nil && purchaseDate != nil
+        }
+        let transactionIdentifier = try XCTUnwrap(self.storeKitIdentifier(for: transaction))
+        let purchaseDate = try XCTUnwrap(self.storeKitPurchaseDate(for: transaction))
+        try await self.logger.verifyMessageIsEventuallyLogged(
             Strings.purchase.transaction_poster_handling_transaction(
-                transactionID: transaction.transactionIdentifier,
+                transactionID: transactionIdentifier,
                 productID: package.storeProduct.productIdentifier,
-                transactionDate: transaction.purchaseDate,
-                offeringID: package.presentedOfferingContext.offeringIdentifier,
-                placementID: package.presentedOfferingContext.placementIdentifier,
+                transactionDate: purchaseDate,
+                offeringID: presentedOfferingContext.offeringIdentifier,
+                placementID: presentedOfferingContext.placementIdentifier,
                 paywallSessionID: nil
-            )
+            ),
+            level: .debug,
+            timeout: .seconds(5),
+            pollInterval: .milliseconds(100)
         )
     }
 
