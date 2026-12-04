@@ -21,11 +21,11 @@ class CheckpointEventDataTests: TestCase {
 
     func testMatchedWorkflowReportsPresentUIWithTheWorkflow() throws {
         let workflow = Self.workflow(id: "wf_123")
+        let matched = ResolvedCheckpointWorkflow(workflow: workflow, uiConfig: .empty, offerings: Self.offerings)
         let resolved = ResolvedCheckpoint(
-            .matchedWorkflow(.init(workflow: workflow,
-                                   uiConfig: .empty,
-                                   offerings: Self.offerings)),
-            checkpointRuleID: "rule_123"
+            .matchedWorkflow(matched),
+            checkpointRuleID: "rule_123",
+            traceID: matched.traceId
         )
 
         let data = CheckpointEvent.Data(identifier: "onboarding_complete", date: self.date, resolved: resolved)
@@ -44,7 +44,9 @@ class CheckpointEventDataTests: TestCase {
 
         let data = CheckpointEvent.Data(identifier: "onboarding_complete",
                                         date: self.date,
-                                        resolved: .init(.matchedWorkflow(matched)))
+                                        resolved: .init(.matchedWorkflow(matched),
+                                                        checkpointRuleID: nil,
+                                                        traceID: matched.traceId))
 
         expect(data.traceID) == matched.traceId
     }
@@ -60,23 +62,17 @@ class CheckpointEventDataTests: TestCase {
         for resolution in resolutions {
             let data = CheckpointEvent.Data(identifier: "onboarding_complete",
                                             date: self.date,
-                                            resolved: .init(resolution))
+                                            resolved: .init(resolution, checkpointRuleID: nil, traceID: "trace_id"))
 
-            expect(data.traceID).toNot(beNil())
+            expect(data.traceID) == "trace_id"
         }
-    }
-
-    func testEachEvaluationGetsItsOwnTraceId() throws {
-        let first = ResolvedCheckpoint(.noAction(.noMatch))
-        let second = ResolvedCheckpoint(.noAction(.noMatch))
-
-        expect(first.traceID) != second.traceID
     }
 
     func testMatchedOfferingReportsReturnDataWithTheOffering() throws {
         let resolved = ResolvedCheckpoint(
             .matchedOffering(Self.offering, traceID: "trace_id"),
-            checkpointRuleID: "rule_123"
+            checkpointRuleID: "rule_123",
+            traceID: "trace_id"
         )
 
         let data = CheckpointEvent.Data(identifier: "onboarding_complete", date: self.date, resolved: resolved)
@@ -97,7 +93,7 @@ class CheckpointEventDataTests: TestCase {
         for (reason, result) in expected {
             let data = CheckpointEvent.Data(identifier: "onboarding_complete",
                                             date: self.date,
-                                            resolved: .init(.noAction(reason)))
+                                            resolved: .init(noAction: reason, traceID: "trace_id"))
 
             expect(data.result) == result
             expect(data.workflowID).to(beNil())
@@ -109,7 +105,7 @@ class CheckpointEventDataTests: TestCase {
     func testEveryHitIsCustom() throws {
         let data = CheckpointEvent.Data(identifier: "onboarding_complete",
                                         date: self.date,
-                                        resolved: .init(.noAction(.noMatch)))
+                                        resolved: .init(noAction: .noMatch, traceID: "trace_id"))
 
         expect(data.checkpointType) == .custom
     }

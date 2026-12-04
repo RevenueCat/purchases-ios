@@ -302,6 +302,34 @@ final class CheckpointsManagerTests: TestCase {
         XCTAssertEqual(executor.presentations.first?.presentationMode, .modalSheet)
     }
 
+    #if canImport(UIKit) && !os(tvOS) && !os(watchOS)
+    func testDistinctInvocationTraceIdsReachTheWorkflowPresenter() async {
+        var resolvedTraceIDs: [String] = []
+        var presentedTraceIDs: [String] = []
+        let presenter = WorkflowPresenter { request, _ in
+            presentedTraceIDs.append(request.workflow.traceId)
+            return false
+        }
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { _, params in
+                resolvedTraceIDs.append(params.traceID)
+                return .matchedWorkflow(Self.workflow(traceID: params.traceID))
+            },
+            workflowPresenter: presenter
+        )
+
+        for _ in 0..<2 {
+            let result = await manager.checkpointForCallback(identifier: "soft_paywall", params: .init())
+            guard case .suppressed = result else {
+                return XCTFail("Expected presentation without a context to suppress the callback")
+            }
+        }
+
+        XCTAssertEqual(presentedTraceIDs, resolvedTraceIDs)
+        XCTAssertEqual(Set(presentedTraceIDs).count, 2)
+    }
+    #endif
+
     func testResolvedWorkflowReceivesRequestedPresentationMode() async throws {
         let executor = MockWorkflowPresenter()
         executor.execution = .completed(customerInfo: nil)
@@ -1801,7 +1829,8 @@ final class CheckpointsManagerTests: TestCase {
 
     private static func workflow(
         products: [StoreProduct] = [],
-        extraOfferings: [Offering] = []
+        extraOfferings: [Offering] = [],
+        traceID: String = UUID().uuidString
     ) -> ResolvedCheckpointWorkflow {
         let offering = Self.offering(products: products)
         var step = WorkflowStep(id: "step-id", type: "screen", screenId: nil)
@@ -1816,7 +1845,8 @@ final class CheckpointsManagerTests: TestCase {
                 screens: [:]
             ),
             uiConfig: .empty,
-            offerings: .preview(offerings: [offering] + extraOfferings)
+            offerings: .preview(offerings: [offering] + extraOfferings),
+            traceId: traceID
         )
     }
 

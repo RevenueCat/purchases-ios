@@ -196,7 +196,11 @@ private extension Purchases {
                     throw CancellationError()
                 }
 
-                return try await self.resolveCheckpoint(identifier: identifier, params: params.coreParams)
+                return try await self.resolveCheckpoint(
+                    identifier: identifier,
+                    params: params.coreParams,
+                    traceID: params.traceID
+                )
             },
             customerInfoProvider: { [weak self] in
                 guard let self else { throw CancellationError() }

@@ -27,6 +27,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
     private let checkpointIdentifier = "test_checkpoint"
     private let params = CheckpointParams()
+    private let traceID = "checkpoint-trace"
     private let workflowID = "wf1234"
     private let offeringID = "default"
 
@@ -73,12 +74,14 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
     func testDisabledResolverResolvesConfigurationUnavailable() async throws {
         let resolver = DisabledCheckpointWorkflowResolver()
 
-        let resolution = try await resolver.resolve(
+        let resolved = try await resolver.resolve(
             identifier: self.checkpointIdentifier,
-            params: self.params
-        ).resolution
+            params: self.params,
+            traceID: self.traceID
+        )
 
-        XCTAssertEqual(Self.noActionReason(resolution), .configurationUnavailable)
+        XCTAssertEqual(Self.noActionReason(resolved.resolution), .configurationUnavailable)
+        XCTAssertEqual(resolved.traceID, self.traceID)
     }
 
     func testUnconfiguredCheckpointResolvesUnknownCheckpointAndLogsAtInfo() async throws {
@@ -371,7 +374,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
         let resolution = try await resolver.resolve(
             identifier: self.checkpointIdentifier,
-            params: self.params
+            params: self.params,
+            traceID: self.traceID
         ).resolution
 
         XCTAssertEqual(Self.noActionReason(resolution), .configurationUnavailable)
@@ -391,7 +395,11 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         let resolver = self.makeResolver(localRulesEvaluator: evaluator)
 
         do {
-            _ = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+            _ = try await resolver.resolve(
+                identifier: self.checkpointIdentifier,
+                params: self.params,
+                traceID: self.traceID
+            )
             XCTFail("Expected resolution to throw")
         } catch is CancellationError {
             // Expected.
@@ -459,7 +467,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
         let resolution = try await resolver.resolve(
             identifier: self.checkpointIdentifier,
-            params: self.params
+            params: self.params,
+            traceID: self.traceID
         ).resolution
 
         XCTAssertEqual(Self.noActionReason(resolution), .configurationUnavailable)
@@ -473,7 +482,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
         let resolution = try await resolver.resolve(
             identifier: self.checkpointIdentifier,
-            params: self.params
+            params: self.params,
+            traceID: self.traceID
         ).resolution
 
         XCTAssertEqual(Self.noActionReason(resolution), .configurationUnavailable)
@@ -504,7 +514,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
         let resolution = try await resolver.resolve(
             identifier: self.checkpointIdentifier,
-            params: self.params
+            params: self.params,
+            traceID: self.traceID
         ).resolution
 
         XCTAssertEqual(Self.resolvedWorkflow(resolution)?.workflow.id, self.workflowID)
@@ -520,12 +531,14 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             return self.offerings
         }
 
-        let resolution = try await resolver.resolve(
+        let resolved = try await resolver.resolve(
             identifier: self.checkpointIdentifier,
-            params: self.params
-        ).resolution
+            params: self.params,
+            traceID: self.traceID
+        )
 
-        XCTAssertEqual(Self.noActionReason(resolution), .configurationUnavailable)
+        XCTAssertEqual(Self.noActionReason(resolved.resolution), .configurationUnavailable)
+        XCTAssertEqual(resolved.traceID, self.traceID)
         XCTAssertEqual(fetchCount.value, 2)
     }
 
@@ -546,7 +559,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
         let resolution = try await resolver.resolve(
             identifier: self.checkpointIdentifier,
-            params: self.params
+            params: self.params,
+            traceID: self.traceID
         ).resolution
 
         XCTAssertEqual(Self.resolvedWorkflow(resolution)?.workflow.id, self.workflowID)
@@ -610,7 +624,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
         let resolution = try await self.makeResolver(localRulesEvaluator: evaluator).resolve(
             identifier: self.checkpointIdentifier,
-            params: self.params
+            params: self.params,
+            traceID: self.traceID
         ).resolution
 
         XCTAssertEqual(Self.resolvedWorkflow(resolution)?.workflow.id, self.workflowID)
@@ -637,7 +652,11 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             return self.offerings
         }
 
-        _ = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+        _ = try await resolver.resolve(
+            identifier: self.checkpointIdentifier,
+            params: self.params,
+            traceID: self.traceID
+        )
 
         XCTAssertEqual(fetchCount.value, 1)
     }
@@ -694,11 +713,13 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
         let matched = try await resolver.resolve(
             identifier: self.checkpointIdentifier,
-            params: CheckpointParams(customVariables: ["plan": .string("pro")])
+            params: CheckpointParams(customVariables: ["plan": .string("pro")]),
+            traceID: self.traceID
         ).resolution
         let missed = try await resolver.resolve(
             identifier: self.checkpointIdentifier,
-            params: CheckpointParams(customVariables: ["plan": .string("free")])
+            params: CheckpointParams(customVariables: ["plan": .string("free")]),
+            traceID: self.traceID
         ).resolution
 
         XCTAssertEqual(Self.resolvedWorkflow(matched)?.workflow.id, self.workflowID)
@@ -747,7 +768,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
         let resolution = try await resolver.resolve(
             identifier: self.checkpointIdentifier,
-            params: self.params
+            params: self.params,
+            traceID: self.traceID
         ).resolution
 
         XCTAssertEqual(Self.noActionReason(resolution), .configurationUnavailable)
@@ -925,7 +947,11 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
                 gates: [nil, gate]
             )
 
-            let resolved = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+            let resolved = try await resolver.resolve(
+                identifier: self.checkpointIdentifier,
+                params: self.params,
+                traceID: self.traceID
+            )
 
             XCTAssertEqual(Self.noActionReason(resolved.resolution), .configurationUnavailable)
             XCTAssertNil(resolved.checkpointRuleID)
@@ -965,7 +991,11 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             return self.offerings
         })
 
-        let resolved = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+        let resolved = try await resolver.resolve(
+            identifier: self.checkpointIdentifier,
+            params: self.params,
+            traceID: self.traceID
+        )
 
         XCTAssertEqual(Self.noActionReason(resolved.resolution), .configurationUnavailable)
         XCTAssertNil(resolved.checkpointRuleID)
@@ -1175,11 +1205,16 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             return self.offerings
         }
 
-        let resolved = try await resolver.resolve(identifier: self.checkpointIdentifier, params: self.params)
+        let resolved = try await resolver.resolve(
+            identifier: self.checkpointIdentifier,
+            params: self.params,
+            traceID: self.traceID
+        )
 
         XCTAssertEqual(fetchCount.value, 2)
         XCTAssertEqual(self.trackedEvents.count, 2)
-        XCTAssertEqual(Set(self.trackedEvents.map(\.data.traceId)), [resolved.traceID])
+        XCTAssertEqual(resolved.traceID, self.traceID)
+        XCTAssertEqual(Set(self.trackedEvents.map(\.data.traceId)), [self.traceID])
     }
 
     func testTerminalOfferingStepWithoutAnOfferingIdentifierTracksNoStepEvents() async throws {
@@ -1485,7 +1520,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
     private func resolveCheckpoint(identifier: String? = nil) async throws -> ResolvedCheckpoint {
         try await self.makeResolver().resolve(
             identifier: identifier ?? self.checkpointIdentifier,
-            params: self.params
+            params: self.params,
+            traceID: self.traceID
         )
     }
 

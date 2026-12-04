@@ -52,20 +52,11 @@ struct ResolvedCheckpoint {
 
     let resolution: CheckpointResolution
     let checkpointRuleID: String?
-    /// The matched workflow's or offering's trace id, so the hit and its purchases join on it. Fresh otherwise.
+    /// The invocation's trace ID, shared by the hit and any resulting workflow or purchase.
     let traceID: String
 
-    init(_ resolution: CheckpointResolution, checkpointRuleID: String? = nil) {
-        self.resolution = resolution
-        self.checkpointRuleID = checkpointRuleID
-        switch resolution {
-        case let .matchedWorkflow(workflow):
-            self.traceID = workflow.traceId
-        case let .matchedOffering(_, traceID):
-            self.traceID = traceID
-        case .matchedAd, .noAction:
-            self.traceID = UUID().uuidString
-        }
+    init(noAction reason: CheckpointResolutionReason, traceID: String) {
+        self.init(.noAction(reason), checkpointRuleID: nil, traceID: traceID)
     }
 
     init(_ resolution: CheckpointResolution, checkpointRuleID: String?, traceID: String) {
@@ -90,14 +81,14 @@ struct ResolvedCheckpoint {
 /// Resolves a checkpoint to the workflow that should run, or the reason no workflow should run.
 protocol CheckpointWorkflowResolver: AnyObject {
 
-    func resolve(identifier: String, params: CheckpointParams) async throws -> ResolvedCheckpoint
+    func resolve(identifier: String, params: CheckpointParams, traceID: String) async throws -> ResolvedCheckpoint
 
 }
 
 final class DisabledCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 
-    func resolve(identifier: String, params: CheckpointParams) async throws -> ResolvedCheckpoint {
-        return .init(.noAction(.configurationUnavailable))
+    func resolve(identifier: String, params: CheckpointParams, traceID: String) async throws -> ResolvedCheckpoint {
+        return .init(noAction: .configurationUnavailable, traceID: traceID)
     }
 
 }
@@ -141,7 +132,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
         self.trackWorkflowEvent = trackWorkflowEvent
     }
 
-    func resolve(identifier: String, params: CheckpointParams) async throws -> ResolvedCheckpoint {
+    func resolve(identifier: String, params: CheckpointParams, traceID: String) async throws -> ResolvedCheckpoint {
         #if DEBUG
         // Debug-only simulated error for testers. Config-backed resolution has no natural throwing case yet.
         if identifier == Self.simulatedErrorCheckpointIdentifier {
@@ -150,9 +141,6 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
             )
         }
         #endif
-
-        // One id per hit, shared by every event it produces, so a retried attempt keeps it.
-        let traceID = UUID().uuidString
 
         if let resolved = try await self.attemptResolveConfiguredWorkflow(
             identifier: identifier,
@@ -173,7 +161,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
             return resolved
         }
         Logger.error(Strings.checkpoints.resolutionRepeatedlyStale(identifier: identifier))
-        return .init(.noAction(.configurationUnavailable))
+        return .init(noAction: .configurationUnavailable, traceID: traceID)
     }
 
     // A resolution attempt has several distinct terminal states plus the stale sentinel (`nil`).
@@ -187,7 +175,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
         do {
             guard let snapshot = try await self.checkpointsConfigProvider.rules(for: identifier) else {
                 Logger.info(Strings.checkpoints.unknownCheckpoint(identifier: identifier))
-                return .init(.noAction(.unknownCheckpoint))
+                return .init(noAction: .unknownCheckpoint, traceID: traceID)
             }
             rulesSnapshot = snapshot
         } catch let error as CancellationError {
@@ -195,19 +183,19 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
         } catch CheckpointRulesProviderError.stale {
             return nil
         } catch {
-            return .init(.noAction(.configurationUnavailable))
+            return .init(noAction: .configurationUnavailable, traceID: traceID)
         }
 
         guard self.checkpointsConfigProvider.isCurrent(rulesSnapshot) else { return nil }
         guard !rulesSnapshot.ruleSet.rules.isEmpty else {
-            return .init(.noAction(.noMatch))
+            return .init(noAction: .noMatch, traceID: traceID)
         }
 
         let audienceConfiguration: AudienceConfigurationSnapshot
         do {
             guard let configuration = try await self.audiencesConfigProvider.configuration() else {
                 guard self.checkpointsConfigProvider.isCurrent(rulesSnapshot) else { return nil }
-                return .init(.noAction(.configurationUnavailable))
+                return .init(noAction: .configurationUnavailable, traceID: traceID)
             }
             audienceConfiguration = configuration
         } catch let error as CancellationError {
@@ -218,7 +206,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
                 checkpointID: identifier,
                 reason: "\(error)"
             ))
-            return .init(.noAction(.configurationUnavailable))
+            return .init(noAction: .configurationUnavailable, traceID: traceID)
         }
 
         guard self.isCurrent(rulesSnapshot, audienceConfiguration) else {
@@ -247,11 +235,11 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
                 checkpointID: identifier,
                 reason: "\(error)"
             ))
-            return .init(.noAction(.configurationUnavailable))
+            return .init(noAction: .configurationUnavailable, traceID: traceID)
         }
 
         // The offering mapping is resolved per branch now, since only a UI workflow needs it.
-        guard let rule else { return .init(.noAction(.noMatch)) }
+        guard let rule else { return .init(noAction: .noMatch, traceID: traceID) }
 
         let (resolution, stepEvents) = try await self.resolve(
             rule,

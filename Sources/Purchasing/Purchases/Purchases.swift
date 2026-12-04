@@ -1245,14 +1245,17 @@ public extension Purchases {
         return await self.branchResolver.resolve(branch, entryCheckpointIdentifier: entryCheckpointIdentifier)
     }
 
+    /// Resolves a checkpoint with the trace ID allocated by its caller.
     @_spi(Internal)
     func resolveCheckpoint(
         identifier: String,
-        params: CheckpointParams
+        params: CheckpointParams,
+        traceID: String
     ) async throws -> CheckpointResolution {
         return try await self.purchasesOrchestrator.resolveCheckpoint(
             identifier: identifier,
-            params: params
+            params: params,
+            traceID: traceID
         )
     }
 

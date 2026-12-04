@@ -27,7 +27,9 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
     func testResolvingCheckpointTracksHit() async throws {
         self.setUpCheckpointPurchases()
 
-        _ = try await self.purchases.resolveCheckpoint(identifier: "onboarding_complete", params: .init())
+        _ = try await self.purchases.resolveCheckpoint(
+            identifier: "onboarding_complete", params: .init(), traceID: "trace-id"
+        )
 
         let event = try await self.singleTrackedCheckpointEvent()
         expect(event.data.identifier) == "onboarding_complete"
@@ -42,7 +44,8 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
 
         let resolution = try await self.purchases.resolveCheckpoint(
             identifier: "onboarding_complete",
-            params: .init()
+            params: .init(),
+            traceID: "trace-id"
         )
 
         guard case .noAction(.configurationUnavailable) = resolution else {
@@ -56,7 +59,9 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
     func testTracksWhatTheCheckpointResolvedTo() async throws {
         self.setUpCheckpointPurchases(resolver: MatchingCheckpointWorkflowResolver())
 
-        _ = try await self.purchases.resolveCheckpoint(identifier: "onboarding_complete", params: .init())
+        _ = try await self.purchases.resolveCheckpoint(
+            identifier: "onboarding_complete", params: .init(), traceID: "trace-id"
+        )
 
         let event = try await self.singleTrackedCheckpointEvent()
         expect(event.data.result) == .returnData
@@ -64,15 +69,21 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
         expect(event.data.checkpointRuleID) == "rule_123"
     }
 
-    func testResolvesAndTracksTheLowercasedIdentifier() async throws {
+    func testResolvesAndTracksTheLowercasedIdentifierWithTheInvocationTraceId() async throws {
         let resolver = RecordingCheckpointWorkflowResolver()
         self.setUpCheckpointPurchases(resolver: resolver)
+        let traceID = "trace-from-invocation"
 
-        _ = try await self.purchases.resolveCheckpoint(identifier: "Onboarding_Complete", params: .init())
+        _ = try await self.purchases.resolveCheckpoint(
+            identifier: "Onboarding_Complete",
+            params: .init(),
+            traceID: traceID
+        )
 
         let event = try await self.singleTrackedCheckpointEvent()
         expect(resolver.resolvedIdentifiers.value) == ["onboarding_complete"]
         expect(event.data.identifier) == "onboarding_complete"
+        expect(event.data.traceID) == traceID
     }
 
     /// The backend joins the hit to the workflow run it started on this id.
@@ -81,7 +92,8 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
 
         let resolution = try await self.purchases.resolveCheckpoint(
             identifier: "onboarding_complete",
-            params: .init()
+            params: .init(),
+            traceID: "trace-id"
         )
 
         guard case let .matchedWorkflow(workflow) = resolution else {
@@ -92,13 +104,21 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
         expect(event.data.traceID) == workflow.traceId
     }
 
-    func testHitCarriesATraceIdWhenNoWorkflowStarts() async throws {
-        self.setUpCheckpointPurchases(resolver: MatchingCheckpointWorkflowResolver())
+    func testSeparateCheckpointInvocationsTrackDistinctTraceIds() async throws {
+        self.setUpCheckpointPurchases()
+        let params = CheckpointParams()
 
-        _ = try await self.purchases.resolveCheckpoint(identifier: "onboarding_complete", params: .init())
+        _ = try await self.purchases.resolveCheckpoint(
+            identifier: "onboarding_complete", params: params, traceID: "first-trace"
+        )
+        _ = try await self.purchases.resolveCheckpoint(
+            identifier: "onboarding_complete", params: params, traceID: "second-trace"
+        )
 
-        let event = try await self.singleTrackedCheckpointEvent()
-        expect(event.data.traceID).toNot(beNil())
+        let tracked = await (try self.mockEventsManager).trackedEvents
+        let events = tracked.compactMap { $0 as? CheckpointEvent }
+        XCTAssertEqual(events.count, 2)
+        XCTAssertEqual(Set(events.compactMap(\.data.traceID)), ["first-trace", "second-trace"])
     }
 
     /// Resolution awaits the network, so the hit has to be dated when the checkpoint was reached.
@@ -111,7 +131,9 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
             dateProvider: MockDateProvider(stubbedNow: Self.hitDate, subsequentNows: afterResolving)
         )
 
-        _ = try await self.purchases.resolveCheckpoint(identifier: "onboarding_complete", params: .init())
+        _ = try await self.purchases.resolveCheckpoint(
+            identifier: "onboarding_complete", params: .init(), traceID: "trace-id"
+        )
 
         let event = try await self.singleTrackedCheckpointEvent()
         expect(event.data.date) == Self.hitDate
@@ -122,7 +144,9 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
         self.setUpCheckpointPurchases(resolver: ThrowingCheckpointWorkflowResolver())
 
         do {
-            _ = try await self.purchases.resolveCheckpoint(identifier: "onboarding_complete", params: .init())
+            _ = try await self.purchases.resolveCheckpoint(
+                identifier: "onboarding_complete", params: .init(), traceID: "trace-id"
+            )
             fail("Expected resolution to throw")
         } catch {}
 
@@ -156,7 +180,7 @@ private final class ThrowingCheckpointWorkflowResolver: CheckpointWorkflowResolv
 
     private struct ResolutionError: Error {}
 
-    func resolve(identifier: String, params: CheckpointParams) async throws -> ResolvedCheckpoint {
+    func resolve(identifier: String, params: CheckpointParams, traceID: String) async throws -> ResolvedCheckpoint {
         throw ResolutionError()
     }
 
@@ -167,9 +191,9 @@ private final class RecordingCheckpointWorkflowResolver: CheckpointWorkflowResol
 
     let resolvedIdentifiers: Atomic<[String]> = .init([])
 
-    func resolve(identifier: String, params: CheckpointParams) async throws -> ResolvedCheckpoint {
+    func resolve(identifier: String, params: CheckpointParams, traceID: String) async throws -> ResolvedCheckpoint {
         self.resolvedIdentifiers.modify { $0.append(identifier) }
-        return .init(.noAction(.unknownCheckpoint))
+        return .init(noAction: .unknownCheckpoint, traceID: traceID)
     }
 
 }
@@ -177,7 +201,7 @@ private final class RecordingCheckpointWorkflowResolver: CheckpointWorkflowResol
 @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
 private final class MatchingCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 
-    func resolve(identifier: String, params: CheckpointParams) async throws -> ResolvedCheckpoint {
+    func resolve(identifier: String, params: CheckpointParams, traceID: String) async throws -> ResolvedCheckpoint {
         let offering = Offering(
             identifier: "onboarding",
             serverDescription: "Onboarding offering",
@@ -185,7 +209,11 @@ private final class MatchingCheckpointWorkflowResolver: CheckpointWorkflowResolv
             webCheckoutUrl: nil
         )
 
-        return .init(.matchedOffering(offering, traceID: "trace_id"), checkpointRuleID: "rule_123")
+        return .init(
+            .matchedOffering(offering, traceID: traceID),
+            checkpointRuleID: "rule_123",
+            traceID: traceID
+        )
     }
 
 }
@@ -193,7 +221,7 @@ private final class MatchingCheckpointWorkflowResolver: CheckpointWorkflowResolv
 @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
 private final class WorkflowCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 
-    func resolve(identifier: String, params: CheckpointParams) async throws -> ResolvedCheckpoint {
+    func resolve(identifier: String, params: CheckpointParams, traceID: String) async throws -> ResolvedCheckpoint {
         let workflow = PublishedWorkflow(
             id: "wf_123",
             displayName: "Test",
@@ -219,8 +247,9 @@ private final class WorkflowCheckpointWorkflowResolver: CheckpointWorkflowResolv
         )
 
         return .init(
-            .matchedWorkflow(.init(workflow: workflow, uiConfig: .empty, offerings: offerings)),
-            checkpointRuleID: "rule_123"
+            .matchedWorkflow(.init(workflow: workflow, uiConfig: .empty, offerings: offerings, traceId: traceID)),
+            checkpointRuleID: "rule_123",
+            traceID: traceID
         )
     }
 

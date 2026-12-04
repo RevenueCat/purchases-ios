@@ -306,7 +306,8 @@ final class PurchasesOrchestrator {
 
     func resolveCheckpoint(
         identifier: String,
-        params: CheckpointParams
+        params: CheckpointParams,
+        traceID: String
     ) async throws -> CheckpointResolution {
         // Dated before resolving, which awaits the network, and tracked after so the hit carries what it
         // resolved to.
@@ -315,7 +316,8 @@ final class PurchasesOrchestrator {
 
         let resolved = try await self.checkpointResolver.resolve(
             identifier: identifier,
-            params: params
+            params: params,
+            traceID: traceID
         )
 
         await self.trackCheckpointHit(identifier: identifier, date: date, resolved: resolved)

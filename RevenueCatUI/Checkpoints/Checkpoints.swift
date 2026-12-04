@@ -12,6 +12,7 @@
 //  Created by Rick van der Linden.
 //
 
+import Foundation
 @_spi(Internal) import RevenueCat
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
@@ -30,6 +31,8 @@ extension CustomVariableValue {
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 final class CheckpointCallParams: @unchecked Sendable {
 
+    // These parameters are created at the checkpoint entry point, before validation.
+    let traceID = UUID().uuidString
     let customVariables: [String: CustomVariableValue]
     let localPaywallPresentationHandler: PaywallPresentationHandler?
     let presentationMode: FlowPresentationMode
