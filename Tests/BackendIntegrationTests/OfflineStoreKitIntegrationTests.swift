@@ -256,13 +256,32 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
         self.serverDown()
         try await self.purchaseMonthlyProduct(allowOfflineEntitlements: true)
 
+        // StoreKit 1 can deliver the purchased transaction more than once. Wait until every delivery
+        // has produced its offline result, otherwise a pending one completes the purchase below.
+        let logger = try XCTUnwrap(self.logger)
+        try await asyncWait(
+            description: "Transactions from the first purchase are still being processed",
+            timeout: .seconds(10)
+        ) {
+            await MainActor.run {
+                let messages = logger.messages.map(\.message)
+                let handled = messages.filter { $0.contains("TransactionPoster: handling transaction") }.count
+                let finished = messages.filter {
+                    $0.contains(Strings.customerInfo.not_caching_offline_customer_info.description)
+                }.count
+
+                return finished >= handled
+            }
+        }
+
         // 2. Purchase again when the server is back up
         // (maybe the app failed the first time?)
         self.allServersUp()
         try await self.purchaseMonthlyProduct()
 
-        // 3. `CustomerInfo` should contain the purchase
-        let info = try await self.purchases.customerInfo()
+        // 3. `CustomerInfo` from the server should contain the purchase
+        let info = try await self.purchases.customerInfo(fetchPolicy: .fetchCurrent)
+        self.verifyCustomerInfoWasNotComputedOffline(customerInfo: info)
         try await self.verifyEntitlementWentThrough(info)
         expect(info.activeSubscriptions).to(haveCount(1))
     }
