@@ -24,6 +24,9 @@ public struct CheckpointFailureKind: Hashable, Sendable {
 
     private let name: String
 
+    /// The stable name used by hybrid SDKs.
+    @_spi(Internal) public var rawValue: String { self.name }
+
     private init(_ name: String) {
         self.name = name
     }

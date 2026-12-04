@@ -322,8 +322,9 @@ private extension CheckpointsManager {
     }
 
     private func flowEventHandler(for invocation: CheckpointInvocation) -> @MainActor (FlowEvent) -> Void {
-        return { [weak self] source in
+        return { [weak self, weak invocation] source in
             guard let self,
+                  let invocation,
                   !invocation.hasEnded,
                   let event = CheckpointListenerEvent.FlowEvent(checkpoint: invocation.context, source: source) else {
                 return
@@ -432,10 +433,11 @@ extension CheckpointsManager {
         }
 
         if let factory = params.localErrorDialogFactory {
-            let makePresenter = dialogPresenterFactory ?? { [preferredUILocaleProvider] dialog in
+            let presentationContext = params.presentationContext
+            let makePresenter = dialogPresenterFactory ?? { [preferredUILocaleProvider, presentationContext] dialog in
                 DefaultErrorPresenter.makePresenter(
                     for: dialog,
-                    presentationContext: params.presentationContext,
+                    presentationContext: presentationContext,
                     preferredUILocaleProvider: preferredUILocaleProvider
                 )
             }
@@ -495,10 +497,10 @@ extension CheckpointsManager {
     ) -> ErrorPresentationHandler {
         let handler = self.errorPresentationHandler(
             for: params,
-            defaultHandler: {
+            defaultHandler: { [presentationContext = params.presentationContext] in
                 let preferredUILocaleProvider = self.preferredUILocaleProvider
                 let presenter = DefaultErrorPresenter(
-                    presentationContext: params.presentationContext,
+                    presentationContext: presentationContext,
                     preferredUILocaleProvider: preferredUILocaleProvider
                 )
                 return { params, completion in
@@ -508,8 +510,8 @@ extension CheckpointsManager {
             dialogPresenterFactory: nil
         )
         guard let invocation else { return handler }
-        return { [weak self] errorParams, completion in
-            if !invocation.hasEnded {
+        return { [weak self, weak invocation] errorParams, completion in
+            if let invocation, !invocation.hasEnded {
                 self?.notifyListeners(local: invocation.listener) {
                     $0.onCheckpointError(.init(
                         checkpoint: invocation.context,

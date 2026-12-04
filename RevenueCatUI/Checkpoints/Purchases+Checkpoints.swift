@@ -122,6 +122,41 @@ public extension Purchases {
         )
     }
 
+    /// Starts a checkpoint with an invocation listener and an internal end callback.
+    /// - Parameters:
+    ///   - identifier: The checkpoint identifier configured in the RevenueCat dashboard.
+    ///   - customVariables: Values usable in checkpoint targeting rules, feature events, and the presented flow.
+    ///   - presentationMode: How the SDK presents a matching workflow or its own paywall. Defaults to a sheet.
+    ///   - paywallPresenter: A custom presenter used if this checkpoint selects an offering.
+    ///   - errorDialogFactory: A factory for checkpoint error dialogs, overriding the global error presenter.
+    ///   - listener: A listener for events from this checkpoint invocation.
+    ///   - onInvocationEnd: Called on the main actor when the invocation ends, including silent exits.
+    ///   - onPassed: Called on the main actor when the checkpoint passes, before `onInvocationEnd`.
+    @_spi(Internal)
+    @MainActor
+    func checkpoint(
+        _ identifier: String,
+        customVariables: [String: CustomVariableValue] = [:],
+        presentationMode: FlowPresentationMode = .default,
+        paywallPresenter: PaywallPresentationHandler? = nil,
+        errorDialogFactory: ErrorDialogFactory?,
+        listener: CheckpointListener,
+        onInvocationEnd: @escaping @MainActor () -> Void,
+        _ onPassed: @escaping @MainActor (CheckpointResult) -> Void
+    ) {
+        let params = CheckpointCallParams(
+            customVariables: customVariables,
+            presentationMode: presentationMode,
+            paywallPresenter: paywallPresenter,
+            errorDialogFactory: errorDialogFactory,
+            presentationContext: nil
+        )
+        self.performCheckpoint(
+            .init(identifier: identifier, params: params, listener: listener, onEnd: onInvocationEnd),
+            onPassed: onPassed
+        )
+    }
+
     /// Passes a checkpoint and presents SDK-owned UI in a specific window scene.
     ///
     /// Use this overload in multi-window applications to keep checkpoint flows, paywalls, and errors in the scene
@@ -192,7 +227,7 @@ private extension Purchases {
 
     func performCheckpoint(
         _ invocation: CheckpointInvocation,
-        onPassed: @escaping (CheckpointResult) -> Void
+        onPassed: @escaping @MainActor (CheckpointResult) -> Void
     ) {
         _ = Task<Void, Never> { @MainActor in
             defer { invocation.end() }

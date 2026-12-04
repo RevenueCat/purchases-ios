@@ -173,7 +173,6 @@ final class CheckpointsManagerTests: TestCase {
             CheckpointsManager(resolveCheckpoint: { _, _ in .matchedAd(Self.adStep()) }, customerInfoProvider: { info })
         }
         let listener = RecordingCheckpointListener()
-        manager.addCheckpointListener(listener)
         let ended = expectation(description: "silent invocation ended")
         var endCount = 0
         var errorPresentationCount = 0
@@ -184,6 +183,7 @@ final class CheckpointsManagerTests: TestCase {
                 errorPresentationCount += 1
                 completion.complete(with: .suppress)
             },
+            listener: listener,
             onInvocationEnd: {
                 endCount += 1
                 ended.fulfill()
@@ -215,7 +215,6 @@ final class CheckpointsManagerTests: TestCase {
             CheckpointsManager(resolveCheckpoint: { _, _ in throw CancellationError() })
         }
         let listener = RecordingCheckpointListener()
-        manager.addCheckpointListener(listener)
         let ended = expectation(description: "cancelled invocation ended")
         var endCount = 0
         var errorPresentationCount = 0
@@ -226,6 +225,7 @@ final class CheckpointsManagerTests: TestCase {
                 errorPresentationCount += 1
                 completion.complete(with: .suppress)
             },
+            listener: listener,
             onInvocationEnd: {
                 endCount += 1
                 ended.fulfill()
@@ -258,12 +258,12 @@ final class CheckpointsManagerTests: TestCase {
             CheckpointsManager(resolveCheckpoint: { _, _ in .noAction(.noMatch) }, customerInfoProvider: { info })
         }
         let listener = RecordingCheckpointListener()
-        manager.addCheckpointListener(listener)
         let ended = expectation(description: "invocation ended")
         var passed = false
         purchases.checkpoint(
             "onboarding",
             errorDialogFactory: nil,
+            listener: listener,
             onInvocationEnd: {
                 XCTAssertTrue(passed)
                 ended.fulfill()
@@ -1136,6 +1136,45 @@ final class CheckpointsManagerTests: TestCase {
         XCTAssertEqual(receivedParams?.presentationMode, .modalFullScreen)
         XCTAssertEqual(receivedParams?.offering.identifier, "offering-id")
         XCTAssertTrue(executor.presentations.isEmpty)
+    }
+
+    func testCustomPaywallPresenterOwnerIsReleasedAfterCheckpoint() async throws {
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            workflowPresenter: MockWorkflowPresenter(),
+            customerInfoSynchronizer: { try Self.customerInfo(activeEntitlements: []) }
+        )
+
+        func runCheckpoint(owner: PaywallPresenterOwner, useErrorPresenter: Bool) async {
+            let errorPresenter: ErrorPresentationHandler?
+            if useErrorPresenter {
+                errorPresenter = { _, completion in completion.complete() }
+            } else {
+                errorPresenter = nil
+            }
+            let params = CheckpointCallParams(
+                paywallPresenter: { [owner] params, completion in
+                    owner.params = params
+                    completion(.continued)
+                },
+                errorPresenter: errorPresenter
+            )
+            let result = await manager.checkpointForCallback(
+                identifier: "onboarding",
+                params: params,
+                listener: RecordingCheckpointListener()
+            )
+            guard case .completed = result else { return XCTFail("Expected a completed checkpoint") }
+            XCTAssertNotNil(owner.params)
+        }
+
+        for useErrorPresenter in [true, false] {
+            var owner: PaywallPresenterOwner? = PaywallPresenterOwner()
+            weak var weakOwner = owner
+            await runCheckpoint(owner: try XCTUnwrap(owner), useErrorPresenter: useErrorPresenter)
+            owner = nil
+            XCTAssertNil(weakOwner, "Presenter owner should be released after the checkpoint finishes")
+        }
     }
 
     #if canImport(UIKit) && !os(watchOS)
@@ -2375,6 +2414,14 @@ private final class MockPaywallPresenter: PaywallPresenter {
         self.receivedParams = params
         completion(.continued)
     }
+
+}
+
+@MainActor
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+private final class PaywallPresenterOwner {
+
+    var params: PaywallPresentationParams?
 
 }
 
