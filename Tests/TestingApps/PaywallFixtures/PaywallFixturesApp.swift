@@ -28,7 +28,7 @@ struct PaywallFixturesApp: App {
         if fixtureName != CustomerCenterPreviewFixture.name
             || ProcessInfo.processInfo.environment["PREVIEW_CONFIGURE_SDK"] == "1" {
             let configuration = Configuration.builder(withAPIKey: "appl_paywallFixtures")
-            if let fixtureName, PaywallFixture(rawValue: fixtureName)?.showsPurchasedPackage == true {
+            if fixtureName != CustomerCenterPreviewFixture.name {
                 _ = configuration.with(purchasesAreCompletedBy: .myApp, storeKitVersion: .storeKit2)
             }
             Purchases.configure(with: configuration)

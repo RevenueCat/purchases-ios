@@ -62,10 +62,6 @@ enum PaywallFixture: String, CaseIterable {
     case competingSheetDefaults = "competing_sheet_defaults"
     case manualRootSelectionVisibility = "manual_root_selection_visibility"
 
-    var showsPurchasedPackage: Bool {
-        self == .competingSheetDefaults || self == .tabsAndSharedSheets
-    }
-
     var title: String {
         switch self {
         case .nestedBillingTabs:
@@ -110,40 +106,40 @@ enum PaywallFixture: String, CaseIterable {
     var componentsData: PaywallComponentsData {
         switch self {
         case .nestedBillingTabs:
-            return Self.nestedBillingTabsComponentsData()
+            return Self.nestedBillingTabsComponentsData().withCheckout()
         case .fillCarousel:
-            return Self.fillCarouselComponentsData(inScrollingStack: false)
+            return Self.fillCarouselComponentsData(inScrollingStack: false).withCheckout(packageID: "$rc_monthly")
         case .scrollingFillCarousel:
-            return Self.fillCarouselComponentsData(inScrollingStack: true)
+            return Self.fillCarouselComponentsData(inScrollingStack: true).withCheckout(packageID: "$rc_monthly")
         case .carouselTabs:
-            return Self.carouselTabsComponentsData()
+            return Self.carouselTabsComponentsData().withCheckout()
         case .iconOnlyButton:
-            return Self.iconOnlyButtonComponentsData()
+            return Self.iconOnlyButtonComponentsData().withCheckout(packageID: "$rc_monthly")
         case .mixedTabsPageDefault:
-            return Self.mixedTabsPageDefaultComponentsData()
+            return Self.mixedTabsPageDefaultComponentsData().withCheckout()
         case .hiddenTabs:
-            return Self.mixedTabsPageDefaultComponentsData(tabsVisible: false)
+            return Self.mixedTabsPageDefaultComponentsData(tabsVisible: false).withCheckout()
         case .responsiveTabsVisibility:
             return Self.mixedTabsPageDefaultComponentsData(tabsOverrides: [
                 .init(
                     extendedConditions: [.windowWidth(operator: .greaterThanOrEqual, value: 700)],
                     properties: .init(visible: false)
                 )
-            ])
+            ]).withCheckout()
         case .badgeRulesPerOffer:
-            return Self.badgeRulesPerOfferComponentsData()
+            return Self.badgeRulesPerOfferComponentsData().withCheckout()
         case .decorativeMedia:
-            return Self.decorativeMediaComponentsData()
+            return Self.decorativeMediaComponentsData().withCheckout()
         case .fixedPillOverflowScroll:
-            return Self.fixedPillOverflowScrollComponentsData()
+            return Self.fixedPillOverflowScrollComponentsData().withCheckout()
         case .spokenTextAndLinks:
-            return Self.spokenTextAndLinksComponentsData()
+            return Self.spokenTextAndLinksComponentsData().withCheckout(packageID: "$rc_annual")
         case .offerPriceWithZero:
-            return Self.offerPriceWithZeroComponentsData()
+            return Self.offerPriceWithZeroComponentsData().withCheckout()
         case .reportedTabs:
             return Self.decodeResource("reported_tabs")
         case .sheetOverContent:
-            return Self.sheetOverContentComponentsData()
+            return Self.sheetOverContentComponentsData().withCheckout(packageID: "$rc_annual")
         case .tabsAndSharedSheets:
             return Self.tabsAndSharedSheetsComponentsData()
         case .competingSheetDefaults:
@@ -156,7 +152,12 @@ enum PaywallFixture: String, CaseIterable {
     /// A component referencing a package the offering lacks renders with no product.
     var packages: [Package] {
         switch self {
-        case .iconOnlyButton, .fixedPillOverflowScroll, .carouselTabs, .fillCarousel, .scrollingFillCarousel:
+        case .carouselTabs:
+            return [
+                Self.annualPackage(offeringIdentifier: self.rawValue),
+                Self.monthlyPackage(offeringIdentifier: self.rawValue)
+            ]
+        case .iconOnlyButton, .fixedPillOverflowScroll, .fillCarousel, .scrollingFillCarousel:
             return [Self.monthlyPackage(offeringIdentifier: self.rawValue)]
         case .spokenTextAndLinks, .sheetOverContent:
             return [Self.annualPackage(offeringIdentifier: self.rawValue)]
@@ -292,13 +293,15 @@ private extension PaywallFixture {
         let product = TestStoreProduct(
             localizedTitle: "Annual",
             price: 39.99,
+            currencyCode: "USD",
             localizedPriceString: "$39.99",
             productIdentifier: "com.revenuecat.fixtures.annual.trial",
             productType: .autoRenewableSubscription,
             localizedDescription: "Annual subscription",
             subscriptionGroupIdentifier: "group",
             subscriptionPeriod: .init(value: 1, unit: .year),
-            introductoryDiscount: trial
+            introductoryDiscount: trial,
+            locale: Locale(identifier: "en_US")
         )
 
         return Package(
@@ -332,9 +335,11 @@ private extension PaywallFixture {
             Self.offerPriceWithZeroPackageCard()
         ] + Self.offerPriceWithZeroVariableNames.map { name in
             .text(.init(
-                text: name,
+                visible: false,
+                text: "regular_price",
                 color: .init(light: .hex("#000000")),
-                fontSize: 13
+                fontSize: 13,
+                overrides: [.init(conditions: [.introOffer], properties: .init(visible: true, text: name))]
             ))
         }
 
@@ -342,6 +347,7 @@ private extension PaywallFixture {
             .reduce(into: PaywallComponent.LocalizationDictionary()) {
                 $0[$1] = .string("\($1)={{ \($1) }}")
             }
+        localizations["regular_price"] = .string("{{ product.price }}")
         localizations["annual"] = .string("Annual")
 
         return .init(
@@ -398,13 +404,15 @@ private extension PaywallFixture {
         let product = TestStoreProduct(
             localizedTitle: "Annual",
             price: 39.99,
+            currencyCode: "USD",
             localizedPriceString: "$39.99",
             productIdentifier: "com.revenuecat.fixtures.annual.promo",
             productType: .autoRenewableSubscription,
             localizedDescription: "Annual subscription",
             subscriptionGroupIdentifier: "group",
             subscriptionPeriod: .init(value: 1, unit: .year),
-            discounts: [promo]
+            discounts: [promo],
+            locale: Locale(identifier: "en_US")
         )
 
         return Package(
@@ -420,12 +428,14 @@ private extension PaywallFixture {
         let product = TestStoreProduct(
             localizedTitle: "Monthly",
             price: 4.99,
+            currencyCode: "USD",
             localizedPriceString: "$4.99",
             productIdentifier: "com.revenuecat.fixtures.monthly",
             productType: .autoRenewableSubscription,
             localizedDescription: "Monthly subscription",
             subscriptionGroupIdentifier: "group",
-            subscriptionPeriod: .init(value: 1, unit: .month)
+            subscriptionPeriod: .init(value: 1, unit: .month),
+            locale: Locale(identifier: "en_US")
         )
 
         return Package(
@@ -510,12 +520,14 @@ private extension PaywallFixture {
         let product = TestStoreProduct(
             localizedTitle: title,
             price: price,
+            currencyCode: "USD",
             localizedPriceString: priceString,
             productIdentifier: "com.revenuecat.fixtures.\(identifier)",
             productType: period == nil ? .nonConsumable : .autoRenewableSubscription,
             localizedDescription: "\(title) plan",
             subscriptionGroupIdentifier: "group",
-            subscriptionPeriod: period
+            subscriptionPeriod: period,
+            locale: Locale(identifier: "en_US")
         )
 
         return Package(
@@ -1173,6 +1185,40 @@ private extension PaywallFixture {
             revision: 1,
             defaultLocaleIdentifier: "en_US"
         )
+    }
+
+}
+
+extension PaywallComponentsData {
+
+    func withCheckout(packageID: String? = nil) -> Self {
+        var data = self
+        let label = PaywallComponent.text(.init(
+            text: "fixture_checkout",
+            color: .init(light: .hex("#ffffff"))
+        ))
+        let button = PaywallComponent.purchaseButton(.init(stack: .init(
+            components: [label],
+            size: .init(width: .fill, height: .fixed(48)),
+            backgroundColor: .init(light: .hex("#202020"))
+        ), action: .inAppCheckout, method: .inAppCheckout, name: nil))
+        let content: PaywallComponent
+        if let packageID {
+            content = .package(.init(
+                packageID: packageID, isSelectedByDefault: true, applePromoOfferProductCode: nil,
+                stack: .init(components: [button])
+            ))
+        } else {
+            content = button
+        }
+        let base = data.componentsConfig.base
+        data.componentsConfig.base = .init(
+            stack: base.stack, header: base.header, stickyFooter: .init(stack: .init(components: [content])),
+            background: base.background
+        )
+        data.componentsLocalizations["en_US", default: [:]]["fixture_checkout"] =
+            .string("Continue for {{ product.price_per_period_abbreviated }}")
+        return data
     }
 
 }

@@ -31,6 +31,10 @@ extension PaywallFixture {
             tabs: tabIDs.map { tabID in
                 .init(id: tabID, stack: .init(components: [
                     .tabControl(.init()),
+                    .package(.init(
+                        packageID: "$rc_\(tabID)", isSelectedByDefault: true, applePromoOfferProductCode: nil,
+                        stack: .init(components: [.text(.init(text: "price", color: .init(light: .hex("#000000"))))])
+                    )),
                     .carousel(.init(
                         pages: (0..<3).map { page in
                             .init(
@@ -52,7 +56,8 @@ extension PaywallFixture {
 
         var strings: PaywallComponent.LocalizationDictionary = [
             "annual": .string("Annual"),
-            "monthly": .string("Monthly")
+            "monthly": .string("Monthly"),
+            "price": .string("{{ product.price_per_period_abbreviated }}")
         ]
         for tabID in tabIDs {
             for page in 0..<3 {

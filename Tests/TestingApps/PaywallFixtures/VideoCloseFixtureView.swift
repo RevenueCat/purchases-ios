@@ -63,7 +63,7 @@ struct VideoCloseFixtureView: View {
                 .video(.init(
                     source: .init(light: .init(
                         width: 320, height: 180, url: videoURL,
-                        checksum: nil, urlLowRes: nil, checksumLowRes: nil
+                        checksum: nil, urlLowRes: videoURL, checksumLowRes: nil
                     )),
                     showControls: true,
                     autoPlay: true,
@@ -88,7 +88,7 @@ struct VideoCloseFixtureView: View {
         )
         return Offering(
             identifier: Self.name, serverDescription: "Video with Close button",
-            paywallComponents: .init(uiConfig: base.paywallComponents!.uiConfig, data: data),
+            paywallComponents: .init(uiConfig: base.paywallComponents!.uiConfig, data: data.withCheckout(packageID: "$rc_annual")),
             availablePackages: base.availablePackages, webCheckoutUrl: nil
         )
     }

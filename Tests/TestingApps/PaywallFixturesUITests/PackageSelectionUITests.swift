@@ -26,6 +26,16 @@ final class PackageSelectionUITests: XCTestCase {
         self.continueAfterFailure = false
     }
 
+    func testSinglePackageCheckoutPurchasesTheDisplayedPlan() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PAYWALL_FIXTURE"] = "icon_only_button"
+        app.launch()
+
+        let checkout = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Continue for")).firstMatch
+        XCTAssertTrue(checkout.waitForExistence(timeout: 10))
+        self.assertPurchase("$rc_monthly", using: checkout, in: app)
+    }
+
     /// The hidden default must never be the selection; the showing tab's own package owns it.
     func testHiddenDefaultIsNeverTheSelection() throws {
         let app = self.launchMixedTabs()
@@ -65,6 +75,9 @@ final class PackageSelectionUITests: XCTestCase {
             "Tapping the page card should select it. \(Self.visibleLabels(in: app))"
         )
         XCTAssertFalse(app.buttons["Weekly selected"].exists)
+
+        let checkout = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Continue for")).firstMatch
+        self.assertPurchase("$rc_monthly", using: checkout, in: app)
     }
 
     /// After that tap, opening a tab still uses the tab's own default: the page package it replaces

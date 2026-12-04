@@ -116,10 +116,8 @@ struct FixturePaywallView: View {
             introEligibility: Self.eligibility,
             simulatePromoEligible: true,
             performPurchase: { package in
-                if self.fixture.showsPurchasedPackage {
-                    self.purchasedPackageIdentifier = package.identifier
-                    self.showingPurchaseResult = true
-                }
+                self.purchasedPackageIdentifier = package.identifier
+                self.showingPurchaseResult = true
                 return (userCancelled: true, error: nil)
             },
             performRestore: { (success: false, error: nil) }

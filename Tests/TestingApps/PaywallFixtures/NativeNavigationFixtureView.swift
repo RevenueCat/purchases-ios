@@ -161,7 +161,7 @@ enum NativeNavigationFixture {
                     Self.badgedButton("Designed outer Close"),
                     Self.button("Open inline sheet", action: .navigateTo(destination: .sheet(sheet: Self.inlineSheet)))
                 ]
-            )), availablePackages: Self.baseOffering.availablePackages, webCheckoutUrl: nil
+            ).withCheckout(packageID: "$rc_annual")), availablePackages: Self.baseOffering.availablePackages, webCheckoutUrl: nil
         )
     }
 
@@ -194,7 +194,7 @@ enum NativeNavigationFixture {
             }.map { ($0, .string($0)) }), uniquingKeysWith: { _, new in new }
         )
         return Offering(identifier: "carousel-close", serverDescription: "Carousel Close",
-                        paywallComponents: .init(uiConfig: Self.baseUIConfig, data: data),
+                        paywallComponents: .init(uiConfig: Self.baseUIConfig, data: data.withCheckout(packageID: "$rc_annual")),
                         availablePackages: Self.baseOffering.availablePackages, webCheckoutUrl: nil)
     }
 
