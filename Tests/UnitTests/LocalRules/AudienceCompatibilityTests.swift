@@ -23,26 +23,29 @@ struct AudienceCompatibilityTests {
 
     @Test
     func requiredConditionsHaveExecutableCoverage() throws {
-        let bundle = try Self.loadBundle()
+        let bundle = try Self.loadBundle(includeAndroidPlatformCases: true)
         let requiredFields = Set(bundle.requiredFields)
         try #require(!requiredFields.isEmpty)
         let required = bundle.coverage.filter { requiredFields.contains($0.field) }
         #expect(Set(required.map(\.field)) == requiredFields)
         for row in required {
             let condition = "\(row.field)/\(row.operator)"
+            let cases = bundle.cases.filter { $0.field == row.field && $0.operator == row.operator }
+            let outcomes = Set(cases.map(\.expected))
             if row.field == "customerId", ["isEmpty", "isNotEmpty"].contains(row.operator) {
-                let cases = bundle.cases.filter { $0.field == row.field && $0.operator == row.operator }
                 #expect(row.status == "unverified", "\(condition)")
-                #expect(Set(cases.map(\.expected)) == [row.operator == "isNotEmpty"], "\(condition)")
+                #expect(outcomes == [row.operator == "isNotEmpty"], "\(condition)")
             } else if row.field == "latestProduct", ["is", "isNot", "isAnyOf", "isNotAnyOf"].contains(row.operator) {
+                #expect(outcomes.isEmpty, "\(condition)")
                 #expect(row.status == "unsupported", "\(condition): \(row.status)")
             } else {
+                #expect(outcomes == [true, false], "\(condition)")
                 #expect(row.status == "covered", "\(condition): \(row.status)")
             }
         }
     }
 
-    private static func loadBundle() throws -> CompatibilityBundle {
+    private static func loadBundle(includeAndroidPlatformCases: Bool = false) throws -> CompatibilityBundle {
         let directory = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .appendingPathComponent("AudienceCompatibility")
@@ -64,7 +67,7 @@ struct AudienceCompatibilityTests {
             try #require(condition.schemaVersion == 1, "\(name)")
             try #require(!condition.cases.isEmpty, "\(name)")
             for testCase in condition.cases {
-                if ["platform", "platformVersion"].contains(testCase.field) {
+                if !includeAndroidPlatformCases, ["platform", "platformVersion"].contains(testCase.field) {
                     let profile = try #require(profiles.profiles[testCase.profile], "Profile for \(testCase.id)")
                     if profile.device.platform.lowercased() == "android" { continue }
                 }
