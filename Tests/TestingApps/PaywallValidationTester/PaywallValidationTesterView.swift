@@ -13,7 +13,7 @@
 
 import SwiftUI
 import RevenueCat
-@testable import RevenueCatUI
+@_spi(Internal) @testable import RevenueCatUI
 
 struct PaywallValidationTesterView: View {
     var offeringId: String? = ProcessInfo.processInfo.environment["OFFERING_ID"]

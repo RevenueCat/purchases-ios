@@ -91,6 +91,7 @@ Key top-level directories: `Sources/`, `RevenueCatUI/`, `Tests/`, `Examples/`, `
 
 - `Examples/SampleCat/` is the reference for app integration code (offerings, paywalls, checkpoints, Customer Center). The dashboard download writes over its `Constants.swift`, so keep other values out of that file.
 - PaywallsTester, AutomatedSDKTestsApp, and `Tests/` are test tools with debug seams. Do not copy them into app code.
+- PaywallValidationTester (`tuist generate PaywallValidationTester`) opens the paywalls from the screenshot tests, so you can interact with them and debug them in Xcode. It loads the same offerings as `PaywallScreenshotTests` from `Tests/paywall-preview-resources`. Set the `OFFERING_ID` environment variable in the scheme to show only one offering; otherwise you swipe through all of them.
 
 ### Key Architectural Patterns
 
