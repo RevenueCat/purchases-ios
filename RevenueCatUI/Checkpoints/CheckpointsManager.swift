@@ -37,6 +37,7 @@ final class CheckpointsManager {
     var paywallPresenter: PaywallPresenter?
     var errorPresenter: ErrorPresenter?
     var adPresenter: AdPresenter?
+    private var listeners: [CheckpointListener] = []
 
     init(
         resolveCheckpoint: @escaping (String, CheckpointCallParams) async throws -> CheckpointResolution,
@@ -71,12 +72,57 @@ final class CheckpointsManager {
         self.adPresenter = presenter
     }
 
+    func addCheckpointListener(_ listener: CheckpointListener) {
+        guard !self.listeners.contains(where: { $0 === listener }) else { return }
+        self.listeners.append(listener)
+    }
+
+    func removeCheckpointListener(_ listener: CheckpointListener) {
+        self.listeners.removeAll { $0 === listener }
+    }
+
     func executeCheckpoint(
         identifier: String,
         params: CheckpointCallParams
     ) async throws -> CheckpointPresentationOutcome {
         return try await self.executeCheckpointWithContext(identifier: identifier, params: params).outcome
     }
+
+    func checkpointForCallback(
+        identifier: String,
+        params: CheckpointCallParams
+    ) async -> CheckpointCallbackResult {
+        let context = self.notifyHit(identifier: identifier, params: params)
+        let identifier = identifier.lowercased()
+
+        switch await self.checkpointOutcome(identifier: identifier, params: params, context: context) {
+        case let .completed(result):
+            return .completed(result)
+        case .suppressed:
+            return .suppressed
+        case let .failed(error):
+            await self.presentCheckpointError(
+                error,
+                identifier: identifier,
+                params: params,
+                kind: .flowCouldNotBeShown
+            )
+            return .suppressed
+        case let .synchronizationFailed(error, fallback):
+            await self.presentCheckpointError(
+                error,
+                identifier: identifier,
+                params: params,
+                kind: .flowResultSyncFailed
+            )
+            return .completed(fallback)
+        }
+    }
+
+}
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+private extension CheckpointsManager {
 
     private func executeCheckpointWithContext(
         identifier: String,
@@ -180,39 +226,10 @@ final class CheckpointsManager {
         )
     }
 
-    func checkpointForCallback(
-        identifier: String,
-        params: CheckpointCallParams
-    ) async -> CheckpointCallbackResult {
-        let identifier = identifier.lowercased()
-
-        switch await self.checkpointOutcome(identifier: identifier, params: params) {
-        case let .completed(result):
-            return .completed(result)
-        case .suppressed:
-            return .suppressed
-        case let .failed(error):
-            await self.presentCheckpointError(
-                error,
-                identifier: identifier,
-                params: params,
-                kind: .flowCouldNotBeShown
-            )
-            return .suppressed
-        case let .synchronizationFailed(error, fallback):
-            await self.presentCheckpointError(
-                error,
-                identifier: identifier,
-                params: params,
-                kind: .flowResultSyncFailed
-            )
-            return .completed(fallback)
-        }
-    }
-
     private func checkpointOutcome(
         identifier: String,
-        params: CheckpointCallParams
+        params: CheckpointCallParams,
+        context: CheckpointContext
     ) async -> CheckpointOutcome {
         let globalPaywallPresenter = self.paywallPresenter
 
@@ -227,6 +244,8 @@ final class CheckpointsManager {
         } catch {
             return .failed(error)
         }
+
+        self.notifyResolution(resolution, context: context, local: params.listener)
 
         let customerInfoBefore: CustomerInfo
         do {
@@ -287,6 +306,52 @@ final class CheckpointsManager {
             return .suppressed
         } catch {
             return .failed(error)
+        }
+    }
+
+    private func notifyHit(identifier: String, params: CheckpointCallParams) -> CheckpointContext {
+        let context = CheckpointContext(
+            identifier: identifier,
+            traceID: params.traceID,
+            customVariables: params.customVariables
+        )
+        self.notifyListeners(local: params.listener) {
+            $0.onCheckpointHit(.init(checkpoint: context))
+        }
+        return context
+    }
+
+    private func notifyListeners(
+        local: CheckpointListener?,
+        _ notify: (CheckpointListener) -> Void
+    ) {
+        let registered = self.listeners
+        for listener in registered {
+            notify(listener)
+        }
+        if let local, !registered.contains(where: { $0 === local }) {
+            notify(local)
+        }
+    }
+
+    private func notifyResolution(
+        _ resolution: CheckpointResolution,
+        context: CheckpointContext,
+        local: CheckpointListener?
+    ) {
+        let outcome: CheckpointListenerEvent.CheckpointResolved.Outcome?
+        switch resolution {
+        case .matchedWorkflow: outcome = .matchedFlow
+        case .matchedOffering: outcome = .matchedOffering
+        case .matchedAd: outcome = .matchedAd
+        case .noAction(.noMatch): outcome = .noMatch
+        case .noAction(.unknownCheckpoint): outcome = .unknownCheckpoint
+        case .noAction(.configurationUnavailable): outcome = nil
+        }
+        if let outcome {
+            self.notifyListeners(local: local) {
+                $0.onCheckpointResolved(.init(checkpoint: context, outcome: outcome))
+            }
         }
     }
 

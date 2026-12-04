@@ -181,6 +181,71 @@ private extension Purchases {
         }
     }
 
+}
+
+@available(iOS 15.0, *)
+extension Purchases {
+
+    @MainActor
+    func addCheckpointListener(_ listener: CheckpointListener) {
+        self.checkpointsManager.addCheckpointListener(listener)
+    }
+
+    @MainActor
+    func removeCheckpointListener(_ listener: CheckpointListener) {
+        self.checkpointsManager.removeCheckpointListener(listener)
+    }
+
+    @MainActor
+    func checkpoint(
+        _ identifier: String,
+        customVariables: [String: CustomVariableValue] = [:],
+        presentationMode: FlowPresentationMode = .default,
+        paywallPresenter: PaywallPresentationHandler? = nil,
+        errorPresenter: ErrorPresentationHandler? = nil,
+        listener: CheckpointListener,
+        _ onPassed: @escaping (CheckpointResult) -> Void
+    ) {
+        let params = CheckpointCallParams(
+            customVariables: customVariables,
+            presentationMode: presentationMode,
+            paywallPresenter: paywallPresenter,
+            errorPresenter: errorPresenter,
+            errorDialogFactory: nil,
+            presentationContext: nil
+        )
+        params.listener = listener
+        self.performCheckpoint(identifier, params: params, onPassed: onPassed)
+    }
+
+    @MainActor
+    func checkpoint(
+        _ identifier: String,
+        in windowScene: UIWindowScene,
+        customVariables: [String: CustomVariableValue] = [:],
+        presentationMode: FlowPresentationMode = .default,
+        paywallPresenter: PaywallPresentationHandler? = nil,
+        errorPresenter: ErrorPresentationHandler? = nil,
+        listener: CheckpointListener,
+        _ onPassed: @escaping (CheckpointResult) -> Void
+    ) {
+        let params = CheckpointCallParams(
+            customVariables: customVariables,
+            presentationMode: presentationMode,
+            paywallPresenter: paywallPresenter,
+            errorPresenter: errorPresenter,
+            errorDialogFactory: nil,
+            presentationContext: .init(scene: windowScene)
+        )
+        params.listener = listener
+        self.performCheckpoint(identifier, params: params, onPassed: onPassed)
+    }
+
+}
+
+@available(iOS 15.0, *)
+private extension Purchases {
+
     @MainActor
     var checkpointsManager: CheckpointsManager {
         return self.getOrCreateCheckpointsManager {

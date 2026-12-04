@@ -25,6 +25,121 @@ import UIKit
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 final class CheckpointsManagerTests: TestCase {
 
+    func testListenersReceiveOriginalContextAndResolutionBeforeCustomerInfo() async {
+        let listener = RecordingCheckpointListener()
+        var evaluationIdentifier: String?
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { identifier, _ in
+                evaluationIdentifier = identifier
+                XCTAssertEqual(listener.events, ["hit"])
+                return .noAction(.noMatch)
+            },
+            customerInfoProvider: {
+                XCTAssertEqual(listener.events, ["hit", "no_match"])
+                throw NSError(domain: "test", code: 1)
+            }
+        )
+        manager.addCheckpointListener(listener)
+        manager.addCheckpointListener(listener)
+        let params = CheckpointCallParams(
+            customVariables: ["valid": "value", "invalid-key": "ignored"],
+            errorPresenter: { _, completion in completion.complete() }
+        )
+        params.listener = listener
+
+        _ = await manager.checkpointForCallback(identifier: "Onboarding", params: params)
+
+        XCTAssertEqual(evaluationIdentifier, "onboarding")
+        XCTAssertEqual(listener.events, ["hit", "no_match"])
+        XCTAssertEqual(listener.context?.identifier, "Onboarding")
+        XCTAssertEqual(listener.context?.traceID, params.traceID)
+        XCTAssertEqual(listener.context?.customVariables, ["valid": "value"])
+        manager.removeCheckpointListener(listener)
+        _ = await manager.checkpointForCallback(identifier: "!", params: params)
+        XCTAssertEqual(listener.events, ["hit", "no_match", "hit"])
+        XCTAssertEqual(listener.context?.identifier, "!")
+    }
+
+    func testUnavailableConfigurationEmitsHitWithoutResolution() async {
+        let listener = RecordingCheckpointListener()
+        let manager = CheckpointsManager(resolveCheckpoint: { _, _ in .noAction(.configurationUnavailable) })
+        manager.addCheckpointListener(listener)
+        let params = CheckpointCallParams(errorPresenter: { _, completion in completion.complete() })
+
+        _ = await manager.checkpointForCallback(identifier: "onboarding", params: params)
+
+        XCTAssertEqual(listener.events, ["hit"])
+        manager.removeCheckpointListener(listener)
+        _ = await manager.checkpointForCallback(identifier: "onboarding", params: params)
+        XCTAssertEqual(listener.events, ["hit"])
+    }
+
+    func testRemovalDuringHitAffectsNextEventButLocalListenerStillReceivesIt() async {
+        let global = RecordingCheckpointListener()
+        let local = RecordingCheckpointListener()
+        let manager = CheckpointsManager(resolveCheckpoint: { _, _ in .noAction(.unknownCheckpoint) })
+        manager.addCheckpointListener(global)
+        manager.addCheckpointListener(local)
+        global.onHit = {
+            manager.removeCheckpointListener(global)
+            manager.removeCheckpointListener(local)
+        }
+        let params = CheckpointCallParams(errorPresenter: { _, completion in completion.complete() })
+        params.listener = local
+
+        _ = await manager.checkpointForCallback(identifier: "onboarding", params: params)
+
+        XCTAssertEqual(global.events, ["hit"])
+        XCTAssertEqual(local.events, ["hit", "unknown_checkpoint"])
+    }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    func testPurchasesCheckpointAdapterTracksInvocationTraceID() async throws {
+        let suiteName = "checkpoint-adapter-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let originalProxyURL = Purchases.proxyURL
+        Purchases.clearSingleton()
+        Purchases.proxyURL = try XCTUnwrap(URL(string: "http://127.0.0.1:1"))
+        defer {
+            Purchases.clearSingleton()
+            Purchases.proxyURL = originalProxyURL
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let settings = DangerousSettings(
+            autoSyncPurchases: false,
+            customEntitlementComputation: true,
+            internalSettings: DangerousSettings.Internal.default,
+            uiPreviewMode: true
+        )
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_checkpoint_adapter")
+            .with(appUserID: String("checkpoint-adapter-user"))
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: settings))
+        XCTAssertFalse(purchases.remoteConfigEnabled)
+        let listener = CheckpointHitRecorder()
+        purchases.eventsListener = listener
+        let checkpointListener = RecordingCheckpointListener()
+        let identifier = "checkpoint_adapter_trace"
+        let errorPresented = expectation(description: "unavailable configuration error presented")
+        purchases.checkpoint(
+            identifier,
+            errorPresenter: { _, completion in
+                completion.complete()
+                errorPresented.fulfill()
+            },
+            listener: checkpointListener,
+            { _ in XCTFail("Expected unavailable configuration") }
+        )
+        await fulfillment(of: [errorPresented], timeout: 5)
+
+        let hits = listener.hits.filter { $0.identifier == identifier }
+        XCTAssertEqual(hits.count, 1)
+        let traceID = try XCTUnwrap(hits.first?.traceID)
+        XCTAssertEqual(checkpointListener.context?.traceID, traceID)
+    }
+    #endif
+
     func testCheckpointCallParamsConvertCustomVariableValuesForCoreResolution() {
         let params = CheckpointCallParams(customVariables: [
             "string": "value",
@@ -1851,6 +1966,62 @@ final class CheckpointsManagerTests: TestCase {
     }
 
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+@MainActor
+@available(iOS 15.0, *)
+private func verifyCheckpointCallForms(
+    purchases: Purchases,
+    scene: UIWindowScene,
+    listener: CheckpointListener
+) {
+    purchases.checkpoint("onboarding") { _ in }
+    purchases.checkpoint("onboarding", listener: listener) { _ in }
+    purchases.checkpoint("onboarding", in: scene) { _ in }
+    purchases.checkpoint("onboarding", in: scene, listener: listener) { _ in }
+}
+#endif
+
+@MainActor
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+private final class RecordingCheckpointListener: CheckpointListener {
+    var events: [String] = []
+    var context: CheckpointContext?
+    var onHit: (() -> Void)?
+
+    func onCheckpointHit(_ event: CheckpointListenerEvent.CheckpointHit) {
+        self.events.append("hit")
+        self.context = event.checkpoint
+        self.onHit?()
+    }
+
+    func onCheckpointResolved(_ event: CheckpointListenerEvent.CheckpointResolved) {
+        self.events.append(event.outcome.rawValue)
+    }
+}
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+private final class CheckpointHitRecorder: EventsListener {
+
+    private let lock = NSLock()
+    private var recordedHits: [(identifier: String, traceID: String?)] = []
+
+    var hits: [(identifier: String, traceID: String?)] {
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return self.recordedHits
+    }
+
+    func onEventTracked(_ event: [String: Any]) {
+        guard event["type"] as? String == "checkpoint_hit",
+              let identifier = event["identifier"] as? String else { return }
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.recordedHits.append((identifier, event["trace_id"] as? String))
+    }
+
+}
+#endif
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 private extension CheckpointsManagerTests {
