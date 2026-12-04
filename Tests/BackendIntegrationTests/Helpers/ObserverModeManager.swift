@@ -23,10 +23,10 @@ final class ObserverModeManager: ObservableObject {
     private let productFetcherSK2: SK2ProductFetcher
     private let purchasesManager: ExternalPurchasesManager
 
-    init() {
+    init(finishTransactions: Bool = true) {
         self.productFetcherSK1 = .init()
         self.productFetcherSK2 = .init()
-        self.purchasesManager = .init(finishTransactions: true)
+        self.purchasesManager = .init(finishTransactions: finishTransactions)
     }
 
     @discardableResult
