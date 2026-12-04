@@ -29,6 +29,28 @@ class Backend {
     let adsAPI: AdsAPI
     let remoteConfigAPI: RemoteConfigAPI
 
+    private struct WorkflowPreviewResponse: Decodable, HTTPResponseBody {
+        let data: PublishedWorkflow
+    }
+
+    func workflowPreview(
+        appUserID: String,
+        workflowID: String,
+        token: String,
+        selection: [String: String]
+    ) async throws -> PublishedWorkflow {
+        let request = HTTPRequest(
+            method: .get,
+            path: .workflowPreview(appUserID: appUserID, workflowID: workflowID, selection: selection),
+            additionalHeaders: ["X-RC-Workflow-Preview-Token": token]
+        )
+        return try await withCheckedThrowingContinuation { continuation in
+            self.config.httpClient.perform(request) { (result: VerifiedHTTPResponse<WorkflowPreviewResponse>.Result) in
+                continuation.resume(with: result.map { $0.body.data })
+            }
+        }
+    }
+
     private let config: BackendConfiguration
 
     convenience init(

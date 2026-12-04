@@ -1229,6 +1229,22 @@ public extension Purchases {
         return try await self.workflowManager.getWorkflow(forOfferingId: offeringID)
     }
 
+    @_spi(Internal)
+    func workflowPreview(
+        workflowID: String,
+        token: String,
+        selection: [String: String]
+    ) async throws -> WorkflowDataResult {
+        let workflow = try await self.backend.workflowPreview(appUserID: self.appUserID,
+                                                              workflowID: workflowID,
+                                                              token: token,
+                                                              selection: selection)
+        guard let config = await UiConfigProvider(manager: self.remoteConfigManager).getUiConfig() else {
+            throw WorkflowError.uiConfigUnavailable(workflowId: workflowID)
+        }
+        return WorkflowDataResult(workflow: workflow, uiConfig: config, enrolledVariants: nil)
+    }
+
     /// Bypasses the offering to workflow map, so a test can open one workflow by id.
     @_spi(Internal)
     func workflow(forWorkflowIdentifier workflowID: String) async throws -> WorkflowDataResult {

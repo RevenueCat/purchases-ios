@@ -256,6 +256,19 @@ extension HTTPRequest.Path {
                          iamPathComponent: "customer")
     }
 
+    static func workflowPreview(appUserID: String, workflowID: String, selection: [String: String]) -> Self {
+        let query = selection.sorted { $0.key < $1.key }.map {
+            "\($0.key.trimmedAndEscapedForQuery)=\($0.value.trimmedAndEscapedForQuery)"
+        }.joined(separator: "&")
+        let detail = "workflows/\(workflowID.trimmedAndEscaped)" + (query.isEmpty ? "" : "?\(query)")
+        return Self(name: "workflow_preview",
+                    etagBehavior: .ignore,
+                    supportsSignatureVerification: false,
+                    needsNonceForSigning: false,
+                    pathComponent: "subscribers/\(appUserID.trimmedAndEscaped)/\(detail)",
+                    iamPathComponent: "customer/\(detail)")
+    }
+
     static func getOfferings(appUserID: String) -> Self {
         HTTPRequest.Path(name: "get_offerings",
                          etagBehavior: .send,

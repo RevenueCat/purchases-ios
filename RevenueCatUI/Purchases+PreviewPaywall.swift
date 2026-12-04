@@ -16,7 +16,7 @@ extension Purchases {
     /// Attempts to present a paywall from a Preview Paywall deep link.
     ///
     /// This method parses the provided `URL` and attempts to extract information that correlates
-    /// to a known offering and published paywall. If successful, this method returns `true` and
+    /// to a workflow preview or a known offering and published paywall. If successful, this method returns `true` and
     /// attempts to present that paywall for previewing.
     ///
     /// The `viewController` parameter may be `nil`. If omitted, the SDK will attempt to locate a suitable
@@ -75,7 +75,16 @@ extension Purchases {
                                                .first
         }
 
-        return PreviewPaywallPresenter().handle(locateOffering: {
+        let presenter = PreviewPaywallPresenter { id, token, selection in
+            let result = try await self.workflowPreview(workflowID: id, token: token, selection: selection)
+            let context = try await WorkflowPreview.makeContext(
+                workflow: result.workflow,
+                offerings: self.offerings(),
+                uiConfig: result.uiConfig
+            )
+            return PaywallViewController(workflowContext: context, displayCloseButton: true)
+        }
+        return presenter.handle(locateOffering: {
             return try await self.offerings().offering(identifier: $0)
         }, url: url, viewController: presentationContext)
     }
@@ -83,7 +92,7 @@ extension Purchases {
     /// Attempts to present a paywall from a Preview Paywall deep link.
     ///
     /// This method parses the provided `URL` and attempts to extract information that correlates
-    /// to a known offering and published paywall. If successful, this method returns `true` and
+    /// to a workflow preview or a known offering and published paywall. If successful, this method returns `true` and
     /// attempts to present that paywall for previewing.
     ///
     /// The `window` parameter is optional. If omitted, the SDK will attempt to locate a suitable
@@ -123,7 +132,7 @@ extension Purchases {
     /// Attempts to present a paywall from a Preview Paywall deep link.
     ///
     /// This method parses the provided `URL` and attempts to extract information that correlates
-    /// to a known offering and published paywall. If successful, this method returns `true` and
+    /// to a workflow preview or a known offering and published paywall. If successful, this method returns `true` and
     /// attempts to present that paywall for previewing.
     ///
     /// The `window` parameter is optional. If omitted, the SDK will attempt to locate a suitable
@@ -163,7 +172,7 @@ extension Purchases {
     /// Attempts to present a paywall from a Preview Paywall deep link.
     ///
     /// This method parses the provided `URL` and attempts to extract information that correlates
-    /// to a known offering and published paywall. If successful, this method returns `true` and
+    /// to a workflow preview or a known offering and published paywall. If successful, this method returns `true` and
     /// attempts to present that paywall for previewing, by locating a suitable foreground and key
     /// window for presentation. If no window can be found (for example, the app is backgrounded),
     /// a warning is logged and the paywall is not shown.
@@ -201,16 +210,21 @@ extension Purchases {
 @available(iOS 15.0, macOS 12.0, *)
 struct PreviewPaywallPresenter {
 
+    let workflowController: @MainActor (String, String, [String: String]) async throws -> UIViewController
+
     func handle(locateOffering: @escaping (String) async throws -> Offering?,
                 url: URL,
                 viewController: UIViewController?) -> Bool {
 
-        // expected format: {customScheme}://rc-paywall-preview?offering_id={OFFERING_ID}&paywall_id={PAYWALL_ID}
         guard let parsed = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return false }
 
         guard parsed.host == "rc-paywall-preview" else { return false }
 
         let queryItems = parsed.queryItems ?? []
+
+        if self.handleWorkflowPreview(queryItems, viewController: viewController) {
+            return true
+        }
 
         guard queryItems.count >= 2 else {
             Logger.warning("Invalid rc-paywall-preview link. Expected 2+ parameters, but found \(queryItems.count)")
@@ -261,6 +275,33 @@ struct PreviewPaywallPresenter {
             }
         }
 
+        return true
+    }
+
+    private func handleWorkflowPreview(_ queryItems: [URLQueryItem], viewController: UIViewController?) -> Bool {
+        func value(_ key: String) -> String? { queryItems.first { $0.name == key }?.value }
+
+        func nonBlankValue(_ key: String) -> String? {
+            guard let rawValue = value(key),
+                  !rawValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return rawValue
+        }
+
+        guard let id = nonBlankValue("workflow_id"),
+              let token = nonBlankValue("preview_token"),
+              let viewController else { return false }
+        var selection = ["version": value("draft") == "true" ? "draft" : "published"]
+        for key in ["audience", "variants", "customer"] {
+            selection[key] = value(key)
+        }
+        Task { @MainActor in
+            do {
+                let controller = try await self.workflowController(id, token, selection)
+                viewController.present(controller, animated: true)
+            } catch {
+                Logger.warning("Unable to present workflow preview.")
+            }
+        }
         return true
     }
 

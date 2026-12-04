@@ -17,7 +17,12 @@ import XCTest
 @available(iOS 15.0, macOS 12.0, *)
 class PreviewPaywallTests: TestCase {
 
-    var presenter: PreviewPaywallPresenter { PreviewPaywallPresenter() }
+    var presenter: PreviewPaywallPresenter {
+        PreviewPaywallPresenter { _, _, _ in
+            XCTFail("Unexpected workflow preview")
+            throw CocoaError(.userCancelled)
+        }
+    }
 
     var paywall: PaywallData {
         PaywallData(id: "abcd",
@@ -34,6 +39,22 @@ class PreviewPaywallTests: TestCase {
                  paywall: paywall,
                  availablePackages: TestData.packages,
                  webCheckoutUrl: nil)
+    }
+
+    func testAcceptsWorkflowPreviewWithoutFallbackPaywall() throws {
+        let url = try XCTUnwrap(URL(string: "rc://rc-paywall-preview?workflow_id=wf&variants=exp%3Db&preview_token=t"))
+        let shown = self.expectation(description: "present selected workflow")
+        let presenter = PreviewPaywallPresenter { id, token, selection in
+            XCTAssertEqual(id, "wf")
+            XCTAssertEqual(token, "t")
+            XCTAssertEqual(selection, ["version": "published", "variants": "exp=b"])
+            return UIViewController()
+        }
+        XCTAssertTrue(presenter.handle(locateOffering: { _ in
+            XCTFail("A workflow preview must not resolve the fallback paywall")
+            return nil
+        }, url: url, viewController: MockViewController { shown.fulfill() }))
+        self.wait(for: [shown], timeout: 1)
     }
 
     func testInvalidURLHost() throws {
@@ -137,6 +158,21 @@ class PreviewPaywallTests: TestCase {
                 return self.offering
             },
             url: URL(string: "rc://rc-paywall-preview?offering_id=1234&paywall_id=abcd")!,
+            viewController: MockViewController { expectation.fulfill() })
+        ) == true
+
+        self.wait(for: [expectation], timeout: 0.1)
+    }
+
+    func testPaywallLinkWithWorkflowIDAndNoToken() throws {
+        let url = try XCTUnwrap(URL(string: "rc://rc-paywall-preview?offering_id=1234&paywall_id=abcd&workflow_id=wf"))
+        let expectation = self.expectation(description: "show paywall")
+
+        expect(self.presenter.handle(
+            locateOffering: { _ in
+                return self.offering
+            },
+            url: url,
             viewController: MockViewController { expectation.fulfill() })
         ) == true
 
