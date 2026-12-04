@@ -308,19 +308,6 @@ private extension CheckpointsManager {
         }
     }
 
-    private func notifyListeners(
-        local: CheckpointListener?,
-        _ notify: (CheckpointListener) -> Void
-    ) {
-        let registered = self.listeners
-        for listener in registered {
-            notify(listener)
-        }
-        if let local, !registered.contains(where: { $0 === local }) {
-            notify(local)
-        }
-    }
-
     private func flowEventHandler(for invocation: CheckpointInvocation) -> @MainActor (FlowEvent) -> Void {
         return { [weak self, weak invocation] source in
             guard let self,
@@ -359,6 +346,19 @@ private extension CheckpointsManager {
             self.notifyListeners(local: invocation.listener) {
                 $0.onCheckpointResolved(.init(checkpoint: invocation.context, outcome: outcome))
             }
+        }
+    }
+
+    private func notifyListeners(
+        local: CheckpointListener?,
+        _ notify: (CheckpointListener) -> Void
+    ) {
+        let registered = self.listeners
+        for listener in registered {
+            notify(listener)
+        }
+        if let local, !registered.contains(where: { $0 === local }) {
+            notify(local)
         }
     }
 
