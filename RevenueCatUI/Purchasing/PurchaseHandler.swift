@@ -127,10 +127,6 @@ final class PurchaseHandler: ObservableObject {
         return actionTypeInProgress != nil
     }
 
-    func customerInfo() async throws -> CustomerInfo {
-        return try await self.purchases.customerInfo()
-    }
-
     var configuredStoreEnvironment: ConfiguredStoreEnvironment {
         return purchases.configuredStoreEnvironment
     }
@@ -375,6 +371,10 @@ extension PurchaseHandler {
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 extension PurchaseHandler {
+
+    func customerInfo() async throws -> CustomerInfo {
+        return try await self.purchases.customerInfo()
+    }
 
     var preferredLocaleOverride: Locale? {
         return purchases.preferredLocaleOverride.map(Locale.init)

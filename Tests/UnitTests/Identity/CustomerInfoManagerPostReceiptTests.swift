@@ -162,7 +162,7 @@ class CustomerInfoManagerPostReceiptTests: BaseCustomerInfoManagerTests {
         }
     }
 
-    func testRemainingUnfinishedTransactionPostsUseBackgroundPriority() async throws {
+    func testUnfinishedTransactionPostsPreserveCallerPriority() async throws {
         let transactions = [Self.createTransaction(), Self.createTransaction(), Self.createTransaction()]
         self.mockTransationFetcher.stubbedUnfinishedTransactions = transactions
         self.mockTransactionPoster.stubbedHandlePurchasedTransactionResult.value = .success(self.mockCustomerInfo)
@@ -176,9 +176,8 @@ class CustomerInfoManagerPostReceiptTests: BaseCustomerInfoManagerTests {
             poster.allHandledTransactions == Set(transactions)
         }
 
-        let priorities = self.mockTransactionPoster.invokedHandlePurchasedTransactionPriorities.value
-        expect(priorities.filter { $0 == .high }.count) == 1
-        expect(priorities.filter { $0 == .background }.count) == transactions.count - 1
+        expect(self.mockTransactionPoster.invokedHandlePurchasedTransactionPriorities.value)
+            == Array(repeating: TaskPriority.high, count: transactions.count)
     }
 
     func testPostingAllTransactionsReturnsFirstResult() async throws {
