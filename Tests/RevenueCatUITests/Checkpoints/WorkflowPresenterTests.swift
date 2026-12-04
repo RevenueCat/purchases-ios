@@ -30,12 +30,6 @@ private final class CheckpointFlowRecorder: CheckpointListener {
     var events: [String] = []
     var traceID: String?
     var flowEvents: [CheckpointListenerEvent.FlowEvent] = []
-    private let onStart: () -> Void
-
-    init(onStart: @escaping () -> Void) {
-        self.onStart = onStart
-    }
-
     func onCheckpointHit(_ event: CheckpointListenerEvent.CheckpointHit) {
         self.events.append("hit")
         self.traceID = event.checkpoint.traceID
@@ -48,9 +42,6 @@ private final class CheckpointFlowRecorder: CheckpointListener {
     func onFlowEvent(_ event: CheckpointListenerEvent.FlowEvent) {
         self.flowEvents.append(event)
         self.events.append(event.type.rawValue)
-        if event.type == .flowStepStarted {
-            self.onStart()
-        }
     }
 
     func onCheckpointCompleted(_ event: CheckpointListenerEvent.CheckpointCompleted) {
@@ -65,7 +56,15 @@ private final class CheckpointFlowRecorder: CheckpointListener {
 final class WorkflowPresenterTests: TestCase {
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
-    func testCheckpointFlowClosePrecedesCompletionAndPassedCallback() async throws {
+    func testCheckpointFlowPaywallEventsPrecedeCompletion() async throws {
+        try await self.assertCheckpointPaywallEvents(usesFlow: true)
+    }
+
+    func testCheckpointDefaultPaywallEventsPrecedeCompletion() async throws {
+        try await self.assertCheckpointPaywallEvents(usesFlow: false)
+    }
+
+    private func assertCheckpointPaywallEvents(usesFlow: Bool) async throws {
         try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let suiteName = UUID().uuidString
@@ -87,41 +86,71 @@ final class WorkflowPresenterTests: TestCase {
             Purchases.proxyURL = originalProxyURL
             defaults.removePersistentDomain(forName: suiteName)
         }
-        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_checkpoint_flow_listener")
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_checkpoint_paywall_listener")
             .with(userDefaults: defaults)
             .with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
-        let fixture = try Self.renderablePresentation(customVariables: [:]).workflow
+        let fixture = try Self.renderablePresentation(customVariables: [:], tracksPaywall: true).workflow
+        let screen = try XCTUnwrap(fixture.workflow.screens["screen-id"])
+        let offering = makeRestoreOffering().withPaywallComponents(
+            WorkflowScreenMapper.toPaywallComponents(screen: screen, uiConfig: fixture.uiConfig)
+        )
         let customer = try CheckpointTestFixtures.customerInfo(activeEntitlements: [])
-        let manager: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
+        var resolverTraceID: String?
+        let _: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
             CheckpointsManager(resolveCheckpoint: { _, params in
-                .matchedWorkflow(.init(
-                    workflow: fixture.workflow,
-                    uiConfig: fixture.uiConfig,
-                    offerings: fixture.offerings,
-                    traceId: params.traceID
-                ))
-            }, customerInfoProvider: { customer })
+                resolverTraceID = params.traceID
+                if usesFlow {
+                    return .matchedWorkflow(.init(
+                        workflow: fixture.workflow,
+                        uiConfig: fixture.uiConfig,
+                        offerings: fixture.offerings,
+                        traceId: params.traceID
+                    ))
+                }
+                return .matchedOffering(offering, traceID: params.traceID)
+            }, customerInfoProvider: { customer }, customerInfoSynchronizer: { customer })
         }
-        let started = self.expectation(description: "Flow started")
-        let passed = self.expectation(description: "Checkpoint passed")
-        let listener = CheckpointFlowRecorder(onStart: { started.fulfill() })
-        let global = CheckpointFlowRecorder(onStart: {})
-        manager.addCheckpointListener(global)
+        let ended = self.expectation(description: "Checkpoint invocation ended")
+        let listener = CheckpointFlowRecorder()
+        purchases.addCheckpointListener(listener)
 
-        purchases.checkpoint("Onboarding", in: scene, listener: listener) { _ in
-            listener.events.append("passed")
-            passed.fulfill()
-        }
-        await self.fulfillment(of: [started], timeout: 3)
+        purchases.checkpoint(
+            "Onboarding",
+            customVariables: ["source": "test"],
+            errorDialogFactory: nil,
+            onInvocationEnd: {
+                listener.events.append("end")
+                ended.fulfill()
+            },
+            { _ in listener.events.append("passed") }
+        )
+        await expect((host.presentedViewController as? PaywallViewController)?.displayedOffering?.identifier)
+            .toEventually(equal(offering.identifier), timeout: .seconds(3))
         try XCTUnwrap(host.presentedViewController as? PaywallViewController).dismiss(animated: false)
-        await self.fulfillment(of: [passed], timeout: 3)
+        await self.fulfillment(of: [ended], timeout: 3)
 
-        let expected = ["hit", "resolved", "flow_step_started", "flow_step_completed", "flow_close", "completed"]
-        XCTAssertEqual(global.events, expected)
-        XCTAssertEqual(listener.events, expected + ["passed"])
-        let traceID = try XCTUnwrap(listener.traceID)
-        XCTAssertEqual(listener.flowEvents.map(\.checkpoint.traceID), Array(repeating: traceID, count: 3))
-        XCTAssertEqual(listener.flowEvents.map(\.checkpoint.identifier), Array(repeating: "Onboarding", count: 3))
+        let sourceTypes = listener.flowEvents.compactMap { $0.property(for: FlowEvent.Keys.eventType) }
+        XCTAssertFalse(sourceTypes.contains(FlowEvent.EventTypes.paywallImpression))
+        XCTAssertEqual(Array(listener.events.prefix(2)), ["hit", "resolved"])
+        XCTAssertEqual(Array(listener.events.suffix(3)), ["completed", "passed", "end"])
+        let closes = listener.flowEvents.filter { $0.type == .flowClosed }
+        XCTAssertEqual(closes.map(\.scope), usesFlow ? [.paywall, .flow] : [.paywall])
+        let paywallEvents = closes.filter { $0.scope == .paywall }
+        XCTAssertEqual(paywallEvents.map { $0.property(for: FlowEvent.Keys.eventType) },
+                       [FlowEvent.EventTypes.paywallClose])
+        let traceID = try XCTUnwrap(resolverTraceID)
+        XCTAssertEqual(listener.traceID, traceID)
+        for event in paywallEvents {
+            XCTAssertEqual(event.checkpoint.traceID, traceID)
+            XCTAssertEqual(event.checkpoint.identifier, "Onboarding")
+            XCTAssertEqual(event.checkpoint.customVariables, ["source": "test"])
+            XCTAssertEqual(event.flowIdentifier, usesFlow ? "workflow-id" : nil)
+            XCTAssertEqual(event.stepIdentifier, usesFlow ? "step-id" : nil)
+            XCTAssertEqual(event.property(for: FlowEvent.Keys.offeringId), offering.identifier)
+            XCTAssertNil(event.property(for: FlowEvent.Keys.traceId))
+            let sourceTimestamp = try XCTUnwrap(event.property(for: FlowEvent.Keys.timestamp))
+            XCTAssertEqual(event.timestamp, Date(timeIntervalSince1970: TimeInterval(sourceTimestamp) / 1000))
+        }
     }
     #endif
 
@@ -136,7 +165,8 @@ final class WorkflowPresenterTests: TestCase {
         let context = CheckpointContext(identifier: "onboarding", traceID: "invocation", customVariables: [:])
         let event = try XCTUnwrap(CheckpointListenerEvent.FlowEvent(checkpoint: context, source: source))
 
-        XCTAssertEqual(event.type, .flowClose)
+        XCTAssertEqual(event.type, .flowClosed)
+        XCTAssertEqual(event.scope, .flow)
         XCTAssertEqual(event.timestamp, Date(timeIntervalSince1970: 1_700_000_000.125))
         XCTAssertEqual(event.timestampMilliseconds, milliseconds)
         XCTAssertEqual(event.property(for: FlowEvent.Keys.flowName), "Onboarding")
@@ -146,6 +176,32 @@ final class WorkflowPresenterTests: TestCase {
         XCTAssertNil(event.property(for: FlowEvent.Keys.toStepId))
         XCTAssertNil(event.property(for: FlowEvent.Keys.traceId))
         XCTAssertEqual(source.property(for: FlowEvent.Keys.traceId), context.traceID)
+    }
+
+    func testCheckpointPaywallCloseMapsToFlowClosedWithPaywallScope() throws {
+        let source = FlowEvent(rawProperties: [
+            FlowEvent.Keys.eventType.name: FlowEvent.EventTypes.paywallClose,
+            FlowEvent.Keys.timestamp.name: UInt64(1_700_000_000_125)
+        ])
+        let context = CheckpointContext(identifier: "onboarding", traceID: "invocation", customVariables: [:])
+        let event = try XCTUnwrap(CheckpointListenerEvent.FlowEvent(checkpoint: context, source: source))
+
+        XCTAssertEqual(event.type, .flowClosed)
+        XCTAssertEqual(event.scope, .paywall)
+        XCTAssertEqual(event.property(for: FlowEvent.Keys.eventType), FlowEvent.EventTypes.paywallClose)
+    }
+
+    func testCheckpointUnknownFlowEventPreservesTypeWithoutScope() throws {
+        let unknownType = "future_event"
+        let source = FlowEvent(rawProperties: [
+            FlowEvent.Keys.eventType.name: unknownType,
+            FlowEvent.Keys.timestamp.name: UInt64(1_700_000_000_125)
+        ])
+        let context = CheckpointContext(identifier: "onboarding", traceID: "invocation", customVariables: [:])
+        let event = try XCTUnwrap(CheckpointListenerEvent.FlowEvent(checkpoint: context, source: source))
+
+        XCTAssertEqual(event.type.rawValue, unknownType)
+        XCTAssertNil(event.scope)
     }
 
     func testPresenterStagesOutcomeUntilPresentationFinishesDismissing() throws {
@@ -1470,6 +1526,7 @@ final class WorkflowPresenterTests: TestCase {
 
     private static func renderablePresentation(
         customVariables: [String: CustomVariableValue],
+        tracksPaywall: Bool = false,
         errorPresentationHandler: @escaping ErrorPresentationHandler = { _, completion in
             completion.complete()
         }
@@ -1488,7 +1545,7 @@ final class WorkflowPresenterTests: TestCase {
             id: "workflow-id",
             displayName: "Test",
             initialStepId: "step-id",
-            singleStepFallbackId: nil,
+            singleStepFallbackId: tracksPaywall ? "step-id" : nil,
             steps: ["step-id": makeRestoreStep(id: "step-id", type: "screen", screenId: "screen-id")],
             screens: ["screen-id": screen]
         )

@@ -56,6 +56,34 @@ func checkCheckpointAPI(_ purchases: Purchases) {
 private func checkCheckpointWindowSceneAPI(_ purchases: Purchases, windowScene: UIWindowScene) {
     purchases.checkpoint("test_checkpoint", in: windowScene) { (_: CheckpointResult) in }
 }
+
+@MainActor
+private func checkCheckpointListenerAPI(_ purchases: Purchases, windowScene: UIWindowScene) {
+    let listener = CheckpointAPIListener()
+    purchases.addCheckpointListener(listener)
+    purchases.checkpoint("test_checkpoint", listener: listener) { (_: CheckpointResult) in }
+    purchases.checkpoint("test_checkpoint", in: windowScene, listener: listener) { (_: CheckpointResult) in }
+    purchases.removeCheckpointListener(listener)
+}
+
+private final class CheckpointAPIListener: CheckpointListener {
+
+    func onFlowEvent(_ event: CheckpointListenerEvent.FlowEvent) {
+        let context: CheckpointContext = event.checkpoint
+        let _: String = context.traceID
+        let _: String = context.identifier
+        let _: [String: CustomVariableValue] = context.customVariables
+        let _: String? = event.flowIdentifier
+        let _: String? = event.stepIdentifier
+        let _: String? = event.stepType
+        let _: String? = event.property(for: FlowEvent.Keys.paywallId)
+        let _: CheckpointListenerEvent.FlowEvent.EventType = .flowClosed
+        let _: CheckpointListenerEvent.FlowEvent.Scope? = event.scope
+        let _: CheckpointListenerEvent.FlowEvent.Scope = .flow
+        let _: CheckpointListenerEvent.FlowEvent.Scope = .paywall
+    }
+
+}
 #endif
 
 private func checkCheckpointResultAPI(_ result: CheckpointResult) {

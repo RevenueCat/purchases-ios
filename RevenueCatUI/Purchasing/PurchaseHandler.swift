@@ -1230,6 +1230,7 @@ extension PurchaseHandler {
         self.urlOpenedSubject.send(url)
     }
 
+    @MainActor
     func trackPaywallImpression(
         _ eventData: PaywallEvent.Data,
         flowEventNames: FlowEvent.PaywallNames? = nil
@@ -1238,7 +1239,8 @@ extension PurchaseHandler {
         self.paywallEventTracker.trackPaywallImpression(
             eventData,
             flowEventNotifier: self.flowEventNotifier,
-            flowEventNames: flowEventNames
+            flowEventNames: flowEventNames,
+            onAcceptedEvent: self.checkpointFlowEventHandler
         )
     }
 
@@ -1261,13 +1263,13 @@ extension PurchaseHandler {
 
     /// - Returns: whether the event was tracked
     @discardableResult
+    @MainActor
     func trackPaywallClose() -> Bool {
         guard let sessionID = self.activePaywallSessionID else {
             return false
         }
         // Keep `activePaywallSessionID` set after close so `trackExitOffer` can still resolve paywall data.
-        return self.paywallEventTracker.trackPaywallClose(sessionID: sessionID,
-                                                          flowEventNotifier: self.flowEventNotifier)
+        return self.trackPaywallClose(sessionID: sessionID)
     }
 
     /// Tracks a paywall close for a specific session, regardless of which session is currently active.
@@ -1276,9 +1278,13 @@ extension PurchaseHandler {
     /// `activePaywallSessionID` is intentionally left untouched so exit-offer resolution still works.
     /// - Returns: whether the event was tracked
     @discardableResult
+    @MainActor
     func trackPaywallClose(sessionID: PaywallEvent.SessionID) -> Bool {
-        return self.paywallEventTracker.trackPaywallClose(sessionID: sessionID,
-                                                          flowEventNotifier: self.flowEventNotifier)
+        return self.paywallEventTracker.trackPaywallClose(
+            sessionID: sessionID,
+            flowEventNotifier: self.flowEventNotifier,
+            onAcceptedEvent: self.checkpointFlowEventHandler
+        )
     }
 
     /// - Returns: whether the event was tracked

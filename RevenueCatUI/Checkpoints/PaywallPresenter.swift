@@ -96,6 +96,9 @@ public struct PaywallPresentationParams {
     /// The presentation context in which the SDK presents this paywall.
     let presentationContext: PresentationContext?
 
+    /// The handler used by the SDK presenter to forward paywall lifecycle events to checkpoint listeners.
+    let onFlowEvent: (@MainActor (FlowEvent) -> Void)?
+
     /// Creates presentation context for an offering selected by a checkpoint.
     ///
     /// - Parameters:
@@ -108,7 +111,8 @@ public struct PaywallPresentationParams {
         presentationMode: FlowPresentationMode = .modalSheet,
         offering: Offering,
         errorPresentationHandler: ErrorPresentationHandler? = nil,
-        presentationContext: PresentationContext?
+        presentationContext: PresentationContext?,
+        onFlowEvent: (@MainActor (FlowEvent) -> Void)? = nil
     ) {
         self.checkpointIdentifier = checkpointIdentifier
         self.customVariables = customVariables
@@ -116,6 +120,7 @@ public struct PaywallPresentationParams {
         self.offering = offering
         self.errorPresentationHandler = errorPresentationHandler
         self.presentationContext = presentationContext
+        self.onFlowEvent = onFlowEvent
     }
 
 }

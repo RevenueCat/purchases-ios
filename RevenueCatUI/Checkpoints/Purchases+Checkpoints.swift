@@ -206,19 +206,23 @@ private extension Purchases {
 
 }
 
+@_spi(InviteOnlyCheckpointsApi)
 @available(iOS 15.0, *)
-extension Purchases {
+public extension Purchases {
 
+    /// Observes checkpoint invocations for this instance. The SDK retains the listener until it is removed.
     @MainActor
     func addCheckpointListener(_ listener: CheckpointListener) {
         self.checkpointsManager.addCheckpointListener(listener)
     }
 
+    /// Stops sending checkpoint events to a registered listener.
     @MainActor
     func removeCheckpointListener(_ listener: CheckpointListener) {
         self.checkpointsManager.removeCheckpointListener(listener)
     }
 
+    /// Starts a checkpoint with a listener for this invocation.
     @MainActor
     func checkpoint(
         _ identifier: String,
@@ -243,6 +247,7 @@ extension Purchases {
         )
     }
 
+    /// Starts a checkpoint with a listener for this invocation.
     @MainActor
     func checkpoint(
         _ identifier: String,

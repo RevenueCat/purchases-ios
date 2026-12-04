@@ -53,8 +53,10 @@ final class PaywallEventTracker: @unchecked Sendable {
     func trackPaywallImpression(
         _ eventData: PaywallEvent.Data,
         flowEventNotifier: FlowEventNotifier = .init(),
-        flowEventNames: FlowEvent.PaywallNames? = nil
+        flowEventNames: FlowEvent.PaywallNames? = nil,
+        onAcceptedEvent: ((FlowEvent) -> Void)? = nil
     ) {
+        var acceptedEvents: [FlowEvent]? = onAcceptedEvent == nil ? nil : []
         let sessionID = eventData.sessionIdentifier
         self.stateLock.withLock {
             self.removeSessionsWhere { $0.hasTrackedClose }
@@ -62,22 +64,40 @@ final class PaywallEventTracker: @unchecked Sendable {
             if let existing = self.sessions[sessionID],
                existing.eventData != nil,
                !existing.hasTrackedClose {
-                _ = self.trackPaywallCloseWhileLocked(sessionID: sessionID, flowEventNotifier: flowEventNotifier)
+                _ = self.trackPaywallCloseWhileLocked(
+                    sessionID: sessionID,
+                    flowEventNotifier: flowEventNotifier,
+                    acceptedEvents: &acceptedEvents
+                )
             }
 
             self.sessions[sessionID] = SessionState(eventData: eventData, flowEventNames: flowEventNames)
             self.track(.impression(.init(), eventData),
                        flowEventNotifier: flowEventNotifier,
-                       flowEventNames: flowEventNames)
+                       flowEventNames: flowEventNames,
+                       acceptedEvents: &acceptedEvents)
         }
+        // A repeated impression can track a close first. Deliver both in order outside the lock.
+        if let onAcceptedEvent { acceptedEvents?.forEach(onAcceptedEvent) }
     }
 
     /// - Returns: whether the event was tracked
     @discardableResult
-    func trackPaywallClose(sessionID: SessionID, flowEventNotifier: FlowEventNotifier = .init()) -> Bool {
-        return self.stateLock.withLock {
-            return self.trackPaywallCloseWhileLocked(sessionID: sessionID, flowEventNotifier: flowEventNotifier)
+    func trackPaywallClose(
+        sessionID: SessionID,
+        flowEventNotifier: FlowEventNotifier = .init(),
+        onAcceptedEvent: ((FlowEvent) -> Void)? = nil
+    ) -> Bool {
+        var acceptedEvents: [FlowEvent]? = onAcceptedEvent == nil ? nil : []
+        let tracked = self.stateLock.withLock {
+            return self.trackPaywallCloseWhileLocked(
+                sessionID: sessionID,
+                flowEventNotifier: flowEventNotifier,
+                acceptedEvents: &acceptedEvents
+            )
         }
+        if let onAcceptedEvent { acceptedEvents?.forEach(onAcceptedEvent) }
+        return tracked
     }
 
     /// - Returns: whether the event was tracked
@@ -192,10 +212,27 @@ final class PaywallEventTracker: @unchecked Sendable {
         flowEventNotifier: FlowEventNotifier = .init(),
         flowEventNames: FlowEvent.PaywallNames? = nil
     ) {
+        var acceptedEvents: [FlowEvent]?
+        self.track(event,
+                   flowEventNotifier: flowEventNotifier,
+                   flowEventNames: flowEventNames,
+                   acceptedEvents: &acceptedEvents)
+    }
+
+    private func track(
+        _ event: PaywallEvent,
+        flowEventNotifier: FlowEventNotifier,
+        flowEventNames: FlowEvent.PaywallNames?,
+        acceptedEvents: inout [FlowEvent]?
+    ) {
         self.eventDispatcher { [purchases = self.purchases] in
             await purchases.track(paywallEvent: event)
         }
-        Self.notify(flowEventNotifier) { FlowEvent(event, names: flowEventNames) }
+        if flowEventNotifier.handler != nil || acceptedEvents != nil,
+           let flowEvent = FlowEvent(event, names: flowEventNames) {
+            flowEventNotifier(flowEvent)
+            acceptedEvents?.append(flowEvent)
+        }
     }
 
     func track(_ event: WorkflowEvent, flowEventNotifier: FlowEventNotifier = .init()) {
@@ -230,7 +267,11 @@ final class PaywallEventTracker: @unchecked Sendable {
         self.sessions = self.sessions.filter { !shouldRemove($0.value) }
     }
 
-    private func trackPaywallCloseWhileLocked(sessionID: SessionID, flowEventNotifier: FlowEventNotifier) -> Bool {
+    private func trackPaywallCloseWhileLocked(
+        sessionID: SessionID,
+        flowEventNotifier: FlowEventNotifier,
+        acceptedEvents: inout [FlowEvent]?
+    ) -> Bool {
         guard var entry = self.sessions[sessionID],
               let data = entry.eventData,
               !entry.hasTrackedClose else {
@@ -244,7 +285,8 @@ final class PaywallEventTracker: @unchecked Sendable {
 
         self.track(.close(.init(), data),
                    flowEventNotifier: flowEventNotifier,
-                   flowEventNames: entry.flowEventNames)
+                   flowEventNames: entry.flowEventNames,
+                   acceptedEvents: &acceptedEvents)
         entry.hasTrackedClose = true
         self.sessions[sessionID] = entry
         return true

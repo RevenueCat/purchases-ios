@@ -2559,6 +2559,12 @@ extension WorkflowPaywallViewTests {
     func testReenteringAWorkflowPageKeepsTheTraceIdOnTheSecondImpression() async throws {
         let paywallEvents: Atomic<[PaywallEvent]> = .init([])
         let (_, purchaseHandler) = Self.makeEventRecordingPurchaseHandler(paywallEvents: paywallEvents)
+        var checkpointImpressions: [FlowEvent] = []
+        purchaseHandler.checkpointFlowEventHandler = { event in
+            if event.property(for: FlowEvent.Keys.eventType) == FlowEvent.EventTypes.paywallImpression {
+                checkpointImpressions.append(event)
+            }
+        }
         let context = try Self.makeContextStartingAt(stepId: "step_a")
         let screen = try XCTUnwrap(context.workflow.screens["screen_a"])
         let activation = WorkflowPageActivation(isActive: true)
@@ -2598,6 +2604,9 @@ extension WorkflowPaywallViewTests {
         let firstVisit = try XCTUnwrap(impressions.first)
         let secondVisit = try XCTUnwrap(impressions.dropFirst().first)
         expect(firstVisit.sessionIdentifier) != secondVisit.sessionIdentifier
+        XCTAssertEqual(checkpointImpressions.count, 2)
+        XCTAssertEqual(checkpointImpressions.map { $0.property(for: FlowEvent.Keys.traceId) },
+                       [Self.reentryTraceId, Self.reentryTraceId])
     }
 
     private static let reentryTraceId = "trace_reentry"

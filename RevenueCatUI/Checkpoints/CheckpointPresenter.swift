@@ -580,6 +580,7 @@ extension DefaultPaywallPresenter {
                 self?.handleWorkflowPresentationError(error, behavior: behavior)
             }
         )
+        controller.checkpointFlowEventHandler = params.onFlowEvent
         self.prepareForPresentation(
             params: params,
             completion: completion,

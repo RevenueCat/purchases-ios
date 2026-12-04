@@ -175,7 +175,8 @@ private extension CheckpointsManager {
                         presentationMode: params.presentationMode,
                         offering: offering,
                         errorPresentationHandler: errorPresentationHandler,
-                        presentationContext: params.presentationContext
+                        presentationContext: params.presentationContext,
+                        onFlowEvent: observedInvocation.map { self.flowEventHandler(for: $0) }
                     ),
                     globalPaywallPresenter: globalPaywallPresenter,
                     localPaywallPresentationHandler: params.localPaywallPresentationHandler
@@ -200,8 +201,7 @@ private extension CheckpointsManager {
                 errorPresentationHandler: errorPresentationHandler
             )
             return .init(outcome: try await self.checkpointPresenter.presentAd(request, adPresenter: adPresenter))
-        case .noAction:
-            return .init(outcome: .nothingPresented)
+        case .noAction: return .init(outcome: .nothingPresented)
         }
     }
 

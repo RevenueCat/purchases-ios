@@ -44,6 +44,7 @@ final class HostedCheckoutTests: TestCase {
 
     /// The same event is tracked and sent with the checkout, so the purchase made on the page is attributed
     /// to the initiation the paywall reported.
+    @MainActor
     func testTracksThePurchaseAsInitiated() async throws {
         let trackedEvents: Atomic<[PaywallEvent]> = .init([])
         let eventsSentWithTheCheckout: Atomic<[PaywallEvent?]> = .init([])
