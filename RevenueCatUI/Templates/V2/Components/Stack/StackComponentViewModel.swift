@@ -251,6 +251,7 @@ extension PresentedStackPartial: PresentedPartial {
         let border = other?.border ?? base?.border
         let shadow = other?.shadow ?? base?.shadow
         let overflow = other?.overflow ?? base?.overflow
+        let glassEffect = other?.glassEffect ?? base?.glassEffect
         let badge = other?.badge ?? base?.badge
 
         return .init(
@@ -267,6 +268,7 @@ extension PresentedStackPartial: PresentedPartial {
             border: border,
             shadow: shadow,
             overflow: overflow,
+            glassEffect: glassEffect,
             badge: badge
         )
     }

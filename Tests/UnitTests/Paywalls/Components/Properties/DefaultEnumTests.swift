@@ -299,6 +299,25 @@ class DefaultEnumTests: TestCase {
         expect(thing.prop).to(equal(.default))
     }
 
+    func testGlassEffectStyle() throws {
+        let json = """
+        {
+            "prop": "notvalidvalue",
+        }
+        """
+
+        struct Thing: Decodable {
+            let prop: PaywallComponent.GlassEffect.Style
+        }
+
+        let thing = try JSONDecoder.default.decode(
+            Thing.self,
+            from: json.data(using: .utf8)!
+        )
+
+        expect(thing.prop).to(equal(.regular))
+    }
+
     func testTimelineComponentIconAlignment() throws {
         let json = """
         {

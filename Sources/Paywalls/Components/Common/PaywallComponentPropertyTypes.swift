@@ -725,6 +725,85 @@ import Foundation
 
     }
 
+    /// Liquid Glass drawn on a stack's `shape`.
+    struct GlassEffect: Codable, Sendable, Hashable, Equatable {
+
+        // swiftlint:disable:next nesting
+        @_spi(Internal) public enum Style: String, Codable, Sendable, Hashable, Equatable {
+            case regular
+            case clear
+
+            public init(from decoder: Decoder) throws {
+                let container = try decoder.singleValueContainer()
+                let rawValue = try? container.decode(String.self)
+                // Unknown styles decode as `regular`, so new styles don't break older SDKs.
+                self = Style(rawValue: rawValue ?? "") ?? .regular
+            }
+        }
+
+        public let style: Style
+        public let tint: ColorScheme?
+
+        @_spi(Internal) public init(style: Style, tint: ColorScheme? = nil) {
+            self.style = style
+            self.tint = tint
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            // A missing style decodes as `regular`, like an unknown one.
+            self.style = try container.decodeIfPresent(Style.self, forKey: .style) ?? .regular
+            self.tint = Self.decodeSolidTint(from: container)
+        }
+
+        /// Only solid tints are supported. A gradient or invalid tint is dropped, and the glass is kept.
+        private static func decodeSolidTint(from container: KeyedDecodingContainer<CodingKeys>) -> ColorScheme? {
+            let tint: ColorScheme?
+            do {
+                tint = try container.decodeIfPresent(ColorScheme.self, forKey: .tint)
+            } catch {
+                Logger.warn(Strings.paywalls.invalid_glass_effect_tint(error))
+                return nil
+            }
+
+            guard let tint else { return nil }
+            guard Self.isSolid(tint.light), tint.dark.map(Self.isSolid) ?? true else {
+                Logger.warn(Strings.paywalls.glass_effect_tint_not_solid)
+                return nil
+            }
+            return tint
+        }
+
+        private static func isSolid(_ color: ColorInfo) -> Bool {
+            switch color {
+            case .hex, .alias:
+                return true
+            case .linear, .radial:
+                return false
+            }
+        }
+
+        // swiftlint:disable:next nesting
+        private enum CodingKeys: String, CodingKey {
+            case style
+            case tint
+        }
+
+    }
+
+}
+
+extension KeyedDecodingContainer {
+
+    /// A `glass_effect` that fails to decode becomes `nil` instead of failing the whole paywall.
+    /// Used by the synthesized `Decodable` of every component with an optional `GlassEffect`.
+    func decodeIfPresent(
+        _ type: PaywallComponent.GlassEffect.Type,
+        forKey key: Key
+    ) -> PaywallComponent.GlassEffect? {
+        return self.decode(IgnoreDecodeErrors<PaywallComponent.GlassEffect?>.self, forKey: key).wrappedValue
+    }
+
 }
 
 @_spi(Internal) public struct MinMax: Codable, Hashable, Sendable {

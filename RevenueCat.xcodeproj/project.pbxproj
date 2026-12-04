@@ -3598,6 +3598,7 @@
 		FACD00032F61A1230073D2DE /* ViewModelFactoryBadgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModelFactoryBadgeTests.swift; sourceTree = "<group>"; };
 		FACD00052F61A1230073D2DE /* StackBadgeRuleFixtureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackBadgeRuleFixtureTests.swift; sourceTree = "<group>"; };
 		C3B8FD38DB4F44BFBAF221AD /* StackOverflowOverrideTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackOverflowOverrideTests.swift; sourceTree = "<group>"; };
+		5C7E1A2B3D4F5061728394A5 /* StackPartialCombineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackPartialCombineTests.swift; sourceTree = "<group>"; };
 		FACD00042F61A1230073D2DE /* StackBadgeOverrideTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackBadgeOverrideTests.swift; sourceTree = "<group>"; };
 		FACD00072F61A1230073D2DE /* PackageComponentViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackageComponentViewTests.swift; sourceTree = "<group>"; };
 		FACD00092F61A1230073D2DE /* PackageValidatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackageValidatorTests.swift; sourceTree = "<group>"; };
@@ -3888,6 +3889,7 @@
 				FACD00052F61A1230073D2DE /* StackBadgeRuleFixtureTests.swift */,
 				FACD00042F61A1230073D2DE /* StackBadgeOverrideTests.swift */,
 				C3B8FD38DB4F44BFBAF221AD /* StackOverflowOverrideTests.swift */,
+				5C7E1A2B3D4F5061728394A5 /* StackPartialCombineTests.swift */,
 				FB5A72012F65F5B9005C64A1 /* ViewModelFactoryTests.swift */,
 				F6FD5EFAD5E34697972DF77C /* PaywallHeroLayoutTests.swift */,
 				FACD00072F61A1230073D2DE /* PackageComponentViewTests.swift */,

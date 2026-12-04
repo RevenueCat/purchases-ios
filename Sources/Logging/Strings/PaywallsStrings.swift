@@ -74,6 +74,11 @@ enum PaywallsStrings {
     case unrecognized_condition_type(String)
     case malformed_condition(String, Error)
 
+    // MARK: - Glass effect
+
+    case glass_effect_tint_not_solid
+    case invalid_glass_effect_tint(Error)
+
 }
 
 extension PaywallsStrings: LogMessage {
@@ -215,6 +220,12 @@ extension PaywallsStrings: LogMessage {
         case let .malformed_condition(conditionType, error):
             return "Paywall contains malformed condition of type '\(conditionType)': \(error). " +
             "Please update to the latest SDK version."
+
+        case .glass_effect_tint_not_solid:
+            return "Paywall glass effect tint is a gradient. Only solid colors are supported, so it is ignored."
+
+        case let .invalid_glass_effect_tint(error):
+            return "Paywall glass effect tint could not be decoded, so it is ignored: \(error)"
 
         }
     }
