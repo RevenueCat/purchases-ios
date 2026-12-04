@@ -1,0 +1,33 @@
+appId: com.revenuecat.maestro.ios
+name: Workflow preview opens at the selected step
+env:
+  OPEN_LINK_LABEL: ${OPEN_LINK_LABEL || 'Open'}
+---
+- launchApp:
+    clearState: true
+    arguments:
+      e2e_test_flow: open_workflow
+- extendedWaitUntil:
+    visible: "Present Paywall"
+    timeout: 30000
+- openLink: "maestro-preview://rc-paywall-preview?workflow_id=wf2935f50262d5460d&preview_token=maestro-fixture&start=9gpLztf"
+- tapOn:
+    text: "${OPEN_LINK_LABEL}"
+    optional: true
+- extendedWaitUntil:
+    visible: 'Most People Feel Calmer After Just 3 Sessions'
+    timeout: 30000
+- launchApp:
+    clearState: true
+    arguments:
+      e2e_test_flow: open_workflow
+- extendedWaitUntil:
+    visible: "Present Paywall"
+    timeout: 30000
+- openLink: "maestro-preview://rc-paywall-preview?workflow_id=wf2935f50262d5460d&preview_token=maestro-fixture"
+- tapOn:
+    text: "${OPEN_LINK_LABEL}"
+    optional: true
+- extendedWaitUntil:
+    visible: 'Start Your Free Week And Reclaim 30\+ Minutes Daily'
+    timeout: 30000

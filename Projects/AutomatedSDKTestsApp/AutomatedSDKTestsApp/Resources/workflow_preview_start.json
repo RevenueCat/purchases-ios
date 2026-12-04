@@ -1,0 +1,123 @@
+{
+  "data": {
+    "display_name": "workflows1",
+    "id": "wf2935f50262d5460d",
+    "initial_step_id": "Qcj6Mnr",
+    "screens": {
+      "pw3e475b9b4e274180": {
+        "asset_base_url": "https://assets.pawwalls.com",
+        "automatically_scale_font_size": true,
+        "components_config": {
+          "base": {
+            "background": {"type": "color", "value": {"light": {"type": "hex", "value": "#ffffffff"}}},
+            "stack": {
+              "components": [{"color": {"light": {"type": "hex", "value": "#010101ff"}}, "font_size": 24, "font_weight": "bold", "horizontal_alignment": "center", "id": "OFqqCyAuYu", "margin": {"bottom": 0, "leading": 16, "top": 0, "trailing": 16}, "padding": {"bottom": 0, "leading": 0, "top": 0, "trailing": 0}, "size": {"height": {"type": "fit", "value": null}, "width": {"type": "fit", "value": null}}, "text_lid": "BPS9V_QmBb", "type": "text"}],
+              "dimension": {"alignment": "center", "distribution": "start", "type": "vertical"},
+              "id": "twkzZEvI1G",
+              "margin": {"bottom": 0, "leading": 0, "top": 0, "trailing": 0},
+              "padding": {"bottom": 0, "leading": 0, "top": 0, "trailing": 0},
+              "size": {"height": {"type": "fill", "value": null}, "width": {"type": "fill", "value": null}},
+              "spacing": 16,
+              "type": "stack"
+            }
+          }
+        },
+        "components_localizations": {"en_US": {"BPS9V_QmBb": "Start Your Free Week And Reclaim 30+ Minutes Daily"}},
+        "default_locale": "en_US",
+        "name": "workflows1",
+        "offering_identifier": "default_workflows",
+        "revision": 13,
+        "template_name": "components"
+      },
+      "pwbcd2f8a50b5f4215": {
+        "asset_base_url": "https://assets.pawwalls.com",
+        "automatically_scale_font_size": true,
+        "components_config": {
+          "base": {
+            "background": {"type": "color", "value": {"light": {"type": "hex", "value": "#ffffffff"}}},
+            "stack": {
+              "components": [{"color": {"light": {"type": "hex", "value": "#010101ff"}}, "font_size": 24, "font_weight": "bold", "horizontal_alignment": "center", "id": "IqHFcar5BW", "margin": {"bottom": 0, "leading": 16, "top": 0, "trailing": 16}, "padding": {"bottom": 0, "leading": 0, "top": 0, "trailing": 0}, "size": {"height": {"type": "fit", "value": null}, "width": {"type": "fit", "value": null}}, "text_lid": "kaPcOJAA-E", "type": "text"}],
+              "dimension": {"alignment": "center", "distribution": "start", "type": "vertical"},
+              "id": "DptIc2c8sE",
+              "margin": {"bottom": 0, "leading": 0, "top": 0, "trailing": 0},
+              "padding": {"bottom": 0, "leading": 0, "top": 0, "trailing": 0},
+              "size": {"height": {"type": "fill", "value": null}, "width": {"type": "fill", "value": null}},
+              "spacing": 16,
+              "type": "stack"
+            }
+          }
+        },
+        "components_localizations": {"en_US": {"kaPcOJAA-E": "Most People Feel Calmer After Just 3 Sessions"}},
+        "default_locale": "en_US",
+        "name": "workflows1",
+        "offering_identifier": "default_workflows",
+        "revision": 13,
+        "template_name": "components"
+      },
+      "pwe4ef81eb6d784981": {
+        "asset_base_url": "https://assets.pawwalls.com",
+        "automatically_scale_font_size": true,
+        "components_config": {
+          "base": {
+            "background": {"type": "color", "value": {"light": {"type": "hex", "value": "#ffffffff"}}},
+            "stack": {
+              "components": [{"color": {"light": {"type": "hex", "value": "#000000"}}, "font_size": 24, "font_weight": "bold", "horizontal_alignment": "center", "id": "PBoq8fBe3_", "margin": {"bottom": 24, "leading": 40, "top": 0, "trailing": 40}, "padding": {"bottom": 0, "leading": 0, "top": 0, "trailing": 0}, "size": {"height": {"type": "fit", "value": null}, "width": {"type": "fill", "value": null}}, "text_lid": "iFL41wv6xl", "type": "text"}],
+              "dimension": {"alignment": "center", "distribution": "start", "type": "vertical"},
+              "id": "Zsy1LEXJdv",
+              "margin": {"bottom": 0, "leading": 0, "top": 0, "trailing": 0},
+              "padding": {"bottom": 0, "leading": 0, "top": 0, "trailing": 0},
+              "size": {"height": {"type": "fill", "value": null}, "width": {"type": "fill", "value": null}},
+              "spacing": 16,
+              "type": "stack"
+            }
+          }
+        },
+        "components_localizations": {"en_US": {"iFL41wv6xl": "People Who Meditate Daily Sleep 40% Better"}},
+        "default_locale": "en_US",
+        "name": "workflows1",
+        "offering_identifier": "default_workflows",
+        "revision": 15,
+        "template_name": "components"
+      }
+    },
+    "single_step_fallback_id": "Ft8jBdN",
+    "steps": {
+      "9gpLztf": {
+        "id": "9gpLztf",
+        "name": "Screen 2",
+        "outputs": {},
+        "param_values": {"is_last_step": false},
+        "screen_id": "pwbcd2f8a50b5f4215",
+        "screen_type": ["second"],
+        "trigger_actions": {},
+        "triggers": [],
+        "type": "screen"
+      },
+      "Ft8jBdN": {
+        "id": "Ft8jBdN",
+        "name": "Paywall screen",
+        "outputs": {},
+        "param_values": {
+          "is_last_step": true,
+          "offering": {"id": "ofrng1edfc99c5b", "identifier": "default_workflows", "type": "offering"}
+        },
+        "screen_id": "pwe4ef81eb6d784981",
+        "screen_type": ["paywall"],
+        "trigger_actions": {},
+        "triggers": [],
+        "type": "screen"
+      },
+      "Qcj6Mnr": {
+        "id": "Qcj6Mnr",
+        "name": "Screen 1",
+        "outputs": {},
+        "param_values": {"is_last_step": false},
+        "screen_id": "pw3e475b9b4e274180",
+        "screen_type": ["initial"],
+        "trigger_actions": {},
+        "triggers": [],
+        "type": "screen"
+      }
+    }
+  }
+}

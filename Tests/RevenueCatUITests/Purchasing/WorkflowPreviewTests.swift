@@ -32,6 +32,29 @@ final class WorkflowPreviewTests: TestCase {
         expect(context.workflow.id) == "wf_test"
     }
 
+    func testStartScreenOverridesEntryRoutingOnlyWhenPresentInThePreview() throws {
+        let base = try Self.makeWorkflow(screenOfferingIdentifier: "offering_a")
+        let screen = try XCTUnwrap(base.screens["screen_1"])
+        let second = WorkflowStep(id: "second", type: "screen", screenId: "screen_b")
+        let missingScreen = WorkflowStep(id: "missing_screen", type: "screen", screenId: "unavailable")
+        let workflow = PublishedWorkflow(
+            id: base.id,
+            displayName: base.displayName,
+            initialStepId: base.initialStepId,
+            initialTrigger: .step(stepId: base.initialStepId),
+            singleStepFallbackId: nil,
+            steps: base.steps.merging([second.id: second, missingScreen.id: missingScreen]) { _, new in new },
+            screens: ["screen_1": screen, "screen_b": screen]
+        )
+
+        let selected = workflow.startingPreview(at: second.id)
+        XCTAssertEqual(selected.initialStepId, second.id)
+        XCTAssertNil(selected.initialTrigger)
+        XCTAssertEqual(workflow.startingPreview(at: missingScreen.id), workflow)
+        XCTAssertEqual(workflow.startingPreview(at: "absent"), workflow)
+        XCTAssertEqual(workflow.startingPreview(at: nil), workflow)
+    }
+
     func testInitialOfferingCarriesTheScreenZeroDecimalPlaceCountries() throws {
         let baseOffering = Self.makeOffering(identifier: "offering_a")
         let workflow = try Self.makeWorkflow(

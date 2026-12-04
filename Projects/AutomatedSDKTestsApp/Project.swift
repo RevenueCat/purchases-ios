@@ -1,6 +1,6 @@
+import Foundation
 import ProjectDescription
 import ProjectDescriptionHelpers
-import Foundation
 
 let project = Project(
     name: "AutomatedSDKTestsApp",
@@ -16,9 +16,10 @@ let project = Project(
             deploymentTargets: .iOS("17.0"),
             infoPlist: .extendingDefault(
                 with: [
+                    "CFBundleURLTypes": [["CFBundleURLSchemes": ["maestro-preview"]]],
                     "UILaunchScreen": [
                         "UIColorName": "",
-                        "UIImageName": "",
+                        "UIImageName": ""
                     ],
                     "WorkflowProfileBuild":
                         "$(CONFIGURATION):$(SWIFT_OPTIMIZATION_LEVEL):$(SWIFT_ACTIVE_COMPILATION_CONDITIONS)",
@@ -32,7 +33,8 @@ let project = Project(
             sources: ["AutomatedSDKTestsApp/Sources/**/*.swift"],
             resources: [
                 "AutomatedSDKTestsApp/Resources/**/*.xcassets",
-                "AutomatedSDKTestsApp/Resources/StoreKit/app787ddb07e6.storekit",
+                "AutomatedSDKTestsApp/Resources/workflow_preview_start.json",
+                "AutomatedSDKTestsApp/Resources/StoreKit/app787ddb07e6.storekit"
             ],
             dependencies: [
                 .revenueCat,
@@ -40,7 +42,7 @@ let project = Project(
                 .storeKit
             ],
             settings: .appTarget(including: [
-                "ENABLE_TESTING_SEARCH_PATHS[sdk=iphonesimulator*]": "YES",
+                "ENABLE_TESTING_SEARCH_PATHS[sdk=iphonesimulator*]": "YES"
             ])
         )
     ],

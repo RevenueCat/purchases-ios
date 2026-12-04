@@ -75,10 +75,10 @@ extension Purchases {
                                                .first
         }
 
-        let presenter = PreviewPaywallPresenter { id, token, selection in
+        let presenter = PreviewPaywallPresenter { id, token, selection, startStepID in
             let result = try await self.workflowPreview(workflowID: id, token: token, selection: selection)
             let context = try await WorkflowPreview.makeContext(
-                workflow: result.workflow,
+                workflow: result.workflow.startingPreview(at: startStepID),
                 offerings: self.offerings(),
                 uiConfig: result.uiConfig
             )
@@ -210,7 +210,7 @@ extension Purchases {
 @available(iOS 15.0, macOS 12.0, *)
 struct PreviewPaywallPresenter {
 
-    let workflowController: @MainActor (String, String, [String: String]) async throws -> UIViewController
+    let workflowController: @MainActor (String, String, [String: String], String?) async throws -> UIViewController
 
     func handle(locateOffering: @escaping (String) async throws -> Offering?,
                 url: URL,
@@ -294,9 +294,10 @@ struct PreviewPaywallPresenter {
         for key in ["audience", "variants", "customer"] {
             selection[key] = value(key)
         }
+        let startStepID = value("start")
         Task { @MainActor in
             do {
-                let controller = try await self.workflowController(id, token, selection)
+                let controller = try await self.workflowController(id, token, selection, startStepID)
                 viewController.present(controller, animated: true)
             } catch {
                 Logger.warning("Unable to present workflow preview.")

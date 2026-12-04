@@ -18,7 +18,7 @@ import XCTest
 class PreviewPaywallTests: TestCase {
 
     var presenter: PreviewPaywallPresenter {
-        PreviewPaywallPresenter { _, _, _ in
+        PreviewPaywallPresenter { _, _, _, _ in
             XCTFail("Unexpected workflow preview")
             throw CocoaError(.userCancelled)
         }
@@ -42,9 +42,11 @@ class PreviewPaywallTests: TestCase {
     }
 
     func testAcceptsWorkflowPreviewWithoutFallbackPaywall() throws {
-        let url = try XCTUnwrap(URL(string: "rc://rc-paywall-preview?workflow_id=wf&variants=exp%3Db&preview_token=t"))
+        let link = "rc://rc-paywall-preview?workflow_id=wf&variants=exp%3Db&preview_token=t&start=second"
+        let url = try XCTUnwrap(URL(string: link))
         let shown = self.expectation(description: "present selected workflow")
-        let presenter = PreviewPaywallPresenter { id, token, selection in
+        let presenter = PreviewPaywallPresenter { id, token, selection, start in
+            XCTAssertEqual(start, "second")
             XCTAssertEqual(id, "wf")
             XCTAssertEqual(token, "t")
             XCTAssertEqual(selection, ["version": "published", "variants": "exp=b"])

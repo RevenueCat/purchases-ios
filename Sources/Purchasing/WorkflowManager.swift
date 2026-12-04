@@ -175,6 +175,25 @@ extension WorkflowStep {
 
 extension PublishedWorkflow {
 
+    /// Uses the selected screen as the preview entry point if the workflow contains it.
+    @_spi(Internal) public func startingPreview(at stepID: String?) -> Self {
+        guard let stepID, let screenID = self.steps[stepID]?.screenId, self.screens[screenID] != nil else {
+            return self
+        }
+
+        return Self(
+            id: self.id,
+            displayName: self.displayName,
+            initialStepId: stepID,
+            initialTrigger: nil,
+            singleStepFallbackId: self.singleStepFallbackId,
+            steps: self.steps,
+            screens: self.screens,
+            contentMaxWidth: self.contentMaxWidth,
+            metadata: self.metadata
+        )
+    }
+
     /// The offering a screen step presents: its own offering, or the offering configured on its screen.
     @_spi(Internal) public func offeringIdentifier(for step: WorkflowStep) -> String? {
         return step.offeringIdentifier ?? step.screenId.flatMap { self.screens[$0]?.offeringIdentifier }

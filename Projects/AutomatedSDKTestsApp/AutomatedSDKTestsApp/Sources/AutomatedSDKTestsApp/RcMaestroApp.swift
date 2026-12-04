@@ -1,4 +1,5 @@
 @testable import RevenueCat
+import RevenueCatUI
 import SwiftUI
 #if DEBUG && targetEnvironment(simulator)
 import StoreKit
@@ -40,15 +41,17 @@ struct RcMaestroApp: App {
             SystemInfo.apiBaseURL = apiBaseURL
         }
 
-        let forceServerErrorStrategy = Constants.forceServerErrorStrategy
         Purchases.configure(
             with: .builder(withAPIKey: Constants.apiKey)
                 .with(appUserID: Constants.appUserID)
                 .with(dangerousSettings: .init(
                     autoSyncPurchases: true,
                     internalSettings: DangerousSettings.Internal(
-                        forceServerErrorStrategy: .init { request in
-                            switch forceServerErrorStrategy {
+                        forceServerErrorStrategy: .init { [strategy = Constants.forceServerErrorStrategy] request in
+                            if let response = Self.workflowPreviewResponse(for: request) {
+                                return response
+                            }
+                            switch strategy {
                             case .never:
                                 return .performRequest
 
@@ -73,6 +76,16 @@ struct RcMaestroApp: App {
                 ))
                 .build()
         )
+    }
+
+    private static func workflowPreviewResponse(for request: HTTPClient.Request) -> ForceServerErrorStrategy.Action? {
+        guard request.httpRequest.additionalHeaders["X-RC-Workflow-Preview-Token"] == "maestro-fixture",
+              let url = Bundle.main.url(forResource: "workflow_preview_start", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else {
+            return nil
+        }
+        return .fakeResponse(response, data)
     }
 
     var body: some Scene {
@@ -107,6 +120,9 @@ struct RcMaestroApp: App {
         switch e2eTestFlow {
         case .some(let flow):
             flow.view
+                .onOpenURL { url in
+                    _ = Purchases.shared.presentPaywall(from: url)
+                }
         case nil:
             ContentView()
         }
