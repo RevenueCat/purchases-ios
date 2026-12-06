@@ -143,6 +143,31 @@ class SubscriptionPeriodTests: TestCase {
         }
     }
 
+    func testPricePerPeriodRoundsDownToCurrencyFractionDigits() {
+        let tests: [(test: Test, currencyCode: String?)] = [
+            // Zero-decimal currencies: must not keep cents that the formatter would round up.
+            (.init(p(1, .year), 9800, 816), "JPY"),
+            (.init(p(1, .year), 59000, 4916), "KRW"),
+            (.init(p(6, .month), 4900, 816), "JPY"),
+            // Three-decimal currencies: must not drop the third decimal.
+            (.init(p(1, .year), 9.999, 0.833), "KWD"),
+            (.init(p(3, .month), 2.5, 0.833), "BHD"),
+            // Two-decimal currencies and unknown currency keep the existing behavior.
+            (.init(p(1, .year), 29.99, 2.49), "USD"),
+            (.init(p(1, .year), 29.99, 2.49), nil)
+        ]
+
+        for (test, currencyCode) in tests {
+            let pricePerMonth = test.period.pricePerMonth(withTotalPrice: test.price,
+                                                          currencyCode: currencyCode)
+
+            expect(line: test.line, pricePerMonth).to(
+                equal(test.expected),
+                description: "\(test.price) \(currencyCode ?? "nil") / \(test.period.debugDescription)"
+            )
+        }
+    }
+
     func testFromSK1PeriodNormalizes() throws {
         guard #available(iOS 11.2, macOS 10.13.2, tvOS 11.2, watchOS 6.2, *) else {
             throw XCTSkip("Required API is unavailable for this test")

@@ -160,20 +160,20 @@ public extension SubscriptionPeriod {
 
 extension SubscriptionPeriod {
 
-    func pricePerDay(withTotalPrice price: Decimal) -> Decimal {
-        return self.pricePerPeriod(for: self.unitsPerDay, totalPrice: price)
+    func pricePerDay(withTotalPrice price: Decimal, currencyCode: String? = nil) -> Decimal {
+        return self.pricePerPeriod(for: self.unitsPerDay, totalPrice: price, currencyCode: currencyCode)
     }
 
-    func pricePerWeek(withTotalPrice price: Decimal) -> Decimal {
-        return self.pricePerPeriod(for: self.unitsPerWeek, totalPrice: price)
+    func pricePerWeek(withTotalPrice price: Decimal, currencyCode: String? = nil) -> Decimal {
+        return self.pricePerPeriod(for: self.unitsPerWeek, totalPrice: price, currencyCode: currencyCode)
     }
 
-    func pricePerMonth(withTotalPrice price: Decimal) -> Decimal {
-        return self.pricePerPeriod(for: self.unitsPerMonth, totalPrice: price)
+    func pricePerMonth(withTotalPrice price: Decimal, currencyCode: String? = nil) -> Decimal {
+        return self.pricePerPeriod(for: self.unitsPerMonth, totalPrice: price, currencyCode: currencyCode)
     }
 
-    func pricePerYear(withTotalPrice price: Decimal) -> Decimal {
-        return self.pricePerPeriod(for: self.unitsPerYear, totalPrice: price)
+    func pricePerYear(withTotalPrice price: Decimal, currencyCode: String? = nil) -> Decimal {
+        return self.pricePerPeriod(for: self.unitsPerYear, totalPrice: price, currencyCode: currencyCode)
     }
 
     private var unitsPerDay: Decimal {
@@ -212,22 +212,38 @@ extension SubscriptionPeriod {
         }
     }
 
-    private func pricePerPeriod(for units: Decimal, totalPrice: Decimal) -> Decimal {
+    private func pricePerPeriod(for units: Decimal, totalPrice: Decimal, currencyCode: String?) -> Decimal {
         let periods: Decimal = units * Decimal(self.value)
 
         return (totalPrice as NSDecimalNumber)
             .dividing(by: periods as NSDecimalNumber,
-                      withBehavior: Self.roundingBehavior) as Decimal
+                      withBehavior: Self.roundingBehavior(scale: Self.fractionDigits(for: currencyCode))) as Decimal
     }
 
-    private static let roundingBehavior = NSDecimalNumberHandler(
-        roundingMode: .down,
-        scale: 2,
-        raiseOnExactness: false,
-        raiseOnOverflow: false,
-        raiseOnUnderflow: false,
-        raiseOnDivideByZero: false
-    )
+    private static func roundingBehavior(scale: Int16) -> NSDecimalNumberHandler {
+        return NSDecimalNumberHandler(
+            roundingMode: .down,
+            scale: scale,
+            raiseOnExactness: false,
+            raiseOnOverflow: false,
+            raiseOnUnderflow: false,
+            raiseOnDivideByZero: false
+        )
+    }
+
+    /// The number of fraction digits of `currencyCode` (e.g. 0 for JPY, 3 for KWD), or 2 if unknown.
+    /// Rounding down to a precision other than the currency's precision lets the price formatter
+    /// round the result again, which can round it up (e.g. ¥9,800 / 12 = 816.66 is displayed as ¥817).
+    private static func fractionDigits(for currencyCode: String?) -> Int16 {
+        guard let currencyCode, !currencyCode.isEmpty else { return Self.defaultFractionDigits }
+
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.currencyCode = currencyCode
+        return Int16(formatter.maximumFractionDigits)
+    }
+
+    private static let defaultFractionDigits: Int16 = 2
 
 }
 

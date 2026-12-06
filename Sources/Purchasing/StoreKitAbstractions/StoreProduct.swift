@@ -307,28 +307,32 @@ public extension StoreProduct {
     /// - Returns: `nil` if the product is not a subscription.
     @available(iOS 11.2, macOS 10.13.2, tvOS 11.2, watchOS 6.2, *)
     @objc var pricePerDay: NSDecimalNumber? {
-        return self.subscriptionPeriod?.pricePerDay(withTotalPrice: self.price) as NSDecimalNumber?
+        return self.subscriptionPeriod?.pricePerDay(withTotalPrice: self.price,
+                                                    currencyCode: self.currencyCode) as NSDecimalNumber?
     }
 
     /// Calculates the price of this subscription product per week.
     /// - Returns: `nil` if the product is not a subscription.
     @available(iOS 11.2, macOS 10.13.2, tvOS 11.2, watchOS 6.2, *)
     @objc var pricePerWeek: NSDecimalNumber? {
-        return self.subscriptionPeriod?.pricePerWeek(withTotalPrice: self.price) as NSDecimalNumber?
+        return self.subscriptionPeriod?.pricePerWeek(withTotalPrice: self.price,
+                                                     currencyCode: self.currencyCode) as NSDecimalNumber?
     }
 
     /// Calculates the price of this subscription product per month.
     /// - Returns: `nil` if the product is not a subscription.
     @available(iOS 11.2, macOS 10.13.2, tvOS 11.2, watchOS 6.2, *)
     @objc var pricePerMonth: NSDecimalNumber? {
-        return self.subscriptionPeriod?.pricePerMonth(withTotalPrice: self.price) as NSDecimalNumber?
+        return self.subscriptionPeriod?.pricePerMonth(withTotalPrice: self.price,
+                                                      currencyCode: self.currencyCode) as NSDecimalNumber?
     }
 
     /// Calculates the price of this subscription product per year.
     /// - Returns: `nil` if the product is not a subscription.
     @available(iOS 11.2, macOS 10.13.2, tvOS 11.2, watchOS 6.2, *)
     @objc var pricePerYear: NSDecimalNumber? {
-        return self.subscriptionPeriod?.pricePerYear(withTotalPrice: self.price) as NSDecimalNumber?
+        return self.subscriptionPeriod?.pricePerYear(withTotalPrice: self.price,
+                                                     currencyCode: self.currencyCode) as NSDecimalNumber?
     }
 
     /// The price of the `introductoryPrice` formatted using ``priceFormatter``.
