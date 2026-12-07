@@ -45,6 +45,33 @@ final class CreateTicketViewTests: TestCase {
         expect(viewController.view).toNot(beNil())
         #endif
     }
+
+    @MainActor
+    func testDescriptionLimitIsInclusive() {
+        let max = CreateTicketView.maxCharacters
+
+        expect(CreateTicketView.isWithinDescriptionLimit(String(repeating: "a", count: max))) == true
+        expect(CreateTicketView.isWithinDescriptionLimit(String(repeating: "a", count: max + 1))) == false
+    }
+
+    @MainActor
+    func testDescriptionLimitCountsEmojiAsSingleCharacters() {
+        let max = CreateTicketView.maxCharacters
+
+        expect(CreateTicketView.isWithinDescriptionLimit(String(repeating: "👍🏽", count: max))) == true
+        expect(CreateTicketView.isWithinDescriptionLimit(String(repeating: "👍🏽", count: max + 1))) == false
+    }
+
+    @MainActor
+    func testEmailOverMaxCharactersIsInvalid() {
+        let domain = "@example.com"
+        let atLimit = String(repeating: "a", count: CreateTicketView.maxEmailCharacters - domain.count) + domain
+        let overLimit = "a" + atLimit
+
+        expect(atLimit.count) == CreateTicketView.maxEmailCharacters
+        expect(CreateTicketView.isValidEmail(atLimit)) == true
+        expect(CreateTicketView.isValidEmail(overLimit)) == false
+    }
 }
 
 #endif

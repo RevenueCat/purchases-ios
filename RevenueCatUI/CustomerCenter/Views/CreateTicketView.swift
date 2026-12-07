@@ -56,7 +56,9 @@ struct CreateTicketView: View {
     private var focusedField: Field?
 
     private let purchasesProvider: CustomerCenterPurchasesType
-    private let maxCharacters = 250
+    static let maxCharacters = 1000
+    static let maxEmailCharacters = 254
+    private var maxCharacters: Int { Self.maxCharacters }
 
     init(isPresented: Binding<Bool>, purchasesProvider: CustomerCenterPurchasesType) {
         self._isPresented = isPresented
@@ -68,8 +70,20 @@ struct CreateTicketView: View {
         case description
     }
 
+    static func isWithinDescriptionLimit(_ text: String) -> Bool {
+        text.count <= maxCharacters
+    }
+
+    static func isValidEmail(_ text: String) -> Bool {
+        text.count <= maxEmailCharacters && EmailValidator.isValid(text)
+    }
+
     private var isValidEmail: Bool {
-        EmailValidator.isValid(email)
+        Self.isValidEmail(email)
+    }
+
+    private var isDescriptionTooLong: Bool {
+        !Self.isWithinDescriptionLimit(description)
     }
 
     var body: some View {
@@ -94,14 +108,7 @@ struct CreateTicketView: View {
                 }
 
                 Section(header: Text(localization[.description])) {
-                    TextEditor(text: Binding(
-                        get: { description },
-                        set: { newValue in
-                            if newValue.count <= maxCharacters {
-                                description = newValue
-                            }
-                        }
-                    ))
+                    TextEditor(text: $description)
                         .frame(minHeight: 150)
                         .focused($focusedField, equals: .description)
 
@@ -110,7 +117,7 @@ struct CreateTicketView: View {
                             .replacingOccurrences(of: "{{ count }}", with: "\(description.count)/\(maxCharacters)")
                     )
                         .font(.caption)
-                        .foregroundColor(description.count >= maxCharacters ? .red : .secondary)
+                        .foregroundColor(isDescriptionTooLong ? .red : .secondary)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
 
@@ -128,7 +135,7 @@ struct CreateTicketView: View {
                             Spacer()
                         }
                     }
-                    .disabled(email.isEmpty || description.isEmpty || isSubmitting)
+                    .disabled(email.isEmpty || description.isEmpty || isDescriptionTooLong || isSubmitting)
 
                     if let errorMessage = errorMessage {
                         Text(errorMessage)
@@ -165,7 +172,7 @@ struct CreateTicketView: View {
         focusedField = nil
 
         // Don't proceed if validation fails
-        guard isValidEmail && !description.isEmpty else {
+        guard isValidEmail && !description.isEmpty && !isDescriptionTooLong else {
             return
         }
 
