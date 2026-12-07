@@ -295,7 +295,7 @@ struct PreviewPaywallPresenter {
             selection[key] = value(key)
         }
         let startStepID = value("start")
-        Task { @MainActor in
+        Task { @MainActor [selection] in
             do {
                 let controller = try await self.workflowController(id, token, selection, startStepID)
                 viewController.present(controller, animated: true)
