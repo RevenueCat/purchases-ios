@@ -56,6 +56,30 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
         expect(event.data.result) == .configurationUnavailable
     }
 
+    func testTracksStandardCheckpointHitWhenNoWorkflowResolves() async throws {
+        self.setUpCheckpointPurchases()
+
+        _ = try await self.purchases.resolveCheckpoint(
+            identifier: "app_foregrounded",
+            params: .init(customVariables: [:], checkpointType: .standard),
+            traceID: "standard-trace"
+        )
+
+        let event = try await self.singleTrackedCheckpointEvent()
+        let storedEvent = try XCTUnwrap(StoredFeatureEvent(
+            event: event,
+            userID: "test_user",
+            feature: .checkpoints,
+            appSessionID: UUID(),
+            eventDiscriminator: nil
+        ))
+        let request = try XCTUnwrap(FeatureEventsRequest.CheckpointEvent(storedEvent: storedEvent))
+        let json = try XCTUnwrap(String(bytes: JSONEncoder().encode(request), encoding: .utf8))
+        expect(json).to(contain("\"identifier\":\"app_foregrounded\""))
+        expect(json).to(contain("\"checkpoint_type\":\"standard\""))
+        expect(request.result) == "configuration_unavailable"
+    }
+
     func testTracksWhatTheCheckpointResolvedTo() async throws {
         self.setUpCheckpointPurchases(resolver: MatchingCheckpointWorkflowResolver())
 

@@ -290,6 +290,7 @@ final class CheckpointCallParams: @unchecked Sendable {
     let localErrorPresentationHandler: ErrorPresentationHandler?
     let localErrorDialogFactory: ErrorDialogFactory?
     let presentationContext: PresentationContext?
+    let checkpointType: CheckpointType
 
     init(
         customVariables: [String: CustomVariableValue] = [:],
@@ -297,7 +298,8 @@ final class CheckpointCallParams: @unchecked Sendable {
         paywallPresenter: PaywallPresentationHandler? = nil,
         errorPresenter: ErrorPresentationHandler? = nil,
         errorDialogFactory: ErrorDialogFactory?,
-        presentationContext: PresentationContext?
+        presentationContext: PresentationContext?,
+        checkpointType: CheckpointType = .custom
     ) {
         self.customVariables = RevenueCat.CustomVariableKeyValidator.validateAndFilter(customVariables)
         self.presentationMode = presentationMode.resolved
@@ -305,10 +307,14 @@ final class CheckpointCallParams: @unchecked Sendable {
         self.localErrorPresentationHandler = errorPresenter
         self.localErrorDialogFactory = errorDialogFactory
         self.presentationContext = presentationContext
+        self.checkpointType = checkpointType
     }
 
     var coreParams: RevenueCat.CheckpointParams {
-        return .init(customVariables: self.customVariables.mapValues(\.coreCheckpointValue))
+        return .init(
+            customVariables: self.customVariables.mapValues(\.coreCheckpointValue),
+            checkpointType: self.checkpointType
+        )
     }
 
 }

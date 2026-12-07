@@ -141,9 +141,20 @@ public final class CheckpointParams: Equatable, Hashable, CustomStringConvertibl
     /// Custom variables usable in checkpoint targeting rules and feature events.
     public let customVariables: [String: CheckpointValue]
 
-    /// Creates checkpoint parameters with the supplied custom variables.
+    /// The classification recorded on the `checkpoint_hit` event.
+    let checkpointType: CheckpointType
+
+    /// Creates custom checkpoint parameters with the supplied custom variables.
     public init(customVariables: [String: CheckpointValue] = [:]) {
         self.customVariables = customVariables
+        self.checkpointType = .custom
+    }
+
+    /// Creates checkpoint parameters with the supplied custom variables and event classification.
+    @_spi(Internal)
+    public init(customVariables: [String: CheckpointValue], checkpointType: CheckpointType) {
+        self.customVariables = customVariables
+        self.checkpointType = checkpointType
     }
 
     /// Returns whether two parameter collections contain the same custom variables.

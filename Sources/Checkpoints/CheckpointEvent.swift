@@ -24,9 +24,12 @@ enum CheckpointEvent: FeatureEvent {
 
 }
 
-enum CheckpointType: String, Equatable, Codable, Sendable {
+/// Identifies how a checkpoint was invoked.
+@_spi(Internal) public enum CheckpointType: String, Equatable, Codable, Sendable {
 
+    /// An SDK-defined checkpoint.
     case standard
+    /// A checkpoint explicitly invoked by the app.
     case custom
 
 }
@@ -126,12 +129,18 @@ extension CheckpointEvent: Equatable, Codable, Sendable {}
 
 extension CheckpointEvent.Data {
 
-    init(identifier: String, date: Date, resolved: ResolvedCheckpoint) {
+    init(
+        identifier: String,
+        date: Date,
+        resolved: ResolvedCheckpoint,
+        checkpointType: CheckpointType = .custom
+    ) {
         switch resolved.resolution {
         case let .matchedWorkflow(matched):
             self.init(
                 identifier: identifier,
                 date: date,
+                checkpointType: checkpointType,
                 result: .presentUI,
                 workflowID: matched.workflow.id,
                 checkpointRuleID: resolved.checkpointRuleID,
@@ -142,6 +151,7 @@ extension CheckpointEvent.Data {
             self.init(
                 identifier: identifier,
                 date: date,
+                checkpointType: checkpointType,
                 result: .returnData,
                 offeringID: offering.identifier,
                 checkpointRuleID: resolved.checkpointRuleID,
@@ -154,6 +164,7 @@ extension CheckpointEvent.Data {
             self.init(
                 identifier: identifier,
                 date: date,
+                checkpointType: checkpointType,
                 result: .returnData,
                 checkpointRuleID: resolved.checkpointRuleID,
                 traceID: resolved.traceID
@@ -163,6 +174,7 @@ extension CheckpointEvent.Data {
             self.init(
                 identifier: identifier,
                 date: date,
+                checkpointType: checkpointType,
                 result: .init(reason),
                 traceID: resolved.traceID
             )

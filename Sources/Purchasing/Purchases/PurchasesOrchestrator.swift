@@ -320,18 +320,28 @@ final class PurchasesOrchestrator {
             traceID: traceID
         )
 
-        await self.trackCheckpointHit(identifier: identifier, date: date, resolved: resolved)
+        await self.trackCheckpointHit(
+            identifier: identifier,
+            date: date,
+            resolved: resolved,
+            checkpointType: params.checkpointType
+        )
 
         return resolved.resolution
     }
 
-    private func trackCheckpointHit(identifier: String, date: Date, resolved: ResolvedCheckpoint) async {
+    private func trackCheckpointHit(
+        identifier: String,
+        date: Date,
+        resolved: ResolvedCheckpoint,
+        checkpointType: CheckpointType
+    ) async {
         guard #available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *),
               let manager = self.eventsManager else { return }
 
         await manager.track(
             featureEvent: CheckpointEvent.hit(
-                .init(identifier: identifier, date: date, resolved: resolved)
+                .init(identifier: identifier, date: date, resolved: resolved, checkpointType: checkpointType)
             )
         )
     }
