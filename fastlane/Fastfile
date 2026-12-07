@@ -278,7 +278,7 @@ platform :ios do
 
     create_or_checkout_branch(branch_name: branch_name)
 
-    new_hash = sh("git", "ls-remote", "https://github.com/RevenueCat/#{PAYWALL_PREVIEW_RESOURCES_REPO_NAME}.git", "refs/heads/main").split("\t").first
+    new_hash = sh("git", "ls-remote", "git@github.com:RevenueCat/#{PAYWALL_PREVIEW_RESOURCES_REPO_NAME}.git", "refs/heads/main").split("\t").first
     UI.important("Updating paywall preview resources commit to #{new_hash}")
     update_paywall_preview_resources_commit(new_hash)
 
