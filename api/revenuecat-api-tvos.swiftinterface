@@ -428,6 +428,7 @@ infix operator ??? : DefaultPrecedence
   @objc(RCPurchaseBelongsToOtherUser) case purchaseBelongsToOtherUser = 40
   @objc(RCExpiredWebPurchaseToken) case expiredWebPurchaseToken = 41
   @objc(RCTestStoreSimulatedPurchaseError) case testStoreSimulatedPurchaseError = 42
+  @objc(RCItemNotPurchasedError) case itemNotPurchasedError = 43
   public init?(rawValue: Swift.Int)
   public typealias RawValue = Swift.Int
   public static var _nsErrorDomain: Swift.String {

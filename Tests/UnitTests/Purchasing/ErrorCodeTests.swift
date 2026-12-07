@@ -203,8 +203,13 @@ class ErrorCodeTests: TestCase {
                                               expectedRawValue: 42)
     }
 
+    func testItemNotPurchasedError() {
+        ensureEnumCaseMatchesExpectedRawValue(errorCode: .itemNotPurchasedError,
+                                              expectedRawValue: 43)
+    }
+
     func testErrorCodeEnumCasesAreCoveredInTests() {
-        expect(ErrorCode.allCases).to(haveCount(42))
+        expect(ErrorCode.allCases).to(haveCount(43))
     }
 
     func ensureEnumCaseMatchesExpectedRawValue(errorCode: ErrorCode, expectedRawValue: Int) {

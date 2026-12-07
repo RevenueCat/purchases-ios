@@ -57,6 +57,7 @@ import Foundation
     @objc(RCPurchaseBelongsToOtherUser) case purchaseBelongsToOtherUser = 40
     @objc(RCExpiredWebPurchaseToken) case expiredWebPurchaseToken = 41
     @objc(RCTestStoreSimulatedPurchaseError) case testStoreSimulatedPurchaseError = 42
+    @objc(RCItemNotPurchasedError) case itemNotPurchasedError = 43
 }
 
 extension ErrorCode: CaseIterable {}
@@ -152,6 +153,8 @@ extension ErrorCode: CustomStringConvertible {
             return "The link you provided has expired. A new one will be sent to the email used to make the purchase."
         case .testStoreSimulatedPurchaseError:
             return "Purchase failure simulated successfully in Test Store."
+        case .itemNotPurchasedError:
+            return "The subscriber has not purchased the provided item."
         }
     }
 }
@@ -243,6 +246,8 @@ extension ErrorCode {
             return "EXPIRED_WEB_PURCHASE_TOKEN"
         case .testStoreSimulatedPurchaseError:
             return "TEST_STORE_SIMULATED_PURCHASE_ERROR"
+        case .itemNotPurchasedError:
+            return "ITEM_NOT_PURCHASED_ERROR"
         }
     }
 }

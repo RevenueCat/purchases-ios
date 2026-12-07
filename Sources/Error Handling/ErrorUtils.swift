@@ -730,7 +730,8 @@ private extension ErrorUtils {
                 .featureNotSupportedWithStoreKit1,
                 .invalidWebPurchaseToken,
                 .purchaseBelongsToOtherUser,
-                .expiredWebPurchaseToken:
+                .expiredWebPurchaseToken,
+                .itemNotPurchasedError:
                 Logger.error(
                     localizedDescription,
                     fileName: fileName,
