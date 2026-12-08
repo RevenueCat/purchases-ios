@@ -92,6 +92,20 @@ final class MockStoreKit2TransactionFetcher: StoreKit2TransactionFetcherType {
         }
     }
 
+    private let _stubbedOriginalTransactionIDForActiveSubscription: Atomic<UInt64?> = .init(nil)
+    var stubbedOriginalTransactionIDForActiveSubscription: UInt64? {
+        get { return self._stubbedOriginalTransactionIDForActiveSubscription.value }
+        set { self._stubbedOriginalTransactionIDForActiveSubscription.value = newValue }
+    }
+
+    let invokedOriginalTransactionIDForActiveSubscriptionGroupIDs = Atomic<[String]>([])
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func originalTransactionIDForActiveSubscription(inGroup subscriptionGroupID: String) async -> UInt64? {
+        self.invokedOriginalTransactionIDForActiveSubscriptionGroupIDs.modify { $0.append(subscriptionGroupID) }
+        return self.stubbedOriginalTransactionIDForActiveSubscription
+    }
+
     let appTransactionJWSCalled = Atomic<Bool>(false)
     var appTransactionJWS: String? {
         get async {

@@ -288,7 +288,11 @@ class PurchasesSubscriberAttributesTests: TestCase {
                               healthManager: healthManager,
                               transactionMetadataSyncHelper: transactionMetadataSyncHelper,
                               currentConfiguration: nil,
-                              webBundleEventBus: .init()
+                              webBundleEventBus: .init(),
+                              multiSeatSheetsHelper: MultiSeatSheetsHelper(
+                                systemInfo: self.systemInfo,
+                                transactionFetcher: self.mockTransactionFetcher
+                              )
         )
         purchasesOrchestrator.delegate = purchases
         purchases!.delegate = purchasesDelegate

@@ -166,6 +166,71 @@ class StoreKit2TransactionFetcherTests: StoreKitConfigTestCase {
         expect(result) == transaction
     }
 
+    // MARK: - originalTransactionIDForActiveSubscription
+
+    func testOriginalTransactionIDForActiveSubscriptionIsNilWithNoTransactions() async throws {
+        let result = await self.fetcher.originalTransactionIDForActiveSubscription(inGroup: Self.product1GroupID)
+        expect(result).to(beNil())
+    }
+
+    func testOriginalTransactionIDForActiveSubscriptionReturnsOriginalIDOfActiveSubscription() async throws {
+        let transaction = try await self.createTransactionInTestSession(productID: Self.product1, finished: true)
+
+        let result = await self.fetcher.originalTransactionIDForActiveSubscription(inGroup: Self.product1GroupID)
+        expect(result) == transaction.originalID
+    }
+
+    func testOriginalTransactionIDForActiveSubscriptionReturnsOriginalIDAfterRenewal() async throws {
+        let originalTransaction = try await self.createTransactionInTestSession(productID: Self.product1,
+                                                                                finished: true)
+
+        // Make sure the renewal transaction has a later purchase date than the original one.
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        try self.testSession.forceRenewalOfSubscription(productIdentifier: Self.product1)
+
+        try await asyncWait(description: "Renewal transaction never became the current entitlement",
+                            timeout: .seconds(10)) {
+            await StoreKit.Transaction.currentEntitlements.contains {
+                $0.underlyingTransaction.id != originalTransaction.id
+                && $0.underlyingTransaction.productID == Self.product1
+            }
+        }
+
+        let result = await self.fetcher.originalTransactionIDForActiveSubscription(inGroup: Self.product1GroupID)
+        expect(result) == originalTransaction.id
+    }
+
+    func testOriginalTransactionIDForActiveSubscriptionIsNilForSubscriptionInADifferentGroup() async throws {
+        _ = try await self.createTransactionInTestSession(productID: Self.product2, finished: true)
+
+        let result = await self.fetcher.originalTransactionIDForActiveSubscription(inGroup: Self.product1GroupID)
+        expect(result).to(beNil())
+    }
+
+    func testOriginalTransactionIDForActiveSubscriptionReturnsIDForMatchingGroupOnly() async throws {
+        let product1Transaction = try await self.createTransactionInTestSession(productID: Self.product1,
+                                                                                finished: true)
+        let product2Transaction = try await self.createTransactionInTestSession(productID: Self.product2,
+                                                                                finished: true)
+
+        let product1Result = await self.fetcher.originalTransactionIDForActiveSubscription(
+            inGroup: Self.product1GroupID
+        )
+        let product2Result = await self.fetcher.originalTransactionIDForActiveSubscription(
+            inGroup: Self.product2GroupID
+        )
+
+        expect(product1Result) == product1Transaction.originalID
+        expect(product2Result) == product2Transaction.originalID
+    }
+
+    func testOriginalTransactionIDForActiveSubscriptionIsNilWithOnlyConsumablePurchase() async throws {
+        _ = try await self.createTransaction(productID: Self.consumableProductId, finished: false)
+
+        let result = await self.fetcher.originalTransactionIDForActiveSubscription(inGroup: Self.product1GroupID)
+        expect(result).to(beNil())
+    }
+
     // MARK: - receipt
 
     func testGeneratesReceipt() async throws {
@@ -272,5 +337,105 @@ private extension StoreKit2TransactionFetcherTests {
 
     static let product1 = "com.revenuecat.monthly_4.99.1_week_intro"
     static let product2 = "com.revenuecat.annual_39.99_no_trial"
+
+    // Subscription group IDs from `UnitTestsConfiguration.storekit`.
+    static let product1GroupID = "7096FF06"
+    static let product2GroupID = "4BB746BD"
+
+}
+
+// MARK: - originalTransactionIDForPurchasedSubscription
+
+/// SKTest can't create Family Sharing or assigned transactions, so ownership filtering is tested
+/// against `SubscriptionEntitlement` values directly.
+class PurchasedSubscriptionLookupTests: TestCase {
+
+    private typealias Entitlement = StoreKit2TransactionFetcher.SubscriptionEntitlement
+
+    private static let groupID = "group"
+    private static let otherGroupID = "other_group"
+
+    func testReturnsNilWithNoEntitlements() async {
+        let originalID = await self.originalID(entitlements: [])
+
+        expect(originalID).to(beNil())
+    }
+
+    func testReturnsOriginalIDOfPurchasedSubscriptionInGroup() async {
+        let entitlements = [Entitlement(subscriptionGroupID: Self.groupID, originalID: 1, ownershipType: .purchased)]
+
+        let originalID = await self.originalID(entitlements: entitlements)
+
+        expect(originalID) == 1
+    }
+
+    func testReturnsNilForFamilySharedSubscription() async {
+        let entitlements = [
+            Entitlement(subscriptionGroupID: Self.groupID, originalID: 1, ownershipType: .familyShared)
+        ]
+
+        let originalID = await self.originalID(entitlements: entitlements)
+
+        expect(originalID).to(beNil())
+    }
+
+    func testReturnsNilForAssignedSubscription() async {
+        let entitlements = [Entitlement(subscriptionGroupID: Self.groupID, originalID: 1, ownershipType: .assigned)]
+
+        let originalID = await self.originalID(entitlements: entitlements)
+
+        expect(originalID).to(beNil())
+    }
+
+    func testReturnsNilForUnknownOwnershipType() async {
+        let entitlements = [Entitlement(subscriptionGroupID: Self.groupID, originalID: 1, ownershipType: .unknown)]
+
+        let originalID = await self.originalID(entitlements: entitlements)
+
+        expect(originalID).to(beNil())
+    }
+
+    func testSkipsNonPurchasedSubscriptionsInGroup() async {
+        let entitlements = [
+            Entitlement(subscriptionGroupID: Self.groupID, originalID: 1, ownershipType: .assigned),
+            Entitlement(subscriptionGroupID: Self.groupID, originalID: 2, ownershipType: .familyShared),
+            Entitlement(subscriptionGroupID: Self.groupID, originalID: 3, ownershipType: .purchased)
+        ]
+
+        let originalID = await self.originalID(entitlements: entitlements)
+
+        expect(originalID) == 3
+    }
+
+    func testIgnoresPurchasedSubscriptionInOtherGroup() async {
+        let entitlements = [
+            Entitlement(subscriptionGroupID: Self.otherGroupID, originalID: 1, ownershipType: .purchased),
+            Entitlement(subscriptionGroupID: Self.groupID, originalID: 2, ownershipType: .assigned)
+        ]
+
+        let originalID = await self.originalID(entitlements: entitlements)
+
+        expect(originalID).to(beNil())
+    }
+
+    func testIgnoresEntitlementsWithoutSubscriptionGroup() async {
+        let entitlements = [Entitlement(subscriptionGroupID: nil, originalID: 1, ownershipType: .purchased)]
+
+        let originalID = await self.originalID(entitlements: entitlements)
+
+        expect(originalID).to(beNil())
+    }
+
+    private func originalID(entitlements: [Entitlement]) async -> UInt64? {
+        let stream = AsyncStream<Entitlement> { continuation in
+            entitlements.forEach { continuation.yield($0) }
+            continuation.finish()
+        }
+
+        return await StoreKit2TransactionFetcher.originalTransactionIDForPurchasedSubscription(
+            inGroup: Self.groupID,
+            entitlements: stream
+        )
+    }
 
 }

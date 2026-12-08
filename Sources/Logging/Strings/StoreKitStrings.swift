@@ -134,6 +134,13 @@ enum StoreKitStrings {
     case sk2_invalid_presentation_context_retrying_without_context
 
     case cannot_request_product_with_more_than_one_colon(productIdentifier: String)
+
+    case sk2_no_active_subscription_in_subscription_group(subscriptionGroupID: String)
+
+    case sk2_active_subscription_in_subscription_group_not_purchased_by_customer(
+        subscriptionGroupID: String,
+        ownershipTypes: [PurchaseOwnershipType]
+    )
 }
 
 extension StoreKitStrings: LogMessage {
@@ -345,6 +352,18 @@ extension StoreKitStrings: LogMessage {
         case .cannot_request_product_with_more_than_one_colon(let productIdentifier):
             return "Cannot resolve product ID \(productIdentifier) since it contains more " +
             "than one colon."
+
+        case let .sk2_no_active_subscription_in_subscription_group(subscriptionGroupID):
+            return "No verified, active subscription was found in subscription group '\(subscriptionGroupID)'."
+
+        case let .sk2_active_subscription_in_subscription_group_not_purchased_by_customer(
+            subscriptionGroupID,
+            ownershipTypes
+        ):
+            let ownershipTypes = ownershipTypes.map { String(describing: $0) }.joined(separator: ", ")
+            return "The customer has access to an active subscription in subscription group " +
+            "'\(subscriptionGroupID)' (ownership type: \(ownershipTypes)), but did not purchase it. " +
+            "Only the customer who purchased a subscription can manage it."
         }
     }
 

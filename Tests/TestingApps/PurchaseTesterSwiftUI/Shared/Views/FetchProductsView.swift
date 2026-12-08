@@ -56,6 +56,8 @@ struct FetchProductsView: View {
         }
     }
 
+    /// Each top-level view is its own row in the enclosing `Form` section.
+    @ViewBuilder
     private func StoreProductView(_ storeProduct: StoreProduct) -> some View {
         VStack(alignment: .leading) {
             Text(storeProduct.productIdentifier)
@@ -112,15 +114,19 @@ struct FetchProductsView: View {
                 } else {
                     Text("No installmentsInfo")
                 }
-
-                Button {
-                    Task(priority: .userInitiated) {
-                        _ = try! await Purchases.shared.purchase(product: storeProduct)
-                    }
-                } label: {
-                    Text("Purchase with RC")
-                }
             }
         }
+
+        if #available(iOS 26.4, tvOS 26.4, watchOS 26.4, macOS 26.4, visionOS 26.4, *) {
+            Button {
+                Task(priority: .userInitiated) {
+                    _ = try! await Purchases.shared.purchase(product: storeProduct)
+                }
+            } label: {
+                Text("Purchase with RC")
+            }
+        }
+
+        PresentAppleHostedMultiseatSheetButton(storeProduct: storeProduct)
     }
 }

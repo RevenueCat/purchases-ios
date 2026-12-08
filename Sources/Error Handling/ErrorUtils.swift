@@ -385,6 +385,22 @@ enum ErrorUtils {
     }
 
     /**
+     * Constructs an Error with the ``ErrorCode/itemNotPurchasedError`` code.
+     *
+     * - Note: This error is used when a provided item has not been purchased.
+     */
+    static func itemNotPurchasedError(
+        error: Error? = nil,
+        fileName: String = #fileID, functionName: String = #function, line: UInt = #line
+    ) -> PurchasesError {
+        let errorCode = ErrorCode.itemNotPurchasedError
+        return ErrorUtils.error(with: errorCode,
+                                message: errorCode.description,
+                                underlyingError: error,
+                                fileName: fileName, functionName: functionName, line: line)
+    }
+
+    /**
      * Constructs an Error with the ``ErrorCode/productNotAvailableForPurchaseError`` code.
      *
      * #### Related Articles

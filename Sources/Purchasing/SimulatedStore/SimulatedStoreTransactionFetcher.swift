@@ -47,6 +47,11 @@ final class SimulatedStoreTransactionFetcher: StoreKit2TransactionFetcherType {
         get async { nil }
     }
 
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func originalTransactionIDForActiveSubscription(inGroup subscriptionGroupID: String) async -> UInt64? {
+        return nil
+    }
+
     var appTransactionJWS: String? {
         get async { nil }
     }

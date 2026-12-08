@@ -14,6 +14,8 @@
 import Foundation
 import StoreKit
 
+// swiftlint:disable file_length
+
 protocol StoreKit2TransactionFetcherType: Sendable {
 
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
@@ -33,6 +35,9 @@ protocol StoreKit2TransactionFetcherType: Sendable {
 
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
     var oldestVerifiedTransaction: StoreTransaction? { get async }
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func originalTransactionIDForActiveSubscription(inGroup subscriptionGroupID: String) async -> UInt64?
 
     var appTransactionJWS: String? { get async }
 
@@ -101,6 +106,27 @@ final class StoreKit2TransactionFetcher: StoreKit2TransactionFetcherType {
                 .sorted(by: { $0.purchaseDate < $1.purchaseDate })
                 .first
         }
+    }
+
+    /// Returns the original transaction ID of the active subscription the customer purchased in the given
+    /// subscription group, or `nil` if the customer has no verified, active subscription that they purchased
+    /// themselves in that group.
+    ///
+    /// Subscriptions the customer has access to through Family Sharing or an assigned seat are ignored,
+    /// since only the purchaser can manage them.
+    ///
+    /// The original transaction ID stays the same across renewals and across upgrades, downgrades, and
+    /// crossgrades within a subscription group.
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func originalTransactionIDForActiveSubscription(inGroup subscriptionGroupID: String) async -> UInt64? {
+        let entitlements = StoreKit.Transaction.currentEntitlements
+            .compactMap { $0.verifiedTransaction }
+            .map { SubscriptionEntitlement($0) }
+
+        return await Self.originalTransactionIDForPurchasedSubscription(
+            inGroup: subscriptionGroupID,
+            entitlements: entitlements
+        )
     }
 
     /// Returns an `StoreKit2Receipt` making sure `transaction` is contained in it.
@@ -342,4 +368,83 @@ extension StoreKit2TransactionFetcher {
                                                                storeKitErrorDescription: storeKitErrorDescription)
         Logger.warn(Strings.storeKit.sk2_error_fetching_app_transaction(error))
     }
+}
+
+// MARK: - Active subscription lookup
+
+extension StoreKit2TransactionFetcher {
+
+    /// The subset of an entitlement's `StoreKit.Transaction` needed to find the customer's active subscription.
+    /// `StoreKit.Transaction` can't be created in tests, and SKTest can't create Family Sharing or assigned
+    /// transactions, so this lets us test the selection logic directly.
+    struct SubscriptionEntitlement: Equatable, Sendable {
+
+        let subscriptionGroupID: String?
+        let originalID: UInt64
+        let ownershipType: PurchaseOwnershipType
+
+    }
+
+    /// Returns the original transaction ID of the first entitlement in `subscriptionGroupID` that the customer
+    /// purchased themselves, stopping as soon as one is found.
+    ///
+    /// When there is none, logs whether the group had no entitlements at all, or only entitlements the customer
+    /// didn't purchase (e.g. through Family Sharing or an assigned seat).
+    static func originalTransactionIDForPurchasedSubscription<Entitlements: AsyncSequence>(
+        inGroup subscriptionGroupID: String,
+        entitlements: Entitlements
+    ) async rethrows -> UInt64? where Entitlements.Element == SubscriptionEntitlement {
+        var nonPurchasedOwnershipTypes: [PurchaseOwnershipType] = []
+
+        for try await entitlement in entitlements where entitlement.subscriptionGroupID == subscriptionGroupID {
+            if entitlement.ownershipType == .purchased {
+                return entitlement.originalID
+            }
+            nonPurchasedOwnershipTypes.append(entitlement.ownershipType)
+        }
+
+        if nonPurchasedOwnershipTypes.isEmpty {
+            Logger.warn(Strings.storeKit.sk2_no_active_subscription_in_subscription_group(
+                subscriptionGroupID: subscriptionGroupID
+            ))
+        } else {
+            Logger.warn(Strings.storeKit.sk2_active_subscription_in_subscription_group_not_purchased_by_customer(
+                subscriptionGroupID: subscriptionGroupID,
+                ownershipTypes: nonPurchasedOwnershipTypes
+            ))
+        }
+
+        return nil
+    }
+
+}
+
+@available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+private extension StoreKit2TransactionFetcher.SubscriptionEntitlement {
+
+    init(_ transaction: StoreKit.Transaction) {
+        self.init(
+            subscriptionGroupID: transaction.subscriptionGroupID,
+            originalID: transaction.originalID,
+            ownershipType: Self.ownershipType(of: transaction)
+        )
+    }
+
+    /// Unlike `PurchaseOwnershipType.from(storeKitOwnershipType:)`, this maps ownership types this SDK
+    /// doesn't know about to `.unknown` instead of `.purchased`, so they are never treated as owned by the customer.
+    static func ownershipType(of transaction: StoreKit.Transaction) -> PurchaseOwnershipType {
+        switch transaction.ownershipType {
+        case .purchased:
+            return .purchased
+        case .familyShared:
+            return .familyShared
+        #if compiler(>=6.4)
+        case .assigned:
+            return .assigned
+        #endif
+        default:
+            return .unknown
+        }
+    }
+
 }

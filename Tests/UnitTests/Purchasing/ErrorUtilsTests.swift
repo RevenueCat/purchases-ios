@@ -79,6 +79,15 @@ class ErrorUtilsTests: TestCase {
         expect(localizedDescription) == expectedDescription
     }
 
+    func testItemNotPurchasedError() {
+        let underlyingError = NSError(domain: "test", code: 1)
+        let error = ErrorUtils.itemNotPurchasedError(error: underlyingError)
+
+        expect(error).to(matchError(ErrorCode.itemNotPurchasedError))
+        expect(error.userInfo[NSLocalizedDescriptionKey] as? String) == ErrorCode.itemNotPurchasedError.description
+        expect(error.userInfo[NSUnderlyingErrorKey] as? NSError) == underlyingError
+    }
+
     func testPublicErrorsCanBeConvertedToErrorCode() throws {
         let error = ErrorUtils.customerInfoError().asPublicError
         let errorCode = try XCTUnwrap(error as? ErrorCode, "Error couldn't be converted to ErrorCode")

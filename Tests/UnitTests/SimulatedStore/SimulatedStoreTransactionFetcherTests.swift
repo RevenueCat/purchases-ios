@@ -57,6 +57,15 @@ class SimulatedStoreTransactionFetcherTests: TestCase {
         }
     }
 
+    func testOriginalTransactionIDForActiveSubscriptionIsNil() async throws {
+        if #available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *) {
+            let originalTransactionID = await self.fetcher.originalTransactionIDForActiveSubscription(
+                inGroup: "subscription_group"
+            )
+            expect(originalTransactionID).to(beNil())
+        }
+    }
+
     func testAppTransactionJWSAsyncIsNil() async throws {
         let jws = await self.fetcher.appTransactionJWS
         expect(jws).to(beNil())
