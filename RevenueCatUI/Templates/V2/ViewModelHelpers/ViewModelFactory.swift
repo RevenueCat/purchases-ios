@@ -49,9 +49,7 @@ struct ViewModelFactory {
         colorScheme: ColorScheme
     ) throws -> RootViewModel {
         // Compute global flag: if ANY component has unsupported conditions, discard all rule overrides
-        self.discardRules = componentsConfig.stack.containsUnsupportedConditions() ||
-            componentsConfig.header?.stack.containsUnsupportedConditions() == true ||
-            componentsConfig.stickyFooter?.stack.containsUnsupportedConditions() == true
+        self.discardRules = componentsConfig.containsUnsupportedConditions()
 
         let headerFirstItemMedia = componentsConfig.header.flatMap {
             !$0.stack.components.isEmpty
@@ -98,10 +96,10 @@ struct ViewModelFactory {
                 offering: offering,
                 colorScheme: colorScheme
             )
-
             return StickyFooterComponentViewModel(
                 component: $0,
-                stackViewModel: stackViewModel
+                stackViewModel: stackViewModel,
+                discardRules: discardRules
             )
         }
 
@@ -285,7 +283,8 @@ struct ViewModelFactory {
             return .stickyFooter(
                 StickyFooterComponentViewModel(
                     component: component,
-                    stackViewModel: stackViewModel
+                    stackViewModel: stackViewModel,
+                    discardRules: discardRules
                 )
             )
         case .timeline(let component):

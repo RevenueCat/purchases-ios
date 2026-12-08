@@ -138,6 +138,7 @@ class StackComponentViewModel: OfferEligibilityVisibilityDependency {
         stateValues: [String: PaywallComponent.ConditionValue] = [:],
         stateDefaults: [String: PaywallComponent.ConditionValue] = [:],
         windowSize: CGSize? = nil,
+        isSplitFooter: Bool = false,
         colorScheme: ColorScheme
     ) -> StackComponentStyle {
         let conditionContext = self.uiConfigProvider.conditionContext(
@@ -177,6 +178,7 @@ class StackComponentViewModel: OfferEligibilityVisibilityDependency {
             shadow: partial?.shadow ?? self.component.shadow,
             badge: presentedBadge,
             overflow: partial?.overflow ?? self.component.overflow,
+            isSplitFooter: isSplitFooter,
             colorScheme: colorScheme
         )
     }
@@ -193,6 +195,7 @@ class StackComponentViewModel: OfferEligibilityVisibilityDependency {
         stateValues: [String: PaywallComponent.ConditionValue] = [:],
         stateDefaults: [String: PaywallComponent.ConditionValue] = [:],
         windowSize: CGSize? = nil,
+        isSplitFooter: Bool = false,
         colorScheme: ColorScheme,
         @ViewBuilder apply: @escaping (StackComponentStyle) -> some View
     ) -> some View {
@@ -206,6 +209,7 @@ class StackComponentViewModel: OfferEligibilityVisibilityDependency {
             stateValues: stateValues,
             stateDefaults: stateDefaults,
             windowSize: windowSize,
+            isSplitFooter: isSplitFooter,
             colorScheme: colorScheme
         )
         apply(style)
@@ -294,6 +298,7 @@ struct StackComponentStyle {
     let shadow: ShadowModifier.ShadowInfo?
     let badge: BadgeModifier.BadgeInfo?
     let scrollable: Bool?
+    let scrollAxis: Axis?
 
     init(
         uiConfigProvider: UIConfigProvider,
@@ -311,11 +316,13 @@ struct StackComponentStyle {
         shadow: PaywallComponent.Shadow?,
         badge: PaywallComponent.Badge?,
         overflow: PaywallComponent.StackComponent.Overflow?,
+        isSplitFooter: Bool,
         colorScheme: ColorScheme
     ) {
         self.visible = visible
         self.dimension = dimension
-        self.size = size
+        // Fill the column with the footer's background and border even when its content is short.
+        self.size = isSplitFooter ? .init(width: size.width, height: .fill) : size
         self.spacing = spacing
         self.backgroundStyle = background?.asDisplayable(uiConfigProvider: uiConfigProvider) ??
             backgroundColor?.asDisplayable(uiConfigProvider: uiConfigProvider).backgroundStyle
@@ -329,14 +336,22 @@ struct StackComponentStyle {
                                   badgeViewModels: badgeViewModels,
                                   uiConfigProvider: uiConfigProvider)
 
-        self.scrollable = overflow.flatMap({ overflow in
-            switch overflow {
-            case .default:
-                return false
-            case .scroll:
-                return true
-            }
-        })
+        let authoredAxis: Axis
+        switch self.dimension {
+        case .horizontal: authoredAxis = .horizontal
+        case .vertical, .zlayer: authoredAxis = .vertical
+        }
+        switch overflow {
+        case .default:
+            self.scrollable = false
+            self.scrollAxis = nil
+        case .scroll:
+            self.scrollable = true
+            self.scrollAxis = authoredAxis
+        case nil:
+            self.scrollable = nil
+            self.scrollAxis = isSplitFooter ? .vertical : authoredAxis
+        }
     }
 
     var vstackStrategy: StackStrategy {

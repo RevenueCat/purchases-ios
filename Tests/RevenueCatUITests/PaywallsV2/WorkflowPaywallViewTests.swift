@@ -3721,6 +3721,70 @@ final class WorkflowLandscapeSafeAreaTests: TestCase {
         )
     }
 
+    @MainActor
+    func testEnteringWorkflowHeaderClearsSplitFooter() async throws {
+        try await self.assertSplitFooterClearsWorkflowHeader(leaving: false)
+    }
+
+    @MainActor
+    func testLeavingWorkflowHeaderClearsSplitFooter() async throws {
+        try await self.assertSplitFooterClearsWorkflowHeader(leaving: true)
+    }
+
+    @MainActor
+    private func assertSplitFooterClearsWorkflowHeader(leaving: Bool) async throws {
+        let animationsWereEnabled = UIView.areAnimationsEnabled
+        UIView.setAnimationsEnabled(true)
+        defer { UIView.setAnimationsEnabled(animationsWereEnabled) }
+
+        let coordinator = NativePaywallCloseCoordinator()
+        let bridge = PaywallPresentationBridge()
+        let workflow = try WorkflowPaywallViewTests.makeContext(
+            singleStepFallbackId: "step_terminal",
+            initialScreenJSON: Self.splitFooterScreenJSON(hasHeader: leaving),
+            initialStepJSON: WorkflowPaywallViewTests.workflowStepJSON(
+                id: "step_initial", screenId: "screen_initial",
+                componentId: "continue_button", destinationStepId: "step_terminal"
+            ),
+            terminalScreenJSON: Self.splitFooterScreenJSON(hasHeader: !leaving)
+        )
+        let view = WorkflowPaywallView(
+            context: workflow, purchaseHandler: .mock(),
+            introEligibilityChecker: .producing(eligibility: .eligible),
+            showZeroDecimalPlacePrices: false, displayCloseButton: false, promoOfferCache: nil,
+            onDismiss: { XCTFail("The button should advance the workflow") }, presentationBridge: bridge
+        )
+        .environment(\.nativePaywallCloseEnabled, true)
+        .environment(\.nativePaywallCloseCoordinator, coordinator)
+        .environment(\.colorScheme, .light)
+
+        let controller = UIHostingController(rootView: view)
+        let window = UIWindow(frame: CGRect(origin: .zero, size: Landscape.size))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        controller.view.frame = window.bounds
+        controller.beginAppearanceTransition(true, animated: false)
+        controller.endAppearanceTransition()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        await expect(coordinator.action(for: .close)?.isEnabled).toEventually(equal(true))
+        try await XCTUnwrap(coordinator.action(for: .close)).perform()
+
+        let footerPixels = try await Self.footerPixelsWhileWorkflowHeaderIsVisible(in: window, coordinator: coordinator)
+        XCTAssertFalse(footerPixels.isEmpty, "The test must observe the header during the transition")
+        await expect(bridge.displayedOffering?.internalPaywallComponents?.data.id).toEventually(
+            equal("screen_terminal")
+        )
+
+        XCTExpectFailure("PWENG-1098: A workflow transition header can cover the split footer.") {
+            let headerPixelInFooter = footerPixels.first { $0.green > max($0.red, $0.blue) }
+            XCTAssertNil(headerPixelInFooter, "The header should stay inside the body column")
+        }
+    }
+
     /// The mask grows on all four edges. The other tests use a zero top inset and sample the middle
     /// row, so they would not catch a mistake in the top or bottom growth.
     @MainActor
@@ -3747,6 +3811,67 @@ final class WorkflowLandscapeSafeAreaTests: TestCase {
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 private extension WorkflowLandscapeSafeAreaTests {
+
+    static func splitFooterScreenJSON(hasHeader: Bool) throws -> String {
+        let stack = WorkflowPaywallViewTests.stackJSON(components: "[]")
+        let buttonJSON = """
+        { "type": "button", "id": "continue_button",
+          "action": { "type": "close_workflow", "use_native_if_possible": true },
+          "stack": \(stack) }
+        """
+        let button = try JSONDecoder.default.decode(PaywallComponent.self, from: Data(buttonJSON.utf8))
+        let config = PaywallComponentsData.PaywallComponentsConfig(
+            stack: .init(components: [button], size: .init(width: .fill, height: .fill)),
+            header: hasHeader ? .init(stack: .init(
+                components: [],
+                size: .init(width: .fill, height: .fixed(120)),
+                backgroundColor: .init(light: .hex("#00FF00"))
+            )) : nil,
+            stickyFooter: .init(
+                stack: .init(
+                    components: [], size: .init(width: .fill, height: .fill),
+                    backgroundColor: .init(light: .hex("#FF0000"))
+                ),
+                layout: .splitTrailing
+            ),
+            background: .color(.init(light: .hex("#0000FF")))
+        )
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        var screen = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: Data(WorkflowPaywallViewTests.makeScreenJSON().utf8)
+        ) as? [String: Any])
+        screen["components_config"] = ["base": try JSONSerialization.jsonObject(with: encoder.encode(config))]
+        screen["components_localizations"] = ["en_US": ["continue": "Continue"]]
+        return try XCTUnwrap(String(data: JSONSerialization.data(withJSONObject: screen), encoding: .utf8))
+    }
+
+    @MainActor
+    static func footerPixelsWhileWorkflowHeaderIsVisible(
+        in window: UIWindow,
+        coordinator: NativePaywallCloseCoordinator
+    ) async throws -> [PixelColor] {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+        var footerPixels: [PixelColor] = []
+        let deadline = Date().addingTimeInterval(2)
+        while Date() < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+            guard coordinator.action(for: .close)?.isEnabled == false else {
+                if !footerPixels.isEmpty { break }
+                continue
+            }
+            window.layoutIfNeeded()
+            let image = renderer.image { context in window.layer.render(in: context.cgContext) }
+            let pixels = try PixelSampler(image: image)
+            let bodyPixel = try pixels.color(column: pixels.width / 4, row: 60)
+            if bodyPixel.green > max(bodyPixel.red, bodyPixel.blue) {
+                footerPixels.append(try pixels.color(column: pixels.width * 3 / 4, row: 60))
+            }
+        }
+        return footerPixels
+    }
 
     enum Axis {
         case horizontal

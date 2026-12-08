@@ -66,6 +66,10 @@ class RootViewModel {
         self.headerViewModel != nil && self.firstItemIsFullWidthMedia
     }
 
+    func ignoresTopSafeArea(heroLayout: PaywallHeroLayout?) -> Bool {
+        return self.headerViewModel != nil || heroLayout?.heroIdentifier != nil
+    }
+
 }
 
 #endif

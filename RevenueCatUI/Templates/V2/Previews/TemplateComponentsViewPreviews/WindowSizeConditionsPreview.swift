@@ -207,6 +207,43 @@ private enum WindowSizeConditionsPreview {
         revision: 1,
         defaultLocaleIdentifier: "en_US"
     )
+
+    static let responsiveFooterPaywallComponents: Offering.PaywallComponents = .init(
+        uiConfig: PreviewUIConfig.make(),
+        data: .init(
+            templateName: "components",
+            assetBaseURL: data.assetBaseURL,
+            componentsConfig: .init(base: .init(
+                stack: .init(
+                    components: [.text(.init(text: "title", color: .init(light: .hex("#112B3C")), fontSize: 32))],
+                    dimension: .vertical(.center, .center),
+                    size: .init(width: .fill, height: .fill),
+                    backgroundColor: .init(light: .hex("#F3F6F8"))
+                ),
+                stickyFooter: .init(
+                    stack: .init(
+                        components: [.text(.init(text: "cta", color: .init(light: .hex("#FFFFFF")), fontSize: 24))],
+                        dimension: .vertical(.center, .center),
+                        size: .init(width: .fill, height: .fit(nil)),
+                        backgroundColor: .init(light: .hex("#005A66")),
+                        padding: .init(top: 24, bottom: 24, leading: 16, trailing: 16)
+                    ),
+                    layout: .normal,
+                    overrides: [.init(
+                        extendedConditions: [.windowWidth(operator: .greaterThanOrEqual, value: 700)],
+                        properties: .init(layout: .splitTrailing)
+                    )]
+                ),
+                background: .color(.init(light: .hex("#F3F6F8")))
+            )),
+            componentsLocalizations: ["en_US": [
+                "title": .string("Unlock Pro"),
+                "cta": .string("Continue")
+            ]],
+            revision: 1,
+            defaultLocaleIdentifier: "en_US"
+        )
+    )
 }
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
@@ -229,9 +266,11 @@ struct WindowSizeConditionsPreview_Previews: PreviewProvider {
               webCheckoutUrl: URL(string: baseUrl)!)
     }
 
-    static func paywall() -> some View {
+    static func paywall(
+        components: Offering.PaywallComponents = WindowSizeConditionsPreview.paywallComponents
+    ) -> some View {
         PaywallsV2View(
-            paywallComponents: WindowSizeConditionsPreview.paywallComponents,
+            paywallComponents: components,
             offering: offering,
             purchaseHandler: PurchaseHandler.default(),
             introEligibilityChecker: .default(),
@@ -260,6 +299,20 @@ struct WindowSizeConditionsPreview_Previews: PreviewProvider {
         paywall()
             .previewLayout(.fixed(width: 1024, height: 768))
             .previewDisplayName("iPad (side by side)")
+
+        responsiveFooter(width: 600, height: 800)
+            .previewDisplayName("Responsive footer in portrait")
+
+        responsiveFooter(width: 800, height: 600)
+            .previewDisplayName("Responsive footer in landscape")
+    }
+
+    private static func responsiveFooter(width: CGFloat, height: CGFloat) -> some View {
+        paywall(components: WindowSizeConditionsPreview.responsiveFooterPaywallComponents)
+            .environment(\.colorScheme, .light)
+            .frame(width: width, height: height)
+            .emergeExpansion(false)
+            .previewLayout(.fixed(width: width, height: height))
     }
 
 }

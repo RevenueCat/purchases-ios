@@ -803,6 +803,7 @@ struct LoadedPaywallsV2View: View {
 
     var body: some View {
         let heroLayout = self.heroLayout
+        let ignoresTopSafeArea = self.paywallState.rootViewModel.ignoresTopSafeArea(heroLayout: heroLayout)
         return GeometryReader { proxy in
             VStack(spacing: 0) {
                 ComponentsView(
@@ -817,10 +818,7 @@ struct LoadedPaywallsV2View: View {
             // Used for header image and sticky footer
             .environment(\.safeAreaInsets, proxy.safeAreaInsets)
             .environment(\.paywallHeroLayout, heroLayout)
-            .edgesIgnoringSafeArea(
-                self.paywallState.rootViewModel.headerViewModel != nil
-                    || heroLayout?.heroIdentifier != nil ? .top : []
-            )
+            .edgesIgnoringSafeArea(ignoresTopSafeArea ? .top : [])
             .applyIf(paywallState.rootViewModel.stackViewModel.component.size.height.isFill, apply: { view in
                 view.frame(maxHeight: .infinity, alignment: paywallState.rootViewModel.frameAlignment)
             })

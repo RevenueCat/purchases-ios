@@ -84,6 +84,94 @@ struct RootView: View {
     }
 
     var body: some View {
+        self.content
+        .environment(\.paywallRootStackIsZLayer, self.paywallRootStackIsZLayer)
+        .onPreferenceChange(NativePaywallCollapsedHeaderKey.self) { self.nativeHeaderCollapsed = $0 }
+        .modifier(RootPackageSelectionSheetModifier(
+            defaultPackage: self.defaultPackage,
+            hasNonSheetPackages: self.hasNonSheetPackages
+        ))
+        // The body owns this resolution; sheets and footers have independent layout roots.
+        .environment(\.paywallHeroLayout, nil)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let footer = self.viewModel.stickyFooterViewModel {
+            FooterLayoutReader(resolver: footer.layoutResolver) { layout in
+                self.content(footer: footer, layout: layout)
+            }
+        } else {
+            self.mainContent(bottomFooter: nil, bottomPadding: self.overlaidFooterHeight)
+        }
+    }
+
+    @ViewBuilder
+    private func content(
+        footer: StickyFooterComponentViewModel,
+        layout: PaywallComponent.StickyFooterComponent.Layout
+    ) -> some View {
+        switch layout {
+        case .normal:
+            self.mainContent(bottomFooter: footer, bottomPadding: self.overlaidFooterHeight)
+        case .splitLeading, .splitTrailing:
+            let footerColumn = self.splitFooter(footer)
+            let bodyColumn = self.mainContent(bottomFooter: nil, bottomPadding: self.safeAreaInsets.bottom)
+            if layout == .splitLeading {
+                self.splitColumns(leading: footerColumn, trailing: bodyColumn, footer: footer)
+            } else {
+                self.splitColumns(leading: bodyColumn, trailing: footerColumn, footer: footer)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func splitColumns(
+        leading: some View,
+        trailing: some View,
+        footer: StickyFooterComponentViewModel
+    ) -> some View {
+        // Xcode 27 and 27.1 both use Swift 6.4. Check for the newer SDK as well as the OS.
+        #if os(iOS) && canImport(SwiftUICore, _version: 8.0.85.29)
+        if #available(iOS 27.1, *) {
+            GeometryReader { geometry in
+                if let division = geometry.divisionWithRoomForBothPanes() {
+
+                    let splitsHorizontally = division.frame.height > division.frame.width
+                    && geometry.size.width > geometry.size.height
+
+                    if division.isActive || splitsHorizontally {
+                        // Attempt to ensure content aligns to the hinge.
+                        let leadingRatio = division.isActive ? nil : division.frame.midX / geometry.size.width
+                        ArrangementView {
+                            leading.splitArrangementLayoutRatio(idealHorizontal: leadingRatio)
+                        } secondary: {
+                            trailing
+                        }
+                        .arrangementViewStyle(.split)
+                    } else {
+                        self.mainContent(bottomFooter: footer, bottomPadding: self.overlaidFooterHeight)
+                    }
+                } else {
+                    self.flexibleSplitColumns(leading: leading, trailing: trailing)
+                }
+            }
+        } else {
+            self.flexibleSplitColumns(leading: leading, trailing: trailing)
+        }
+        #else
+        self.flexibleSplitColumns(leading: leading, trailing: trailing)
+        #endif
+    }
+
+    private func flexibleSplitColumns(leading: some View, trailing: some View) -> some View {
+        HStack(spacing: 0) {
+            leading.frame(minWidth: 0, maxWidth: .infinity)
+            trailing.frame(minWidth: 0, maxWidth: .infinity)
+        }
+    }
+
+    private func mainContent(bottomFooter: StickyFooterComponentViewModel?, bottomPadding: CGFloat) -> some View {
         VStack(alignment: .center, spacing: 0) {
             if let headerViewModel = viewModel.headerViewModel,
                !viewModel.shouldOverlayHeader {
@@ -102,7 +190,7 @@ struct RootView: View {
                     viewModel: viewModel.stackViewModel,
                     isScrollableByDefault: true,
                     onDismiss: onDismiss,
-                    additionalPadding: EdgeInsets(top: 0, leading: 0, bottom: overlaidFooterHeight, trailing: 0)
+                    additionalPadding: EdgeInsets(top: 0, leading: 0, bottom: bottomPadding, trailing: 0)
                 )
                 .environment(\.paywallHeroLayout, self.heroLayout)
                 .environment(\.overlaidHeaderHeight, overlaidHeaderHeight)
@@ -135,9 +223,9 @@ struct RootView: View {
             }
             // Overlay the footer while reserving its measured height in the main content.
             .overlay(alignment: .bottom) {
-                if let stickyFooterViewModel = viewModel.stickyFooterViewModel {
+                if let bottomFooter {
                     StackComponentView(
-                        viewModel: stickyFooterViewModel.stackViewModel,
+                        viewModel: bottomFooter.stackViewModel,
                         onDismiss: onDismiss,
                         additionalPadding: EdgeInsets(
                             top: 0,
@@ -154,14 +242,23 @@ struct RootView: View {
                 }
             }
         }
-        .environment(\.paywallRootStackIsZLayer, self.paywallRootStackIsZLayer)
-        .onPreferenceChange(NativePaywallCollapsedHeaderKey.self) { self.nativeHeaderCollapsed = $0 }
-        .modifier(RootPackageSelectionSheetModifier(
-            defaultPackage: self.defaultPackage,
-            hasNonSheetPackages: self.hasNonSheetPackages
-        ))
-        // The body owns this resolution; sheets and footers have independent layout roots.
-        .environment(\.paywallHeroLayout, nil)
+    }
+
+    private func splitFooter(_ footer: StickyFooterComponentViewModel) -> some View {
+        StackComponentView(
+            viewModel: footer.stackViewModel,
+            isSplitFooter: true,
+            onDismiss: onDismiss,
+            additionalPadding: EdgeInsets(
+                top: self.viewModel.ignoresTopSafeArea(heroLayout: self.heroLayout) ? self.safeAreaInsets.top : 0,
+                leading: 0,
+                bottom: Self.stickyFooterBottomPadding(
+                    safeAreaBottom: safeAreaInsets.bottom, idiom: userInterfaceIdiom
+                ),
+                trailing: 0
+            )
+        )
+        .frame(maxHeight: .infinity)
     }
 
     /// Keeps the sheet selection when no package is rendered outside the sheet. Otherwise restores
@@ -177,6 +274,24 @@ struct RootView: View {
     }
 
 }
+
+#if os(iOS) && canImport(SwiftUICore, _version: 8.0.85.29)
+@available(iOS 27.1, *)
+private extension GeometryProxy {
+
+    /// The inactive region locates the crease when flat. An edge division can hide a pane.
+    func divisionWithRoomForBothPanes() -> ReservedRegion? {
+        return self.reservedRegions(kind: .division, options: .includeInactive).first { region in
+            let frame = region.frame
+            if frame.height > frame.width {
+                return frame.minX > 0 && frame.maxX < self.size.width
+            }
+            return frame.minY > 0 && frame.maxY < self.size.height
+        }
+    }
+
+}
+#endif
 
 /// Owns the sheet selection lifetime independently of the page's layout and tab renderings.
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
