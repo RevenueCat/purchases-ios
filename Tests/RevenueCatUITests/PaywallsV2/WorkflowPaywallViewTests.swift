@@ -3743,8 +3743,7 @@ final class WorkflowLandscapeSafeAreaTests: TestCase {
             singleStepFallbackId: "step_terminal",
             initialScreenJSON: Self.splitFooterScreenJSON(hasHeader: leaving),
             initialStepJSON: WorkflowPaywallViewTests.workflowStepJSON(
-                id: "step_initial", screenId: "screen_initial",
-                componentId: "continue_button", destinationStepId: "step_terminal"
+                id: "step_initial", screenId: "screen_initial", componentId: "continue_button"
             ),
             terminalScreenJSON: Self.splitFooterScreenJSON(hasHeader: !leaving)
         )
