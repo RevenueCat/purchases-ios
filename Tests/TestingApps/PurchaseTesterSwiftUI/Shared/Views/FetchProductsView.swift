@@ -11,7 +11,11 @@ import RevenueCat
 
 struct FetchProductsView: View {
 
-    @State private var productID = "com.revenuecat.sampleapp.monthly.12mocommitment:monthly"
+    private static let defaultProductID = "com.revenuecat.sampleapp.monthly.12mocommitment:monthly"
+    private static let lastUsedProductIDKey = "FetchProductsView.lastUsedProductID"
+
+    @State private var productID = UserDefaults.standard.string(forKey: Self.lastUsedProductIDKey)
+        ?? Self.defaultProductID
     @State private var isLoading = false
     @State private var results: [StoreProduct]?
 
@@ -22,6 +26,7 @@ struct FetchProductsView: View {
                     Section {
                         TextEditor(text: $productID)
                         Button {
+                            UserDefaults.standard.set(productID, forKey: Self.lastUsedProductIDKey)
                             Task(priority: .userInitiated) {
                                 self.results = nil
                                 self.isLoading = true
