@@ -1,3 +1,4 @@
+// @generated
 //
 //  Copyright RevenueCat Inc. All Rights Reserved.
 //
@@ -7,11 +8,9 @@
 //
 //      https://opensource.org/licenses/MIT
 //
-//  ErrorCodeTests.swift
+//  ErrorCodeTests.swift — DO NOT EDIT — generated from https://github.com/RevenueCat/purchases-error-codes
 //
-//  Created by Joshua Liebowitz on 9/16/21.
 
-import Foundation
 import Nimble
 import XCTest
 
@@ -19,201 +18,180 @@ import XCTest
 
 class ErrorCodeTests: TestCase {
 
-    func testUnknownError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .unknownError, expectedRawValue: 0)
+    func testUnknownErrorRawValue() {
+        expect(ErrorCode.unknownError.rawValue) == 0
     }
 
-    func testPurchaseCancelledError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .purchaseCancelledError, expectedRawValue: 1)
+    func testPurchaseCancelledErrorRawValue() {
+        expect(ErrorCode.purchaseCancelledError.rawValue) == 1
     }
 
-    func testStoreProblemError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .storeProblemError, expectedRawValue: 2)
+    func testStoreProblemErrorRawValue() {
+        expect(ErrorCode.storeProblemError.rawValue) == 2
     }
 
-    func testPurchaseNotAllowedError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .purchaseNotAllowedError, expectedRawValue: 3)
+    func testPurchaseNotAllowedErrorRawValue() {
+        expect(ErrorCode.purchaseNotAllowedError.rawValue) == 3
     }
 
-    func testPurchaseInvalidError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .purchaseInvalidError, expectedRawValue: 4)
+    func testPurchaseInvalidErrorRawValue() {
+        expect(ErrorCode.purchaseInvalidError.rawValue) == 4
     }
 
-    func testProductNotAvailableForPurchaseError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .productNotAvailableForPurchaseError, expectedRawValue: 5)
+    func testProductNotAvailableForPurchaseErrorRawValue() {
+        expect(ErrorCode.productNotAvailableForPurchaseError.rawValue) == 5
     }
 
-    func testProductAlreadyPurchasedError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .productAlreadyPurchasedError, expectedRawValue: 6)
+    func testProductAlreadyPurchasedErrorRawValue() {
+        expect(ErrorCode.productAlreadyPurchasedError.rawValue) == 6
     }
 
-    func testReceiptAlreadyInUseError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .receiptAlreadyInUseError, expectedRawValue: 7)
+    func testReceiptAlreadyInUseErrorRawValue() {
+        expect(ErrorCode.receiptAlreadyInUseError.rawValue) == 7
     }
 
-    func testInvalidReceiptError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .invalidReceiptError, expectedRawValue: 8)
+    func testInvalidReceiptErrorRawValue() {
+        expect(ErrorCode.invalidReceiptError.rawValue) == 8
     }
 
-    func testMissingReceiptFileError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .missingReceiptFileError, expectedRawValue: 9)
+    func testMissingReceiptFileErrorRawValue() {
+        expect(ErrorCode.missingReceiptFileError.rawValue) == 9
     }
 
-    func testNetworkError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .networkError, expectedRawValue: 10)
+    func testNetworkErrorRawValue() {
+        expect(ErrorCode.networkError.rawValue) == 10
     }
 
-    func testInvalidCredentialsError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .invalidCredentialsError, expectedRawValue: 11)
+    func testInvalidCredentialsErrorRawValue() {
+        expect(ErrorCode.invalidCredentialsError.rawValue) == 11
     }
 
-    func testUnexpectedBackendResponseError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .unexpectedBackendResponseError, expectedRawValue: 12)
+    func testUnexpectedBackendResponseErrorRawValue() {
+        expect(ErrorCode.unexpectedBackendResponseError.rawValue) == 12
     }
 
-    func testReceiptInUseByOtherSubscriberError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .receiptInUseByOtherSubscriberError, expectedRawValue: 13)
+    func testReceiptInUseByOtherSubscriberErrorRawValue() {
+        expect(ErrorCode.receiptInUseByOtherSubscriberError.rawValue) == 13
     }
 
-    func testInvalidAppUserIdError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .invalidAppUserIdError, expectedRawValue: 14)
+    func testInvalidAppUserIdErrorRawValue() {
+        expect(ErrorCode.invalidAppUserIdError.rawValue) == 14
     }
 
-    func testOperationAlreadyInProgressForProductError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .operationAlreadyInProgressForProductError,
-                                              expectedRawValue: 15)
+    func testOperationAlreadyInProgressForProductErrorRawValue() {
+        expect(ErrorCode.operationAlreadyInProgressForProductError.rawValue) == 15
     }
 
-    func testUnknownBackendError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .unknownBackendError, expectedRawValue: 16)
+    func testUnknownBackendErrorRawValue() {
+        expect(ErrorCode.unknownBackendError.rawValue) == 16
     }
 
-    func testInvalidAppleSubscriptionKeyError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .invalidAppleSubscriptionKeyError, expectedRawValue: 17)
+    func testInvalidAppleSubscriptionKeyErrorRawValue() {
+        expect(ErrorCode.invalidAppleSubscriptionKeyError.rawValue) == 17
     }
 
-    func testIneligibleError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .ineligibleError, expectedRawValue: 18)
+    func testIneligibleErrorRawValue() {
+        expect(ErrorCode.ineligibleError.rawValue) == 18
     }
 
-    func testInsufficientPermissionsError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .insufficientPermissionsError, expectedRawValue: 19)
+    func testInsufficientPermissionsErrorRawValue() {
+        expect(ErrorCode.insufficientPermissionsError.rawValue) == 19
     }
 
-    func testPaymentPendingError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .paymentPendingError, expectedRawValue: 20)
+    func testPaymentPendingErrorRawValue() {
+        expect(ErrorCode.paymentPendingError.rawValue) == 20
     }
 
-    func testInvalidSubscriberAttributesError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .invalidSubscriberAttributesError, expectedRawValue: 21)
+    func testInvalidSubscriberAttributesErrorRawValue() {
+        expect(ErrorCode.invalidSubscriberAttributesError.rawValue) == 21
     }
 
-    func testLogOutAnonymousUserError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .logOutAnonymousUserError, expectedRawValue: 22)
+    func testLogOutAnonymousUserErrorRawValue() {
+        expect(ErrorCode.logOutAnonymousUserError.rawValue) == 22
     }
 
-    func testConfigurationError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .configurationError, expectedRawValue: 23)
+    func testConfigurationErrorRawValue() {
+        expect(ErrorCode.configurationError.rawValue) == 23
     }
 
-    func testUnsupportedError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .unsupportedError, expectedRawValue: 24)
+    func testUnsupportedErrorRawValue() {
+        expect(ErrorCode.unsupportedError.rawValue) == 24
     }
 
-    func testEmptySubscriberAttributes() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .emptySubscriberAttributes, expectedRawValue: 25)
+    func testEmptySubscriberAttributesRawValue() {
+        expect(ErrorCode.emptySubscriberAttributes.rawValue) == 25
     }
 
-    func testProductDiscountMissingIdentifierError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .productDiscountMissingIdentifierError, expectedRawValue: 26)
+    func testProductDiscountMissingIdentifierErrorRawValue() {
+        expect(ErrorCode.productDiscountMissingIdentifierError.rawValue) == 26
     }
 
-    func testProductDiscountMissingSubscriptionGroupIdentifierError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .productDiscountMissingSubscriptionGroupIdentifierError,
-                                              expectedRawValue: 28)
+    func testProductDiscountMissingSubscriptionGroupIdentifierErrorRawValue() {
+        expect(ErrorCode.productDiscountMissingSubscriptionGroupIdentifierError.rawValue) == 28
     }
 
-    func testCustomerInfoError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .customerInfoError,
-                                              expectedRawValue: 29)
+    func testCustomerInfoErrorRawValue() {
+        expect(ErrorCode.customerInfoError.rawValue) == 29
     }
 
-    func testSystemInfoError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .systemInfoError,
-                                              expectedRawValue: 30)
+    func testSystemInfoErrorRawValue() {
+        expect(ErrorCode.systemInfoError.rawValue) == 30
     }
 
-    func testBeginRefundRequestError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .beginRefundRequestError,
-                                              expectedRawValue: 31)
+    func testBeginRefundRequestErrorRawValue() {
+        expect(ErrorCode.beginRefundRequestError.rawValue) == 31
     }
 
-    func testProductRequestTimedOut() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .productRequestTimedOut,
-                                              expectedRawValue: 32)
+    func testProductRequestTimedOutRawValue() {
+        expect(ErrorCode.productRequestTimedOut.rawValue) == 32
     }
 
-    func testAPIEndpointBlockedError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .apiEndpointBlockedError,
-                                              expectedRawValue: 33)
+    func testApiEndpointBlockedErrorRawValue() {
+        expect(ErrorCode.apiEndpointBlockedError.rawValue) == 33
     }
 
-    func testInvalidPromotionalOffer() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .invalidPromotionalOfferError,
-                                              expectedRawValue: 34)
+    func testInvalidPromotionalOfferErrorRawValue() {
+        expect(ErrorCode.invalidPromotionalOfferError.rawValue) == 34
     }
 
-    func testOfflineConnectionError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .offlineConnectionError,
-                                              expectedRawValue: 35)
+    func testOfflineConnectionErrorRawValue() {
+        expect(ErrorCode.offlineConnectionError.rawValue) == 35
     }
 
-    func testFeatureNotAvailableInCustomEntitlementsComputationMode() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .featureNotAvailableInCustomEntitlementsComputationMode,
-                                              expectedRawValue: 36)
+    func testFeatureNotAvailableInCustomEntitlementsComputationModeRawValue() {
+        expect(ErrorCode.featureNotAvailableInCustomEntitlementsComputationMode.rawValue) == 36
     }
 
-    func testSignatureVerificationFailedError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .signatureVerificationFailed,
-                                              expectedRawValue: 37)
+    func testSignatureVerificationFailedRawValue() {
+        expect(ErrorCode.signatureVerificationFailed.rawValue) == 37
     }
 
-    func testFeatureNotSupportedWithStoreKit1Error() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .featureNotSupportedWithStoreKit1,
-                                              expectedRawValue: 38)
+    func testFeatureNotSupportedWithStoreKit1RawValue() {
+        expect(ErrorCode.featureNotSupportedWithStoreKit1.rawValue) == 38
     }
 
-    func testInvalidWebPurchaseTokenError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .invalidWebPurchaseToken,
-                                              expectedRawValue: 39)
+    func testInvalidWebPurchaseTokenRawValue() {
+        expect(ErrorCode.invalidWebPurchaseToken.rawValue) == 39
     }
 
-    func testPurchaseBelongsToOtherUserError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .purchaseBelongsToOtherUser,
-                                              expectedRawValue: 40)
+    func testPurchaseBelongsToOtherUserRawValue() {
+        expect(ErrorCode.purchaseBelongsToOtherUser.rawValue) == 40
     }
 
-    func testExpiredWebPurchaseTokenError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .expiredWebPurchaseToken,
-                                              expectedRawValue: 41)
+    func testExpiredWebPurchaseTokenRawValue() {
+        expect(ErrorCode.expiredWebPurchaseToken.rawValue) == 41
     }
 
-    func testTestStoreSimulatedPurchaseError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .testStoreSimulatedPurchaseError,
-                                              expectedRawValue: 42)
+    func testTestStoreSimulatedPurchaseErrorRawValue() {
+        expect(ErrorCode.testStoreSimulatedPurchaseError.rawValue) == 42
     }
 
-    func testItemNotPurchasedError() {
-        ensureEnumCaseMatchesExpectedRawValue(errorCode: .itemNotPurchasedError,
-                                              expectedRawValue: 43)
+    func testItemNotPurchasedErrorRawValue() {
+        expect(ErrorCode.itemNotPurchasedError.rawValue) == 43
     }
 
     func testErrorCodeEnumCasesAreCoveredInTests() {
         expect(ErrorCode.allCases).to(haveCount(43))
-    }
-
-    func ensureEnumCaseMatchesExpectedRawValue(errorCode: ErrorCode, expectedRawValue: Int) {
-        expect(errorCode.rawValue).to(equal(expectedRawValue))
     }
 
 }

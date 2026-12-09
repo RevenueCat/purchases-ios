@@ -252,6 +252,105 @@ extension ErrorCode {
     }
 }
 
+enum ErrorLogCategory {
+    case revenueCat
+    case store
+    case simulatedStore
+}
+
+extension ErrorCode {
+    var logCategory: ErrorLogCategory {
+        switch self {
+        case .unknownError:
+            return .revenueCat
+        case .purchaseCancelledError:
+            return .store
+        case .storeProblemError:
+            return .store
+        case .purchaseNotAllowedError:
+            return .store
+        case .purchaseInvalidError:
+            return .store
+        case .productNotAvailableForPurchaseError:
+            return .store
+        case .productAlreadyPurchasedError:
+            return .store
+        case .receiptAlreadyInUseError:
+            return .revenueCat
+        case .invalidReceiptError:
+            return .revenueCat
+        case .missingReceiptFileError:
+            return .store
+        case .networkError:
+            return .revenueCat
+        case .invalidCredentialsError:
+            return .revenueCat
+        case .unexpectedBackendResponseError:
+            return .revenueCat
+        case .receiptInUseByOtherSubscriberError:
+            return .revenueCat
+        case .invalidAppUserIdError:
+            return .revenueCat
+        case .operationAlreadyInProgressForProductError:
+            return .revenueCat
+        case .unknownBackendError:
+            return .revenueCat
+        case .invalidAppleSubscriptionKeyError:
+            return .store
+        case .ineligibleError:
+            return .store
+        case .insufficientPermissionsError:
+            return .store
+        case .paymentPendingError:
+            return .store
+        case .invalidSubscriberAttributesError:
+            return .revenueCat
+        case .logOutAnonymousUserError:
+            return .revenueCat
+        case .configurationError:
+            return .revenueCat
+        case .unsupportedError:
+            return .revenueCat
+        case .emptySubscriberAttributes:
+            return .revenueCat
+        case .productDiscountMissingIdentifierError:
+            return .revenueCat
+        case .productDiscountMissingSubscriptionGroupIdentifierError:
+            return .revenueCat
+        case .customerInfoError:
+            return .revenueCat
+        case .systemInfoError:
+            return .revenueCat
+        case .beginRefundRequestError:
+            return .revenueCat
+        case .productRequestTimedOut:
+            return .store
+        case .apiEndpointBlockedError:
+            return .revenueCat
+        case .invalidPromotionalOfferError:
+            return .revenueCat
+        case .offlineConnectionError:
+            return .revenueCat
+        case .featureNotAvailableInCustomEntitlementsComputationMode:
+            return .revenueCat
+        case .signatureVerificationFailed:
+            return .revenueCat
+        case .featureNotSupportedWithStoreKit1:
+            return .revenueCat
+        case .invalidWebPurchaseToken:
+            return .revenueCat
+        case .purchaseBelongsToOtherUser:
+            return .revenueCat
+        case .expiredWebPurchaseToken:
+            return .revenueCat
+        case .testStoreSimulatedPurchaseError:
+            return .simulatedStore
+        case .itemNotPurchasedError:
+            return .revenueCat
+        }
+    }
+}
+
 extension ErrorCode: CustomNSError {
 
     // swiftlint:disable:next missing_docs

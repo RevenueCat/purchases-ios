@@ -711,82 +711,33 @@ private extension ErrorUtils {
         ])
     }
 
-    // swiftlint:disable:next function_body_length
     private static func logErrorIfNeeded(_ code: ErrorCode,
                                          localizedDescription: String,
                                          fileName: String = #fileID,
                                          functionName: String = #function,
                                          line: UInt = #line) {
-        switch code {
-        case .networkError,
-                .unknownError,
-                .receiptAlreadyInUseError,
-                .unexpectedBackendResponseError,
-                .invalidReceiptError,
-                .invalidAppUserIdError,
-                .invalidCredentialsError,
-                .operationAlreadyInProgressForProductError,
-                .unknownBackendError,
-                .invalidSubscriberAttributesError,
-                .logOutAnonymousUserError,
-                .receiptInUseByOtherSubscriberError,
-                .configurationError,
-                .unsupportedError,
-                .emptySubscriberAttributes,
-                .productDiscountMissingIdentifierError,
-                .productDiscountMissingSubscriptionGroupIdentifierError,
-                .customerInfoError,
-                .systemInfoError,
-                .beginRefundRequestError,
-                .apiEndpointBlockedError,
-                .invalidPromotionalOfferError,
-                .offlineConnectionError,
-                .featureNotAvailableInCustomEntitlementsComputationMode,
-                .signatureVerificationFailed,
-                .featureNotSupportedWithStoreKit1,
-                .invalidWebPurchaseToken,
-                .purchaseBelongsToOtherUser,
-                .expiredWebPurchaseToken,
-                .itemNotPurchasedError:
-                Logger.error(
-                    localizedDescription,
-                    fileName: fileName,
-                    functionName: functionName,
-                    line: line
-                )
-
-        case .purchaseCancelledError,
-                .storeProblemError,
-                .purchaseNotAllowedError,
-                .purchaseInvalidError,
-                .productNotAvailableForPurchaseError,
-                .productAlreadyPurchasedError,
-                .missingReceiptFileError,
-                .invalidAppleSubscriptionKeyError,
-                .ineligibleError,
-                .insufficientPermissionsError,
-                .paymentPendingError,
-                .productRequestTimedOut:
-                Logger.appleError(
-                    localizedDescription,
-                    fileName: fileName,
-                    functionName: functionName,
-                    line: line
-                )
-
-        case .testStoreSimulatedPurchaseError:
-            Logger.simulatedStoreError(localizedDescription,
-                                       fileName: fileName,
-                                       functionName: functionName,
-                                       line: line)
-
-        @unknown default:
+        switch code.logCategory {
+        case .revenueCat:
             Logger.error(
                 localizedDescription,
                 fileName: fileName,
                 functionName: functionName,
                 line: line
             )
+
+        case .store:
+            Logger.appleError(
+                localizedDescription,
+                fileName: fileName,
+                functionName: functionName,
+                line: line
+            )
+
+        case .simulatedStore:
+            Logger.simulatedStoreError(localizedDescription,
+                                       fileName: fileName,
+                                       functionName: functionName,
+                                       line: line)
         }
     }
 }
