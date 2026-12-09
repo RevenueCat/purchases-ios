@@ -12,6 +12,8 @@
 //  Created by Nacho Soto on 6/13/23.
 
 import Nimble
+import OHHTTPStubs
+import OHHTTPStubsSwift
 @testable import RevenueCat
 import StoreKit
 import XCTest
@@ -86,6 +88,56 @@ class InformationalSignatureVerificationIntegrationTests: BaseSignatureVerificat
         expect(user2.entitlements.verification) == .verified
 
         expect(user2.requestDate) != user1.requestDate
+    }
+
+    func testCustomerInfo304ResponseIsNotServedFromCacheIfStoredETagIsDifferent() async throws {
+        let cache = SynchronizedLargeItemCache(cache: FileManager.default, basePath: ETagManager.cacheBasePath)
+        let customerInfoPath = HTTPRequest.Path.getCustomerInfo(appUserID: try self.purchases.appUserID).relativePath
+        let otherETag = "other_etag"
+        let changedCacheKey: Atomic<String?> = nil
+
+        // 1. Fetch user once
+        _ = try await self.purchases.customerInfo(fetchPolicy: .fetchCurrent)
+
+        // 2. Change the stored ETag once the next request has been created with the original one.
+        // The stub never matches, so the request still reaches the backend.
+        let descriptor = stub(
+            condition: { request in
+                guard request.url?.absoluteString.hasSuffix(customerInfoPath) == true,
+                      let requestETag = request.value(forHTTPHeaderField: ETagManager.eTagRequestHeader.rawValue),
+                      !requestETag.isEmpty,
+                      let key = ETagManager.cacheKey(for: request),
+                      var stored: ETagManager.Response = try? cache.value(forKey: key, decoder: .default),
+                      stored.eTag == requestETag else {
+                    return false
+                }
+
+                stored.eTag = otherETag
+                cache.set(codable: stored, forKey: key)
+                changedCacheKey.value = key
+
+                return false
+            },
+            response: { _ in HTTPStubsResponse(data: Data(), statusCode: 500, headers: nil) }
+        )
+        defer { HTTPStubs.removeStub(descriptor) }
+
+        // 3. Re-fetch user
+        let user = try await self.purchases.customerInfo(fetchPolicy: .fetchCurrent)
+        expect(user.entitlements.verification) == .verified
+
+        // 4. Verify the response was stored again from the backend
+        let key = try XCTUnwrap(changedCacheKey.value)
+        let stored: ETagManager.Response = try XCTUnwrap(try cache.value(forKey: key, decoder: .default))
+        expect(stored.eTag) != otherETag
+
+        self.logger.verifyMessageWasLogged(
+            Strings.network.api_request_completed(
+                .init(method: .get, path: .getCustomerInfo(appUserID: try self.purchases.appUserID)),
+                httpCode: .notModified,
+                metadata: nil
+            )
+        )
     }
 
     func testCustomerInfoWithInvalidSignature() async throws {

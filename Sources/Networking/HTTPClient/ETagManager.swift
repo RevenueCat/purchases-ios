@@ -94,7 +94,8 @@ class ETagManager {
         }
 
         if self.shouldUseCachedVersion(responseCode: statusCode) {
-            if let storedResponse = self.storedETagAndResponse(for: request) {
+            if let storedResponse = self.storedETagAndResponse(for: request),
+               storedResponse.eTag == eTagInResponse {
                 let newResponse = storedResponse.withUpdatedValidationTime()
 
                 self.storeIfPossible(newResponse, for: request)
@@ -108,7 +109,8 @@ class ETagManager {
                         response: resultFromBackend?.description ?? ""
                     )
                 )
-                return resultFromBackend
+                // A response without a body would otherwise be retried again.
+                return response.mapBody { $0 ?? Data() }
             }
             return nil
         }

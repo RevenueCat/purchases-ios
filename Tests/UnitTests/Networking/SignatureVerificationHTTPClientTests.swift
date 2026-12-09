@@ -48,6 +48,7 @@ class BaseSignatureVerificationHTTPClientTests: BaseHTTPClientTests<ETagManager,
 
     fileprivate static let path: HTTPRequest.Path = .mockPath
     fileprivate static let eTag = "etag"
+    fileprivate static let eTag2 = "etag2"
     fileprivate static let sampleSignature = "signature"
     fileprivate static let date1 = Date().addingTimeInterval(-30000000)
     fileprivate static let date2 = Date().addingTimeInterval(-1000000)
@@ -1011,6 +1012,49 @@ final class InformationalSignatureVerificationHTTPClientTests: BaseSignatureVeri
         )
     }
 
+    func testNotModifiedResponseWithDifferentETagIsRetriedWithoutETag() throws {
+        let cachedBody = "cached".asData
+        let newBody = "new".asData
+
+        let requestETags = self.mockResponses([
+            (statusCode: .success, eTag: Self.eTag, body: cachedBody),
+            (statusCode: .notModified, eTag: Self.eTag2, body: .init()),
+            (statusCode: .success, eTag: Self.eTag2, body: newBody)
+        ])
+        self.signing.stubbedVerificationResult = .verified
+
+        let firstResponse = self.performVerifiedRequest()
+        expect(firstResponse?.value?.body) == cachedBody
+
+        let response = self.performVerifiedRequest()
+
+        expect(response).to(beSuccess())
+        expect(response?.value?.httpStatusCode) == .success
+        expect(response?.value?.body) == newBody
+        expect(response?.value?.verificationResult) == .verified
+        expect(requestETags.value) == ["", Self.eTag, ""]
+    }
+
+    func testNotModifiedResponseWithDifferentETagDoesNotReturnCachedResponseAfterRetry() throws {
+        let cachedBody = "cached".asData
+
+        let requestETags = self.mockResponses([
+            (statusCode: .success, eTag: Self.eTag, body: cachedBody),
+            (statusCode: .notModified, eTag: Self.eTag2, body: .init())
+        ])
+        self.signing.stubbedVerificationResult = .verified
+
+        let firstResponse = self.performVerifiedRequest()
+        expect(firstResponse?.value?.body) == cachedBody
+
+        let response = self.performVerifiedRequest()
+
+        expect(response).to(beSuccess())
+        expect(response?.value?.httpStatusCode) == .notModified
+        expect(response?.value?.body).to(beEmpty())
+        expect(requestETags.value) == ["", Self.eTag, ""]
+    }
+
     func testIgnoresResponseFromETagManagerIfItHadNotBeenVerified() throws {
         self.signing.stubbedVerificationResult = .verified
 
@@ -1644,6 +1688,41 @@ private extension BaseSignatureVerificationHTTPClientTests {
             return .init(data: body,
                          statusCode: statusCode,
                          headers: headers.compactMapValues { $0 })
+        }
+    }
+
+    /// Stubs one response per request, repeating the last one.
+    /// - Returns: the ETag header of each request received.
+    final func mockResponses(
+        _ responses: [(statusCode: HTTPStatusCode, eTag: String, body: Data)]
+    ) -> Atomic<[String?]> {
+        let requestETags: Atomic<[String?]> = .init([])
+
+        stub(condition: isPath(Self.path)) { request in
+            let index = requestETags.modify { eTags -> Int in
+                eTags.append(request.value(forHTTPHeaderField: HTTPClient.RequestHeader.eTag.rawValue))
+                return min(eTags.count, responses.count) - 1
+            }
+            let response = responses[index]
+
+            return .init(
+                data: response.body,
+                statusCode: response.statusCode,
+                headers: [
+                    HTTPClient.ResponseHeader.signature.rawValue: Self.sampleSignature,
+                    HTTPClient.ResponseHeader.eTag.rawValue: response.eTag,
+                    HTTPClient.ResponseHeader.requestDate.rawValue: String(Self.date1.millisecondsSince1970)
+                ]
+            )
+        }
+
+        return requestETags
+    }
+
+    final func performVerifiedRequest() -> DataResponse? {
+        return waitUntilValue { completion in
+            self.client.perform(.createWithResponseVerification(method: .get, path: Self.path),
+                                completionHandler: completion)
         }
     }
 
