@@ -40,6 +40,7 @@ struct VideoPlayerView: View {
             ViewWithControls(
                 url: videoURL,
                 shouldAutoPlay: shouldAutoPlay && !reduceMotion,
+                contentMode: contentMode,
                 loopVideo: loopVideo,
                 muteAudio: muteAudio
             )
@@ -61,6 +62,7 @@ struct VideoPlayerView: View {
         ViewWithControls(
             url: videoURL,
             shouldAutoPlay: shouldAutoPlay && !reduceMotion,
+            contentMode: contentMode,
             loopVideo: loopVideo,
             muteAudio: muteAudio,
             actionAtEnd: (showControls && !loopVideo) ? .pause : .none
@@ -95,6 +97,9 @@ struct VideoPlayerView: View {
     private struct ViewWithControls: View {
         let notificationCenter: NotificationCenter = .default
         let player: AVPlayer
+        #if os(macOS)
+        let contentMode: ContentMode
+        #endif
         #if !os(watchOS)
         let looper: AVPlayerLooper?
         #else
@@ -104,6 +109,7 @@ struct VideoPlayerView: View {
         init(
             url: URL,
             shouldAutoPlay: Bool,
+            contentMode: ContentMode,
             loopVideo: Bool,
             muteAudio: Bool,
             actionAtEnd: AVPlayer.ActionAtItemEnd = .pause
@@ -130,6 +136,9 @@ struct VideoPlayerView: View {
             avPlayer.isMuted = muteAudio
 
             self.player = avPlayer
+            #if os(macOS)
+            self.contentMode = contentMode
+            #endif
 
             if shouldAutoPlay {
                 player.play()
@@ -150,6 +159,9 @@ struct VideoPlayerView: View {
         #endif
 
         var body: some View {
+            #if os(macOS)
+            MacVideoPlayerWithControls(player: player, contentMode: contentMode)
+            #else
             VideoPlayer(player: player)
             #if os(watchOS)
                 // This is less reliable than using the AVPlayerLooper.
@@ -161,8 +173,34 @@ struct VideoPlayerView: View {
                     }
                 }
             #endif
+            #endif
         }
     }
+
+    #if os(macOS)
+    private struct MacVideoPlayerWithControls: NSViewRepresentable {
+
+        let player: AVPlayer
+        let contentMode: ContentMode
+
+        func makeNSView(context: Context) -> AVPlayerView {
+            let view = AVPlayerView()
+            view.controlsStyle = .inline
+            return view
+        }
+
+        func updateNSView(_ view: AVPlayerView, context: Context) {
+            if view.player !== self.player {
+                view.player = self.player
+            }
+            let gravity: AVLayerVideoGravity = self.contentMode == .fill ? .resizeAspectFill : .resizeAspect
+            if view.videoGravity != gravity {
+                view.videoGravity = gravity
+            }
+        }
+
+    }
+    #endif
 
 }
 

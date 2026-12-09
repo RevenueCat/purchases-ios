@@ -101,13 +101,13 @@ struct VideoComponentView: View {
                     let viewData = style.viewData(forDarkMode: colorScheme == .dark)
                     let contentShape = style.shape?.toInsettableShape(size: size)
                         ?? AnyInsettableShape(Rectangle())
+                    let aspectRatio = self.aspectRatio(style: style)
 
                     ZStack {
-                        // Determine if video player will render
-                        let willShowVideo = cachedURL != nil && isPlayable
-
                         // Always render spacer for sizing (needed for fixed-size videos)
-                        render(Color.clear, size: size, with: style)
+                        Color.clear
+                            .aspectRatio(aspectRatio, contentMode: style.contentMode)
+                            .frame(maxWidth: Self.calculateMaxWidth(parentWidth: size.width, style: style))
 
                         // Always show thumbnail as base layer while video loads/prepares
                         if let thumbnailSource = imageSource ?? viewModel.imageSource,
@@ -122,32 +122,34 @@ struct VideoComponentView: View {
                             ImageComponentView(viewModel: imageViewModel)
                                 // Keeps the video's shape even if the image fails to load, whose
                                 // placeholder would otherwise take all the height it's offered.
-                                .aspectRatio(self.aspectRatio(style: style), contentMode: .fit)
-                        }
-
-                        // Only create VideoPlayerView when on active carousel page (or not in carousel)
-                        // This prevents multiple AVPlayer instances from competing for resources
-                        // Video layers on top of thumbnail once ready
-                        if let cachedURL, willShowVideo {
-                            render(
-                                VideoPlayerView(
-                                    videoURL: cachedURL,
-                                    shouldAutoPlay: style.autoPlay,
-                                    contentMode: style.contentMode,
-                                    showControls: style.showControls,
-                                    loopVideo: style.loop,
-                                    muteAudio: style.muteAudio
-                                )
-                                // Recreate player when becoming playable again (carousel navigation).
-                                // swiftlint:disable:next todo
-                                // TODO: Add cachedURL back to .id() once AVPlayer can swap
-                                // URLs mid-playback without visible stuttering.
-                                .id(playerRefreshToggle),
-                                size: size,
-                                with: style
-                            )
+                                .aspectRatio(aspectRatio, contentMode: .fit)
                         }
                     }
+                    .applyMediaWidth(size: style.size)
+                    .applyMediaHeight(size: style.size, aspectRatio: aspectRatio)
+                    .overlay {
+                        if let cachedURL, isPlayable {
+                            VideoPlayerView(
+                                videoURL: cachedURL,
+                                shouldAutoPlay: style.autoPlay,
+                                contentMode: style.contentMode,
+                                showControls: style.showControls,
+                                loopVideo: style.loop,
+                                muteAudio: style.muteAudio
+                            )
+                            #if os(watchOS)
+                            .aspectRatio(aspectRatio, contentMode: style.contentMode)
+                            #endif
+                            // Recreate player when becoming playable again (carousel navigation).
+                            // swiftlint:disable:next todo
+                            // TODO: Add cachedURL back to .id() once AVPlayer can swap
+                            // URLs mid-playback without visible stuttering.
+                            .id(playerRefreshToggle)
+                        }
+                    }
+                    #if os(watchOS)
+                    .clipped()
+                    #endif
                     .allowsHitTesting(style.showControls)
                     .onAppear {
                         self.resolveSource(viewData: viewData)
@@ -159,8 +161,6 @@ struct VideoComponentView: View {
                         self.resolveSource(viewData: newViewData)
                         self.playerRefreshToggle.toggle()
                     }
-                    .applyMediaWidth(size: style.size)
-                    .applyMediaHeight(size: style.size, aspectRatio: self.aspectRatio(style: style))
                     .applyIfLet(style.colorOverlay, apply: { view, colorOverlay in
                         view.overlay(
                             Color.clear.backgroundStyle(.color(colorOverlay))
@@ -297,22 +297,6 @@ struct VideoComponentView: View {
                 )
             }
         }
-    }
-
-    private func render<Video: View>(
-        _ video: Video,
-        size: CGSize,
-        with style: VideoComponentStyle
-    ) -> some View {
-        let maxWidth = Self.calculateMaxWidth(parentWidth: size.width, style: style)
-        return video
-            .frame(maxWidth: maxWidth)
-            .fitToAspectRatio(
-                maxWidth: maxWidth,
-                aspectRatio: aspectRatio(style: style),
-                contentMode: .fill, // This must be set to fill for the modifier to work correctly
-                containerContentMode: style.contentMode // the container is what truly controls this
-            )
     }
 
     static func calculateMaxWidth(parentWidth: CGFloat, style: VideoComponentStyle) -> CGFloat {
