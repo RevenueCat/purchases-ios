@@ -797,16 +797,6 @@ class StoreKit1IntegrationTests: BaseStoreKitIntegrationTests {
         _ = try await self.purchases.purchase(product: productWithNoTrial)
 
         let eligibility = try await self.purchases.checkTrialOrIntroDiscountEligibility(product: productWithTrial)
-        #if os(iOS)
-        if Self.storeKitVersion == .storeKit2,
-           ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 27 {
-            self.continueAfterFailure = true
-            XCTExpectFailure("iOS 27 StoreKitTest still reports intro eligibility after a same-group purchase") {
-                expect(eligibility) == .ineligible
-            }
-            return
-        }
-        #endif
         expect(eligibility) == .ineligible
     }
 
