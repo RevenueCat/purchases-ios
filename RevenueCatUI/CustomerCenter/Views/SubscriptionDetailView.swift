@@ -106,7 +106,8 @@ struct SubscriptionDetailView: View {
                         }}
                     ),
                     subscriptionGroupID: viewModel.purchaseSubscriptionGroupID,
-                    productIDs: viewModel.changePlanProductIDs
+                    productIDs: viewModel.changePlanProductIDs,
+                    currentProductID: viewModel.purchaseInformation?.productIdentifier
                 )
             )
             .onAppear {
