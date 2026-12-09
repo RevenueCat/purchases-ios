@@ -28,7 +28,7 @@ Set the AutomatedSDK Test Store key in `Local.xcconfig`. Install the repository 
 bundle exec fastlane ios workflow_trace base:<git-revision> output:/tmp/workflow-change
 ```
 
-Use a new output directory for each run. The lane selects an iPhone 17 with iOS 27.0 by default. Add `device:<UDID>` to select another simulator. The candidate includes local changes.
+Use a new output directory for each run. The lane selects an iPhone 17 with iOS 27.2 by default. Add `device:<UDID>` to select another simulator. The candidate includes local changes.
 
 ### Read the result
 

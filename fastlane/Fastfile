@@ -1848,9 +1848,9 @@ platform :ios do
       device = options[:device]
       unless device
         devices = JSON.parse(sh('xcrun', 'simctl', 'list', 'devices', 'available', '-j', log: false)).fetch('devices')
-        runtime_devices = devices.fetch('com.apple.CoreSimulator.SimRuntime.iOS-27-0', [])
+        runtime_devices = devices.fetch('com.apple.CoreSimulator.SimRuntime.iOS-27-2', [])
         matches = runtime_devices.select { |entry| entry['name'] == 'iPhone 17' }
-        UI.user_error!("Expected one iPhone 17 simulator with iOS 27.0. Found #{matches.size}.") unless matches.one?
+        UI.user_error!("Expected one iPhone 17 simulator with iOS 27.2. Found #{matches.size}.") unless matches.one?
         device = matches.first.fetch('udid')
       end
       dirty = !sh('git', 'status', '--porcelain', '--untracked-files=normal', log: false).strip.empty?
