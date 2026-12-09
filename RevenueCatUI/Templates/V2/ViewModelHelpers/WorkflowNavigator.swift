@@ -36,12 +36,26 @@ final class WorkflowNavigator: ObservableObject {
     private let branchResolver: WorkflowStepBranchResolver
     private var initialStepTask: Task<Void, Never>?
 
-    init(
+    convenience init(
         workflow: PublishedWorkflow,
         resolveBranch: @escaping @Sendable (WorkflowBranch) async -> WorkflowStepID = { $0.fallbackStepId }
     ) {
+        self.init(workflow: workflow, entryCheckpointIdentifier: nil, customVariables: [:]) { branch, _, _ in
+            await resolveBranch(branch)
+        }
+    }
+
+    init(
+        workflow: PublishedWorkflow,
+        entryCheckpointIdentifier: String?,
+        customVariables: [String: CustomVariableValue],
+        resolveBranch: @escaping PurchaseHandler.ResolveBranch
+    ) {
         self.workflow = workflow
-        self.branchResolver = WorkflowStepBranchResolver(resolveBranch: resolveBranch)
+        let entryVariables = customVariables.mapValues(\.coreCheckpointValue)
+        self.branchResolver = WorkflowStepBranchResolver(customVariables: entryVariables) { branch, variables in
+            await resolveBranch(branch, entryCheckpointIdentifier, variables)
+        }
         self.currentStepId = workflow.initialStepId
 
         guard let initialBranch = workflow.initialBranch else {
@@ -49,7 +63,7 @@ final class WorkflowNavigator: ObservableObject {
             return
         }
         self.initialStepTask = Task { [weak self] in
-            let stepId = await resolveBranch(initialBranch)
+            let stepId = await resolveBranch(initialBranch, entryCheckpointIdentifier, entryVariables)
             guard !Task.isCancelled else { return }
             self?.enterInitialStep(stepId)
         }
@@ -58,6 +72,7 @@ final class WorkflowNavigator: ObservableObject {
     /// A route the workflow does not have is ignored, leaving `currentStepId` on `initialStepId`,
     /// which is this branch's fallback.
     private func enterInitialStep(_ stepId: WorkflowStepID) {
+        self.initialStepTask = nil
         if self.workflow.steps[stepId] != nil {
             self.currentStepId = stepId
         }
@@ -71,6 +86,29 @@ final class WorkflowNavigator: ObservableObject {
     /// The one resolve the UI waits on: there is nothing to render until the first step is known.
     func waitForInitialStep() async {
         await self.initialStepTask?.value
+    }
+
+    func updateCustomVariables(_ customVariables: [String: CustomVariableValue]) {
+        self.branchResolver.customVariables = customVariables.mapValues(\.coreCheckpointValue)
+        // The entry decision uses the launch values. The first screen's branches use the latest values.
+        if self.initialStepTask == nil {
+            self.branchResolver.resolve(self.currentStep, isRefresh: true)
+        }
+    }
+
+    func deferBranchTriggerIfRefreshing(componentId: String, perform: @escaping () -> Void) -> Bool {
+        guard self.branchResolver.isRefreshing,
+              let actionID = self.actionID(for: componentId, triggerType: .onPress),
+              case .branch? = self.currentStep?.stepTriggerActions[actionID] else { return false }
+
+        if self.branchResolver.pendingTrigger == nil {
+            self.branchResolver.pendingTrigger = perform
+        }
+        return true
+    }
+
+    func cancelDeferredBranchTrigger() {
+        self.branchResolver.pendingTrigger = nil
     }
 
     /// Tests only. Nothing in the UI waits for a step's own branches to resolve.
@@ -124,10 +162,7 @@ final class WorkflowNavigator: ObservableObject {
         triggerType: WorkflowTriggerType = .onPress
     ) -> WorkflowForwardNavigationDestination? {
         guard let step = currentStep,
-              let trigger = step.stepTriggers.first(where: {
-                  $0.componentId == componentId && $0.type == triggerType
-              }),
-              let actionId = trigger.actionId,
+              let actionId = self.actionID(for: componentId, triggerType: triggerType),
               let stepId = self.nextStepId(for: step.stepTriggerActions[actionId], actionId: actionId),
               let nextStep = workflow.steps[stepId] else {
             return nil
@@ -137,6 +172,12 @@ final class WorkflowNavigator: ObservableObject {
             step: nextStep,
             canNavigateBackAfterNavigation: true
         )
+    }
+
+    private func actionID(for componentId: String, triggerType: WorkflowTriggerType) -> WorkflowActionID? {
+        return self.currentStep?.stepTriggers.first {
+            $0.componentId == componentId && $0.type == triggerType
+        }?.actionId
     }
 
     @discardableResult
@@ -177,11 +218,18 @@ extension WorkflowNavigator {
 @MainActor
 private final class WorkflowStepBranchResolver {
 
-    private let resolveBranch: @Sendable (WorkflowBranch) async -> WorkflowStepID
+    var customVariables: [String: CheckpointValue]
+    private(set) var isRefreshing = false
+    var pendingTrigger: (() -> Void)?
+    private let resolveBranch: @Sendable (WorkflowBranch, [String: CheckpointValue]) async -> WorkflowStepID
     private var routes: [WorkflowActionID: WorkflowStepID] = [:]
     private var task: Task<Void, Never>?
 
-    init(resolveBranch: @escaping @Sendable (WorkflowBranch) async -> WorkflowStepID) {
+    init(
+        customVariables: [String: CheckpointValue],
+        resolveBranch: @escaping @Sendable (WorkflowBranch, [String: CheckpointValue]) async -> WorkflowStepID
+    ) {
+        self.customVariables = customVariables
         self.resolveBranch = resolveBranch
     }
 
@@ -189,23 +237,32 @@ private final class WorkflowStepBranchResolver {
         self.task?.cancel()
     }
 
-    /// Starts resolving the branches on the step just entered, abandoning the previous step's.
-    func resolve(_ step: WorkflowStep?) {
+    /// Starts a new resolution. A tap queued during a refresh belongs to this visit to the step.
+    func resolve(_ step: WorkflowStep?, isRefresh: Bool = false) {
         self.routes = [:]
         self.task?.cancel()
         self.task = nil
+        self.isRefreshing = false
+        if !isRefresh {
+            self.pendingTrigger = nil
+        }
 
         guard let step, step.hasBranchAction else { return }
-        self.task = Task { [weak self, resolveBranch] in
+        self.isRefreshing = isRefresh
+        self.task = Task { [weak self, resolveBranch, customVariables] in
             var resolved: [WorkflowActionID: WorkflowStepID] = [:]
             for (actionId, action) in step.stepTriggerActions {
                 guard !Task.isCancelled else { return }
                 guard case .branch(let branch) = action else { continue }
-                resolved[actionId] = await resolveBranch(branch)
+                resolved[actionId] = await resolveBranch(branch, customVariables)
             }
             // Enough on its own: cancel() precedes the step change and this block never suspends.
-            guard !Task.isCancelled else { return }
-            self?.routes = resolved
+            guard !Task.isCancelled, let self else { return }
+            self.routes = resolved
+            self.isRefreshing = false
+            let trigger = self.pendingTrigger
+            self.pendingTrigger = nil
+            trigger?()
         }
     }
 

@@ -58,7 +58,7 @@ struct DimensionResolver: Sendable {
     ///   Each branch in the flow uses that same value. When it is `nil`, the snapshot omits
     ///   `entry_checkpoint_identifier`, as it does for a direct launch.
     func snapshot(
-        customVariables: [String: DimensionValue] = [:],
+        customVariables: [String: DimensionValue],
         entryCheckpointIdentifier: String?
     ) async throws -> DimensionSnapshot {
         let appUserID = self.currentAppUserIDProvider()

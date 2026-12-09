@@ -225,6 +225,7 @@ public class PaywallViewController: UIViewController {
     #if !os(tvOS)
     internal convenience init(
         checkpointOffering offering: Offering,
+        customVariables: [String: CustomVariableValue],
         displayCloseButton: Bool,
         workflowPresentationErrorHandler: WorkflowPresentationErrorHandler?
     ) {
@@ -239,14 +240,17 @@ public class PaywallViewController: UIViewController {
         )
 
         var configuration = self.configuration
+        self.customVariables = customVariables
         configuration.displaysPurchaseAndRestoreErrors = false
         configuration.workflowPresentationErrorHandler = workflowPresentationErrorHandler
+        // Assign custom variables first because this builds the hosting controller.
         self.configuration = configuration
     }
 
     /// Creates a paywall view controller from a pre-built workflow context.
     internal convenience init(
         workflowContext: WorkflowContext,
+        customVariables: [String: CustomVariableValue] = [:],
         fonts: PaywallFontProvider = DefaultPaywallFontProvider(),
         displayCloseButton: Bool = false,
         introEligibility: TrialOrIntroEligibilityChecker? = nil,
@@ -269,10 +273,12 @@ public class PaywallViewController: UIViewController {
         var configuration = self.configuration
         configuration.introEligibility = introEligibility
         configuration.purchaseHandler = purchaseHandler ?? configuration.purchaseHandler
+        self.customVariables = customVariables
         configuration.workflowContext = workflowContext
         configuration.displaysPurchaseAndRestoreErrors = false
         configuration.workflowPresentationErrorHandler = workflowPresentationErrorHandler
         configuration.checkpointGateController = checkpointGateController
+        // Assign custom variables first because this builds the hosting controller.
         self.configuration = configuration
     }
     #endif

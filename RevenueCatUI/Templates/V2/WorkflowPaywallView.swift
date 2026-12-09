@@ -311,7 +311,10 @@ struct WorkflowPaywallView: View {
         }
 
         lazy var triggerAction: (String) -> Bool = { [weak self] componentId in
-            return self?.view?.handleTriggeredNavigation(componentId: componentId) ?? false
+            guard let view = self?.view else { return false }
+            return view.handleTriggeredNavigation(componentId: componentId) { [weak self] in
+                _ = self?.triggerAction(componentId)
+            }
         }
 
         lazy var navigateBack: () -> Void = { [weak self] in
@@ -366,6 +369,7 @@ struct WorkflowPaywallView: View {
 
     @Environment(\.nativePaywallCloseCoordinator) private var nativeButtonCoordinator
 
+    private let customVariables: [String: CustomVariableValue]
     @StateObject private var navigator: WorkflowNavigator
     /// One paywall state store per workflow presentation: all screens read and write the same
     /// store, so values survive screen navigation and reset only when the presentation ends
@@ -401,6 +405,7 @@ struct WorkflowPaywallView: View {
 
     init(
         context: WorkflowContext,
+        customVariables: [String: CustomVariableValue] = [:],
         purchaseHandler: PurchaseHandler,
         introEligibilityChecker: TrialOrIntroEligibilityChecker,
         showZeroDecimalPlacePrices: Bool,
@@ -425,11 +430,12 @@ struct WorkflowPaywallView: View {
                 && context.workflow.initialBranch == nil
                 && context.workflow.steps[context.workflow.initialStepId]?.gating?.isEnforced == true
         )
+        self.customVariables = customVariables
         self._navigator = .init(wrappedValue: WorkflowNavigator(
             workflow: context.workflow,
-            resolveBranch: { [resolveBranch = purchaseHandler.resolveBranch] branch in
-                await resolveBranch(branch, context.entryCheckpointIdentifier)
-            }
+            entryCheckpointIdentifier: context.entryCheckpointIdentifier,
+            customVariables: customVariables,
+            resolveBranch: purchaseHandler.resolveBranch
         ))
         self._stateStore = .init(
             wrappedValue: PaywallStateStore(declarations: Self.mergedStateDeclarations(in: context.workflow))
@@ -599,6 +605,7 @@ struct WorkflowPaywallView: View {
         .onDisappear {
             pageActions.view = nil
             self.presentationLifecycle.hide()
+            self.navigator.cancelDeferredBranchTrigger()
             self.checkpointGateController?.cancelEntry()
             self.nativeButtonCoordinator?.activatePage(nil)
             self.trackCurrentWorkflowLeft()
@@ -607,6 +614,9 @@ struct WorkflowPaywallView: View {
         .onChangeOf(self.presentationBridge.hasPendingBackNavigationRequest) { isPending in
             guard isPending else { return }
             self.handlePendingBackNavigationRequest()
+        }
+        .onChangeOf(self.customVariables) { variables in
+            self.navigator.updateCustomVariables(variables)
         }
         .onChangeOf(self.navigator.currentStepId) { _ in
             self.syncExitOfferBinding()
@@ -814,6 +824,7 @@ struct WorkflowPaywallView: View {
     private func closeWorkflow() {
         guard self.presentationLifecycle != .ended else { return }
         self.presentationLifecycle = .ended
+        self.navigator.cancelDeferredBranchTrigger()
         self.checkpointGateController?.cancelPendingWork()
         self.onDismiss()
     }
@@ -823,6 +834,7 @@ struct WorkflowPaywallView: View {
             return
         }
 
+        self.navigator.cancelDeferredBranchTrigger()
         self.checkpointGateController?.cancelEntry()
         let hasUnresolvedGate = self.checkpointGateController?.hasUnresolvedGate ?? false
         switch Self.dismissalAction(
@@ -1035,24 +1047,29 @@ struct WorkflowPaywallView: View {
         return .navigateBack
     }
 
-    func handleTriggeredNavigation(componentId: String) -> Bool {
+    func handleTriggeredNavigation(componentId: String, retryAfterRefresh: (() -> Void)? = nil) -> Bool {
         guard !self.transitionState.isTransitioning else {
             return false
         }
 
+        let fromStep = self.navigator.currentStep
+        let canNavigate = self.presentationLifecycle == .active
+            && self.checkpointGateController?.entryTask == nil
+            && !(fromStep.map { self.checkpointGateController?.blocksForwardNavigation(step: $0) == true } ?? false)
+        if canNavigate, let retryAfterRefresh,
+           self.navigator.deferBranchTriggerIfRefreshing(componentId: componentId, perform: retryAfterRefresh) {
+            return true
+        }
+
         // Resolve and validate the destination before mutating the navigator. A malformed reached
         // step is a configuration error, not a transition to an empty workflow page.
-        let fromStep = self.navigator.currentStep
         guard let destination = self.navigator.triggerActionDestination(componentId: componentId) else {
             return false
         }
 
         // Consume workflow triggers while a read is pending, leaving ordinary back actions available.
-        guard self.presentationLifecycle == .active,
-              self.checkpointGateController?.entryTask == nil else { return true }
-        if let fromStep, self.checkpointGateController?.blocksForwardNavigation(step: fromStep) == true {
-            return true
-        }
+        guard canNavigate else { return true }
+        self.navigator.cancelDeferredBranchTrigger()
 
         #if RC_CPU_MEASUREMENT
         WorkflowNavigationCPU.begin(destination: destination.step.id)

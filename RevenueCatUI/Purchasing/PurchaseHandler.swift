@@ -30,6 +30,8 @@ private struct TerminalOfferingWorkflowError: Error {}
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 final class PurchaseHandler: ObservableObject {
 
+    typealias ResolveBranch = @Sendable (WorkflowBranch, String?, [String: CheckpointValue]) async -> WorkflowStepID
+
     enum ActionType {
 
         /// This is a pre-purchase or redeem code step where consuming applications can perform work
@@ -49,7 +51,7 @@ final class PurchaseHandler: ObservableObject {
     private let purchases: PaywallPurchasesType
     private let customerCenterPreviewContext: (@Sendable () -> (appUserID: String, isSandbox: Bool))?
     private let customerCenterPreviewURLHandler: (@Sendable (URL) async throws -> Void)?
-    let resolveBranch: @Sendable (WorkflowBranch, String?) async -> WorkflowStepID
+    let resolveBranch: ResolveBranch
     private let paywallEventTracker: PaywallEventTracker
     private var flowEventNotifier = FlowEventNotifier()
     @MainActor
@@ -212,7 +214,11 @@ final class PurchaseHandler: ObservableObject {
     ) {
         self.init(isConfigured: true,
                   purchases: purchases,
-                  resolveBranch: { [purchases] in await purchases.resolveBranch($0, entryCheckpointIdentifier: $1) },
+                  resolveBranch: { [purchases] branch, checkpoint, variables in
+                      await purchases.resolveBranch(
+                          branch, entryCheckpointIdentifier: checkpoint, customVariables: variables
+                      )
+                  },
                   performPurchase: performPurchase,
                   performRestore: performRestore,
                   performPurchaseWithContext: performPurchaseWithContext,
@@ -225,7 +231,7 @@ final class PurchaseHandler: ObservableObject {
     init(
         isConfigured: Bool = true,
         purchases: PaywallPurchasesType,
-        resolveBranch: @escaping @Sendable (WorkflowBranch, String?) async -> WorkflowStepID = { branch, _ in
+        resolveBranch: @escaping ResolveBranch = { branch, _, _ in
             branch.fallbackStepId
         },
         customerCenterPreviewContext: (@Sendable () -> (appUserID: String, isSandbox: Bool))? = nil,

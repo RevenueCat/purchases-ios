@@ -71,7 +71,7 @@ struct StoreDimensionProviderTests {
             TestStoreRule(
                 predicate: #"{"==":[{"var":"storefront"},"NLD"]}"#
             )
-        ])
+        ], customVariables: [:])
 
         #expect(match != nil)
     }

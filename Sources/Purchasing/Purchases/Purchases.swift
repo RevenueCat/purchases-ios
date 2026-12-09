@@ -1265,8 +1265,16 @@ public extension Purchases {
     }
 
     @_spi(Internal)
-    func resolveBranch(_ branch: WorkflowBranch, entryCheckpointIdentifier: String?) async -> WorkflowStepID {
-        return await self.branchResolver.resolve(branch, entryCheckpointIdentifier: entryCheckpointIdentifier)
+    func resolveBranch(
+        _ branch: WorkflowBranch,
+        entryCheckpointIdentifier: String?,
+        customVariables: [String: CheckpointValue]
+    ) async -> WorkflowStepID {
+        return await self.branchResolver.resolve(
+            branch,
+            entryCheckpointIdentifier: entryCheckpointIdentifier,
+            customVariables: customVariables
+        )
     }
 
     /// Resolves a checkpoint with the trace ID allocated by its caller.

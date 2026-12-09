@@ -56,6 +56,88 @@ private final class CheckpointFlowRecorder: CheckpointListener {
 final class WorkflowPresenterTests: TestCase {
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
+    func testLaterExperimentUsesCustomVariablesPassedToCheckpoint() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let proxyURL = Purchases.proxyURL
+        try self.installGoldTierAudience()
+        Purchases.clearSingleton()
+        defer {
+            Purchases.clearSingleton()
+            Purchases.proxyURL = proxyURL
+            defaults.removePersistentDomain(forName: suite)
+        }
+        Purchases.proxyURL = try XCTUnwrap(URL(string: "http://127.0.0.1:1"))
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_experiment")
+            .with(userDefaults: defaults).with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
+        let context = try WorkflowPaywallViewTests.makeExperimentContext()
+        let customer = try CheckpointTestFixtures.customerInfo(activeEntitlements: [])
+        let handler = PurchaseHandler(purchases: purchases)
+        var navigator: WorkflowNavigator?
+        let presenter = WorkflowPresenter { presentation, _ in
+            navigator = WorkflowNavigator(workflow: presentation.workflow.workflow,
+                                          entryCheckpointIdentifier: presentation.checkpointIdentifier,
+                                          customVariables: presentation.customVariables,
+                                          resolveBranch: handler.resolveBranch)
+            return true
+        }
+        let _: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
+            CheckpointsManager(
+                resolveCheckpoint: { _, params in
+                    .matchedWorkflow(.init(workflow: context.workflow, uiConfig: context.uiConfig,
+                                           offerings: context.offerings.offerings, traceId: params.traceID))
+                },
+                customerInfoProvider: { customer },
+                checkpointPresenter: CheckpointPresenter(workflowPresenter: presenter),
+                customerInfoSynchronizer: { customer }
+            )
+        }
+
+        defer { presenter.presentationDidDismiss() }
+        for (tier, expectedScreen) in [("gold", "variant"), ("silver", "fallback")] {
+            navigator = nil
+            let ended = expectation(description: "Finished \(tier) flow")
+            purchases.checkpoint("checkout", customVariables: ["tier": .string(tier)], errorDialogFactory: nil,
+                                 onInvocationEnd: { ended.fulfill() }, { _ in })
+            await expect(navigator).toEventuallyNot(beNil())
+            let flow = try XCTUnwrap(navigator)
+            await flow.waitForBranchResolution()
+            XCTAssertEqual(flow.currentStepId, "start")
+            XCTAssertEqual(flow.triggerAction(componentId: "continue")?.id, expectedScreen)
+            presenter.presentationDidDismiss()
+            await fulfillment(of: [ended], timeout: 3)
+        }
+    }
+
+    private func installGoldTierAudience() throws {
+        let manifest = try XCTUnwrap(DirectoryHelper.baseUrl(for: RemoteConfigDiskCache.directoryType))
+            .appendingPathComponent(RemoteConfigDiskCache.basePath)
+            .appendingPathComponent(RemoteConfigDiskCache.fileName)
+        let hasManifest = FileManager.default.fileExists(atPath: manifest.path)
+        let previousConfig = hasManifest ? try Data(contentsOf: manifest) : nil
+        addTeardownBlock {
+            if let previousConfig {
+                try previousConfig.write(to: manifest, options: .atomic)
+            } else if FileManager.default.fileExists(atPath: manifest.path) {
+                try FileManager.default.removeItem(at: manifest)
+            }
+        }
+        let blobs = RemoteConfigBlobStore()
+        let audience = #"{"gold":{"id":"gold","rules":{"==":[{"var":["custom.tier",""]},"gold"]}}}"#
+        let bytes = Data(audience.utf8)
+        let ref = bytes.withUnsafeBytes(RemoteConfigBlobRefHelpers.ref(for:))
+        if !blobs.contains(ref: ref) {
+            let blob = manifest.deletingLastPathComponent().appendingPathComponent("blobs").appendingPathComponent(ref)
+            addTeardownBlock {
+                if FileManager.default.fileExists(atPath: blob.path) { try FileManager.default.removeItem(at: blob) }
+            }
+        }
+        XCTAssertTrue(bytes.withUnsafeBytes { blobs.write(ref: ref, bytes: $0) })
+        let topics = RemoteConfiguration.Topics(entries: ["audiences": ["default": .init(blobRef: ref)]])
+        let config = PersistedRemoteConfiguration(manifest: "fixture", activeTopics: ["audiences"], topics: topics)
+        XCTAssertTrue(RemoteConfigDiskCache().write(config))
+    }
+
     func testCheckpointFlowPaywallEventsPrecedeCompletion() async throws {
         try await self.assertCheckpointPaywallEvents(usesFlow: true)
     }
@@ -2205,6 +2287,19 @@ final class DefaultPaywallPresenterTests: TestCase {
         presenter.prepareForPresentation(params: Self.presentationParams)
 
         XCTAssertEqual(presenter.presentationResult(dismissalReason: .navigatedBack), .navigatedBack)
+    }
+
+    func testMatchedOfferingReceivesCustomVariables() {
+        let controller = makeDefaultCheckpointPaywallViewController(
+            params: .init(
+                checkpointIdentifier: "checkout",
+                customVariables: ["tier": .string("gold")],
+                offering: Self.offering(),
+                presentationContext: nil
+            )
+        )
+
+        XCTAssertEqual(controller.customVariables["tier"], .string("gold"))
     }
 
     func testDefaultCheckpointPaywallDoesNotAcceptExitOffers() throws {

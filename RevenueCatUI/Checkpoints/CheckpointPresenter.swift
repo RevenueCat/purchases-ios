@@ -632,11 +632,11 @@ func makeDefaultCheckpointPaywallViewController(
 ) -> PaywallViewController {
     let controller = PaywallViewController(
         checkpointOffering: params.offering,
+        customVariables: params.customVariables,
         displayCloseButton: true,
         workflowPresentationErrorHandler: workflowPresentationErrorHandler
     )
     controller.disableExitOffers()
-    controller.customVariables = params.customVariables
     return controller
 }
 #else

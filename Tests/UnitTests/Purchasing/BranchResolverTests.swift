@@ -35,7 +35,7 @@ class BranchResolverTests: TestCase {
                 ],
                 fallbackStepId: "step_fallback"
             ),
-            entryCheckpointIdentifier: nil
+            entryCheckpointIdentifier: nil, customVariables: [:]
         )
 
         expect(resolved) == "step_a"
@@ -56,13 +56,33 @@ class BranchResolverTests: TestCase {
             fallbackStepId: "fallback"
         )
         let resolver = self.makeResolver()
-        let settings = await resolver.resolve(branch, entryCheckpointIdentifier: "settings")
-        let profile = await resolver.resolve(branch, entryCheckpointIdentifier: "profile")
-        let direct = await resolver.resolve(branch, entryCheckpointIdentifier: nil)
+        let settings = await resolver.resolve(branch, entryCheckpointIdentifier: "settings", customVariables: [:])
+        let profile = await resolver.resolve(branch, entryCheckpointIdentifier: "profile", customVariables: [:])
+        let direct = await resolver.resolve(branch, entryCheckpointIdentifier: nil, customVariables: [:])
 
         expect(settings) == "settingsPaywall"
         expect(profile) == "profilePaywall"
         expect(direct) == "directPaywall"
+    }
+
+    func testExperimentAudienceReadsCustomVariablesFromEachPresentation() async {
+        self.audiencesProvider.rulesByAudienceID = [
+            "gold": #"{"==": [{"var": "custom.tier"}, "gold"]}"#
+        ]
+        let branch = WorkflowBranch(
+            routes: [.init(audienceId: "gold", stepId: "variant")],
+            fallbackStepId: "fallback"
+        )
+        let resolver = self.makeResolver()
+        let cases: [([String: CheckpointValue], WorkflowStepID)] = [
+            (["tier": .string("gold")], "variant"),
+            (["tier": .string("silver")], "fallback"),
+            ([:], "fallback")
+        ]
+        for (variables, expected) in cases {
+            let step = await resolver.resolve(branch, entryCheckpointIdentifier: "checkout", customVariables: variables)
+            XCTAssertEqual(step, expected)
+        }
     }
 
     func testNoMatchingAudienceTakesTheFallback() async {
@@ -70,7 +90,7 @@ class BranchResolverTests: TestCase {
 
         let resolved = await self.makeResolver().resolve(
             .init(routes: [.init(audienceId: "aud_a", stepId: "step_a")], fallbackStepId: "step_fallback"),
-            entryCheckpointIdentifier: nil
+            entryCheckpointIdentifier: nil, customVariables: [:]
         )
 
         expect(resolved) == "step_fallback"
@@ -87,7 +107,7 @@ class BranchResolverTests: TestCase {
                 ],
                 fallbackStepId: "step_fallback"
             ),
-            entryCheckpointIdentifier: nil
+            entryCheckpointIdentifier: nil, customVariables: [:]
         )
 
         expect(resolved) == "step_b"
@@ -98,7 +118,7 @@ class BranchResolverTests: TestCase {
 
         let resolved = await self.makeResolver().resolve(
             .init(routes: [.init(audienceId: "aud_a", stepId: "step_a")], fallbackStepId: "step_fallback"),
-            entryCheckpointIdentifier: nil
+            entryCheckpointIdentifier: nil, customVariables: [:]
         )
 
         expect(resolved) == "step_fallback"
@@ -107,7 +127,7 @@ class BranchResolverTests: TestCase {
     func testABranchWithNoRoutesNeverReadsTheConfiguration() async {
         let resolved = await self.makeResolver().resolve(
             .init(routes: [], fallbackStepId: "step_fallback"),
-            entryCheckpointIdentifier: nil
+            entryCheckpointIdentifier: nil, customVariables: [:]
         )
 
         expect(resolved) == "step_fallback"

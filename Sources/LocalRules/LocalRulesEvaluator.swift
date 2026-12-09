@@ -50,7 +50,7 @@ final class LocalRulesEvaluator: Sendable {
     /// `logPrefix` is prepended to diagnostic messages without logging predicate or dimension values.
     func match<Rule: LocalRule>(
         in rules: [Rule],
-        customVariables: [String: DimensionValue] = [:],
+        customVariables: [String: DimensionValue],
         logPrefix: String = ""
     ) async throws -> Rule? {
         return try await self.match(
@@ -69,7 +69,7 @@ final class LocalRulesEvaluator: Sendable {
     /// matches.
     func match<Rule: Sendable>(
         in rules: [Rule],
-        customVariables: [String: DimensionValue] = [:],
+        customVariables: [String: DimensionValue],
         entryCheckpointIdentifier: String?,
         logPrefix: String = "",
         additionalCondition: (Rule, DimensionSnapshot) throws -> Bool = { _, _ in true },

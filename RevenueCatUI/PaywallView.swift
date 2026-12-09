@@ -227,6 +227,8 @@ public struct PaywallView: View {
 @available(tvOS, unavailable)
 private struct PaywallPresentationView: View {
 
+    @Environment(\.customPaywallVariables) private var customVariables
+
     private let contentToDisplay: PaywallViewConfiguration.Content
     private let mode: PaywallViewMode
     private let fonts: PaywallFontProvider
@@ -493,6 +495,7 @@ private extension PaywallPresentationView {
                 if let workflowContext {
                     WorkflowPaywallView(
                         context: workflowContext,
+                        customVariables: self.customVariables,
                         purchaseHandler: purchaseHandler,
                         introEligibilityChecker: checker,
                         showZeroDecimalPlacePrices: showZeroDecimalPlacePrices,

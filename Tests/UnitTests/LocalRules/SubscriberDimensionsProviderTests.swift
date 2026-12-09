@@ -298,7 +298,7 @@ struct SubscriberDimensionsProviderTests {
                 Self.provider(#"{"plan":"annual","seats":3,"profile":{"tier":"gold"}}"#)
             ],
             currentAppUserIDProvider: { "user" }
-        ).snapshot(entryCheckpointIdentifier: nil)
+        ).snapshot(customVariables: [:], entryCheckpointIdentifier: nil)
 
         #expect(try RulesEngine.evaluate(
             predicate: #"{"==":[{"var":"plan"},"annual"]}"#,
@@ -323,7 +323,7 @@ struct SubscriberDimensionsProviderTests {
             _ = try await DimensionResolver(
                 dimensionProviders: [device, subscriber],
                 currentAppUserIDProvider: { "user" }
-            ).snapshot(entryCheckpointIdentifier: nil)
+            ).snapshot(customVariables: [:], entryCheckpointIdentifier: nil)
             Issue.record("Expected duplicate ownership to fail")
         } catch let error as DimensionResolutionError {
             #expect(error == .conflictingValue(path: "platform"))

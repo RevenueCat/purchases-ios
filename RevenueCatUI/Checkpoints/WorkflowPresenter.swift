@@ -281,6 +281,7 @@ final class WorkflowPresenter: NSObject, WorkflowPresenterType {
         )
         let viewController = PaywallViewController(
             workflowContext: workflowContext,
+            customVariables: presentation.customVariables,
             displayCloseButton: true,
             workflowPresentationErrorHandler: { [weak self] error, behavior in
                 guard let self else { return }
@@ -304,7 +305,6 @@ final class WorkflowPresenter: NSObject, WorkflowPresenterType {
         viewController.checkpointFlowEventHandler = presentation.onFlowEvent
         self.presentedViewController = viewController
         viewController.disableExitOffers()
-        viewController.customVariables = presentation.customVariables
         return viewController
     }
 

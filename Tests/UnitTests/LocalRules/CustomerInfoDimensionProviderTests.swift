@@ -178,7 +178,7 @@ struct CustomerInfoDimensionProviderTests {
         )
 
         await #expect(throws: DimensionResolutionError.appUserChanged) {
-            _ = try await resolver.snapshot(entryCheckpointIdentifier: nil)
+            _ = try await resolver.snapshot(customVariables: [:], entryCheckpointIdentifier: nil)
         }
     }
 
@@ -198,7 +198,7 @@ struct CustomerInfoDimensionProviderTests {
         )
 
         await #expect(throws: DimensionResolutionError.appUserChanged) {
-            _ = try await resolver.snapshot(entryCheckpointIdentifier: nil)
+            _ = try await resolver.snapshot(customVariables: [:], entryCheckpointIdentifier: nil)
         }
     }
 
@@ -229,7 +229,7 @@ struct CustomerInfoDimensionProviderTests {
         ]
 
         for predicate in predicates {
-            let match = try await evaluator.match(in: [TestRule(predicate: predicate)])
+            let match = try await evaluator.match(in: [TestRule(predicate: predicate)], customVariables: [:])
             #expect(match != nil, Comment(rawValue: predicate))
         }
     }
@@ -255,7 +255,7 @@ struct CustomerInfoDimensionProviderTests {
         }
         """#
 
-        let match = try await evaluator.match(in: [TestRule(predicate: predicate)])
+        let match = try await evaluator.match(in: [TestRule(predicate: predicate)], customVariables: [:])
 
         #expect(match != nil)
     }

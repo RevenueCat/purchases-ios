@@ -117,7 +117,7 @@ struct DeviceDimensionProviderTests {
                 id: "matching-rule",
                 predicate: #"{"==":[{"var":"app_version"},"1.2.3"]}"#
             )
-        ])
+        ], customVariables: [:])
 
         #expect(match?.id == "matching-rule")
     }
@@ -141,7 +141,7 @@ struct DeviceDimensionProviderTests {
                 id: "matching-rule",
                 predicate: #"{"==":[{"var":"locale"},"nl_nl"]}"#
             )
-        ])
+        ], customVariables: [:])
 
         #expect(match?.id == "matching-rule")
     }
@@ -165,7 +165,7 @@ struct DeviceDimensionProviderTests {
                 id: "matching-rule",
                 predicate: #"{"==":[{"var":"platform"},"ios"]}"#
             )
-        ])
+        ], customVariables: [:])
 
         #expect(match?.id == "matching-rule")
     }
@@ -200,7 +200,7 @@ struct DeviceDimensionProviderTests {
                 id: "matching-rule",
                 predicate: #"{"==":[{"var":"platform_version"},"26.3.0"]}"#
             )
-        ])
+        ], customVariables: [:])
 
         #expect(match?.id == "matching-rule")
     }
@@ -225,7 +225,7 @@ struct DeviceDimensionProviderTests {
                 id: "matching-rule",
                 predicate: #"{"==":[{"var":"sdk_version"},"5.84.0"]}"#
             )
-        ])
+        ], customVariables: [:])
 
         #expect(match?.id == "matching-rule")
     }

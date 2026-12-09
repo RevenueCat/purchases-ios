@@ -19,7 +19,11 @@ import Foundation
 @_spi(Internal) public protocol BranchResolver: AnyObject {
 
     /// - Returns: the step the branch routes to.
-    func resolve(_ branch: WorkflowBranch, entryCheckpointIdentifier: String?) async -> WorkflowStepID
+    func resolve(
+        _ branch: WorkflowBranch,
+        entryCheckpointIdentifier: String?,
+        customVariables: [String: CheckpointValue]
+    ) async -> WorkflowStepID
 
 }
 
@@ -32,7 +36,8 @@ import Foundation
     /// - Returns: the branch's `fallbackStepId`, always.
     @_spi(Internal) public func resolve(
         _ branch: WorkflowBranch,
-        entryCheckpointIdentifier: String?
+        entryCheckpointIdentifier: String?,
+        customVariables: [String: CheckpointValue]
     ) async -> WorkflowStepID {
         return branch.fallbackStepId
     }
@@ -57,12 +62,19 @@ final class DefaultBranchResolver: BranchResolver {
         self.localRulesEvaluator = localRulesEvaluator
     }
 
-    func resolve(_ branch: WorkflowBranch, entryCheckpointIdentifier: String?) async -> WorkflowStepID {
+    func resolve(
+        _ branch: WorkflowBranch,
+        entryCheckpointIdentifier: String?,
+        customVariables: [String: CheckpointValue]
+    ) async -> WorkflowStepID {
         guard !branch.routes.isEmpty else { return branch.fallbackStepId }
 
         do {
-            return try await self.route(branch, entryCheckpointIdentifier: entryCheckpointIdentifier)
-                ?? branch.fallbackStepId
+            return try await self.route(
+                branch,
+                entryCheckpointIdentifier: entryCheckpointIdentifier,
+                customVariables: customVariables
+            ) ?? branch.fallbackStepId
         } catch is CancellationError {
             // The step was left before this finished, so there is nothing to report.
             return branch.fallbackStepId
@@ -73,7 +85,11 @@ final class DefaultBranchResolver: BranchResolver {
     }
 
     /// The step the first matching audience picks, or `nil` when none matched.
-    private func route(_ branch: WorkflowBranch, entryCheckpointIdentifier: String?) async throws -> WorkflowStepID? {
+    private func route(
+        _ branch: WorkflowBranch,
+        entryCheckpointIdentifier: String?,
+        customVariables: [String: CheckpointValue]
+    ) async throws -> WorkflowStepID? {
         // One snapshot for the whole walk, so a config swap midway cannot mix two generations.
         guard let audiences = try await self.audiencesConfigProvider.configuration()?.audiences else {
             throw BranchResolutionError.noAudienceConfiguration
@@ -82,6 +98,7 @@ final class DefaultBranchResolver: BranchResolver {
         let unreadable = Atomic<[String]>([])
         let matched = try await self.localRulesEvaluator.match(
             in: branch.routes,
+            customVariables: customVariables.mapValues(\.dimensionValue),
             entryCheckpointIdentifier: entryCheckpointIdentifier
         ) { route in
             guard let audience = audiences[route.audienceId] else {

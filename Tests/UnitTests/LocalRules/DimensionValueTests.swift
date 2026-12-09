@@ -196,7 +196,7 @@ struct DimensionValueTests {
             dimensionProviders: [StaticDimensionProvider(values: values)],
             currentAppUserIDProvider: { "user" },
             dateProvider: MockDateProvider(stubbedNow: Date(timeIntervalSince1970: 123))
-        ).snapshot(entryCheckpointIdentifier: nil)
+        ).snapshot(customVariables: [:], entryCheckpointIdentifier: nil)
     }
 
 }

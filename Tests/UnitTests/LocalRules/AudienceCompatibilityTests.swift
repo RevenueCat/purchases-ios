@@ -15,7 +15,7 @@ struct AudienceCompatibilityTests {
         let bundle = try Self.loadBundle()
         let profile = try #require(bundle.profiles[testCase.profile], "Profile for \(testCase.id)")
         let result = try await profile.evaluator().match(
-            in: [testCase], entryCheckpointIdentifier: profile.entryCheckpointIdentifier
+            in: [testCase], customVariables: [:], entryCheckpointIdentifier: profile.entryCheckpointIdentifier
         ) { $0.predicate }
         let expected = testCase.expectedIos ?? testCase.expected
         #expect((result != nil) == expected, "Case \(testCase.id)")

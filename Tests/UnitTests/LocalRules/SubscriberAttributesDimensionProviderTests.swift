@@ -89,7 +89,7 @@ struct SubscriberAttributesProviderTests {
                 )
             ],
             currentAppUserIDProvider: { "user" }
-        ).snapshot(entryCheckpointIdentifier: nil)
+        ).snapshot(customVariables: [:], entryCheckpointIdentifier: nil)
 
         guard case .object(let attributes) = snapshot.values["subscriber_attributes"] else {
             Issue.record("Expected subscriber attribute dimensions")
@@ -103,7 +103,7 @@ struct SubscriberAttributesProviderTests {
         let snapshot = try await DimensionResolver(
             dimensionProviders: [Self.provider()],
             currentAppUserIDProvider: { "user" }
-        ).snapshot(entryCheckpointIdentifier: nil)
+        ).snapshot(customVariables: [:], entryCheckpointIdentifier: nil)
 
         #expect(snapshot.values["subscriber_attributes"] == nil)
     }
@@ -120,7 +120,7 @@ struct SubscriberAttributesProviderTests {
             ],
             currentAppUserIDProvider: { "user" },
             dateProvider: MockDateProvider(stubbedNow: Self.evaluationDate)
-        ).snapshot(entryCheckpointIdentifier: nil)
+        ).snapshot(customVariables: [:], entryCheckpointIdentifier: nil)
 
         #expect(snapshot.values == [
             "evaluated_at": .int(1_718_452_800_000),
@@ -217,10 +217,12 @@ struct SubscriberAttributesProviderTests {
         ]
 
         for predicate in matchingPredicates {
-            #expect(try await evaluator.match(in: [TestSubscriberAttributeRule(predicate: predicate)]) != nil)
+            let rule = TestSubscriberAttributeRule(predicate: predicate)
+            #expect(try await evaluator.match(in: [rule], customVariables: [:]) != nil)
         }
         for predicate in nonMatchingPredicates {
-            #expect(try await evaluator.match(in: [TestSubscriberAttributeRule(predicate: predicate)]) == nil)
+            let rule = TestSubscriberAttributeRule(predicate: predicate)
+            #expect(try await evaluator.match(in: [rule], customVariables: [:]) == nil)
         }
     }
 
