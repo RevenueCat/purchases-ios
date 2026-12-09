@@ -24,7 +24,7 @@ let project = Project(
                 "../../Tests/StoreKitUnitTests/TestHelpers/StoreKitTestHelpers.swift",
                 "../../Tests/StoreKitUnitTests/TestHelpers/ImageSnapshot.swift"
             ],
-            resources: ["../../Tests/UnitTests/Checkpoints/delivery_count_cases.json"],
+            resources: ["../../Tests/UnitTests/Checkpoints/*.json"],
             dependencies: [
                 .revenueCat,
                 .nimble,

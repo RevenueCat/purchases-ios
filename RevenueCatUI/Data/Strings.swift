@@ -149,6 +149,8 @@ enum Strings {
     case workflow_package_context_unresolvable(stepId: String)
     case offering_has_no_workflow_falling_back_to_default_paywall(offeringIdentifier: String)
     case checkpoint_ad_step_without_ad_presenter(checkpointIdentifier: String)
+    case checkpoint_suppressed_after_user_change(checkpointIdentifier: String)
+    case checkpoint_suppressed_after_other_presentation(checkpointIdentifier: String)
     case purchases_did_configure
 
 }
@@ -477,6 +479,12 @@ extension Strings: CustomStringConvertible {
         case let .checkpoint_ad_step_without_ad_presenter(checkpointIdentifier):
             return "Checkpoint '\(checkpointIdentifier)' resolved to an ad step, but no ad presenter is set on " +
             "Purchases.adPresenter. Nothing was presented."
+        case let .checkpoint_suppressed_after_user_change(checkpointIdentifier):
+            return "Checkpoint '\(checkpointIdentifier)' was dropped because the App User ID changed while it " +
+            "was resolving. Nothing was presented."
+        case let .checkpoint_suppressed_after_other_presentation(checkpointIdentifier):
+            return "Checkpoint '\(checkpointIdentifier)' matched, but another checkpoint presented content while " +
+            "it was resolving. Nothing was presented."
         case .purchases_did_configure:
             return "Purchases notified purchases-ui of configuration"
         case .web_view_context_encoding_failed(let error):

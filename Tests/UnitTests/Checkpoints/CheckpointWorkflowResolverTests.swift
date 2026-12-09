@@ -235,6 +235,202 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         XCTAssertEqual(resolved.offerings.all[self.offeringID], self.offering)
     }
 
+    #if !ENABLE_CUSTOM_ENTITLEMENT_COMPUTATION
+    func testIdentityChangeDuringOfferingLoadDoesNotRetryForTheNewUser() async throws {
+        let cache = DeviceCache(systemInfo: MockSystemInfo(finishTransactions: false), userDefaults: MockUserDefaults())
+        cache.cache(appUserID: "alice")
+        let history = CheckpointDeliveryHistory(apiKey: "fixture", persistenceDirectory: nil, deviceCache: cache)
+        let resolver = self.makeResolver(offeringsProvider: {
+            cache.cache(appUserID: "bob")
+            return self.offerings
+        }, deliveryHistory: history)
+        let result = try await resolver.resolve(
+            identifier: self.checkpointIdentifier, params: self.params, traceID: self.traceID
+        )
+        XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable)
+        XCTAssertEqual(self.checkpointsProvider.requestedIdentifiers.count, 1)
+    }
+
+    func testCapSelectsFirstWorkflowWithEmptyHistory() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = DeviceCache(systemInfo: MockSystemInfo(finishTransactions: false), userDefaults: MockUserDefaults())
+        cache.cache(appUserID: "user")
+        let history = CheckpointDeliveryHistory(apiKey: "fixture", persistenceDirectory: directory, deviceCache: cache)
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "frequency_cap_checkpoint_rules",
+                                                           withExtension: "json"))
+        let rules = try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(contentsOf: url))
+        self.checkpointsProvider.result = .success(rules)
+        let resolver = self.makeResolver(deliveryHistory: history)
+        let resolved = try await resolver.resolve(
+            identifier: self.checkpointIdentifier, params: self.params, traceID: self.traceID
+        )
+        XCTAssertEqual(resolved.checkpointRuleID, "first")
+    }
+
+    func testOnlyConfirmedTerminalOfferingConsumesTheCap() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = DeviceCache(systemInfo: MockSystemInfo(finishTransactions: false), userDefaults: MockUserDefaults())
+        cache.cache(appUserID: "user")
+        let history = CheckpointDeliveryHistory(apiKey: "fixture", persistenceDirectory: directory, deviceCache: cache)
+        let resolver = self.makeResolver(deliveryHistory: history)
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "frequency_cap_checkpoint_rules",
+                                                               withExtension: "json"))
+        let rules = try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(contentsOf: fixture))
+        self.checkpointsProvider.result = .success(rules)
+        self.stubOfferingWorkflow(offeringID: self.offeringID)
+        self.workflowsProvider.stubbedGetWorkflowResult["wf5678"] = Self.workflowDataResult(id: "wf5678")
+
+        func hit() async throws -> ResolvedCheckpoint {
+            try await resolver.resolve(
+                identifier: self.checkpointIdentifier, params: self.params, traceID: self.traceID
+            )
+        }
+        let abandoned = try await hit()
+        XCTAssertEqual(abandoned.checkpointRuleID, "first")
+        let presented = try await hit()
+        guard case let .matchedOffering(_, _, onPresented?) = presented.resolution else {
+            return XCTFail("Expected an offering with a presentation callback, got \(presented.resolution)")
+        }
+        onPresented()
+        onPresented()
+        let next = try await hit()
+        XCTAssertEqual(next.checkpointRuleID, "fallback")
+        let database = try XCTUnwrap(FileManager.default.subpathsOfDirectory(atPath: directory.path)
+            .first { $0.hasSuffix(".sqlite") })
+        let reader = try CheckpointRuleDeliveryStore(databaseURL: directory.appendingPathComponent(database))
+        XCTAssertEqual(try reader.countDeliveriesEver(ruleID: "first", evaluationMillis: .max), 1)
+    }
+
+    func testDeliveryHistoryReusesConnectionUntilUserChangesOrCloses() async throws {
+        let previousLogLevel = Purchases.logLevel
+        Purchases.logLevel = .debug
+        defer { Purchases.logLevel = previousLogLevel }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = DeviceCache(systemInfo: MockSystemInfo(finishTransactions: false), userDefaults: MockUserDefaults())
+        cache.cache(appUserID: "first")
+        let urls = Atomic<[URL]>([])
+        let stores = Atomic<[WeakBox<CheckpointRuleDeliveryStore>]>([])
+        let date = MockCurrentDateProvider()
+        let history = CheckpointDeliveryHistory(apiKey: "test", persistenceDirectory: directory, deviceCache: cache,
+                                                dateProvider: date) { url in
+            XCTAssertFalse(Thread.isMainThread)
+            urls.modify { $0.append(url) }
+            if urls.value.count == 1 { throw CocoaError(.fileReadUnknown) }
+            let store = try CheckpointRuleDeliveryStore(databaseURL: url)
+            stores.modify { $0.append(WeakBox(store)) }
+            return store
+        }
+        let snapshot = DimensionSnapshot(values: [:], evaluationDate: date.now())
+        let count: RulesEngine.Value = .object([
+            "rc.eventCount": .array([.string("rule_delivered"), .string("A"), .string("period"), .int(30)])
+        ])
+        func matches(_ session: CheckpointDeliveryAttempt, _ expected: Int64) async throws -> Bool {
+            try await session.evaluate(.object(["==": .array([count, .int(expected)])]), snapshot: snapshot)
+        }
+
+        let first = history.attempt()
+        XCTAssertTrue(urls.value.isEmpty)
+        do {
+            _ = try await matches(first, 0)
+            XCTFail("Expected the first open to fail")
+        } catch is DeliveryHistoryUnavailableError {}
+        let empty = try await matches(first, 0)
+        XCTAssertTrue(empty)
+        first.recordPresentation(for: "A")
+        first.recordPresentation(for: "A")
+        let delivered = try await matches(history.attempt(), 1)
+        XCTAssertTrue(delivered)
+        XCTAssertEqual(urls.value.count, 2)
+        XCTAssertNotNil(stores.value.first?.value)
+
+        let late = history.attempt()
+        let journal = URL(fileURLWithPath: try XCTUnwrap(urls.value.last).path + "-journal")
+        try Data().write(to: journal)
+        cache.clearCaches(oldAppUserID: "first", andSaveWithNewUserID: "second")
+        let second = history.attempt()
+        let fresh = try await matches(second, 0)
+        XCTAssertTrue(fresh)
+        XCTAssertNil(stores.value.first?.value)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        // The new user's database is already open: a late confirmation must not reopen the old one.
+        late.recordPresentation(for: "A")
+        let stillFresh = try await matches(second, 0)
+        XCTAssertTrue(stillFresh)
+        self.logger.verifyMessageWasLogged(Strings.checkpoints.deliveryUserChanged, level: .debug)
+        XCTAssertEqual(urls.value.count, 3)
+        XCTAssertNotEqual(urls.value.first, urls.value.last)
+        XCTAssertNotNil(stores.value.last?.value)
+
+        history.close()
+        second.recordPresentation(for: "A")
+        _ = try await second.evaluate(.bool(true), snapshot: snapshot)
+        XCTAssertNil(stores.value.last?.value)
+        self.logger.verifyMessageWasLogged(Strings.checkpoints.deliveryHistoryClosed, level: .debug)
+        XCTAssertEqual(urls.value.count, 3)
+    }
+
+    func testDeliveryHistoryCountsPeriodSessionAndEverModes() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let defaults = MockUserDefaults()
+        let cache = DeviceCache(systemInfo: MockSystemInfo(finishTransactions: false), userDefaults: defaults)
+        cache.cache(appUserID: "user")
+        let date = MockCurrentDateProvider()
+        var appSessionID = UUID()
+        let history = CheckpointDeliveryHistory(
+            apiKey: "test",
+            persistenceDirectory: directory,
+            deviceCache: cache,
+            dateProvider: date,
+            appSessionID: { appSessionID }
+        )
+        let snapshot = DimensionSnapshot(values: [:], evaluationDate: date.now())
+        func assertCount(
+            _ expected: Int64,
+            in session: CheckpointDeliveryAttempt,
+            mode: String,
+            file: StaticString = #filePath,
+            line: UInt = #line
+        ) async throws {
+            let window = mode == "period" ? ",30" : ""
+            let predicate = try RulesEngine.Value.fromJSONString(
+                #"{"rc.eventCount":["rule_delivered","A","\#(mode)"\#(window)]}"#
+            )
+            let matches = try await session.evaluate(.object(["==": .array([predicate, .int(expected)])]),
+                                                     snapshot: snapshot)
+            XCTAssertTrue(matches, "Expected \(expected) deliveries for \(mode)", file: file, line: line)
+        }
+
+        let first = history.attempt()
+        first.recordPresentation(for: "A")
+        try await assertCount(1, in: first, mode: "period")
+        try await assertCount(1, in: first, mode: "session")
+        try await assertCount(1, in: first, mode: "ever")
+
+        appSessionID = UUID()
+        let second = history.attempt()
+        try await assertCount(0, in: second, mode: "session")
+        try await assertCount(1, in: second, mode: "ever")
+
+        history.close()
+        let restartedCache = DeviceCache(systemInfo: MockSystemInfo(finishTransactions: false),
+                                         userDefaults: defaults)
+        let restarted = CheckpointDeliveryHistory(apiKey: "test", persistenceDirectory: directory,
+                                                  deviceCache: restartedCache, dateProvider: date)
+        try await assertCount(1, in: restarted.attempt(), mode: "ever")
+        let delayed = restarted.attempt()
+        restartedCache.clearCaches(oldAppUserID: "user", andSaveWithNewUserID: "other")
+        delayed.recordPresentation(for: "A")
+        try await assertCount(0, in: restarted.attempt(), mode: "ever")
+        restartedCache.clearCaches(oldAppUserID: "other", andSaveWithNewUserID: "user")
+        try await assertCount(0, in: restarted.attempt(), mode: "ever")
+    }
+
+    #endif
+
     func testEventCountsUseOneSnapshotAndFallThroughInOrder() async throws {
         let date = Date(timeIntervalSince1970: 1234)
         let clock = MockDateProvider(stubbedNow: date)
@@ -287,23 +483,34 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         let unavailableCount = self.makeResolver(eventCountSourceAt: { _ in
             { _, _ in throw CheckpointRulesProviderError.payloadUnavailable }
         })
-        for rule in [
-            Self.rule(workflowID: "skip", timingFrequencyPredicate: .null),
-            Self.rule(workflowID: "skip", timingFrequencyPredicate: .object([:])),
-            Self.rule(workflowID: "skip", timingFrequencyPredicate: .object(["future": .null])),
-            cap
+        let shape = "timing_frequency_predicate expected one operator"
+        let invalid = "timing_frequency_predicate is invalid"
+        let history = "timing_frequency_predicate could not read the delivery history"
+        for (rule, reason) in [
+            (Self.rule(workflowID: "skip", timingFrequencyPredicate: .null), shape),
+            (Self.rule(workflowID: "skip", timingFrequencyPredicate: .object([:])), shape),
+            (Self.rule(workflowID: "skip", timingFrequencyPredicate: .object(["future": .null])), invalid),
+            (cap, history)
         ] {
             self.checkpointsProvider.result = .success(.init(rules: [rule, Self.rule(workflowID: self.workflowID)]))
+            let logged = self.loggedReasons(containing: reason)
             let result = try await unavailableCount.resolve(
                 identifier: self.checkpointIdentifier,
                 params: self.params,
                 traceID: self.traceID
             )
             XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable)
+            XCTAssertGreaterThan(self.loggedReasons(containing: reason), logged, reason)
         }
+        let logged = self.loggedReasons(containing: history)
         let missingSource = try await self.resolve()
         XCTAssertEqual(Self.noActionReason(missingSource), .configurationUnavailable)
+        XCTAssertGreaterThan(self.loggedReasons(containing: history), logged)
         XCTAssertTrue(self.workflowsProvider.invokedGetWorkflowParameters.isEmpty)
+    }
+
+    private func loggedReasons(containing reason: String) -> Int {
+        return self.logger.messages.filter { $0.level == .error && $0.message.contains(reason) }.count
     }
 
     func testCountCancellationPropagatesBeforeFallback() async throws {
@@ -913,7 +1120,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
         let resolved = try await self.resolveCheckpoint()
 
-        guard case let .matchedOffering(_, traceID) = resolved.resolution else {
+        guard case let .matchedOffering(_, traceID, _) = resolved.resolution else {
             return XCTFail("Expected a matched offering, got \(resolved.resolution)")
         }
         XCTAssertEqual(resolved.traceID, traceID)
@@ -1549,8 +1756,19 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         return try await self.resolveCheckpoint(identifier: identifier).resolution
     }
 
+    private struct StubDeliveryHistory: CheckpointDeliveryAttemptProvider {
+        func close() {}
+
+        let countSourceAt: (Date) -> RulesEngine.EventCountSource?
+
+        func attempt() -> CheckpointDeliveryAttempt {
+            return .init(isCurrent: { true }, countSourceAt: self.countSourceAt, record: { _ in })
+        }
+    }
+
     private func makeResolver(
         offeringsProvider: (() async throws -> Offerings)? = nil,
+        deliveryHistory: CheckpointDeliveryAttemptProvider? = nil,
         eventCountSourceAt: @escaping (Date) -> RulesEngine.EventCountSource? = { _ in nil },
         localRulesEvaluator: LocalRulesEvaluator = LocalRulesEvaluator(
             dimensionProviders: [],
@@ -1563,7 +1781,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             localRulesEvaluator: localRulesEvaluator,
             workflowManager: self.workflowManager,
             offeringsProvider: offeringsProvider ?? { self.offerings },
-            eventCountSourceAt: eventCountSourceAt,
+            deliveryHistory: deliveryHistory ?? StubDeliveryHistory(countSourceAt: eventCountSourceAt),
             trackWorkflowEvent: { event in self.trackedEvents.append(event) }
         )
     }
@@ -1579,7 +1797,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
     }
 
     private static func resolvedOffering(_ resolution: CheckpointResolution) -> Offering? {
-        guard case let .matchedOffering(offering, _) = resolution else { return nil }
+        guard case let .matchedOffering(offering, _, _) = resolution else { return nil }
         return offering
     }
 

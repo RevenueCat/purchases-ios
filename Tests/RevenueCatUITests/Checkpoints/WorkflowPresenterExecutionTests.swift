@@ -138,7 +138,7 @@ final class WorkflowPresenterExecutionTests: TestCase {
     ) -> WorkflowPresentationRequest {
         return WorkflowPresentationRequest(
             checkpointIdentifier: "test_checkpoint",
-            workflow: self.workflow(),
+            workflow: CheckpointTestFixtures.presentableWorkflow(),
             customVariables: customVariables,
             presentationMode: .modalSheet,
             initialActiveEntitlementIdentifiers: [],
@@ -148,7 +148,13 @@ final class WorkflowPresenterExecutionTests: TestCase {
         )
     }
 
-    private static func workflow() -> ResolvedCheckpointWorkflow {
+}
+
+@MainActor
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+extension CheckpointTestFixtures {
+
+    static func presentableWorkflow(onPresented: (@Sendable () -> Void)? = nil) -> ResolvedCheckpointWorkflow {
         let offering = Offering(
             identifier: "offering-id",
             serverDescription: "Test offering",
@@ -178,7 +184,8 @@ final class WorkflowPresenterExecutionTests: TestCase {
                 screens: ["screen-id": screen]
             ),
             uiConfig: .empty,
-            offerings: .preview(offerings: [offering])
+            offerings: .preview(offerings: [offering]),
+            onPresented: onPresented
         )
     }
 

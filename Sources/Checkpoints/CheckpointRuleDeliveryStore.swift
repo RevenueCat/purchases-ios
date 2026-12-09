@@ -15,6 +15,8 @@ internal import SQLite3
 @_implementationOnly import SQLite3
 #endif
 
+/// Stores checkpoint deliveries in SQLite and counts them by rule
+/// for a time window, an app session, or the full history.
 final class CheckpointRuleDeliveryStore {
 
     private let database: OpaquePointer
@@ -46,16 +48,17 @@ final class CheckpointRuleDeliveryStore {
         sqlite3_close(self.database)
     }
 
-    func recordDelivery(ruleID: String, timestampMillis: Int64) throws {
+    func recordDelivery(ruleID: String, timestampMillis: Int64, appSessionID: UUID) throws {
         try self.recordEvent(eventType: "rule_delivered", name: ruleID, timestampMillis: timestampMillis,
-                             properties: nil)
+                             properties: nil, appSessionID: appSessionID)
     }
 
     func recordEvent(
         eventType: String,
         name: String,
         timestampMillis: Int64,
-        properties: [String: AnyDecodable]?
+        properties: [String: AnyDecodable]?,
+        appSessionID: UUID
     ) throws {
         let json = try properties.map { properties in
             let data = try JSONEncoder().encode(properties)
@@ -73,6 +76,7 @@ final class CheckpointRuleDeliveryStore {
             } else {
                 try self.check(sqlite3_bind_null(statement, 4))
             }
+            try self.bind(appSessionID.uuidString, at: 5, to: statement)
             try self.check(sqlite3_step(statement), expecting: SQLITE_DONE)
         }
     }
@@ -82,6 +86,29 @@ final class CheckpointRuleDeliveryStore {
             try self.bind(ruleID, at: 1, to: statement)
             try self.check(sqlite3_bind_int64(statement, 2, cutoffMillis))
             try self.check(sqlite3_bind_int64(statement, 3, evaluationMillis))
+            try self.check(sqlite3_step(statement), expecting: SQLITE_ROW)
+            return sqlite3_column_int64(statement, 0)
+        }
+    }
+
+    func countDeliveriesInSession(
+        ruleID: String,
+        appSessionID: UUID,
+        evaluationMillis: Int64
+    ) throws -> Int64 {
+        return try self.withStatement(self.sql.countInSession) { statement in
+            try self.bind(ruleID, at: 1, to: statement)
+            try self.bind(appSessionID.uuidString, at: 2, to: statement)
+            try self.check(sqlite3_bind_int64(statement, 3, evaluationMillis))
+            try self.check(sqlite3_step(statement), expecting: SQLITE_ROW)
+            return sqlite3_column_int64(statement, 0)
+        }
+    }
+
+    func countDeliveriesEver(ruleID: String, evaluationMillis: Int64) throws -> Int64 {
+        return try self.withStatement(self.sql.countEver) { statement in
+            try self.bind(ruleID, at: 1, to: statement)
+            try self.check(sqlite3_bind_int64(statement, 2, evaluationMillis))
             try self.check(sqlite3_step(statement), expecting: SQLITE_ROW)
             return sqlite3_column_int64(statement, 0)
         }
@@ -99,6 +126,8 @@ private extension CheckpointRuleDeliveryStore {
         let createIndex: String
         let record: String
         let count: String
+        let countInSession: String
+        let countEver: String
 
         private init() throws {
             #if SWIFT_PACKAGE
@@ -127,6 +156,8 @@ private extension CheckpointRuleDeliveryStore {
             self.createIndex = try load("create_events_index")
             self.record = try load("record_event")
             self.count = try load("count_rule_deliveries")
+            self.countInSession = try load("count_rule_deliveries_in_session")
+            self.countEver = try load("count_rule_deliveries_ever")
         }
 
     }

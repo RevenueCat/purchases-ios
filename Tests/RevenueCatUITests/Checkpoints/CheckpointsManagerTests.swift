@@ -48,6 +48,7 @@ final class CheckpointsManagerTests: TestCase {
         let listener = RecordingCheckpointListener()
         let info = try CheckpointTestFixtures.customerInfo(activeEntitlements: [])
         let manager = CheckpointsManager(
+            appUserIDProvider: { "test-user" },
             resolveCheckpoint: { _, _ in .noAction(.noMatch) },
             customerInfoProvider: { info }
         )
@@ -91,6 +92,7 @@ final class CheckpointsManagerTests: TestCase {
         let listener = RecordingCheckpointListener()
         var evaluationIdentifier: String?
         let manager = CheckpointsManager(
+            appUserIDProvider: { "test-user" },
             resolveCheckpoint: { identifier, _ in
                 evaluationIdentifier = identifier
                 XCTAssertEqual(listener.eventKinds, [.hit])
@@ -170,7 +172,11 @@ final class CheckpointsManagerTests: TestCase {
             .with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
         let info = try CheckpointTestFixtures.customerInfo(activeEntitlements: [])
         let manager: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
-            CheckpointsManager(resolveCheckpoint: { _, _ in .matchedAd(Self.adStep()) }, customerInfoProvider: { info })
+            CheckpointsManager(
+                appUserIDProvider: { "test-user" },
+                resolveCheckpoint: { _, _ in .matchedAd(Self.adStep()) },
+                customerInfoProvider: { info }
+            )
         }
         let listener = RecordingCheckpointListener()
         let ended = expectation(description: "silent invocation ended")
@@ -255,7 +261,11 @@ final class CheckpointsManagerTests: TestCase {
             .with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
         let info = try CheckpointTestFixtures.customerInfo(activeEntitlements: [])
         let manager: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
-            CheckpointsManager(resolveCheckpoint: { _, _ in .noAction(.noMatch) }, customerInfoProvider: { info })
+            CheckpointsManager(
+                appUserIDProvider: { "test-user" },
+                resolveCheckpoint: { _, _ in .noAction(.noMatch) },
+                customerInfoProvider: { info }
+            )
         }
         let listener = RecordingCheckpointListener()
         let ended = expectation(description: "invocation ended")
@@ -852,6 +862,299 @@ final class CheckpointsManagerTests: TestCase {
         }
     }
 
+    func testAppUserIDChangeDuringCustomerInfoReadSuppressesTheHit() async throws {
+        let customer = try Self.customerInfo(activeEntitlements: [])
+        let resolutions: [(resolution: CheckpointResolution, presents: Bool)] = [
+            (.matchedWorkflow(Self.workflow()), true),
+            (.matchedOffering(Self.offering(), traceID: "trace", onPresented: nil), true),
+            (.noAction(.noMatch), false)
+        ]
+        for (index, (resolution, presents)) in resolutions.enumerated() {
+            var appUserID = "Ana"
+            var customerInfoReads = 0
+            let readStarted = self.expectation(description: "Customer information requested after resolution")
+            var resumeRead: CheckedContinuation<CustomerInfo, Never>?
+            let workflowPresenter = MockWorkflowPresenter()
+            let paywallPresenter = MockPaywallPresenter()
+            let presenter = CheckpointPresenter(workflowPresenter: workflowPresenter,
+                                                defaultPaywallPresenter: paywallPresenter,
+                                                customerInfoSynchronizer: { customer })
+            let manager = CheckpointsManager(
+                appUserIDProvider: { appUserID },
+                resolveCheckpoint: { _, _ in resolution },
+                customerInfoProvider: {
+                    customerInfoReads += 1
+                    guard customerInfoReads == 1 else { return customer }
+                    return await withCheckedContinuation { continuation in
+                        resumeRead = continuation
+                        readStarted.fulfill()
+                    }
+                },
+                checkpointPresenter: presenter
+            )
+
+            let hit = Task { await manager.checkpointForCallback(identifier: "entry", params: .init()) }
+            await self.fulfillment(of: [readStarted], timeout: 2)
+            appUserID = "Bob"
+            try XCTUnwrap(resumeRead).resume(returning: customer)
+
+            guard case .suppressed = await hit.value else {
+                return XCTFail("Expected Ana's hit to be suppressed after switching to Bob")
+            }
+            self.logger.verifyMessageWasLogged(
+                Strings.checkpoint_suppressed_after_user_change(checkpointIdentifier: "entry"),
+                level: .debug,
+                // The logger keeps every message from this test, so each resolution adds one.
+                expectedCount: index + 1
+            )
+            XCTAssertEqual(customerInfoReads, 1)
+            XCTAssertTrue(workflowPresenter.presentations.isEmpty)
+            XCTAssertEqual(paywallPresenter.callCount, 0)
+
+            let freshHit = await manager.checkpointForCallback(identifier: "entry", params: .init())
+            guard case .completed = freshHit else { return XCTFail("Expected Bob's hit to complete") }
+            XCTAssertEqual(customerInfoReads, 2)
+            XCTAssertEqual(workflowPresenter.presentations.count + paywallPresenter.callCount, presents ? 1 : 0)
+        }
+    }
+
+    func testAppUserIDChangeDuringResolutionSuppressesTheHitWithoutAnError() async {
+        var appUserID = "Ana"
+        var customerInfoReads = 0
+        var errorPresentations = 0
+        let listener = RecordingCheckpointListener()
+        let manager = CheckpointsManager(
+            appUserIDProvider: { appUserID },
+            resolveCheckpoint: { _, _ in
+                // The resolver reports a user change as unavailable configuration.
+                appUserID = "Bob"
+                return .noAction(.configurationUnavailable)
+            },
+            customerInfoProvider: {
+                customerInfoReads += 1
+                return try Self.customerInfo(activeEntitlements: [])
+            }
+        )
+        manager.addCheckpointListener(listener)
+        let params = CheckpointCallParams(errorPresenter: { _, completion in
+            errorPresentations += 1
+            completion.complete()
+        })
+
+        let result = await manager.checkpointForCallback(identifier: "entry", params: params)
+
+        guard case .suppressed = result else {
+            return XCTFail("Expected Ana's hit to be suppressed after switching to Bob")
+        }
+        XCTAssertEqual(errorPresentations, 0)
+        XCTAssertEqual(customerInfoReads, 0)
+        XCTAssertEqual(listener.eventKinds, [.hit])
+        self.logger.verifyMessageWasLogged(
+            Strings.checkpoint_suppressed_after_user_change(checkpointIdentifier: "entry"),
+            level: .debug
+        )
+        manager.removeCheckpointListener(listener)
+    }
+
+    #if os(iOS)
+    func testHitThatWasResolvingWhenAnotherFlowAppearedCannotPresentAfterDismissal() async throws {
+        let resolverStarted = self.expectation(description: "First hit is waiting for its rules")
+        var resumeResolution: CheckedContinuation<Void, Never>?
+        let executor = MockWorkflowPresenter()
+        executor.onPresent = { presentation in
+            let controller = try WorkflowPresenter().makePaywallViewController(for: presentation,
+                                                                               gateController: .init())
+            try XCTUnwrap(controller.checkpointFlowEventHandler)(Self.flowEvent(FlowEvent.EventTypes.flowStepStarted))
+        }
+        let manager = CheckpointsManager(resolveCheckpoint: { identifier, _ in
+            if identifier == "delayed" {
+                await withCheckedContinuation { continuation in
+                    resumeResolution = continuation
+                    resolverStarted.fulfill()
+                }
+            }
+            return .matchedWorkflow(CheckpointTestFixtures.presentableWorkflow())
+        }, workflowPresenter: executor)
+        let delayed = Task { await manager.checkpointForCallback(identifier: "delayed", params: .init()) }
+        await self.fulfillment(of: [resolverStarted], timeout: 2)
+        _ = await manager.checkpointForCallback(identifier: "immediate", params: .init())
+        resumeResolution?.resume()
+        guard case .suppressed = await delayed.value else {
+            return XCTFail("The delayed hit reused an answer selected before a delivery")
+        }
+        self.logger.verifyMessageWasLogged(
+            Strings.checkpoint_suppressed_after_other_presentation(checkpointIdentifier: "delayed"),
+            level: .debug
+        )
+        XCTAssertEqual(executor.presentations.count, 1)
+    }
+
+    func testCancelledOrFinishedCallCannotConfirmLateContent() async throws {
+        let confirmations = Atomic(0)
+        let workflow = CheckpointTestFixtures.presentableWorkflow { confirmations.modify { $0 += 1 } }
+        let executor = MockWorkflowPresenter()
+        let manager = CheckpointsManager(resolveCheckpoint: { _, _ in .matchedWorkflow(workflow) },
+                                         workflowPresenter: executor)
+        for cancel in [true, false] {
+            let started = self.expectation(description: "Presenter holds the appearance callback")
+            var report: (@MainActor () -> Void)?
+            var finish: CheckedContinuation<Void, Never>?
+            executor.onPresent = { presentation in
+                let controller = try WorkflowPresenter().makePaywallViewController(for: presentation,
+                                                                                   gateController: .init())
+                let handler = try XCTUnwrap(controller.checkpointFlowEventHandler)
+                report = { handler(Self.flowEvent(FlowEvent.EventTypes.flowStepStarted)) }
+                await withCheckedContinuation { continuation in
+                    finish = continuation
+                    started.fulfill()
+                }
+            }
+            let call = Task { await manager.checkpointForCallback(identifier: "entry", params: .init()) }
+            await self.fulfillment(of: [started], timeout: 2)
+            if cancel {
+                call.cancel()
+                report?()
+            }
+            finish?.resume()
+            _ = await call.value
+            report?()
+            XCTAssertEqual(confirmations.value, 0)
+        }
+    }
+
+    func testOfferingCapIsRecordedWhenItsPaywallImpressionIsTracked() async {
+        for reportsLifecycleEvents in [true, false] {
+            let recorded = Atomic(0)
+            var recordedBeforeImpression: Int?
+            // The SDK's own paywall presenter forwards the paywall's analytics events.
+            let defaultPresenter = MockPaywallPresenter()
+            defaultPresenter.onPresent = { params in
+                params.onFlowEvent?(Self.flowEvent(FlowEvent.EventTypes.paywallClose))
+                recordedBeforeImpression = recorded.value
+                params.onFlowEvent?(Self.flowEvent(FlowEvent.EventTypes.paywallImpression))
+                params.onFlowEvent?(Self.flowEvent(FlowEvent.EventTypes.paywallImpression))
+            }
+            let manager = CheckpointsManager(
+                resolveCheckpoint: { _, _ in
+                    .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: { recorded.modify { $0 += 1 } })
+                },
+                workflowPresenter: MockWorkflowPresenter(),
+                defaultPaywallPresenter: defaultPresenter
+            )
+
+            if reportsLifecycleEvents {
+                _ = await manager.checkpointForCallback(identifier: "entry", params: .init())
+            } else {
+                _ = try? await manager.executeCheckpoint(identifier: "entry", params: .init())
+            }
+
+            XCTAssertEqual(recordedBeforeImpression, 0)
+            XCTAssertEqual(recorded.value, 1)
+        }
+    }
+
+    func testOfferingCapIsRecordedWhenHandedToAnAppPresenter() async {
+        for usesGlobalPresenter in [false, true] {
+            let recorded = Atomic(0)
+            var recordedAtHandoff: Int?
+            let manager = CheckpointsManager(
+                resolveCheckpoint: { _, _ in
+                    .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: { recorded.modify { $0 += 1 } })
+                },
+                workflowPresenter: MockWorkflowPresenter()
+            )
+            // The app may show its own UI, so nothing is drawn or tracked before the offering counts.
+            let handoff: PaywallPresentationHandler = { params, completion in
+                recordedAtHandoff = recorded.value
+                params.onFlowEvent?(Self.flowEvent(FlowEvent.EventTypes.paywallImpression))
+                completion(.continued)
+            }
+            let params: CheckpointCallParams
+            if usesGlobalPresenter {
+                let presenter = MockPaywallPresenter()
+                presenter.handler = handoff
+                manager.setPaywallPresenter(presenter)
+                params = .init()
+            } else {
+                params = .init(paywallPresenter: handoff)
+            }
+
+            _ = try? await manager.executeCheckpoint(identifier: "entry", params: params)
+
+            XCTAssertEqual(recordedAtHandoff, 1)
+            XCTAssertEqual(recorded.value, 1)
+        }
+    }
+
+    func testOfferingIsNotCountedWhenAnotherFlowHoldsThePresentation() async throws {
+        let recorded = Atomic(0)
+        let workflowStarted = self.expectation(description: "A workflow holds the presentation")
+        var finishWorkflow: CheckedContinuation<Void, Never>?
+        let executor = MockWorkflowPresenter()
+        executor.onPresent = { _ in
+            await withCheckedContinuation { continuation in
+                finishWorkflow = continuation
+                workflowStarted.fulfill()
+            }
+        }
+        var handoffs = 0
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { identifier, _ in
+                identifier == "workflow"
+                    ? .matchedWorkflow(Self.workflow())
+                    : .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: {
+                        recorded.modify { $0 += 1 }
+                    })
+            },
+            workflowPresenter: executor
+        )
+        let workflow = Task { await manager.checkpointForCallback(identifier: "workflow", params: .init()) }
+        await self.fulfillment(of: [workflowStarted], timeout: 2)
+
+        let offering = await manager.checkpointForCallback(
+            identifier: "offering",
+            params: .init(paywallPresenter: { _, completion in
+                handoffs += 1
+                completion(.continued)
+            })
+        )
+        try XCTUnwrap(finishWorkflow).resume()
+        _ = await workflow.value
+
+        guard case .suppressed = offering else { return XCTFail("Expected the blocked hit to be suppressed") }
+        XCTAssertEqual(handoffs, 0)
+        XCTAssertEqual(recorded.value, 0)
+    }
+
+    func testWorkflowCapIsRecordedWhenItsFirstStepStarts() async {
+        let recorded = Atomic(0)
+        var recordedBeforeStepStarted: Int?
+        let executor = MockWorkflowPresenter()
+        executor.onPresent = { presentation in
+            let onFlowEvent = try XCTUnwrap(presentation.onFlowEvent)
+            onFlowEvent(Self.flowEvent(FlowEvent.EventTypes.flowStepCompleted))
+            recordedBeforeStepStarted = recorded.value
+            onFlowEvent(Self.flowEvent(FlowEvent.EventTypes.flowStepStarted))
+            onFlowEvent(Self.flowEvent(FlowEvent.EventTypes.flowStepStarted))
+        }
+        let workflow = CheckpointTestFixtures.presentableWorkflow { recorded.modify { $0 += 1 } }
+        let manager = CheckpointsManager(resolveCheckpoint: { _, _ in .matchedWorkflow(workflow) },
+                                         workflowPresenter: executor)
+
+        _ = try? await manager.executeCheckpoint(identifier: "entry", params: .init())
+
+        XCTAssertEqual(recordedBeforeStepStarted, 0)
+        XCTAssertEqual(recorded.value, 1)
+    }
+
+    private static func flowEvent(_ type: String) -> FlowEvent {
+        return FlowEvent(rawProperties: [
+            FlowEvent.Keys.eventType.name: type,
+            FlowEvent.Keys.timestamp.name: UInt64(0)
+        ])
+    }
+    #endif
+
     func testCallbackCheckpointIsSuppressedWithoutPresentingErrorWhenPresentationContextIsUnavailable() async {
         let workflowPresenter = MockWorkflowPresenter()
         workflowPresenter.error = CheckpointError.presentationContextUnavailable
@@ -1040,7 +1343,7 @@ final class CheckpointsManagerTests: TestCase {
         var presentedParams: ErrorPresentationParams?
         var paywallPresentationCount = 0
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: MockWorkflowPresenter(),
             customerInfoProvider: { throw expectedError }
         )
@@ -1111,7 +1414,7 @@ final class CheckpointsManagerTests: TestCase {
     func testResolvedOfferingUsesCallSitePaywallPresenter() async throws {
         let executor = MockWorkflowPresenter()
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: executor,
             customerInfoSynchronizer: { try Self.customerInfo(activeEntitlements: []) }
         )
@@ -1140,7 +1443,7 @@ final class CheckpointsManagerTests: TestCase {
 
     func testCustomPaywallPresenterOwnerIsReleasedAfterCheckpoint() async throws {
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: MockWorkflowPresenter(),
             customerInfoSynchronizer: { try Self.customerInfo(activeEntitlements: []) }
         )
@@ -1202,7 +1505,7 @@ final class CheckpointsManagerTests: TestCase {
         let context = PresentationContext(scene: scene)
         var receivedParams: PaywallPresentationParams?
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: MockWorkflowPresenter(),
             customerInfoSynchronizer: { try Self.customerInfo(activeEntitlements: []) }
         )
@@ -1249,7 +1552,7 @@ final class CheckpointsManagerTests: TestCase {
     func testCallSitePaywallPresenterOverridesGlobalPresenter() async throws {
         let global = MockPaywallPresenter()
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: MockWorkflowPresenter()
         )
         manager.paywallPresenter = global
@@ -1270,7 +1573,7 @@ final class CheckpointsManagerTests: TestCase {
     func testResolvedOfferingUsesGlobalPaywallPresenter() async throws {
         let global = MockPaywallPresenter()
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: MockWorkflowPresenter()
         )
         manager.paywallPresenter = global
@@ -1555,7 +1858,9 @@ final class CheckpointsManagerTests: TestCase {
         }
         await self.fulfillment(of: [resolutionStarted], timeout: 1)
         manager.paywallPresenter = replacementPresenter
-        resolutionContinuation?.resume(returning: .matchedOffering(Self.offering(), traceID: "trace_id"))
+        resolutionContinuation?.resume(
+            returning: .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil)
+        )
         _ = try await checkpoint.value
 
         XCTAssertEqual(initialPresenter.callCount, 1)
@@ -1566,7 +1871,7 @@ final class CheckpointsManagerTests: TestCase {
         let defaultPresenter = MockDefaultPaywallPresenter(result: .closed)
         var customerInfoSynchronizerCallCount = 0
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: MockWorkflowPresenter(),
             defaultPaywallPresenter: defaultPresenter,
             customerInfoSynchronizer: {
@@ -1589,7 +1894,7 @@ final class CheckpointsManagerTests: TestCase {
         let terminalCustomerInfo = try Self.customerInfo(activeEntitlements: ["premium", "pro"])
         let defaultPresenter = MockDefaultPaywallPresenter(result: .continued)
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: MockWorkflowPresenter(),
             defaultPaywallPresenter: defaultPresenter,
             customerInfoProvider: { try Self.customerInfo(activeEntitlements: ["pro"]) },
@@ -1607,7 +1912,7 @@ final class CheckpointsManagerTests: TestCase {
     func testDefaultPaywallPresenterNavigatedBackSuppressesCheckpointCallback() async {
         var customerInfoSynchronizerCallCount = 0
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: MockWorkflowPresenter(),
             defaultPaywallPresenter: MockDefaultPaywallPresenter(result: .navigatedBack),
             customerInfoSynchronizer: {
@@ -1627,7 +1932,7 @@ final class CheckpointsManagerTests: TestCase {
     func testNavigatedBackSuppressesCheckpointCallback() async {
         var customerInfoSynchronizerCallCount = 0
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: MockWorkflowPresenter(),
             customerInfoSynchronizer: {
                 customerInfoSynchronizerCallCount += 1
@@ -1654,7 +1959,9 @@ final class CheckpointsManagerTests: TestCase {
         )
         var customerInfoSynchronizerCallCount = 0
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(products: [product]), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in
+                .matchedOffering(Self.offering(products: [product]), traceID: "trace_id", onPresented: nil)
+            },
             workflowPresenter: MockWorkflowPresenter(),
             customerInfoProvider: { try Self.customerInfo(activeEntitlements: ["pro"]) },
             customerInfoSynchronizer: {
@@ -1799,7 +2106,9 @@ final class CheckpointsManagerTests: TestCase {
         var errorPresentationCompletion: ErrorPresentationCompletion?
         var checkpointCompleted = false
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(products: [product]), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in
+                .matchedOffering(Self.offering(products: [product]), traceID: "trace_id", onPresented: nil)
+            },
             workflowPresenter: MockWorkflowPresenter(),
             customerInfoProvider: { customerInfoBefore },
             cachedCustomerInfoProvider: { cachedCustomerInfo },
@@ -1848,7 +2157,7 @@ final class CheckpointsManagerTests: TestCase {
         var synchronizationContinuation: CheckedContinuation<CustomerInfo, Error>?
         var customerInfoSynchronizerCallCount = 0
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: MockWorkflowPresenter(),
             customerInfoSynchronizer: {
                 customerInfoSynchronizerCallCount += 1
@@ -1892,7 +2201,7 @@ final class CheckpointsManagerTests: TestCase {
         var firstCompletion: PaywallPresentationCompletion?
         var replacementCompletion: PaywallPresentationCompletion?
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: MockWorkflowPresenter(),
             customerInfoSynchronizer: { try Self.customerInfo(activeEntitlements: []) }
         )
@@ -1945,7 +2254,7 @@ final class CheckpointsManagerTests: TestCase {
         var presenterCompletion: PaywallPresentationCompletion?
         var synchronizationContinuation: CheckedContinuation<CustomerInfo, Error>?
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             workflowPresenter: MockWorkflowPresenter(),
             customerInfoSynchronizer: {
                 synchronizationStarted.fulfill()
@@ -2280,6 +2589,7 @@ private extension CheckpointsManager {
         resolveCheckpoint: @escaping (String, CheckpointCallParams) async throws -> CheckpointResolution
     ) {
         self.init(
+            appUserIDProvider: { "test-user" },
             resolveCheckpoint: resolveCheckpoint,
             customerInfoProvider: { try CheckpointsManagerTests.customerInfo(activeEntitlements: []) }
         )
@@ -2310,6 +2620,7 @@ private extension CheckpointsManager {
             )
         }
         self.init(
+            appUserIDProvider: { "test-user" },
             resolveCheckpoint: resolveCheckpoint,
             customerInfoProvider: customerInfoProvider,
             checkpointPresenter: checkpointPresenter,
@@ -2323,6 +2634,7 @@ private extension CheckpointsManager {
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 private final class MockWorkflowPresenter: WorkflowPresenterType {
 
+    var onPresent: ((WorkflowPresentationRequest) async throws -> Void)?
     var execution: CheckpointPresentationOutcome = .completed(customerInfo: nil)
     var error: Error?
     private(set) var presentations: [WorkflowPresentationRequest] = []
@@ -2331,6 +2643,7 @@ private final class MockWorkflowPresenter: WorkflowPresenterType {
         _ presentation: WorkflowPresentationRequest
     ) async throws -> CheckpointPresentationOutcome {
         self.presentations.append(presentation)
+        try await self.onPresent?(presentation)
         if let error {
             throw error
         }
@@ -2345,6 +2658,10 @@ private final class MockPaywallPresenter: PaywallPresenter {
 
     private(set) var callCount = 0
     private(set) var receivedParams: PaywallPresentationParams?
+    /// Runs before the presentation completes with `.continued`.
+    var onPresent: ((PaywallPresentationParams) -> Void)?
+    /// Replaces the default completion when set.
+    var handler: PaywallPresentationHandler?
 
     func present(
         params: PaywallPresentationParams,
@@ -2352,6 +2669,8 @@ private final class MockPaywallPresenter: PaywallPresenter {
     ) {
         self.callCount += 1
         self.receivedParams = params
+        if let handler = self.handler { return handler(params, completion) }
+        self.onPresent?(params)
         completion(.continued)
     }
 

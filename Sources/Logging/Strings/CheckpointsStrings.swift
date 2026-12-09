@@ -9,6 +9,10 @@ import Foundation
 
 enum CheckpointsStrings {
 
+    case deliveryHistoryClosed
+    case deliveryHistoryNotRemoved
+    case deliveryNotRecorded
+    case deliveryUserChanged
     case rulesNotEvaluated(checkpointID: String, reason: String)
     case resolutionRepeatedlyStale(identifier: String)
     case resolutionRetry(identifier: String)
@@ -22,6 +26,14 @@ extension CheckpointsStrings: LogMessage {
 
     var description: String {
         switch self {
+        case .deliveryHistoryClosed:
+            return "Ignoring checkpoint presentation confirmation because the delivery history closed."
+        case .deliveryHistoryNotRemoved:
+            return "Could not remove the checkpoint delivery history of a previous App User ID."
+        case .deliveryUserChanged:
+            return "Ignoring checkpoint presentation confirmation because the App User ID changed."
+        case .deliveryNotRecorded:
+            return "Could not record the presented checkpoint rule in delivery history."
         case let .rulesNotEvaluated(checkpointID, reason):
             return "The rules for checkpoint '\(checkpointID)' could not be evaluated: \(reason)."
         case let .resolutionRepeatedlyStale(identifier):

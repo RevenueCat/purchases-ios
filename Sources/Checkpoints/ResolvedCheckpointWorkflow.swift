@@ -26,13 +26,22 @@ import Foundation
     /// Shared by the checkpoint hit and every event of the workflow run it starts.
     public let traceId: String
 
+    private let presentationCallback: Atomic<(@Sendable () -> Void)?>
+
+    /// Called by RevenueCatUI when the first workflow screen is presented.
+    @_spi(Internal) public func confirmPresentation() {
+        self.presentationCallback.getAndSet(nil)?()
+    }
+
     init(
         workflow: PublishedWorkflow,
         uiConfig: UIConfig,
         offerings: Offerings,
         workflowBlobRef: String? = nil,
-        traceId: String = UUID().uuidString
+        traceId: String = UUID().uuidString,
+        onPresented: (@Sendable () -> Void)? = nil
     ) {
+        self.presentationCallback = Atomic(onPresented)
         self.workflow = workflow
         self.uiConfig = uiConfig
         self.offerings = offerings

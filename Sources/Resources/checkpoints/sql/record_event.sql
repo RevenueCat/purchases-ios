@@ -1,2 +1,2 @@
-INSERT INTO events (event_type, name, timestamp_ms, properties)
-VALUES (?, ?, ?, ?);
+INSERT INTO events (event_type, name, timestamp_ms, properties, session_id)
+VALUES (?, ?, ?, ?, ?);

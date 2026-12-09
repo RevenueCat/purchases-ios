@@ -356,6 +356,7 @@ private extension CheckpointsManager {
         resolveCheckpoint: @escaping (String, CheckpointCallParams) async throws -> CheckpointResolution
     ) {
         self.init(
+            appUserIDProvider: { "test-user" },
             resolveCheckpoint: resolveCheckpoint,
             customerInfoProvider: {
                 throw NSError(domain: "test", code: 0)

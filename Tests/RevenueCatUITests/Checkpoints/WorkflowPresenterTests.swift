@@ -179,7 +179,7 @@ final class WorkflowPresenterTests: TestCase {
         let customer = try CheckpointTestFixtures.customerInfo(activeEntitlements: [])
         var resolverTraceID: String?
         let _: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
-            CheckpointsManager(resolveCheckpoint: { _, params in
+            CheckpointsManager(appUserIDProvider: { "test-user" }, resolveCheckpoint: { _, params in
                 resolverTraceID = params.traceID
                 if usesFlow {
                     return .matchedWorkflow(.init(
@@ -189,7 +189,7 @@ final class WorkflowPresenterTests: TestCase {
                         traceId: params.traceID
                     ))
                 }
-                return .matchedOffering(offering, traceID: params.traceID)
+                return .matchedOffering(offering, traceID: params.traceID, onPresented: nil)
             }, customerInfoProvider: { customer }, customerInfoSynchronizer: { customer })
         }
         let ended = self.expectation(description: "Checkpoint invocation ended")
@@ -1594,9 +1594,10 @@ final class WorkflowPresenterTests: TestCase {
             completion.complete()
         }
     ) -> WorkflowPresentationRequest {
+        let workflow = workflow ?? self.workflow()
         return WorkflowPresentationRequest(
             checkpointIdentifier: "test_checkpoint",
-            workflow: workflow ?? self.workflow(),
+            workflow: workflow,
             customVariables: customVariables,
             presentationMode: .modalSheet,
             initialActiveEntitlementIdentifiers: initialActiveEntitlementIdentifiers,

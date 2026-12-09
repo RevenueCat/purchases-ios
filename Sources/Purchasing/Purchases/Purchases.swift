@@ -738,6 +738,12 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
                 ],
                 currentAppUserIDProvider: { identityManager.currentAppUserID }
             )
+            #if ENABLE_CUSTOM_ENTITLEMENT_COMPUTATION
+            checkpointResolver = DisabledCheckpointWorkflowResolver()
+            #else
+            let deliveryHistory = CheckpointDeliveryHistory(
+                apiKey: apiKey, persistenceDirectory: applicationSupportDirectory, deviceCache: deviceCache
+            )
             checkpointResolver = DefaultCheckpointWorkflowResolver(
                 checkpointsConfigProvider: checkpointsConfigProvider,
                 audiencesConfigProvider: audiencesConfigProvider,
@@ -752,12 +758,14 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
                         )
                     }
                 },
+                deliveryHistory: deliveryHistory,
                 trackWorkflowEvent: { event in
                     if #available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *) {
                         await eventsManager?.track(featureEvent: event)
                     }
                 }
             )
+            #endif
             branchResolver = DefaultBranchResolver(
                 audiencesConfigProvider: audiencesConfigProvider,
                 localRulesEvaluator: localRulesEvaluator
@@ -1116,6 +1124,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
         self.notificationCenter.removeObserver(self)
         self.paymentQueueWrapper.sk1Wrapper?.delegate = nil
         self.paymentQueueWrapper.sk2Wrapper?.delegate = nil
+        self.purchasesOrchestrator.checkpointResolver.close()
         self.remoteConfigManager.close()
         self.customerInfoObservationDisposable?()
         self.privateDelegate = nil
@@ -1123,6 +1132,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
 
     static func clearSingleton() {
         self.purchases.modify { purchases in
+            purchases?.purchasesOrchestrator.checkpointResolver.close()
             purchases?.delegate = nil
             purchases = nil
         }
@@ -1157,6 +1167,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
                 Logger.info(Strings.configure.purchase_instance_already_set)
 
                 // Clear existing instance to avoid multiple concurrent instances in memory.
+                currentInstance?.purchasesOrchestrator.checkpointResolver.close()
                 currentInstance = nil
             }
 

@@ -52,6 +52,7 @@ final class CheckpointPresenter: CheckpointPresenterType {
     }
 
     func presentWorkflow(_ presentation: WorkflowPresentationRequest) async throws -> CheckpointPresentationOutcome {
+        try Task.checkCancellation()
         guard let token = self.slot.claim() else {
             throw CheckpointError.operationAlreadyInProgress
         }

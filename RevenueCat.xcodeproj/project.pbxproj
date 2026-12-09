@@ -505,6 +505,7 @@
 		3AC9CEA8FC6D49A3EB7D7393 /* PublishedWorkflowCodableTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3DF79A7BCAA00FD8DCBD07 /* PublishedWorkflowCodableTests.swift */; };
 		3B41364A5DFC4039B3026F40 /* RemoteConfigAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A2DB969D72432B87F48C5F /* RemoteConfigAPI.swift */; };
 		3D3FCA672E03ABA71D7C0AF3 /* PackageComponentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C5FC914F4E87D00963A8F1D /* PackageComponentTests.swift */; };
+		D0CC00000000000000000102 /* CheckpointDeliveryHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0CC00000000000000000202 /* CheckpointDeliveryHistory.swift */; };
 		D0CE00000000000000000102 /* CheckpointRuleDeliveryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0CE00000000000000000202 /* CheckpointRuleDeliveryStore.swift */; };
 		C0DE00000000000000000102 /* CheckpointWorkflowResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000202 /* CheckpointWorkflowResolver.swift */; };
 		C0DE00000000000000000103 /* ResolvedCheckpointWorkflow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000203 /* ResolvedCheckpointWorkflow.swift */; };
@@ -515,6 +516,7 @@
 		C0DE0000000000000000010E /* WorkflowStep+ExperimentData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE0000000000000000020E /* WorkflowStep+ExperimentData.swift */; };
 		C0DE00000000000000000106 /* CheckpointEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000206 /* CheckpointEvent.swift */; };
 		D0CE00000000000000000105 /* CheckpointRuleDeliveryStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0CE00000000000000000205 /* CheckpointRuleDeliveryStoreTests.swift */; };
+		D0CB00000000000000000105 /* frequency_cap_checkpoint_rules.json in Resources */ = {isa = PBXBuildFile; fileRef = D0CB00000000000000000205 /* frequency_cap_checkpoint_rules.json */; };
 		D0CF00000000000000000105 /* delivery_count_cases.json in Resources */ = {isa = PBXBuildFile; fileRef = D0CF00000000000000000205 /* delivery_count_cases.json */; };
 		C0DE00000000000000000105 /* CheckpointWorkflowResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000205 /* CheckpointWorkflowResolverTests.swift */; };
 		C0DE00000000000000000108 /* CheckpointEventsRequestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000208 /* CheckpointEventsRequestTests.swift */; };
@@ -3081,6 +3083,7 @@
 		808963A62FE168FD008E858C /* TabsComponentStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabsComponentStateTests.swift; sourceTree = "<group>"; };
 		80CDB7B52E69C35100D7DB9E /* CustomerCenterStylingUtilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomerCenterStylingUtilities.swift; sourceTree = "<group>"; };
 		80E80EF026970DC3008F245A /* ReceiptFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptFetcher.swift; sourceTree = "<group>"; };
+		D0CC00000000000000000202 /* CheckpointDeliveryHistory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointDeliveryHistory.swift; sourceTree = "<group>"; };
 		D0CE00000000000000000202 /* CheckpointRuleDeliveryStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointRuleDeliveryStore.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000202 /* CheckpointWorkflowResolver.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointWorkflowResolver.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000203 /* ResolvedCheckpointWorkflow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ResolvedCheckpointWorkflow.swift; sourceTree = "<group>"; };
@@ -3091,6 +3094,7 @@
 		C0DE0000000000000000020E /* WorkflowStep+ExperimentData.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "WorkflowStep+ExperimentData.swift"; sourceTree = "<group>"; };
 		C0DE00000000000000000206 /* CheckpointEvent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointEvent.swift; sourceTree = "<group>"; };
 		D0CE00000000000000000205 /* CheckpointRuleDeliveryStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointRuleDeliveryStoreTests.swift; sourceTree = "<group>"; };
+		D0CB00000000000000000205 /* frequency_cap_checkpoint_rules.json */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json; path = frequency_cap_checkpoint_rules.json; sourceTree = "<group>"; };
 		D0CF00000000000000000205 /* delivery_count_cases.json */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json; path = delivery_count_cases.json; sourceTree = "<group>"; };
 		C0DE00000000000000000205 /* CheckpointWorkflowResolverTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointWorkflowResolverTests.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000208 /* CheckpointEventsRequestTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckpointEventsRequestTests.swift; sourceTree = "<group>"; };
@@ -4127,6 +4131,7 @@
 			isa = PBXGroup;
 			children = (
 				346145E8EF291B0E8BB68D12 /* Checkpoints.swift */,
+				D0CC00000000000000000202 /* CheckpointDeliveryHistory.swift */,
 				D0CE00000000000000000202 /* CheckpointRuleDeliveryStore.swift */,
 				C0DE00000000000000000202 /* CheckpointWorkflowResolver.swift */,
 				C0DE00000000000000000203 /* ResolvedCheckpointWorkflow.swift */,
@@ -4192,6 +4197,7 @@
 			children = (
 				73A620000000000000000011 /* CheckpointValueTests.swift */,
 				D0CE00000000000000000205 /* CheckpointRuleDeliveryStoreTests.swift */,
+				D0CB00000000000000000205 /* frequency_cap_checkpoint_rules.json */,
 				D0CF00000000000000000205 /* delivery_count_cases.json */,
 				C0DE00000000000000000205 /* CheckpointWorkflowResolverTests.swift */,
 				C0DE00000000000000000208 /* CheckpointEventsRequestTests.swift */,
@@ -8047,6 +8053,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D0CB00000000000000000105 /* frequency_cap_checkpoint_rules.json in Resources */,
 				D0CF00000000000000000105 /* delivery_count_cases.json in Resources */,
 				2D4D6AF624F7193700B656BE /* verifyReceiptSample1.txt in Resources */,
 				16DA8F1E2E4FB6E200283940 /* ImageComponent.json in Resources */,
@@ -8912,6 +8919,7 @@
 				A0D100000000000000000002 /* DimensionProvider.swift in Sources */,
 				A0D100000000000000000003 /* DimensionResolver.swift in Sources */,
 				FA360650C0B87331F2EFF527 /* Checkpoints.swift in Sources */,
+				D0CC00000000000000000102 /* CheckpointDeliveryHistory.swift in Sources */,
 				D0CE00000000000000000102 /* CheckpointRuleDeliveryStore.swift in Sources */,
 				C0DE00000000000000000102 /* CheckpointWorkflowResolver.swift in Sources */,
 				C0DE00000000000000000103 /* ResolvedCheckpointWorkflow.swift in Sources */,

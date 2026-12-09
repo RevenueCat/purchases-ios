@@ -17,12 +17,12 @@ extension DefaultCheckpointWorkflowResolver {
 
     func resolveOfferingStep(
         _ rule: CheckpointRule,
-        step: WorkflowStep,
         in workflowData: WorkflowDataResult,
         checkpointIdentifier: String,
-        traceID: String
+        traceID: String,
+        onPresented: (@Sendable () -> Void)?
     ) async -> (resolution: CheckpointResolution, stepEvents: [WorkflowEvent]) {
-        guard workflowData.workflow.steps.count == 1 else {
+        guard let step = workflowData.workflow.steps.values.onlyElement else {
             return (Self.unservable(rule, reason: "an offering step cannot be mixed with other steps"), [])
         }
         // Validated before the step starts, so a step that was never servable emits nothing.
@@ -42,7 +42,8 @@ extension DefaultCheckpointWorkflowResolver {
                         stepId: step.id,
                         blobRef: workflowData.workflowBlobRef
                     ),
-                traceID: traceID
+                traceID: traceID,
+                onPresented: onPresented
             )
         }
     }

@@ -147,7 +147,7 @@ extension CheckpointEvent.Data {
                 traceID: resolved.traceID
             )
 
-        case let .matchedOffering(offering, _):
+        case let .matchedOffering(offering, _, _):
             self.init(
                 identifier: identifier,
                 date: date,

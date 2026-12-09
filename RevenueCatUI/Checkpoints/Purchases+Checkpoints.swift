@@ -323,6 +323,7 @@ private extension Purchases {
     @MainActor
     func createCheckpointsManager() -> CheckpointsManager {
         return CheckpointsManager(
+            appUserIDProvider: { [weak self] in self?.appUserID },
             resolveCheckpoint: { [weak self] identifier, params in
                 guard let self else {
                     throw CancellationError()

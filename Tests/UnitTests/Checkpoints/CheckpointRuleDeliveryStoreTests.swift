@@ -16,6 +16,8 @@ import XCTest
 
 final class CheckpointRuleDeliveryStoreTests: TestCase {
 
+    private let appSessionID = UUID()
+
     func testPortableDeliveryCounts() throws {
         // Copied from purchases-android_internal at 24247970a until the shared fixture is exported.
         let bundle = Bundle(for: Self.self)
@@ -27,7 +29,11 @@ final class CheckpointRuleDeliveryStoreTests: TestCase {
             let url = self.temporaryDatabaseURL()
             let store = try CheckpointRuleDeliveryStore(databaseURL: url)
             for delivery in example.deliveries {
-                try store.recordDelivery(ruleID: delivery.ruleId, timestampMillis: delivery.timestampMs)
+                try store.recordDelivery(
+                    ruleID: delivery.ruleId,
+                    timestampMillis: delivery.timestampMs,
+                    appSessionID: self.appSessionID
+                )
             }
             let count = try store.countDeliveriesInWindow(ruleID: fixture.query.ruleId,
                                                           cutoffMillis: fixture.query.fromMs,
@@ -41,7 +47,7 @@ final class CheckpointRuleDeliveryStoreTests: TestCase {
         let ruleID = "rule's id"
         do {
             let store = try CheckpointRuleDeliveryStore(databaseURL: url)
-            try store.recordDelivery(ruleID: ruleID, timestampMillis: 101)
+            try store.recordDelivery(ruleID: ruleID, timestampMillis: 101, appSessionID: self.appSessionID)
         }
         let reopened = try CheckpointRuleDeliveryStore(databaseURL: url)
         let count = try reopened.countDeliveriesInWindow(ruleID: ruleID, cutoffMillis: 101, evaluationMillis: 101)
@@ -51,10 +57,11 @@ final class CheckpointRuleDeliveryStoreTests: TestCase {
     func testNullPropertiesAndEventTypeIsolation() throws {
         let url = self.temporaryDatabaseURL()
         let store = try CheckpointRuleDeliveryStore(databaseURL: url)
-        try store.recordDelivery(ruleID: "A", timestampMillis: 101)
+        try store.recordDelivery(ruleID: "A", timestampMillis: 101, appSessionID: self.appSessionID)
 
         let properties: [String: AnyDecodable] = ["placement": .string("user's offer"), "page": .int(2)]
-        try store.recordEvent(eventType: "paywall_viewed", name: "A", timestampMillis: 101, properties: properties)
+        try store.recordEvent(eventType: "paywall_viewed", name: "A", timestampMillis: 101,
+                              properties: properties, appSessionID: self.appSessionID)
 
         var database: OpaquePointer?
         defer { sqlite3_close(database) }
@@ -73,6 +80,27 @@ final class CheckpointRuleDeliveryStoreTests: TestCase {
         XCTAssertEqual(try JSONDecoder().decode([String: AnyDecodable].self, from: Data(json.utf8)), properties)
         XCTAssertEqual(sqlite3_step(statement), SQLITE_DONE)
         XCTAssertEqual(try store.countDeliveriesInWindow(ruleID: "A", cutoffMillis: 100, evaluationMillis: 101), 1)
+    }
+
+    func testSessionAndEverCounts() throws {
+        let store = try CheckpointRuleDeliveryStore(databaseURL: self.temporaryDatabaseURL())
+        let firstSession = UUID()
+        let secondSession = UUID()
+        try store.recordDelivery(ruleID: "A", timestampMillis: 100, appSessionID: firstSession)
+        try store.recordDelivery(ruleID: "A", timestampMillis: 200, appSessionID: firstSession)
+        try store.recordDelivery(ruleID: "A", timestampMillis: 300, appSessionID: secondSession)
+        try store.recordDelivery(ruleID: "B", timestampMillis: 200, appSessionID: firstSession)
+
+        XCTAssertEqual(
+            try store.countDeliveriesInSession(ruleID: "A", appSessionID: firstSession, evaluationMillis: 250),
+            2
+        )
+        XCTAssertEqual(
+            try store.countDeliveriesInSession(ruleID: "A", appSessionID: secondSession, evaluationMillis: 250),
+            0
+        )
+        XCTAssertEqual(try store.countDeliveriesEver(ruleID: "A", evaluationMillis: 250), 2)
+        XCTAssertEqual(try store.countDeliveriesEver(ruleID: "A", evaluationMillis: 300), 3)
     }
 
     private func temporaryDatabaseURL() -> URL {

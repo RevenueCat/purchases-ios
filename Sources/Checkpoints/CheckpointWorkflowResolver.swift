@@ -25,7 +25,8 @@ import Foundation
     case matchedWorkflow(ResolvedCheckpointWorkflow)
     /// An offering was selected for the checkpoint, with no RevenueCat-managed UI to present. The app
     /// decides whether and how to use it. `traceID` identifies the hit, and the offering's packages carry it too.
-    case matchedOffering(Offering, traceID: String)
+    /// `onPresented` records the hit's delivery when RevenueCatUI shows the offering's paywall.
+    case matchedOffering(Offering, traceID: String, onPresented: (@Sendable () -> Void)?)
     /// An ad was selected for the checkpoint, with no RevenueCat-managed UI to present. A registered
     /// ad presenter decides how to show it.
     case matchedAd(ResolvedAdStep)
@@ -81,7 +82,15 @@ struct ResolvedCheckpoint {
 /// Resolves a checkpoint to the workflow that should run, or the reason no workflow should run.
 protocol CheckpointWorkflowResolver: AnyObject {
 
+    func close()
+
     func resolve(identifier: String, params: CheckpointParams, traceID: String) async throws -> ResolvedCheckpoint
+
+}
+
+extension CheckpointWorkflowResolver {
+
+    func close() {}
 
 }
 
@@ -108,7 +117,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 
     private let checkpointsConfigProvider: CheckpointsConfigProviderType
     private let audiencesConfigProvider: AudiencesConfigProviderType
-    private let eventCountSourceAt: (Date) -> RulesEngine.EventCountSource?
+    private let deliveryHistory: CheckpointDeliveryAttemptProvider
     private let localRulesEvaluator: LocalRulesEvaluator
     private let workflowManager: WorkflowManager
     private let offeringsProvider: () async throws -> Offerings
@@ -120,16 +129,20 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
         localRulesEvaluator: LocalRulesEvaluator,
         workflowManager: WorkflowManager,
         offeringsProvider: @escaping () async throws -> Offerings,
-        eventCountSourceAt: @escaping (Date) -> RulesEngine.EventCountSource? = { _ in nil },
+        deliveryHistory: CheckpointDeliveryAttemptProvider,
         trackWorkflowEvent: @escaping (WorkflowEvent) async -> Void
     ) {
         self.checkpointsConfigProvider = checkpointsConfigProvider
         self.audiencesConfigProvider = audiencesConfigProvider
-        self.eventCountSourceAt = eventCountSourceAt
+        self.deliveryHistory = deliveryHistory
         self.localRulesEvaluator = localRulesEvaluator
         self.workflowManager = workflowManager
         self.offeringsProvider = offeringsProvider
         self.trackWorkflowEvent = trackWorkflowEvent
+    }
+
+    func close() {
+        self.deliveryHistory.close()
     }
 
     func resolve(identifier: String, params: CheckpointParams, traceID: String) async throws -> ResolvedCheckpoint {
@@ -142,23 +155,18 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
         }
         #endif
 
-        if let resolved = try await self.attemptResolveConfiguredWorkflow(
-            identifier: identifier,
-            params: params,
-            traceID: traceID
-        ) {
-            return resolved
-        }
-        Logger.verbose(Strings.checkpoints.resolutionRetry(identifier: identifier))
-
-        // A `nil` attempt means its configuration became stale while resolving.
-        // Retry once against the latest generation before treating repeated staleness as unavailable.
-        if let resolved = try await self.attemptResolveConfiguredWorkflow(
-            identifier: identifier,
-            params: params,
-            traceID: traceID
-        ) {
-            return resolved
+        let attempt = self.deliveryHistory.attempt()
+        for retry in 0...1 {
+            if retry == 1 { Logger.verbose(Strings.checkpoints.resolutionRetry(identifier: identifier)) }
+            let resolved = try await self.attemptResolveConfiguredWorkflow(
+                identifier: identifier,
+                params: params,
+                traceID: traceID,
+                attempt: attempt
+            )
+            // A config refresh can be retried. The hit belongs to the identity that initiated it.
+            guard attempt.isCurrent() else { return .init(noAction: .configurationUnavailable, traceID: traceID) }
+            if let resolved { return resolved }
         }
         Logger.error(Strings.checkpoints.resolutionRepeatedlyStale(identifier: identifier))
         return .init(noAction: .configurationUnavailable, traceID: traceID)
@@ -169,7 +177,8 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
     private func attemptResolveConfiguredWorkflow(
         identifier: String,
         params: CheckpointParams,
-        traceID: String
+        traceID: String,
+        attempt: CheckpointDeliveryAttempt
     ) async throws -> ResolvedCheckpoint? {
         let rulesSnapshot: CheckpointRulesSnapshot
         do {
@@ -209,7 +218,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
             return .init(noAction: .configurationUnavailable, traceID: traceID)
         }
 
-        guard self.isCurrent(rulesSnapshot, audienceConfiguration) else {
+        guard attempt.isCurrent(), self.isCurrent(rulesSnapshot, audienceConfiguration) else {
             return nil
         }
 
@@ -217,9 +226,10 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
             for: identifier,
             in: rulesSnapshot.ruleSet.rules,
             params: params,
-            audienceConfiguration: audienceConfiguration
+            audienceConfiguration: audienceConfiguration,
+            attempt: attempt
         )
-        guard self.isCurrent(rulesSnapshot, audienceConfiguration) else {
+        guard attempt.isCurrent(), self.isCurrent(rulesSnapshot, audienceConfiguration) else {
             return nil
         }
 
@@ -243,10 +253,11 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 
         let (resolution, stepEvents) = try await self.resolve(
             rule,
+            attempt: attempt,
             checkpointIdentifier: identifier,
             traceID: traceID
         )
-        guard self.isCurrent(rulesSnapshot, audienceConfiguration) else {
+        guard attempt.isCurrent(), self.isCurrent(rulesSnapshot, audienceConfiguration) else {
             return nil
         }
 
@@ -271,42 +282,21 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
         for identifier: String,
         in rules: [CheckpointRule],
         params: CheckpointParams,
-        audienceConfiguration: AudienceConfigurationSnapshot
+        audienceConfiguration: AudienceConfigurationSnapshot,
+        attempt: CheckpointDeliveryAttempt
     ) async throws -> AudienceRuleEvaluation {
         do {
             return .completed(try await self.matchingRule(
                 for: identifier,
                 in: rules,
                 params: params,
-                audienceConfiguration: audienceConfiguration
+                audienceConfiguration: audienceConfiguration,
+                attempt: attempt
             ))
         } catch let error as CancellationError {
             throw error
         } catch {
             return .unavailable(error)
-        }
-    }
-
-    /// Walks the rules in priority order and returns the first whose audience and timing/frequency predicate match.
-    private func matchingRule(
-        for identifier: String,
-        in rules: [CheckpointRule],
-        params: CheckpointParams,
-        audienceConfiguration: AudienceConfigurationSnapshot
-    ) async throws -> CheckpointRule? {
-        return try await self.localRulesEvaluator.match(
-            in: rules,
-            // Already filtered to valid keys by `DimensionResolver`, which exposes them under `custom.*`.
-            customVariables: params.customVariables.mapValues(\.dimensionValue),
-            entryCheckpointIdentifier: nil,
-            logPrefix: "[Checkpoint '\(identifier)'] ",
-            additionalCondition: self.matchesTimingFrequencyPredicate
-        ) { rule in
-            guard let audience = audienceConfiguration.audiences[rule.audienceId] else {
-                throw AudienceUnavailableError(audienceID: rule.audienceId)
-            }
-
-            return audience.rules
         }
     }
 
@@ -321,6 +311,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 
     private func resolve(
         _ rule: CheckpointRule,
+        attempt: CheckpointDeliveryAttempt,
         checkpointIdentifier: String,
         traceID: String
     ) async throws -> (resolution: CheckpointResolution, stepEvents: [WorkflowEvent]) {
@@ -343,10 +334,13 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
             return (Self.unservable(rule, reason: "step '\(step.id)' has invalid gating"), [])
         }
 
+        let onPresented: (@Sendable () -> Void)? = rule.id.map { ruleID in
+            { @Sendable in attempt.recordPresentation(for: ruleID) }
+        }
         if initialStep.isOfferingStep {
             return await self.resolveOfferingStep(
-                rule, step: initialStep, in: workflowData,
-                checkpointIdentifier: checkpointIdentifier, traceID: traceID
+                rule, in: workflowData, checkpointIdentifier: checkpointIdentifier,
+                traceID: traceID, onPresented: onPresented
             )
         }
 
@@ -362,10 +356,15 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
             return (Self.unservable(rule, reason: "a UI workflow cannot contain ad steps"), [])
         }
 
-        return (await self.resolveWorkflow(workflowData: workflowData, traceID: traceID), [])
+        return (await self.resolveWorkflow(workflowData: workflowData, traceID: traceID,
+                                           onPresented: onPresented), [])
     }
 
-    private func resolveWorkflow(workflowData: WorkflowDataResult, traceID: String) async -> CheckpointResolution {
+    private func resolveWorkflow(
+        workflowData: WorkflowDataResult,
+        traceID: String,
+        onPresented: (@Sendable () -> Void)?
+    ) async -> CheckpointResolution {
         guard let offerings = await self.loadOfferings() else {
             return .noAction(.configurationUnavailable)
         }
@@ -378,7 +377,8 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
                 uiConfig: workflowData.uiConfig,
                 offerings: offerings,
                 workflowBlobRef: workflowData.workflowBlobRef,
-                traceId: traceID
+                traceId: traceID,
+                onPresented: onPresented
             )
         )
     }
@@ -410,7 +410,37 @@ private enum AudienceRuleEvaluation {
 
 private extension DefaultCheckpointWorkflowResolver {
 
-    func matchesTimingFrequencyPredicate(_ rule: CheckpointRule, snapshot: DimensionSnapshot) throws -> Bool {
+    /// Walks the rules in priority order and returns the first whose audience and timing/frequency predicate match.
+    func matchingRule(
+        for identifier: String,
+        in rules: [CheckpointRule],
+        params: CheckpointParams,
+        audienceConfiguration: AudienceConfigurationSnapshot,
+        attempt: CheckpointDeliveryAttempt
+    ) async throws -> CheckpointRule? {
+        return try await self.localRulesEvaluator.match(
+            in: rules,
+            // Already filtered to valid keys by `DimensionResolver`, which exposes them under `custom.*`.
+            customVariables: params.customVariables.mapValues(\.dimensionValue),
+            entryCheckpointIdentifier: nil,
+            logPrefix: "[Checkpoint '\(identifier)'] ",
+            additionalCondition: {
+                try await self.matchesTimingFrequencyPredicate($0, snapshot: $1, attempt: attempt)
+            },
+            predicate: { rule in
+                guard let audience = audienceConfiguration.audiences[rule.audienceId] else {
+                    throw AudienceUnavailableError(audienceID: rule.audienceId)
+                }
+                return audience.rules
+            }
+        )
+    }
+
+    func matchesTimingFrequencyPredicate(
+        _ rule: CheckpointRule,
+        snapshot: DimensionSnapshot,
+        attempt: CheckpointDeliveryAttempt
+    ) async throws -> Bool {
         guard let predicate = rule.timingFrequencyPredicate else { return true }
         guard case .object(let expression) = predicate, expression.count == 1 else {
             throw RulesEngine.EvaluationError.typeMismatch(
@@ -418,16 +448,16 @@ private extension DefaultCheckpointWorkflowResolver {
             )
         }
         do {
-            return try RulesEngine.Evaluator.evaluate(
-                predicate: predicate,
-                variables: snapshot.values,
-                eventCountSource: self.eventCountSourceAt(snapshot.evaluationDate)
-            )
+            return try await attempt.evaluate(predicate, snapshot: snapshot)
         } catch let cancellation as CancellationError {
             throw cancellation
+        } catch is DeliveryHistoryUnavailableError {
+            throw RulesEngine.EvaluationError.unknown(
+                message: "timing_frequency_predicate could not read the delivery history"
+            )
         } catch {
             // Operator diagnostics may include evaluated arguments from customer dimensions.
-            throw RulesEngine.EvaluationError.unknown(message: "timing_frequency_predicate evaluation failed")
+            throw RulesEngine.EvaluationError.unknown(message: "timing_frequency_predicate is invalid")
         }
     }
 

@@ -79,7 +79,7 @@ final class PurchasesOrchestrator {
     private let webPurchaseRedemptionHelper: WebPurchaseRedemptionHelperType
     private let dateProvider: DateProvider
     private let checkpointsManager = Atomic<AnyObject?>(nil)
-    private let checkpointResolver: CheckpointWorkflowResolver
+    let checkpointResolver: CheckpointWorkflowResolver
     private let storeKit2ProductPurchaser: StoreKit2ProductPurchaserType
     private let purchaseParamsValidator: PurchaseParamsValidator
 

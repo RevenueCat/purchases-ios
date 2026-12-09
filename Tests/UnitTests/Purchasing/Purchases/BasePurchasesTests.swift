@@ -75,11 +75,11 @@ class BasePurchasesTests: TestCase {
         self.mockPurchasedProductsFetcher = MockPurchasedProductsFetcher()
         self.mockTransactionFetcher = MockStoreKit2TransactionFetcher()
 
-        let httpClient = MockHTTPClient(systemInfo: self.systemInfo,
-                                        eTagManager: MockETagManager(),
-                                        tokenManager: MockTokenManager(),
-                                        diagnosticsTracker: self.diagnosticsTracker)
-        let config = BackendConfiguration(httpClient: httpClient,
+        self.httpClient = MockHTTPClient(systemInfo: self.systemInfo,
+                                         eTagManager: MockETagManager(),
+                                         tokenManager: MockTokenManager(),
+                                         diagnosticsTracker: self.diagnosticsTracker)
+        let config = BackendConfiguration(httpClient: self.httpClient,
                                           operationDispatcher: self.mockOperationDispatcher,
                                           operationQueue: MockBackend.QueueProvider.createQueue(for: .default),
                                           diagnosticsQueue: MockBackend.QueueProvider.createDiagnosticsQueue(),
@@ -171,6 +171,7 @@ class BasePurchasesTests: TestCase {
     var mockProductsManager: MockProductsManager!
     var purchasedProductsFetcher: MockPurchasedProductsFetcher!
     var backend: MockBackend!
+    var httpClient: MockHTTPClient!
     var storeKit1Wrapper: MockStoreKit1Wrapper!
     var mockPaymentQueueWrapper: MockPaymentQueueWrapper!
     var mockSimulatedStorePurchaseHandler: MockSimulatedStorePurchaseHandler!
@@ -283,6 +284,8 @@ class BasePurchasesTests: TestCase {
     func initializePurchasesInstance(
         appUserId: String?,
         withDelegate: Bool = true,
+        deviceCache: DeviceCache? = nil,
+        identityManager: IdentityManager? = nil,
         checkpointResolver: CheckpointWorkflowResolver = DisabledCheckpointWorkflowResolver(),
         dateProvider: DateProvider = DateProvider(),
         webBundleEventBus: WebBundleEventBus = .shared,
@@ -291,6 +294,8 @@ class BasePurchasesTests: TestCase {
         subscriberDimensionsConfigProvider: SubscriberDimensionsConfigProviderType? = nil,
         currentConfiguration: Configuration? = nil
     ) {
+        let identity: IdentityManager = identityManager ?? self.identityManager
+        let cache: DeviceCache = deviceCache ?? self.deviceCache
         self.purchasesOrchestrator = PurchasesOrchestrator(
             productsManager: self.mockProductsManager,
             paymentQueueWrapper: self.paymentQueueWrapper,
@@ -304,9 +309,9 @@ class BasePurchasesTests: TestCase {
             customerInfoManager: self.customerInfoManager,
             backend: self.backend,
             transactionPoster: self.transactionPoster,
-            currentUserProvider: self.identityManager,
+            currentUserProvider: identity,
             transactionsManager: self.mockTransactionsManager,
-            deviceCache: self.deviceCache,
+            deviceCache: cache,
             offeringsManager: self.mockOfferingsManager,
             manageSubscriptionsHelper: self.mockManageSubsHelper,
             beginRefundRequestHelper: self.mockBeginRefundRequestHelper,
@@ -325,7 +330,7 @@ class BasePurchasesTests: TestCase {
             receiptFetcher: self.receiptFetcher,
             introEligibilityCalculator: self.mockIntroEligibilityCalculator,
             backend: self.backend,
-            currentUserProvider: self.identityManager,
+            currentUserProvider: identity,
             operationDispatcher: self.mockOperationDispatcher,
             productsManager: self.mockProductsManager,
             diagnosticsTracker: self.diagnosticsTracker,
@@ -334,13 +339,13 @@ class BasePurchasesTests: TestCase {
         self.cachingTrialOrIntroPriceEligibilityChecker = .init(checker: self.trialOrIntroPriceEligibilityChecker)
         let healthManager = SDKHealthManager(
             backend: self.backend,
-            identityManager: self.identityManager
+            identityManager: identity
         )
 
         let transactionMetadataSyncHelper = TransactionMetadataSyncHelper(
             customerInfoManager: self.customerInfoManager,
             attribution: self.attribution,
-            currentUserProvider: self.identityManager,
+            currentUserProvider: identity,
             operationDispatcher: self.mockOperationDispatcher,
             transactionPoster: self.transactionPoster
         )
@@ -357,9 +362,9 @@ class BasePurchasesTests: TestCase {
                                    notificationCenter: self.notificationCenter,
                                    systemInfo: self.systemInfo,
                                    offeringsFactory: self.offeringsFactory,
-                                   deviceCache: self.deviceCache,
+                                   deviceCache: cache,
                                    paywallCache: paywallCache ?? self.paywallCache,
-                                   identityManager: self.identityManager,
+                                   identityManager: identity,
                                    tokenManager: self.tokenManager,
                                    subscriberAttributes: self.attribution,
                                    operationDispatcher: self.mockOperationDispatcher,
@@ -981,6 +986,7 @@ private extension BasePurchasesTests {
         self.mockIntroEligibilityCalculator = nil
         self.mockTransactionsManager = nil
         self.backend = nil
+        self.httpClient = nil
         self.attributionFetcher = nil
         self.purchasesDelegate.makeDeferredPurchase = nil
         self.purchasesDelegate = nil

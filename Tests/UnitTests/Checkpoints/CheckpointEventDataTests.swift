@@ -53,7 +53,7 @@ class CheckpointEventDataTests: TestCase {
 
     func testEveryResultReportsATraceId() throws {
         let resolutions: [CheckpointResolution] = [
-            .matchedOffering(Self.offering, traceID: "trace_id"),
+            .matchedOffering(Self.offering, traceID: "trace_id", onPresented: nil),
             .noAction(.noMatch),
             .noAction(.configurationUnavailable),
             .noAction(.unknownCheckpoint)
@@ -70,7 +70,7 @@ class CheckpointEventDataTests: TestCase {
 
     func testMatchedOfferingReportsReturnDataWithTheOffering() throws {
         let resolved = ResolvedCheckpoint(
-            .matchedOffering(Self.offering, traceID: "trace_id"),
+            .matchedOffering(Self.offering, traceID: "trace_id", onPresented: nil),
             checkpointRuleID: "rule_123",
             traceID: "trace_id"
         )

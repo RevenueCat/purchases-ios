@@ -22,24 +22,28 @@ import Foundation
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 final class CheckpointsManager {
 
+    typealias AppUserIDProvider = @MainActor () -> String?
     typealias CustomerInfoSynchronizer = @MainActor () async throws -> CustomerInfo
     typealias CustomerInfoProvider = @MainActor () async throws -> CustomerInfo
     typealias CachedCustomerInfoProvider = @MainActor () -> CustomerInfo?
     typealias PreferredUILocaleProvider = @MainActor () -> String?
     typealias ProductEntitlementMappingProvider = @MainActor () -> [String: [String]]?
 
+    private let appUserIDProvider: AppUserIDProvider
     private let resolveCheckpoint: (String, CheckpointCallParams) async throws -> CheckpointResolution
     private let customerInfoProvider: CustomerInfoProvider
     private let cachedCustomerInfoProvider: CachedCustomerInfoProvider
     private let preferredUILocaleProvider: PreferredUILocaleProvider
     private let checkpointPresenter: CheckpointPresenterType
     private let errorPresentationQueue = ErrorPresentationQueue()
+    private var presentationGeneration: UInt64 = 0
     var paywallPresenter: PaywallPresenter?
     var errorPresenter: ErrorPresenter?
     var adPresenter: AdPresenter?
     private var listeners: [CheckpointListener] = []
 
     init(
+        appUserIDProvider: @escaping AppUserIDProvider,
         resolveCheckpoint: @escaping (String, CheckpointCallParams) async throws -> CheckpointResolution,
         customerInfoProvider: @escaping CustomerInfoProvider,
         checkpointPresenter: CheckpointPresenterType? = nil,
@@ -48,6 +52,7 @@ final class CheckpointsManager {
         customerInfoSynchronizer: @escaping CustomerInfoSynchronizer = { throw CancellationError() },
         productEntitlementMappingProvider: @escaping ProductEntitlementMappingProvider = { nil }
     ) {
+        self.appUserIDProvider = appUserIDProvider
         self.resolveCheckpoint = resolveCheckpoint
         self.customerInfoProvider = customerInfoProvider
         self.cachedCustomerInfoProvider = cachedCustomerInfoProvider
@@ -134,8 +139,8 @@ private extension CheckpointsManager {
             return .init(outcome: .nothingPresented)
         }
 
-        let resolution = try await self.resolveCheckpoint(identifier, params)
-        let customerInfoBefore = try await self.customerInfoBefore(identifier: identifier)
+        let resolved = try await self.resolveForPresentation(identifier, params: params)
+        guard let (resolution, customerInfoBefore) = resolved else { return .init(outcome: .nothingPresented) }
         return try await self.executeCheckpoint(
             resolution: resolution,
             customerInfoBefore: customerInfoBefore,
@@ -164,24 +169,15 @@ private extension CheckpointsManager {
                 invocation: invocation,
                 customerInfoBefore: customerInfoBefore,
                 errorPresentationHandler: errorPresentationHandler,
-                onFlowEvent: observedInvocation.map { self.flowEventHandler(for: $0) }
+                observedInvocation: observedInvocation
             )
-        case let .matchedOffering(offering, _):
-            return .init(
-                outcome: try await self.checkpointPresenter.presentOffering(
-                    params: .init(
-                        checkpointIdentifier: identifier,
-                        customVariables: params.customVariables,
-                        presentationMode: params.presentationMode,
-                        offering: offering,
-                        errorPresentationHandler: errorPresentationHandler,
-                        presentationContext: params.presentationContext,
-                        onFlowEvent: observedInvocation.map { self.flowEventHandler(for: $0) }
-                    ),
-                    globalPaywallPresenter: globalPaywallPresenter,
-                    localPaywallPresentationHandler: params.localPaywallPresentationHandler
-                ),
-                availableProducts: offering.availablePackages.map(\.storeProduct)
+        case let .matchedOffering(offering, _, onPresented):
+            return try await self.presentOffering(
+                offering,
+                onPresented: onPresented,
+                invocation: invocation,
+                globalPaywallPresenter: globalPaywallPresenter,
+                observedInvocation: observedInvocation
             )
         case let .matchedAd(adStep):
             guard let adPresenter = self.adPresenter else {
@@ -205,30 +201,6 @@ private extension CheckpointsManager {
         }
     }
 
-    private func presentWorkflow(
-        _ workflow: ResolvedCheckpointWorkflow,
-        invocation: CheckpointInvocation,
-        customerInfoBefore: CustomerInfo,
-        errorPresentationHandler: @escaping ErrorPresentationHandler,
-        onFlowEvent: (@MainActor (FlowEvent) -> Void)?
-    ) async throws -> CheckpointExecutionResult {
-        let params = invocation.params
-        let presentation = WorkflowPresentationRequest(
-            checkpointIdentifier: invocation.context.identifier.lowercased(),
-            workflow: workflow,
-            customVariables: params.customVariables,
-            presentationMode: params.presentationMode,
-            initialActiveEntitlementIdentifiers: customerInfoBefore.activeEntitlementIdentifiers,
-            errorPresentationHandler: errorPresentationHandler,
-            presentationContext: params.presentationContext,
-            onFlowEvent: onFlowEvent
-        )
-        return .init(
-            outcome: try await self.checkpointPresenter.presentWorkflow(presentation),
-            availableProducts: workflow.presentedOfferings.flatMap(\.availablePackages).map(\.storeProduct)
-        )
-    }
-
     private func checkpointOutcome(_ invocation: CheckpointInvocation) async -> CheckpointOutcome {
         let identifier = invocation.context.identifier.lowercased()
         let params = invocation.params
@@ -239,22 +211,16 @@ private extension CheckpointsManager {
             return .failed(CheckpointError.invalidIdentifier(identifier))
         }
 
-        let resolution: CheckpointResolution
+        let resolved: (CheckpointResolution, CustomerInfo)?
         do {
-            resolution = try await self.resolveCheckpoint(identifier, params)
+            resolved = try await self.resolveForPresentation(identifier, params: params, notifying: invocation)
+        } catch CheckpointError.operationAlreadyInProgress {
+            return .suppressed
         } catch {
             return .failed(error)
         }
 
-        self.notifyResolution(resolution, invocation: invocation)
-
-        let customerInfoBefore: CustomerInfo
-        do {
-            customerInfoBefore = try await self.customerInfoBefore(identifier: identifier)
-        } catch {
-            return .failed(error)
-        }
-
+        guard let (resolution, customerInfoBefore) = resolved else { return .suppressed }
         switch resolution {
         case .noAction(.configurationUnavailable):
             return .failed(CheckpointError.configurationUnavailable)
@@ -305,6 +271,23 @@ private extension CheckpointsManager {
             return .suppressed
         } catch {
             return .failed(error)
+        }
+    }
+
+    /// Counts the presentation on the event analytics counts as presented, then forwards the event to listeners.
+    private func flowEventHandler(
+        confirming confirm: @escaping @MainActor @Sendable () -> Void,
+        notifying invocation: CheckpointInvocation?
+    ) -> @MainActor (FlowEvent) -> Void {
+        let notify = invocation.map { self.flowEventHandler(for: $0) }
+        return { event in
+            switch event.property(for: FlowEvent.Keys.eventType) {
+            case FlowEvent.EventTypes.paywallImpression, FlowEvent.EventTypes.flowStepStarted:
+                confirm()
+            default:
+                break
+            }
+            notify?(event)
         }
     }
 
@@ -360,6 +343,159 @@ private extension CheckpointsManager {
         if let local, !registered.contains(where: { $0 === local }) {
             notify(local)
         }
+    }
+
+}
+
+// MARK: - Presentation confirmation
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+private extension CheckpointsManager {
+
+    func presentWorkflow(
+        _ workflow: ResolvedCheckpointWorkflow,
+        invocation: CheckpointInvocation,
+        customerInfoBefore: CustomerInfo,
+        errorPresentationHandler: @escaping ErrorPresentationHandler,
+        observedInvocation: CheckpointInvocation?
+    ) async throws -> CheckpointExecutionResult {
+        let params = invocation.params
+        let record: @Sendable () -> Void = { workflow.confirmPresentation() }
+        let outcome = try await self.withPresentationConfirmation(record: record) { confirm in
+            let presentation = WorkflowPresentationRequest(
+                checkpointIdentifier: invocation.context.identifier.lowercased(),
+                workflow: workflow,
+                customVariables: params.customVariables,
+                presentationMode: params.presentationMode,
+                initialActiveEntitlementIdentifiers: customerInfoBefore.activeEntitlementIdentifiers,
+                errorPresentationHandler: errorPresentationHandler,
+                presentationContext: params.presentationContext,
+                onFlowEvent: self.flowEventHandler(confirming: confirm, notifying: observedInvocation)
+            )
+            return try await self.checkpointPresenter.presentWorkflow(presentation)
+        }
+        return .init(
+            outcome: outcome,
+            availableProducts: workflow.presentedOfferings.flatMap(\.availablePackages).map(\.storeProduct)
+        )
+    }
+
+    func resolveForPresentation(
+        _ identifier: String,
+        params: CheckpointCallParams,
+        notifying invocation: CheckpointInvocation? = nil
+    ) async throws -> (CheckpointResolution, CustomerInfo)? {
+        let generation = self.presentationGeneration
+        let appUserID = self.appUserIDProvider()
+        let resolution = try await self.resolveCheckpoint(identifier, params)
+        // The resolver reports a user change as unavailable configuration, so drop the hit before it shows an error.
+        guard self.isCurrentUser(appUserID, identifier: identifier) else { return nil }
+        // Listeners hear about the resolution even when the hit is suppressed afterwards.
+        if let invocation { self.notifyResolution(resolution, invocation: invocation) }
+        let customer = try await self.customerInfoBefore(identifier: identifier)
+        guard self.isCurrentUser(appUserID, identifier: identifier) else { return nil }
+        switch resolution {
+        case .matchedWorkflow, .matchedOffering, .matchedAd:
+            // A different hit may have confirmed content and already dismissed while these reads suspended.
+            guard generation == self.presentationGeneration else {
+                Logger.debug(Strings.checkpoint_suppressed_after_other_presentation(checkpointIdentifier: identifier))
+                throw CheckpointError.operationAlreadyInProgress
+            }
+        case .noAction:
+            break
+        }
+        return (resolution, customer)
+    }
+
+    func isCurrentUser(_ appUserID: String?, identifier: String) -> Bool {
+        guard appUserID == self.appUserIDProvider() else {
+            Logger.debug(Strings.checkpoint_suppressed_after_user_change(checkpointIdentifier: identifier))
+            return false
+        }
+        return true
+    }
+
+    func presentOffering(
+        _ offering: Offering,
+        onPresented: (@Sendable () -> Void)?,
+        invocation: CheckpointInvocation,
+        globalPaywallPresenter: PaywallPresenter?,
+        observedInvocation: CheckpointInvocation?
+    ) async throws -> CheckpointExecutionResult {
+        let params = invocation.params
+        let errorPresentationHandler = self.errorPresentationHandler(for: params, invocation: observedInvocation)
+        let outcome = try await self.withPresentationConfirmation(record: onPresented) { confirm in
+            try await self.checkpointPresenter.presentOffering(
+                params: .init(
+                    checkpointIdentifier: invocation.context.identifier.lowercased(),
+                    customVariables: params.customVariables,
+                    presentationMode: params.presentationMode,
+                    offering: offering,
+                    errorPresentationHandler: errorPresentationHandler,
+                    presentationContext: params.presentationContext,
+                    onFlowEvent: self.flowEventHandler(confirming: confirm, notifying: observedInvocation)
+                ),
+                globalPaywallPresenter: nil,
+                localPaywallPresentationHandler: Self.countingHandoff(
+                    to: params.localPaywallPresentationHandler, or: globalPaywallPresenter, confirm: confirm
+                )
+            )
+        }
+        return .init(outcome: outcome, availableProducts: offering.availablePackages.map(\.storeProduct))
+    }
+
+    /// An app presenter may show its own UI, so the offering counts when it is handed over.
+    /// The presenter only calls the handler once it holds the presentation slot.
+    static func countingHandoff(
+        to localHandler: PaywallPresentationHandler?,
+        or globalPresenter: PaywallPresenter?,
+        confirm: @escaping @MainActor @Sendable () -> Void
+    ) -> PaywallPresentationHandler? {
+        guard let handler = localHandler ?? globalPresenter.map({ presenter in
+            { presenter.present(params: $0, completion: $1) }
+        }) else { return nil }
+        return { params, completion in
+            confirm()
+            handler(params, completion)
+        }
+    }
+
+    func withPresentationConfirmation(
+        record: (@Sendable () -> Void)?,
+        present: (@escaping @MainActor @Sendable () -> Void) async throws -> CheckpointPresentationOutcome
+    ) async throws -> CheckpointPresentationOutcome {
+        let confirmation = PendingPresentationConfirmation { [weak self] in
+            self?.presentationGeneration += 1
+            record?()
+        }
+        defer { _ = confirmation.take() }
+        return try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            return try await present { confirmation.take()?() }
+        } onCancel: {
+            _ = confirmation.take()
+        }
+    }
+
+}
+
+/// Cancellation can race the main-actor appearance callback. Exactly one of them takes the confirmation.
+private final class PendingPresentationConfirmation: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private var callback: (@MainActor @Sendable () -> Void)?
+
+    init(_ callback: @escaping @MainActor @Sendable () -> Void) {
+        self.callback = callback
+    }
+
+    func take() -> (@MainActor @Sendable () -> Void)? {
+        self.lock.lock()
+        defer {
+            self.callback = nil
+            self.lock.unlock()
+        }
+        return self.callback
     }
 
 }

@@ -158,7 +158,7 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
             defaultPaywallPresenter: DefaultPaywallPresenter(presentationViewControllerProvider: { nil })
         )
         let manager = CheckpointsManager(
-            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") },
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
             checkpointPresenter: presenter
         )
 
@@ -229,7 +229,9 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
     func testTerminalCustomPaywallError() async {
         let expectedError = NSError(domain: "CheckpointOutcomeBehaviorTests", code: 4)
         let errorPresenter = ErrorPresentationRecorder()
-        let manager = CheckpointsManager { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id") }
+        let manager = CheckpointsManager { _, _ in
+            .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil)
+        }
 
         let result = await manager.checkpointForCallback(
             identifier: "soft_paywall",
@@ -526,6 +528,7 @@ private extension CheckpointsManager {
         cachedCustomerInfoProvider: @escaping CachedCustomerInfoProvider = { nil }
     ) {
         self.init(
+            appUserIDProvider: { "test-user" },
             resolveCheckpoint: resolveCheckpoint,
             customerInfoProvider: customerInfoProvider,
             checkpointPresenter: checkpointPresenter,

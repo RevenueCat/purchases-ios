@@ -178,6 +178,149 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
         expect(tracked).to(beEmpty())
     }
 
+    // The delivery store is compiled out of custom entitlement computation builds.
+    #if !ENABLE_CUSTOM_ENTITLEMENT_COMPUTATION
+    func testPresentedRuleCapsSubsequentHitsAfterOfflineReopenAndIdentityChanges() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let date = MockCurrentDateProvider()
+        try self.configureOfflineCheckpointSDK(user: "alice", directory: directory, date: date)
+        async let one = self.resolveEntryWorkflow()
+        async let two = self.resolveEntryWorkflow()
+        let (presented, pending) = try await (one, two)
+        XCTAssertEqual([presented.workflow.id, pending.workflow.id], ["wf1234", "wf1234"])
+        XCTAssertNotEqual(presented.traceId, pending.traceId)
+        presented.confirmPresentation()
+        presented.confirmPresentation()
+        let next = try await self.resolveEntryWorkflow()
+        XCTAssertEqual(next.workflow.id, "wf5678")
+        let databases = try FileManager.default.subpathsOfDirectory(atPath: directory.path)
+            .filter { $0.hasSuffix(".sqlite") }
+        let database = try XCTUnwrap(databases.onlyElement)
+        do {
+            let reader = try CheckpointRuleDeliveryStore(databaseURL: directory.appendingPathComponent(database))
+            let first = try reader.countDeliveriesInWindow(ruleID: "first", cutoffMillis: 0, evaluationMillis: 0)
+            XCTAssertEqual(first, 1)
+            let fallback = try reader.countDeliveriesInWindow(ruleID: "fallback", cutoffMillis: 0, evaluationMillis: 0)
+            XCTAssertEqual(fallback, 0)
+        }
+
+        let previousSDK = self.purchases
+        defer { withExtendedLifetime(previousSDK) {} }
+        try self.configureOfflineCheckpointSDK(user: "alice", directory: directory, date: date)
+        date.advance(by: 300)
+        let reopened = try await self.resolveEntryWorkflow()
+        XCTAssertEqual(reopened.workflow.id, "wf5678")
+        date.advance(by: 1)
+        // A presentation callback retained across same-user reconfiguration belongs to the previous SDK.
+        pending.confirmPresentation()
+        let expired = try await self.resolveEntryWorkflow()
+        XCTAssertEqual(expired.workflow.id, "wf1234")
+        expired.confirmPresentation()
+
+        try self.configureOfflineCheckpointSDK(user: "bob", directory: directory, date: date)
+        let bob = try await self.resolveEntryWorkflow()
+        XCTAssertEqual(bob.workflow.id, "wf1234")
+        try self.configureOfflineCheckpointSDK(user: "alice", directory: directory, date: date)
+        bob.confirmPresentation()
+        let aliceAgain = try await self.resolveEntryWorkflow()
+        XCTAssertEqual(aliceAgain.workflow.id, "wf1234")
+    }
+
+    func testLoggedOutUsersPendingPresentationDoesNotConsumeAnonymousUsersCap() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        self.httpClient.disableSnapshotTesting()
+        self.httpClient.mock(requestPath: .logIn, response: .init(statusCode: .success,
+                                                                  response: Self.emptyCustomerInfoData))
+        try self.configureOfflineCheckpointSDK(user: nil, directory: directory, date: MockCurrentDateProvider())
+        let firstAnonymousID = self.purchases.appUserID
+        XCTAssertTrue(self.purchases.isAnonymous)
+
+        let bobID = "Bob"
+        _ = try await self.purchases.logIn(bobID)
+        XCTAssertEqual(self.purchases.appUserID, bobID)
+        let bob = try await self.resolveEntryWorkflow()
+        XCTAssertEqual(bob.workflow.id, "wf1234")
+
+        _ = try await self.purchases.logOut()
+        XCTAssertTrue(self.purchases.isAnonymous)
+        XCTAssertNotEqual(self.purchases.appUserID, firstAnonymousID)
+        XCTAssertNotEqual(self.purchases.appUserID, bobID)
+        bob.confirmPresentation()
+
+        let anonymous = try await self.resolveEntryWorkflow()
+        XCTAssertEqual(anonymous.workflow.id, "wf1234")
+        anonymous.confirmPresentation()
+        let next = try await self.resolveEntryWorkflow()
+        XCTAssertEqual(next.workflow.id, "wf5678")
+    }
+
+    private func resolveEntryWorkflow() async throws -> ResolvedCheckpointWorkflow {
+        let result = try await self.purchases.resolveCheckpoint(identifier: "entry", params: .init(),
+                                                                traceID: UUID().uuidString)
+        guard case let .matchedWorkflow(workflow) = result else {
+            XCTFail("Expected a matched workflow, got \(result)")
+            throw CheckpointRulesProviderError.payloadUnavailable
+        }
+        return workflow
+    }
+
+    private func configureOfflineCheckpointSDK(
+        user: String?,
+        directory: URL,
+        date: DateProvider
+    ) throws {
+        let fixtureURL = try XCTUnwrap(Bundle(for: Self.self)
+            .url(forResource: "frequency_cap_checkpoint_rules", withExtension: "json"))
+        let cache = DeviceCache(systemInfo: self.systemInfo, userDefaults: self.userDefaults)
+        let identity = IdentityManager(deviceCache: cache, systemInfo: self.systemInfo, backend: self.backend,
+                                       customerInfoManager: self.customerInfoManager, tokenManager: self.tokenManager,
+                                       attributeSyncing: MockAttributeSyncing(), appUserID: user)
+        self.customerInfoManager.currentUserProvider = identity
+        let history = CheckpointDeliveryHistory(apiKey: "fixture", persistenceDirectory: directory,
+                                                deviceCache: cache, dateProvider: date)
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.checkpointRules] = ["entry": .init(blobRef: "rules")]
+        config.stubbedBlobData[.checkpointRules] = ["entry": try Data(contentsOf: fixtureURL)]
+        config.stubbedTopics[.audiences] = ["default": .init(blobRef: "audiences")]
+        config.stubbedBlobData[.audiences] = ["default": #"{"audience":{"id":"audience","rules":{}}}"#.asData]
+        let workflows = MockWorkflowsConfigProvider()
+        for id in ["wf1234", "wf5678"] {
+            let step = WorkflowStep(id: "screen", type: "screen", screenId: "screen")
+            let workflow = PublishedWorkflow(id: id, displayName: id, initialStepId: step.id,
+                                             singleStepFallbackId: nil, steps: [step.id: step], screens: [:])
+            workflows.stubbedGetWorkflowResult[id] = .init(
+                workflow: workflow, uiConfig: .empty, enrolledVariants: nil
+            )
+        }
+        let resolver = DefaultCheckpointWorkflowResolver(
+            checkpointsConfigProvider: CheckpointsConfigProvider(manager: config),
+            audiencesConfigProvider: AudiencesConfigProvider(manager: config),
+            localRulesEvaluator: LocalRulesEvaluator(dimensionProviders: [],
+                                                     currentAppUserIDProvider: { identity.currentAppUserID },
+                                                     dateProvider: date),
+            workflowManager: WorkflowManager(workflowsConfigProvider: workflows, paywallCache: nil,
+                                             operationDispatcher: self.mockOperationDispatcher),
+            offeringsProvider: { Self.fixtureOfferings },
+            deliveryHistory: history,
+            trackWorkflowEvent: { _ in }
+        )
+        Purchases.clearSingleton()
+        self.purchases = nil
+        self.initializePurchasesInstance(appUserId: user, deviceCache: cache, identityManager: identity,
+                                         checkpointResolver: resolver, dateProvider: date)
+    }
+
+    private static var fixtureOfferings: Offerings {
+        let response = OfferingsResponse(currentOfferingId: nil, offerings: [], placements: nil, targeting: nil,
+                                         uiConfig: nil)
+        return Offerings(offerings: [:], currentOfferingID: nil, placements: nil, targeting: nil,
+                         contents: .init(response: response, httpResponseOriginalSource: .mainServer),
+                         loadedFromDiskCache: true)
+    }
+    #endif
+
     // MARK: - Helpers
 
     private func setUpCheckpointPurchases(
@@ -234,7 +377,7 @@ private final class MatchingCheckpointWorkflowResolver: CheckpointWorkflowResolv
         )
 
         return .init(
-            .matchedOffering(offering, traceID: traceID),
+            .matchedOffering(offering, traceID: traceID, onPresented: nil),
             checkpointRuleID: "rule_123",
             traceID: traceID
         )

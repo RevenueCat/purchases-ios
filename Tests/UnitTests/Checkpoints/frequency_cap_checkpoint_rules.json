@@ -1,0 +1,16 @@
+{
+  "rules": [
+    {
+      "id": "first",
+      "audience_id": "audience",
+      "workflow_id": "wf1234",
+      "timing_frequency_predicate": {
+        "<": [
+          {"rc.eventCount": ["rule_delivered", "first", "period", 300]},
+          1
+        ]
+      }
+    },
+    {"id": "fallback", "audience_id": "audience", "workflow_id": "wf5678"}
+  ]
+}
