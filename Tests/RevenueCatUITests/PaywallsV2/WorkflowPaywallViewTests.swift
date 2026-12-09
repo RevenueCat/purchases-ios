@@ -1776,12 +1776,12 @@ extension WorkflowPaywallViewTests {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.rootViewController = controller
         window.makeKeyAndVisible()
-        defer { window.isHidden = true }
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
         await expect(provider.displayedOffering?.identifier).toEventually(equal(offering.identifier))
         expect(provider.displayedOffering?.internalPaywallComponents?.data.id) == "screen_terminal"
-
-        window.rootViewController = nil
-        await expect(provider.displayedOffering).toEventually(beNil())
     }
 
     @MainActor

@@ -209,8 +209,10 @@ final class WorkflowPresenterTests: TestCase {
         )
         await expect((host.presentedViewController as? PaywallViewController)?.displayedOffering?.identifier)
             .toEventually(equal(offering.identifier), timeout: .seconds(3))
-        try XCTUnwrap(host.presentedViewController as? PaywallViewController).dismiss(animated: false)
+        let controller = try XCTUnwrap(host.presentedViewController as? PaywallViewController)
+        controller.dismiss(animated: false)
         await self.fulfillment(of: [ended], timeout: 3)
+        await expect(controller.displayedOffering).toEventually(beNil())
 
         let sourceTypes = listener.flowEvents.compactMap { $0.property(for: FlowEvent.Keys.eventType) }
         XCTAssertFalse(sourceTypes.contains(FlowEvent.EventTypes.paywallImpression))
