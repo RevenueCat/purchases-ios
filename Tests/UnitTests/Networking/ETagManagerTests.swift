@@ -164,6 +164,24 @@ class ETagManagerTests: TestCase {
         expect(response).to(beNil())
     }
 
+    func testBackendResponseIsReturnedIf304ContainsNoETagAndItHasAlreadyRetried() throws {
+        let response = try XCTUnwrap(
+            self.eTagManager.httpResultFromCacheOrBackend(
+                with: self.responseForTest(url: Self.testURL,
+                                           body: nil,
+                                           eTag: nil,
+                                           statusCode: .notModified,
+                                           requestDate: Date()),
+                request: URLRequest(url: Self.testURL),
+                retried: true,
+                isFallbackURLRequest: false
+            )
+        )
+
+        expect(response.httpStatusCode) == .notModified
+        expect(response.body).to(beEmpty())
+    }
+
     func testBackendResponseIsReturnedIf304AndCantFindCachedAndItHasAlreadyRetried() throws {
         let request = URLRequest(url: Self.testURL)
         let responseObject = try JSONSerialization.data(withJSONObject: ["a": "response"])

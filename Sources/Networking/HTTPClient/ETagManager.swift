@@ -90,6 +90,10 @@ class ETagManager {
         let resultFromBackend = response.asOptionalResponse
 
         guard let eTagInResponse = response.value(forHeaderField: Self.eTagResponseHeader) else {
+            if retried, self.shouldUseCachedVersion(responseCode: statusCode) {
+                // A response without a body would otherwise be retried again.
+                return response.mapBody { $0 ?? Data() }
+            }
             return resultFromBackend
         }
 

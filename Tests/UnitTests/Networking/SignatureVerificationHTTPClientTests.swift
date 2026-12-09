@@ -1055,6 +1055,20 @@ final class InformationalSignatureVerificationHTTPClientTests: BaseSignatureVeri
         expect(requestETags.value) == ["", Self.eTag, ""]
     }
 
+    func testNotModifiedResponseWithoutETagIsRetriedOnlyOnce() throws {
+        let requestETags = self.mockResponses([
+            (statusCode: .notModified, eTag: nil, body: .init())
+        ])
+        self.signing.stubbedVerificationResult = .verified
+
+        let response = self.performVerifiedRequest()
+
+        expect(response).to(beSuccess())
+        expect(response?.value?.httpStatusCode) == .notModified
+        expect(response?.value?.body).to(beEmpty())
+        expect(requestETags.value.count) == 2
+    }
+
     func testIgnoresResponseFromETagManagerIfItHadNotBeenVerified() throws {
         self.signing.stubbedVerificationResult = .verified
 
@@ -1694,7 +1708,7 @@ private extension BaseSignatureVerificationHTTPClientTests {
     /// Stubs one response per request, repeating the last one.
     /// - Returns: the ETag header of each request received.
     final func mockResponses(
-        _ responses: [(statusCode: HTTPStatusCode, eTag: String, body: Data)]
+        _ responses: [(statusCode: HTTPStatusCode, eTag: String?, body: Data)]
     ) -> Atomic<[String?]> {
         let requestETags: Atomic<[String?]> = .init([])
 
@@ -1712,7 +1726,7 @@ private extension BaseSignatureVerificationHTTPClientTests {
                     HTTPClient.ResponseHeader.signature.rawValue: Self.sampleSignature,
                     HTTPClient.ResponseHeader.eTag.rawValue: response.eTag,
                     HTTPClient.ResponseHeader.requestDate.rawValue: String(Self.date1.millisecondsSince1970)
-                ]
+                ].compactMapValues { $0 }
             )
         }
 
