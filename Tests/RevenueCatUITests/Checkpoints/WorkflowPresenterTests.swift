@@ -83,6 +83,7 @@ final class WorkflowPresenterTests: TestCase {
         }
         let _: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
             CheckpointsManager(
+                appUserIDProvider: { "test-user" },
                 resolveCheckpoint: { _, params in
                     .matchedWorkflow(.init(workflow: context.workflow, uiConfig: context.uiConfig,
                                            offerings: context.offerings.offerings, traceId: params.traceID))
