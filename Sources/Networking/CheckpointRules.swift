@@ -26,9 +26,21 @@ struct CheckpointRule: Equatable, Sendable {
     /// can never end up targeting everyone by omission.
     let audienceId: String
     let workflowId: String
+    let schedule: CheckpointRuleSchedule?
 
     /// Omission leaves the rule uncapped. Explicit null stays invalid until its audience matches.
     let timingFrequencyPredicate: RulesEngine.Value?
+
+}
+
+struct CheckpointRuleSchedule: Equatable, Sendable {
+
+    private let start: Date?
+    private let end: Date?
+
+    func contains(_ date: Date) -> Bool {
+        return (self.start.map { $0 <= date } ?? true) && (self.end.map { date < $0 } ?? true)
+    }
 
 }
 
@@ -57,6 +69,7 @@ extension CheckpointRule: Decodable {
         case id
         case audienceId
         case workflowId
+        case schedule
         case timingFrequencyPredicate
     }
 
@@ -68,6 +81,9 @@ extension CheckpointRule: Decodable {
         self.id = try container.decodeIfPresent(String.self, forKey: .id)
         self.audienceId = try container.decode(String.self, forKey: .audienceId)
         self.workflowId = try container.decode(String.self, forKey: .workflowId)
+        self.schedule = container.contains(.schedule) ? try container.decode(
+            CheckpointRuleSchedule.self, forKey: .schedule
+        ) : nil
 
         if container.contains(.timingFrequencyPredicate) {
             // Keep an unreadable predicate invalid until its audience matches.
@@ -85,6 +101,71 @@ extension CheckpointRule: Decodable {
                 debugDescription: "'\(key.rawValue)' is empty"
             )
         }
+    }
+
+}
+
+extension CheckpointRuleSchedule: Decodable {
+
+    private enum CodingKeys: String, CodingKey {
+        case start
+        case end
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let start = try Self.decodeBound(.start, from: container)
+        let end = try Self.decodeBound(.end, from: container)
+
+        guard start != nil || end != nil else {
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: container.codingPath,
+                debugDescription: "Checkpoint rule schedule requires at least one bound"
+            ))
+        }
+
+        if let start, let end, start >= end {
+            throw DecodingError.dataCorruptedError(
+                forKey: .end,
+                in: container,
+                debugDescription: "Checkpoint rule schedule end must follow the start"
+            )
+        }
+
+        self.start = start
+        self.end = end
+    }
+
+    private static func decodeBound(
+        _ key: CodingKeys,
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> Date? {
+        guard container.contains(key) else { return nil }
+
+        let timestamp = try container.decode(String.self, forKey: key)
+        guard let date = Self.parseTimestamp(timestamp) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: key,
+                in: container,
+                debugDescription: "Expected a UTC schedule timestamp with up to six fractional digits"
+            )
+        }
+        return date
+    }
+
+    private static func parseTimestamp(_ timestamp: String) -> Date? {
+        let pattern = #"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z\z"#
+        guard timestamp.range(of: pattern, options: .regularExpression) != nil else { return nil }
+
+        let wholeSeconds = "\(timestamp.prefix(19))Z"
+        let fraction = timestamp.dropFirst(19).dropLast()
+        let formatter = JSONDecoder.iso8601WithoutFractionalSeconds
+        guard let date = formatter.date(from: wholeSeconds),
+              formatter.string(from: date) == wholeSeconds,
+              let fractionalSeconds = Double("0\(fraction)") else { return nil }
+
+        // Foundation's ISO8601 formatter truncates fractional seconds to milliseconds.
+        return date.addingTimeInterval(fractionalSeconds)
     }
 
 }

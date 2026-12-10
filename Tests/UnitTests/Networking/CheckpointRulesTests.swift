@@ -89,6 +89,56 @@ final class CheckpointRulesTests: TestCase {
         }
     }
 
+    func testDecodesOptionalScheduleBounds() throws {
+        let rules = try Self.decode("""
+        {"rules":[
+            {"audience_id":"a","workflow_id":"start-only","schedule":{"start":"2026-12-10T12:00:00.500Z"}},
+            {"audience_id":"a","workflow_id":"end-only","schedule":{"end":"2026-12-10T12:00:00.500Z"}},
+            {"audience_id":"a","workflow_id":"unscheduled"}
+        ]}
+        """).rules
+        XCTAssertEqual(rules.map(\.workflowId), ["start-only", "end-only", "unscheduled"])
+
+        let bound = try XCTUnwrap(ISO8601DateFormatter.default.date(from: "2026-12-10T12:00:00.500Z"))
+        let before = bound.addingTimeInterval(-1)
+        let after = bound.addingTimeInterval(1)
+        let startOnly = try XCTUnwrap(rules[0].schedule)
+        XCTAssertFalse(startOnly.contains(before))
+        XCTAssertTrue(startOnly.contains(bound))
+        XCTAssertTrue(startOnly.contains(after))
+        let endOnly = try XCTUnwrap(rules[1].schedule)
+        XCTAssertTrue(endOnly.contains(before))
+        XCTAssertFalse(endOnly.contains(bound))
+        XCTAssertFalse(endOnly.contains(after))
+        XCTAssertNil(rules[2].schedule)
+    }
+
+    func testSkipsRulesWithMalformedSchedules() throws {
+        let schedules = [
+            "null",
+            "[]",
+            "{}",
+            #"{"start":null}"#,
+            #"{"start":"invalid","end":"2026-12-10T12:00:00Z"}"#,
+            #"{"end":123}"#,
+            #"{"start":"2026-12-10T12:00:00Zjunk"}"#,
+            #"{"end":"2026-12-10T12:00:00.123456Zjunk"}"#,
+            #"{"start":"2026-12-10T12:00:00Z\n"}"#,
+            #"{"start":"2026-02-30T12:00:00Z"}"#,
+            #"{"start":"2026-12-10T12:01:00Z","end":"2026-12-10T12:00:00Z"}"#,
+            #"{"start":"2026-12-10T12:00:00Z","end":"2026-12-10T12:00:00Z"}"#
+        ]
+        for schedule in schedules {
+            let rules = try Self.decode("""
+            {"rules":[
+                {"audience_id":"a","workflow_id":"invalid","schedule":\(schedule)},
+                \(Self.rule("fallback"))
+            ]}
+            """).rules
+            XCTAssertEqual(rules.map(\.workflowId), ["fallback"], schedule)
+        }
+    }
+
     func testDecodesACheckpointWithNoRules() throws {
         expect(try Self.decode(#"{ "id": "chkpt_abc" }"#).rules).to(beEmpty())
     }

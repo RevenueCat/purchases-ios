@@ -103,7 +103,7 @@ final class DisabledCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 }
 
 /// Resolves checkpoints through the ordered rules served by the `checkpoint_rules` remote-config topic, taking
-/// the first rule whose audience and optional timing/frequency predicate match.
+/// the first eligible rule whose audience and optional timing/frequency predicate match.
 ///
 /// The matched rule's workflow body is read first, because its shape decides what else the rule needs: a
 /// workflow whose only step is a terminal `offering` step is handed back to the app as an offering, with
@@ -195,8 +195,11 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
             return .init(noAction: .configurationUnavailable, traceID: traceID)
         }
 
+        // Reuse the same date for schedule eligibility and local rule evaluation.
+        let evaluationDate = self.localRulesEvaluator.currentDate
+        let eligibleRules = rulesSnapshot.ruleSet.rules.filter { $0.schedule?.contains(evaluationDate) ?? true }
         guard self.checkpointsConfigProvider.isCurrent(rulesSnapshot) else { return nil }
-        guard !rulesSnapshot.ruleSet.rules.isEmpty else {
+        guard !eligibleRules.isEmpty else {
             return .init(noAction: .noMatch, traceID: traceID)
         }
 
@@ -224,7 +227,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 
         let ruleEvaluation = try await self.evaluateRules(
             for: identifier,
-            in: rulesSnapshot.ruleSet.rules,
+            eligible: (eligibleRules, evaluationDate),
             params: params,
             audienceConfiguration: audienceConfiguration,
             attempt: attempt
@@ -276,28 +279,6 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
         return rulesSnapshot.configGeneration == audienceConfiguration.configGeneration
             && self.checkpointsConfigProvider.isCurrent(rulesSnapshot)
             && self.audiencesConfigProvider.isCurrent(audienceConfiguration)
-    }
-
-    private func evaluateRules(
-        for identifier: String,
-        in rules: [CheckpointRule],
-        params: CheckpointParams,
-        audienceConfiguration: AudienceConfigurationSnapshot,
-        attempt: CheckpointDeliveryAttempt
-    ) async throws -> AudienceRuleEvaluation {
-        do {
-            return .completed(try await self.matchingRule(
-                for: identifier,
-                in: rules,
-                params: params,
-                audienceConfiguration: audienceConfiguration,
-                attempt: attempt
-            ))
-        } catch let error as CancellationError {
-            throw error
-        } catch {
-            return .unavailable(error)
-        }
     }
 
     func loadOfferings() async -> Offerings? {
@@ -410,30 +391,37 @@ private enum AudienceRuleEvaluation {
 
 private extension DefaultCheckpointWorkflowResolver {
 
-    /// Walks the rules in priority order and returns the first whose audience and timing/frequency predicate match.
-    func matchingRule(
+    func evaluateRules(
         for identifier: String,
-        in rules: [CheckpointRule],
+        eligible: (rules: [CheckpointRule], date: Date),
         params: CheckpointParams,
         audienceConfiguration: AudienceConfigurationSnapshot,
         attempt: CheckpointDeliveryAttempt
-    ) async throws -> CheckpointRule? {
-        return try await self.localRulesEvaluator.match(
-            in: rules,
-            // Already filtered to valid keys by `DimensionResolver`, which exposes them under `custom.*`.
-            customVariables: params.customVariables.mapValues(\.dimensionValue),
-            entryCheckpointIdentifier: nil,
-            logPrefix: "[Checkpoint '\(identifier)'] ",
-            additionalCondition: {
-                try await self.matchesTimingFrequencyPredicate($0, snapshot: $1, attempt: attempt)
-            },
-            predicate: { rule in
-                guard let audience = audienceConfiguration.audiences[rule.audienceId] else {
-                    throw AudienceUnavailableError(audienceID: rule.audienceId)
+    ) async throws -> AudienceRuleEvaluation {
+        do {
+            let rule = try await self.localRulesEvaluator.match(
+                in: eligible.rules,
+                // Already filtered to valid keys by `DimensionResolver`, which exposes them under `custom.*`.
+                customVariables: params.customVariables.mapValues(\.dimensionValue),
+                entryCheckpointIdentifier: nil,
+                evaluationDate: eligible.date,
+                logPrefix: "[Checkpoint '\(identifier)'] ",
+                additionalCondition: {
+                    try await self.matchesTimingFrequencyPredicate($0, snapshot: $1, attempt: attempt)
+                },
+                predicate: { rule in
+                    guard let audience = audienceConfiguration.audiences[rule.audienceId] else {
+                        throw AudienceUnavailableError(audienceID: rule.audienceId)
+                    }
+                    return audience.rules
                 }
-                return audience.rules
-            }
-        )
+            )
+            return .completed(rule)
+        } catch let error as CancellationError {
+            throw error
+        } catch {
+            return .unavailable(error)
+        }
     }
 
     func matchesTimingFrequencyPredicate(

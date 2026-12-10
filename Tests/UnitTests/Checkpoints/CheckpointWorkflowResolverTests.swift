@@ -161,6 +161,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
                     id: nil,
                     audienceId: "audience",
                     workflowId: self.workflowID,
+                    schedule: nil,
                     timingFrequencyPredicate: nil
                 )
             ])
@@ -186,6 +187,76 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
         let resolution = try await self.resolve()
         XCTAssertEqual(Self.noActionReason(resolution), .noMatch)
+    }
+
+    func testScheduledRuleUsesFreshTimeWithTheSameCachedRules() async throws {
+        let second = try XCTUnwrap(ISO8601DateFormatter.default.date(from: "2026-12-10T12:00:00Z"))
+        let cases = [
+            (second.addingTimeInterval(0.123455), self.workflowID),
+            (second.addingTimeInterval(0.123456), "scheduled"),
+            (second.addingTimeInterval(0.123457), "scheduled"),
+            (second.addingTimeInterval(0.123458), self.workflowID),
+            (second.addingTimeInterval(0.123459), self.workflowID)
+        ]
+        let clock = MockDateProvider(stubbedNow: cases[0].0, subsequentNows: cases.dropFirst().map { $0.0 })
+        let evaluator = LocalRulesEvaluator(dimensionProviders: [], currentAppUserIDProvider: { "user" },
+                                            dateProvider: clock)
+        let resolver = self.makeResolver(localRulesEvaluator: evaluator)
+        self.checkpointsProvider.result = .success(try self.rulesWithScheduledWorkflow(audienceID: "audience"))
+        self.workflowsProvider.stubbedGetWorkflowResult["scheduled"] = Self.workflowDataResult(id: "scheduled")
+
+        for (date, expectedWorkflowID) in cases {
+            let result = try await resolver.resolve(
+                identifier: self.checkpointIdentifier,
+                params: self.params,
+                traceID: self.traceID
+            )
+            XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, expectedWorkflowID, "\(date)")
+        }
+    }
+
+    func testOutOfWindowRuleSkipsItsAudienceLookupAndAllowsFallback() async throws {
+        let clock = MockDateProvider(stubbedNow: Date(timeIntervalSince1970: 0))
+        let evaluator = LocalRulesEvaluator(dimensionProviders: [], currentAppUserIDProvider: { "user" },
+                                            dateProvider: clock)
+        let resolver = self.makeResolver(localRulesEvaluator: evaluator)
+        self.checkpointsProvider.result = .success(try self.rulesWithScheduledWorkflow(audienceID: "missing"))
+
+        let result = try await resolver.resolve(
+            identifier: self.checkpointIdentifier,
+            params: self.params,
+            traceID: self.traceID
+        )
+
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
+    }
+
+    func testNoEligibleRulesReturnsNoMatchWithoutLoadingUnavailableAudienceConfig() async throws {
+        let beforeStart = Date(timeIntervalSince1970: 0)
+        let second = try XCTUnwrap(ISO8601DateFormatter.default.date(from: "2026-12-10T12:00:00Z"))
+        let clock = MockDateProvider(stubbedNow: beforeStart, subsequentNows: second.addingTimeInterval(0.123456))
+        let evaluator = LocalRulesEvaluator(dimensionProviders: [], currentAppUserIDProvider: { "user" },
+                                            dateProvider: clock)
+        let resolver = self.makeResolver(localRulesEvaluator: evaluator)
+        let rules = try self.rulesWithScheduledWorkflow(audienceID: "audience")
+        self.checkpointsProvider.result = .success(.init(rules: [try XCTUnwrap(rules.rules.first)]))
+        self.audiencesProvider.configurationUnavailable = true
+
+        let outsideWindow = try await resolver.resolve(
+            identifier: self.checkpointIdentifier,
+            params: self.params,
+            traceID: self.traceID
+        )
+        XCTAssertEqual(Self.noActionReason(outsideWindow.resolution), .noMatch)
+        XCTAssertEqual(self.audiencesProvider.configurationRequestCount, 0)
+
+        let insideWindow = try await resolver.resolve(
+            identifier: self.checkpointIdentifier,
+            params: self.params,
+            traceID: self.traceID
+        )
+        XCTAssertEqual(Self.noActionReason(insideWindow.resolution), .configurationUnavailable)
+        XCTAssertEqual(self.audiencesProvider.configurationRequestCount, 1)
     }
 
     func testLogsRuleEvaluationWithCheckpointPrefix() async throws {
@@ -1827,13 +1898,25 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         return step
     }
 
+    private func rulesWithScheduledWorkflow(audienceID: String) throws -> CheckpointRuleSet {
+        let payload = """
+        {"rules":[
+            {"audience_id":"\(audienceID)","workflow_id":"scheduled","schedule":{
+                "start":"2026-12-10T12:00:00.123456Z","end":"2026-12-10T12:00:00.123458Z"
+            }},
+            {"audience_id":"audience","workflow_id":"\(self.workflowID)"}
+        ]}
+        """
+        return try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+    }
+
     private static func rule(
         workflowID: String,
         audienceID: String = "audience",
         timingFrequencyPredicate: RulesEngine.Value? = nil
     ) -> CheckpointRule {
         return CheckpointRule(id: "rule_\(workflowID)", audienceId: audienceID, workflowId: workflowID,
-                              timingFrequencyPredicate: timingFrequencyPredicate)
+                              schedule: nil, timingFrequencyPredicate: timingFrequencyPredicate)
     }
 
     private static func workflowDataResult(

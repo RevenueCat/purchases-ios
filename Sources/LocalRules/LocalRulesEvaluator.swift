@@ -31,6 +31,8 @@ final class LocalRulesEvaluator: Sendable {
 
     private let dimensionResolver: DimensionResolver
 
+    var currentDate: Date { self.dimensionResolver.currentDate }
+
     init(
         dimensionProviders: [any DimensionProvider],
         currentAppUserIDProvider: @escaping @Sendable () -> String,
@@ -71,6 +73,7 @@ final class LocalRulesEvaluator: Sendable {
         in rules: [Rule],
         customVariables: [String: DimensionValue],
         entryCheckpointIdentifier: String?,
+        evaluationDate: Date? = nil,
         logPrefix: String = "",
         additionalCondition: (Rule, DimensionSnapshot) async throws -> Bool = { _, _ in true },
         predicate resolvePredicate: (Rule) async throws -> String
@@ -84,7 +87,8 @@ final class LocalRulesEvaluator: Sendable {
         do {
             snapshot = try await self.dimensionResolver.snapshot(
                 customVariables: customVariables,
-                entryCheckpointIdentifier: entryCheckpointIdentifier
+                entryCheckpointIdentifier: entryCheckpointIdentifier,
+                evaluationDate: evaluationDate
             )
         } catch is CancellationError {
             throw CancellationError()

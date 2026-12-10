@@ -39,6 +39,8 @@ struct DimensionResolver: Sendable {
     private let currentAppUserIDProvider: @Sendable () -> String
     private let dateProvider: DateProvider
 
+    var currentDate: Date { self.dateProvider.now() }
+
     /// Creates a resolver from injected providers, the current app user, and a clock.
     init(
         dimensionProviders: [any DimensionProvider],
@@ -59,10 +61,11 @@ struct DimensionResolver: Sendable {
     ///   `entry_checkpoint_identifier`, as it does for a direct launch.
     func snapshot(
         customVariables: [String: DimensionValue],
-        entryCheckpointIdentifier: String?
+        entryCheckpointIdentifier: String?,
+        evaluationDate: Date? = nil
     ) async throws -> DimensionSnapshot {
         let appUserID = self.currentAppUserIDProvider()
-        let date = self.dateProvider.now()
+        let date = evaluationDate ?? self.currentDate
         var values: RulesEngine.ObjectValue = [
             Self.evaluatedAtKey: .int(Int64(date.timeIntervalSince1970 * 1_000))
         ]
