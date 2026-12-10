@@ -57,6 +57,18 @@ class DeviceCacheTests: TestCase {
         expect(self.deviceCache.cachedSyncedSK2ObserverModeTransactionIDs()).to(beEmpty())
     }
 
+    func testStandardCheckpointBackgroundDateSurvivesCacheRecreationAndIdentityChanges() {
+        let backgroundDate = Date(timeIntervalSince1970: 10_000)
+        expect(self.deviceCache.lastStandardCheckpointBackgroundDate).to(beNil())
+        self.deviceCache.cache(appUserID: "previous")
+        self.deviceCache.lastStandardCheckpointBackgroundDate = backgroundDate
+        self.deviceCache.clearCaches(oldAppUserID: "previous", andSaveWithNewUserID: "current")
+
+        let reopenedCache = self.create()
+        expect(reopenedCache.cachedAppUserID) == "current"
+        expect(reopenedCache.lastStandardCheckpointBackgroundDate) == backgroundDate
+    }
+
     func testSK2ObserverReceiptRetryCanBeCleared() {
         self.deviceCache.cacheSK2ObserverModeReceiptRetry(.init(transactionID: 123, retryAfter: Date()))
         self.deviceCache.cacheSK2ObserverModeReceiptRetry(nil)

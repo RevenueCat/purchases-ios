@@ -228,7 +228,10 @@ extension Purchases {
     @MainActor
     func startStandardCheckpoints() {
         guard self.remoteConfigEnabled else { return }
-        self.checkpointsManager.startStandardCheckpoints()
+        self.checkpointsManager.startStandardCheckpoints(
+            loadBackgroundDate: { [weak self] in self?.lastStandardCheckpointBackgroundDate },
+            saveBackgroundDate: { [weak self] in self?.lastStandardCheckpointBackgroundDate = $0 }
+        )
     }
 
 }

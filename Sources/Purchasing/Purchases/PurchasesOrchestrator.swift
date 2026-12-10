@@ -309,13 +309,13 @@ final class PurchasesOrchestrator {
         params: CheckpointParams,
         traceID: String
     ) async throws -> CheckpointResolution {
-        // Dated before resolving, which awaits the network, and tracked after so the hit carries what it
-        // resolved to.
-        let date = self.dateProvider.now()
+        // Use the time of the triggering action when supplied. Track after resolving so the hit carries the outcome.
+        let date = params.triggerDate ?? self.dateProvider.now()
         let identifier = identifier.lowercased()
         guard StandardCheckpointIdentifier.isValid(identifier, type: params.checkpointType) else {
             throw ErrorUtils.configurationError(message: "Invalid checkpoint identifier for its checkpoint type.")
         }
+        let expectedAppUserID = params.expectedAppUserID ?? (params.checkpointType == .standard ? self.appUserID : nil)
 
         let resolved = try await self.checkpointResolver.resolve(
             identifier: identifier,
@@ -327,7 +327,8 @@ final class PurchasesOrchestrator {
             identifier: identifier,
             date: date,
             resolved: resolved,
-            checkpointType: params.checkpointType
+            checkpointType: params.checkpointType,
+            expectedAppUserID: expectedAppUserID
         )
 
         return resolved.resolution
@@ -337,7 +338,8 @@ final class PurchasesOrchestrator {
         identifier: String,
         date: Date,
         resolved: ResolvedCheckpoint,
-        checkpointType: CheckpointType
+        checkpointType: CheckpointType,
+        expectedAppUserID: String?
     ) async {
         guard #available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *),
               let manager = self.eventsManager else { return }
@@ -345,7 +347,8 @@ final class PurchasesOrchestrator {
         await manager.track(
             featureEvent: CheckpointEvent.hit(
                 .init(identifier: identifier, date: date, resolved: resolved, checkpointType: checkpointType)
-            )
+            ),
+            expectedAppUserID: expectedAppUserID
         )
     }
 

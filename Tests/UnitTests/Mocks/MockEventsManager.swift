@@ -42,7 +42,7 @@ actor MockEventsManager: EventsManagerType {
     var trackedEvents: [FeatureEvent] = []
     var trackedEventPriorities: [TaskPriority] = []
 
-    func track(featureEvent: FeatureEvent) async {
+    func track(featureEvent: FeatureEvent, expectedAppUserID: String?) async {
         self.trackedEvents.append(featureEvent)
         self.trackedEventPriorities.append(Task.currentPriority)
     }

@@ -16,36 +16,65 @@ import UIKit
 @MainActor
 final class StandardCheckpointCoordinator: NSObject {
 
+    struct Foreground {
+
+        let date: Date
+        let startsSession: Bool
+
+    }
+
+    private static let sessionTimeout: TimeInterval = 30 * 60
+
     private let isApplicationActive: @MainActor () -> Bool
     private let presentationContext: @MainActor () -> PresentationContext?
     private let sleep: @MainActor (UInt64) async throws -> Void
-    private let onForeground: @MainActor (PresentationContext) async -> Void
+    private let now: @MainActor () -> Date
+    private let loadBackgroundDate: @MainActor () -> Date?
+    private let saveBackgroundDate: @MainActor (Date) -> Void
+    private let onForeground: @MainActor (Foreground, PresentationContext) async -> Void
+    private var foreground: Foreground?
     private var didFireInForeground = false
     private var pendingCheck: Task<Void, Never>?
 
-    init(notificationCenter: NotificationCenter = .default,
-         isApplicationActive: @escaping @MainActor () -> Bool = {
-             UIApplication.extensionSafeApplication?.applicationState == .active
-         },
-         presentationContext: @escaping @MainActor () -> PresentationContext? = { activePresentationContext() },
-         sleep: @escaping @MainActor (UInt64) async throws -> Void = { nanoseconds in
-             try await Task.sleep(nanoseconds: nanoseconds)
-         },
-         onForeground: @escaping @MainActor (PresentationContext) async -> Void) {
+    init(
+        loadBackgroundDate: @escaping @MainActor () -> Date?,
+        saveBackgroundDate: @escaping @MainActor (Date) -> Void,
+        notificationCenter: NotificationCenter = .default,
+        isInBackground: Bool? = nil,
+        isApplicationActive: @escaping @MainActor () -> Bool = {
+            UIApplication.extensionSafeApplication?.applicationState == .active
+        },
+        now: @escaping @MainActor () -> Date = { Date() },
+        presentationContext: @escaping @MainActor () -> PresentationContext? = { activePresentationContext() },
+        sleep: @escaping @MainActor (UInt64) async throws -> Void = { nanoseconds in
+            try await Task.sleep(nanoseconds: nanoseconds)
+        },
+        onForeground: @escaping @MainActor (Foreground, PresentationContext) async -> Void
+    ) {
+        let isInBackground = isInBackground ?? (UIApplication.extensionSafeApplication?.applicationState == .background)
         self.isApplicationActive = isApplicationActive
         self.presentationContext = presentationContext
         self.sleep = sleep
+        self.now = now
+        self.loadBackgroundDate = loadBackgroundDate
+        self.saveBackgroundDate = saveBackgroundDate
         self.onForeground = onForeground
         super.init()
 
-        for notification in [UIApplication.didBecomeActiveNotification, UIScene.didActivateNotification,
-                             UIWindow.didBecomeKeyNotification, UIWindow.didBecomeVisibleNotification] {
+        for notification in [UIApplication.willEnterForegroundNotification, UIApplication.didBecomeActiveNotification] {
+            notificationCenter.addObserver(self, selector: #selector(self.beginForeground),
+                                           name: notification, object: nil)
+        }
+        for notification in [UIScene.didActivateNotification, UIWindow.didBecomeKeyNotification,
+                             UIWindow.didBecomeVisibleNotification] {
             notificationCenter.addObserver(self, selector: #selector(self.checkForeground),
                                            name: notification, object: nil)
         }
         notificationCenter.addObserver(self, selector: #selector(self.didEnterBackground),
                                        name: UIApplication.didEnterBackgroundNotification, object: nil)
-        self.checkForeground()
+        if !isInBackground {
+            self.beginForeground()
+        }
     }
 
     static func canPresent(in context: PresentationContext) -> Bool {
@@ -61,10 +90,25 @@ final class StandardCheckpointCoordinator: NSObject {
         self.pendingCheck?.cancel()
         self.pendingCheck = nil
         self.didFireInForeground = false
+        self.foreground = nil
+
+        self.saveBackgroundDate(self.now())
+    }
+
+    @objc private func beginForeground() {
+        if self.foreground == nil {
+            let date = self.now()
+            let startsSession = self.loadBackgroundDate().map {
+                date.timeIntervalSince($0) >= Self.sessionTimeout
+            } ?? true
+            self.foreground = Foreground(date: date, startsSession: startsSession)
+        }
+        self.checkForeground()
     }
 
     @objc private func checkForeground() {
-        guard !self.didFireInForeground else { return }
+        guard let foreground = self.foreground,
+              !self.didFireInForeground else { return }
         self.pendingCheck?.cancel()
 
         // Let UIKit finish activating the scene and installing its window first.
@@ -80,7 +124,7 @@ final class StandardCheckpointCoordinator: NSObject {
                 if let self,
                    let context = self.presentationContext() {
                     self.didFireInForeground = true
-                    await self.onForeground(context)
+                    await self.onForeground(foreground, context)
                     return
                 }
 

@@ -30,6 +30,9 @@ final class CheckpointsManagerTests: TestCase {
         let sceneClass = try XCTUnwrap(NSClassFromString("UIScene") as? NSObject.Type)
         let scene = try XCTUnwrap(sceneClass.init() as? UIScene)
         let notifications = NotificationCenter()
+        var now = Date(timeIntervalSince1970: 10_000)
+        let launchDate = now
+        var lastBackgroundDate: Date?
         var isSceneReady = false
         var hasEnteredBackground = false
         var hits = 0
@@ -38,22 +41,35 @@ final class CheckpointsManagerTests: TestCase {
         let duplicateActivation = self.expectation(description: "Duplicate activation")
         duplicateActivation.isInverted = true
         let foregroundReturn = self.expectation(description: "Return from background")
+        let foregroundWithoutScene = self.expectation(description: "Return before a scene is ready")
         let coordinator = StandardCheckpointCoordinator(
+            loadBackgroundDate: { lastBackgroundDate },
+            saveBackgroundDate: { lastBackgroundDate = $0 },
             notificationCenter: notifications,
+            isInBackground: false,
             isApplicationActive: { true },
+            now: { now },
             presentationContext: {
                 guard isSceneReady else {
-                    firstCheck.fulfill()
+                    if hasEnteredBackground {
+                        foregroundWithoutScene.fulfill()
+                    } else {
+                        firstCheck.fulfill()
+                    }
                     return nil
                 }
                 return PresentationContext(scene: scene)
             },
-            onForeground: { context in
+            onForeground: { foreground, context in
                 XCTAssertTrue(context.scene === scene)
                 hits += 1
                 if hits == 1 {
+                    XCTAssertTrue(foreground.startsSession)
+                    XCTAssertEqual(foreground.date, launchDate)
                     coldLaunch.fulfill()
                 } else if hasEnteredBackground {
+                    XCTAssertFalse(foreground.startsSession)
+                    XCTAssertEqual(foreground.date, lastBackgroundDate?.addingTimeInterval(1_799))
                     foregroundReturn.fulfill()
                 } else {
                     duplicateActivation.fulfill()
@@ -64,6 +80,7 @@ final class CheckpointsManagerTests: TestCase {
 
         await self.fulfillment(of: [firstCheck], timeout: 1)
         XCTAssertEqual(hits, 0)
+        now = now.addingTimeInterval(1)
         isSceneReady = true
         notifications.post(name: UIWindow.didBecomeKeyNotification, object: nil)
         await self.fulfillment(of: [coldLaunch], timeout: 1)
@@ -74,8 +91,16 @@ final class CheckpointsManagerTests: TestCase {
         XCTAssertEqual(hits, 1)
 
         hasEnteredBackground = true
+        isSceneReady = false
         notifications.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
-        notifications.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertEqual(lastBackgroundDate, now)
+        now = now.addingTimeInterval(1_799)
+        notifications.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        await self.fulfillment(of: [foregroundWithoutScene], timeout: 1)
+
+        now = now.addingTimeInterval(60)
+        isSceneReady = true
+        notifications.post(name: UIWindow.didBecomeKeyNotification, object: nil)
         await self.fulfillment(of: [foregroundReturn], timeout: 1)
         XCTAssertEqual(hits, 2)
     }
@@ -407,13 +432,16 @@ final class CheckpointsManagerTests: TestCase {
         var delays: [UInt64] = []
         var hits = 0
         let coordinator = StandardCheckpointCoordinator(
+            loadBackgroundDate: { nil },
+            saveBackgroundDate: { _ in },
             notificationCenter: NotificationCenter(),
+            isInBackground: false,
             isApplicationActive: { true },
             presentationContext: {
                 delays.count >= expectedDelays.count ? PresentationContext(scene: scene) : nil
             },
             sleep: { delays.append($0) },
-            onForeground: { _ in
+            onForeground: { _, _ in
                 hits += 1
                 coldLaunch.fulfill()
             }
@@ -430,7 +458,10 @@ final class CheckpointsManagerTests: TestCase {
         let retryCancelled = self.expectation(description: "Background cancels the retry")
         var readinessChecks = 0
         let coordinator = StandardCheckpointCoordinator(
+            loadBackgroundDate: { nil },
+            saveBackgroundDate: { _ in },
             notificationCenter: notifications,
+            isInBackground: false,
             isApplicationActive: { true },
             presentationContext: {
                 readinessChecks += 1
@@ -441,7 +472,7 @@ final class CheckpointsManagerTests: TestCase {
                 XCTAssertTrue(Task.isCancelled)
                 retryCancelled.fulfill()
             },
-            onForeground: { _ in XCTFail("No presenter is available") }
+            onForeground: { _, _ in XCTFail("No presenter is available") }
         )
         defer { withExtendedLifetime(coordinator) {} }
 
@@ -456,7 +487,10 @@ final class CheckpointsManagerTests: TestCase {
         let coldLaunch = self.expectation(description: "Presenter is ready after the window notification")
         var isPresenterReady = false
         let coordinator = StandardCheckpointCoordinator(
+            loadBackgroundDate: { nil },
+            saveBackgroundDate: { _ in },
             notificationCenter: notifications,
+            isInBackground: false,
             isApplicationActive: { true },
             presentationContext: { isPresenterReady ? PresentationContext(scene: scene) : nil },
             sleep: { _ in
@@ -464,7 +498,7 @@ final class CheckpointsManagerTests: TestCase {
                 notifications.post(name: UIWindow.didBecomeKeyNotification, object: nil)
                 XCTAssertTrue(Task.isCancelled)
             },
-            onForeground: { _ in coldLaunch.fulfill() }
+            onForeground: { _, _ in coldLaunch.fulfill() }
         )
         defer { withExtendedLifetime(coordinator) {} }
 
@@ -490,8 +524,8 @@ final class CheckpointsManagerTests: TestCase {
         )
 
         let checkpoint = Task {
-            await manager.executeAutomaticCheckpoint(
-                identifier: .appForegrounded, params: .init(checkpointType: .standard), canPresent: { canPresent }
+            try? await manager.executeAutomaticCheckpoints(
+                [.appSessionStarted], makeParams: { _ in .init(checkpointType: .standard) }, canPresent: { canPresent }
             )
         }
 
@@ -501,7 +535,52 @@ final class CheckpointsManagerTests: TestCase {
         resume.resume()
         await checkpoint.value
 
-        XCTAssertEqual(resolvedIdentifiers, ["$app_foregrounded"])
+        XCTAssertEqual(resolvedIdentifiers, ["$app_session_started"])
+        XCTAssertTrue(presenter.presentations.isEmpty)
+    }
+
+    func testAutomaticCheckpointsSkipOldMatchWhenUserChangesDuringSessionResolution() async throws {
+        let sessionResolutionStarted = self.expectation(description: "Session resolution started")
+        let customerInfoReadStarted = self.expectation(description: "CustomerInfo read started")
+        var resumeSession: CheckedContinuation<Void, Never>?
+        var resumeCustomerInfo: CheckedContinuation<Void, Never>?
+        var appUserID = "original-user"
+        let presenter = MockWorkflowPresenter()
+        let customerInfo = try Self.customerInfo(activeEntitlements: [])
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { identifier, _ in
+                XCTAssertEqual(appUserID, "original-user")
+                if identifier == "$app_session_started" {
+                    await withCheckedContinuation { continuation in
+                        resumeSession = continuation
+                        sessionResolutionStarted.fulfill()
+                    }
+                }
+                return .matchedWorkflow(Self.workflow())
+            },
+            workflowPresenter: presenter,
+            customerInfoProvider: {
+                await withCheckedContinuation { continuation in
+                    resumeCustomerInfo = continuation
+                    customerInfoReadStarted.fulfill()
+                }
+                return customerInfo
+            },
+            currentAppUserID: { appUserID }
+        )
+
+        let batch = Task {
+            try await manager.executeAutomaticCheckpoints(
+                [.appForegrounded, .appSessionStarted],
+                makeParams: { _ in .init(checkpointType: .standard) }, canPresent: { true }
+            )
+        }
+        await self.fulfillment(of: [sessionResolutionStarted, customerInfoReadStarted], timeout: 1)
+        appUserID = "new-user"
+        resumeSession?.resume()
+        resumeCustomerInfo?.resume()
+        try await batch.value
+
         XCTAssertTrue(presenter.presentations.isEmpty)
     }
 
@@ -528,7 +607,9 @@ final class CheckpointsManagerTests: TestCase {
         )
 
         let checkpoint = Task {
-            await manager.executeAutomaticCheckpoint(identifier: .appForegrounded, params: params) { true }
+            try? await manager.executeAutomaticCheckpoints(
+                [.appSessionStarted], makeParams: { _ in params }, canPresent: { true }
+            )
         }
         await self.fulfillment(of: [presentationStarted], timeout: 1)
         let completePaywall = try XCTUnwrap(paywallCompletion)
@@ -565,13 +646,153 @@ final class CheckpointsManagerTests: TestCase {
                 checkpointType: .standard
             )
 
-            await manager.executeAutomaticCheckpoint(identifier: .appForegrounded, params: params) { true }
+            try? await manager.executeAutomaticCheckpoints(
+
+                [.appSessionStarted], makeParams: { _ in params }, canPresent: { true }
+
+            )
 
             XCTAssertEqual(presenter.presentations.count, failsBeforePresentation ? 0 : 1)
             XCTAssertEqual(errors.map(\.kind), failsBeforePresentation ? [] : [.flowResultSyncFailed])
             XCTAssertEqual(errors.first?.error as NSError?, failsBeforePresentation ? nil : syncError)
             XCTAssertTrue(listener.events.isEmpty)
         }
+    }
+
+    func testSessionEligibilityOnRelaunchUsesPersistedBackgroundTimestamp() async throws {
+        let sceneClass = try XCTUnwrap(NSClassFromString("UIScene") as? NSObject.Type)
+        let scene = try XCTUnwrap(sceneClass.init() as? UIScene)
+        let backgroundDate = Date(timeIntervalSince1970: 10_000)
+
+        for (elapsed, startsSession) in [(1_799.0, false), (1_800.0, true)] {
+            let foregroundDate = backgroundDate.addingTimeInterval(elapsed)
+            let foregroundReached = self.expectation(description: "Launch after \(elapsed) seconds")
+            let coordinator = StandardCheckpointCoordinator(
+                loadBackgroundDate: { backgroundDate },
+                saveBackgroundDate: { _ in XCTFail("Launch must leave the background timestamp intact") },
+                notificationCenter: NotificationCenter(),
+                isInBackground: false,
+                isApplicationActive: { true },
+                now: { foregroundDate },
+                presentationContext: { PresentationContext(scene: scene) },
+                onForeground: { foreground, _ in
+                    XCTAssertEqual(foreground.date, foregroundDate)
+                    XCTAssertEqual(foreground.startsSession, startsSession)
+                    foregroundReached.fulfill()
+                }
+            )
+            await self.fulfillment(of: [foregroundReached], timeout: 1)
+            withExtendedLifetime(coordinator) {}
+        }
+    }
+
+    func testAutomaticCheckpointsResolveBothWithSameContextAndPresentFirstMatch() async throws {
+        let sceneClass = try XCTUnwrap(NSClassFromString("UIScene") as? NSObject.Type)
+        let scene = try XCTUnwrap(sceneClass.init() as? UIScene)
+        let date = Date(timeIntervalSince1970: 10_000)
+        let presenter = MockWorkflowPresenter()
+        presenter.execution = .completed(customerInfo: nil)
+        var resolvedIdentifiers: [String] = []
+        var traceIDs: [String] = []
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { identifier, params in
+                resolvedIdentifiers.append(identifier)
+                traceIDs.append(params.traceID)
+                XCTAssertEqual(params.coreParams.triggerDate, date)
+                XCTAssertEqual(params.coreParams.expectedAppUserID, "test-user")
+                XCTAssertEqual(params.checkpointType, .standard)
+                XCTAssertTrue(params.presentationContext?.scene === scene)
+                return .matchedWorkflow(Self.workflow())
+            },
+            workflowPresenter: presenter
+        )
+
+        try await manager.executeAutomaticCheckpoints(
+            [.appForegrounded, .appSessionStarted],
+            makeParams: { appUserID in
+                .init(standardCheckpointAt: date, presentationContext: .init(scene: scene), appUserID: appUserID)
+            },
+            canPresent: { true }
+        )
+
+        XCTAssertEqual(resolvedIdentifiers, ["$app_foregrounded", "$app_session_started"])
+        XCTAssertEqual(Set(traceIDs).count, 2)
+        XCTAssertEqual(presenter.presentations.map(\.checkpointIdentifier), ["$app_foregrounded"])
+    }
+
+    func testAutomaticCheckpointPassesStartingUserWhenUserChangesBeforeResolution() async throws {
+        let sceneClass = try XCTUnwrap(NSClassFromString("UIScene") as? NSObject.Type)
+        let scene = try XCTUnwrap(sceneClass.init() as? UIScene)
+        var appUserID = "user-a"
+        var expectedUserIDs: [String?] = []
+        let presenter = MockWorkflowPresenter()
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { _, params in
+                XCTAssertEqual(appUserID, "user-b")
+                expectedUserIDs.append(params.coreParams.expectedAppUserID)
+                return .matchedWorkflow(Self.workflow())
+            },
+            workflowPresenter: presenter,
+            currentAppUserID: { appUserID }
+        )
+
+        try await manager.executeAutomaticCheckpoints(
+            [.appForegrounded, .appSessionStarted],
+            makeParams: { startingAppUserID in
+                appUserID = "user-b"
+                return .init(
+                    standardCheckpointAt: Date(timeIntervalSince1970: 10_000),
+                    presentationContext: .init(scene: scene),
+                    appUserID: startingAppUserID
+                )
+            },
+            canPresent: { true }
+        )
+
+        XCTAssertEqual(expectedUserIDs, ["user-a"])
+        XCTAssertTrue(presenter.presentations.isEmpty)
+    }
+
+    func testForegroundMatchPresentsWhileSessionResolutionIsSuspended() async throws {
+        let sessionResolutionStarted = self.expectation(description: "Session resolution started")
+        let foregroundPresented = self.expectation(description: "Foreground checkpoint presented")
+        var resumeSession: CheckedContinuation<Void, Never>?
+        var resolvedIdentifiers: [String] = []
+        let presenter = MockWorkflowPresenter()
+        presenter.onPresent = { request in
+            if request.checkpointIdentifier == "$app_foregrounded" {
+                foregroundPresented.fulfill()
+            }
+        }
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { identifier, _ in
+                if identifier == "$app_session_started" {
+                    await withCheckedContinuation { continuation in
+                        resumeSession = continuation
+                        sessionResolutionStarted.fulfill()
+                    }
+                }
+                resolvedIdentifiers.append(identifier)
+                return .matchedWorkflow(Self.workflow())
+            },
+            workflowPresenter: presenter
+        )
+
+        let batch = Task {
+            try await manager.executeAutomaticCheckpoints(
+                [.appForegrounded, .appSessionStarted],
+                makeParams: { _ in .init(checkpointType: .standard) }, canPresent: { true }
+            )
+        }
+        await self.fulfillment(of: [sessionResolutionStarted, foregroundPresented], timeout: 1)
+        XCTAssertEqual(resolvedIdentifiers, ["$app_foregrounded"])
+
+        let resume = try XCTUnwrap(resumeSession)
+        resume.resume()
+        try await batch.value
+
+        XCTAssertEqual(resolvedIdentifiers, ["$app_foregrounded", "$app_session_started"])
+        XCTAssertEqual(presenter.presentations.map(\.checkpointIdentifier), ["$app_foregrounded"])
     }
     #endif
 
@@ -2853,7 +3074,8 @@ private extension CheckpointsManager {
             try CheckpointsManagerTests.customerInfo(activeEntitlements: [])
         },
         cachedCustomerInfoProvider: @escaping @MainActor () -> CustomerInfo? = { nil },
-        customerInfoSynchronizer: @escaping CustomerInfoSynchronizer = { throw CancellationError() }
+        customerInfoSynchronizer: @escaping CustomerInfoSynchronizer = { throw CancellationError() },
+        currentAppUserID: @escaping @MainActor () -> String? = { "test-user" }
     ) {
         let checkpointPresenter: CheckpointPresenter
         if let defaultPaywallPresenter {
@@ -2870,7 +3092,7 @@ private extension CheckpointsManager {
             )
         }
         self.init(
-            appUserIDProvider: { "test-user" },
+            appUserIDProvider: currentAppUserID,
             resolveCheckpoint: resolveCheckpoint,
             customerInfoProvider: customerInfoProvider,
             checkpointPresenter: checkpointPresenter,

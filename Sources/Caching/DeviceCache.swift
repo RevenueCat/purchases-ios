@@ -117,6 +117,11 @@ class DeviceCache {
         return self.migrateAndReturnValueIfNeeded(for: key.rawValue, decoder: decoder)
     }
 
+    var lastStandardCheckpointBackgroundDate: Date? {
+        get { return self.userDefaults.read { $0.date(forKey: CacheKeys.lastStandardCheckpointBackgroundDate) } }
+        set { self.userDefaults.write { $0.set(newValue, forKey: CacheKeys.lastStandardCheckpointBackgroundDate) } }
+    }
+
     // MARK: - appUserID
 
     func cache(appUserID: String) {
@@ -639,6 +644,7 @@ class DeviceCache {
         case legacyGeneratedAppUserDefaults = "com.revenuecat.userdefaults.appUserID"
         case appUserDefaults = "com.revenuecat.userdefaults.appUserID.new"
         case subscriberAttributes = "com.revenuecat.userdefaults.subscriberAttributes"
+        case lastStandardCheckpointBackgroundDate = "com.revenuecat.userdefaults.lastStandardCheckpointBackgroundDate"
         case productEntitlementMapping = "com.revenuecat.userdefaults.productEntitlementMapping"
         case productEntitlementMappingLastUpdated = "com.revenuecat.userdefaults.productEntitlementMappingLastUpdated"
 

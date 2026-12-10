@@ -291,8 +291,10 @@ final class CheckpointCallParams: @unchecked Sendable {
     let localErrorDialogFactory: ErrorDialogFactory?
     let presentationContext: PresentationContext?
     let checkpointType: CheckpointType
+    let triggerDate: Date?
+    private let expectedAppUserID: String?
 
-    init(
+    convenience init(
         customVariables: [String: CustomVariableValue] = [:],
         presentationMode: FlowPresentationMode = .default,
         paywallPresenter: PaywallPresentationHandler? = nil,
@@ -301,6 +303,44 @@ final class CheckpointCallParams: @unchecked Sendable {
         presentationContext: PresentationContext?,
         checkpointType: CheckpointType = .custom
     ) {
+        self.init(
+            customVariables: customVariables,
+            presentationMode: presentationMode,
+            paywallPresenter: paywallPresenter,
+            errorPresenter: errorPresenter,
+            errorDialogFactory: errorDialogFactory,
+            presentationContext: presentationContext,
+            checkpointType: checkpointType,
+            triggerDate: nil,
+            expectedAppUserID: nil
+        )
+    }
+
+    convenience init(standardCheckpointAt date: Date, presentationContext: PresentationContext, appUserID: String) {
+        self.init(
+            customVariables: [:],
+            presentationMode: .default,
+            paywallPresenter: nil,
+            errorPresenter: nil,
+            errorDialogFactory: nil,
+            presentationContext: presentationContext,
+            checkpointType: .standard,
+            triggerDate: date,
+            expectedAppUserID: appUserID
+        )
+    }
+
+    private init(
+        customVariables: [String: CustomVariableValue],
+        presentationMode: FlowPresentationMode,
+        paywallPresenter: PaywallPresentationHandler?,
+        errorPresenter: ErrorPresentationHandler?,
+        errorDialogFactory: ErrorDialogFactory?,
+        presentationContext: PresentationContext?,
+        checkpointType: CheckpointType,
+        triggerDate: Date?,
+        expectedAppUserID: String?
+    ) {
         self.customVariables = RevenueCat.CustomVariableKeyValidator.validateAndFilter(customVariables)
         self.presentationMode = presentationMode.resolved
         self.localPaywallPresentationHandler = paywallPresenter
@@ -308,12 +348,16 @@ final class CheckpointCallParams: @unchecked Sendable {
         self.localErrorDialogFactory = errorDialogFactory
         self.presentationContext = presentationContext
         self.checkpointType = checkpointType
+        self.triggerDate = triggerDate
+        self.expectedAppUserID = expectedAppUserID
     }
 
     var coreParams: RevenueCat.CheckpointParams {
         return .init(
             customVariables: self.customVariables.mapValues(\.coreCheckpointValue),
-            checkpointType: self.checkpointType
+            checkpointType: self.checkpointType,
+            triggerDate: self.triggerDate,
+            expectedAppUserID: self.expectedAppUserID
         )
     }
 

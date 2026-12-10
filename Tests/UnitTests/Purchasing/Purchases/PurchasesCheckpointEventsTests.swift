@@ -132,6 +132,100 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
         XCTAssertTrue(tracked.isEmpty)
     }
 
+    func testStandardCheckpointHitUsesForegroundTransitionDate() async throws {
+        self.setUpCheckpointPurchases()
+        let foregroundDate = Self.hitDate.addingTimeInterval(-60)
+
+        _ = try await self.purchases.resolveCheckpoint(
+            identifier: "$app_session_started",
+            params: .init(customVariables: [:], checkpointType: .standard, triggerDate: foregroundDate),
+            traceID: "session-trace"
+        )
+
+        let event = try await self.singleTrackedCheckpointEvent()
+        expect(event.data.date) == foregroundDate
+        expect(event.data.checkpointType) == .standard
+    }
+
+    func testStandardCheckpointHitIsDroppedWhenAppUserChangesDuringResolution() async throws {
+        let resolutionStarted = self.expectation(description: "Checkpoint resolution started")
+        let pendingResolution: Atomic<CheckedContinuation<Void, Never>?> = .init(nil)
+        let resolver = MatchingCheckpointWorkflowResolver {
+            await withCheckedContinuation { continuation in
+                pendingResolution.value = continuation
+                resolutionStarted.fulfill()
+            }
+        }
+        self.identityManager.mockIsAnonymous = false
+        self.identityManager.mockAppUserID = "user-a"
+        let store = FeatureEventStore(handler: MockFileHandler())
+        let eventsManager = EventsManager(
+            internalAPI: MockInternalAPI(),
+            userProvider: self.identityManager,
+            store: store,
+            systemInfo: self.systemInfo
+        )
+        self.initializePurchasesInstance(
+            appUserId: "user-a",
+            checkpointResolver: resolver,
+            eventsManager: eventsManager
+        )
+        let purchases = try XCTUnwrap(self.purchases)
+
+        let resolution = Task {
+            try await purchases.resolveCheckpoint(
+                identifier: "$app_session_started",
+                params: .init(customVariables: [:], checkpointType: .standard),
+                traceID: "stale-session-trace"
+            )
+        }
+        await self.fulfillment(of: [resolutionStarted], timeout: 1)
+        let resume = try XCTUnwrap(pendingResolution.value)
+        self.identityManager.mockAppUserID = "user-b"
+        resume.resume()
+
+        guard case .matchedOffering = try await resolution.value else {
+            return XCTFail("Expected the checkpoint resolution to return its original match")
+        }
+        let events = await store.fetch(1)
+        XCTAssertTrue(events.events.isEmpty)
+    }
+
+    func testStandardCheckpointHitIsDroppedWhenBatchUserChangesBeforeCoreResolution() async throws {
+        self.identityManager.mockIsAnonymous = false
+        self.identityManager.mockAppUserID = "user-a"
+        let store = FeatureEventStore(handler: MockFileHandler())
+        let eventsManager = EventsManager(
+            internalAPI: MockInternalAPI(),
+            userProvider: self.identityManager,
+            store: store,
+            systemInfo: self.systemInfo
+        )
+        self.initializePurchasesInstance(
+            appUserId: "user-a",
+            checkpointResolver: MatchingCheckpointWorkflowResolver(),
+            eventsManager: eventsManager
+        )
+
+        let params = CheckpointParams(
+            customVariables: [:],
+            checkpointType: .standard,
+            triggerDate: Self.hitDate,
+            expectedAppUserID: self.purchases.appUserID
+        )
+        self.identityManager.mockAppUserID = "user-b"
+
+        let resolution = try await self.purchases.resolveCheckpoint(
+            identifier: "$app_foregrounded", params: params, traceID: "stale-foreground-trace"
+        )
+
+        guard case .matchedOffering = resolution else {
+            return XCTFail("Expected checkpoint resolution to return a match")
+        }
+        let events = await store.fetch(1)
+        XCTAssertTrue(events.events.isEmpty)
+    }
+
     func testTracksWhatTheCheckpointResolvedTo() async throws {
         self.setUpCheckpointPurchases(resolver: MatchingCheckpointWorkflowResolver())
 
@@ -425,7 +519,14 @@ private final class RecordingCheckpointWorkflowResolver: CheckpointWorkflowResol
 @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
 private final class MatchingCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 
+    private let beforeResolving: @Sendable () async -> Void
+
+    init(beforeResolving: @escaping @Sendable () async -> Void = {}) {
+        self.beforeResolving = beforeResolving
+    }
+
     func resolve(identifier: String, params: CheckpointParams, traceID: String) async throws -> ResolvedCheckpoint {
+        await self.beforeResolving()
         let offering = Offering(
             identifier: "onboarding",
             serverDescription: "Onboarding offering",

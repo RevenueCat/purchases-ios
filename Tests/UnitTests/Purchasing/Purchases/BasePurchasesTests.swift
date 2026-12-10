@@ -292,10 +292,12 @@ class BasePurchasesTests: TestCase {
         paywallCache: PaywallCacheWarmingType? = nil,
         sdkSettingsConfigProvider: SDKSettingsConfigProviderType? = nil,
         subscriberDimensionsConfigProvider: SubscriberDimensionsConfigProviderType? = nil,
-        currentConfiguration: Configuration? = nil
+        currentConfiguration: Configuration? = nil,
+        eventsManager: EventsManagerType? = nil
     ) {
         let identity: IdentityManager = identityManager ?? self.identityManager
         let cache: DeviceCache = deviceCache ?? self.deviceCache
+        let eventsManager = eventsManager ?? self.eventsManager
         self.purchasesOrchestrator = PurchasesOrchestrator(
             productsManager: self.mockProductsManager,
             paymentQueueWrapper: self.paymentQueueWrapper,
@@ -318,7 +320,7 @@ class BasePurchasesTests: TestCase {
             storeMessagesHelper: self.mockStoreMessagesHelper,
             diagnosticsTracker: self.diagnosticsTracker,
             winBackOfferEligibilityCalculator: self.mockWinBackOfferEligibilityCalculator,
-            eventsManager: self.eventsManager,
+            eventsManager: eventsManager,
             storeKit2ProductPurchaser: self.storeKit2ProductPurchaser,
             webPurchaseRedemptionHelper: self.webPurchaseRedemptionHelper,
             checkpointResolver: checkpointResolver,
@@ -369,7 +371,7 @@ class BasePurchasesTests: TestCase {
                                    subscriberAttributes: self.attribution,
                                    operationDispatcher: self.mockOperationDispatcher,
                                    customerInfoManager: self.customerInfoManager,
-                                   eventsManager: self.eventsManager,
+                                   eventsManager: eventsManager,
                                    productsManager: self.mockProductsManager,
                                    offeringsManager: self.mockOfferingsManager,
                                    workflowManager: WorkflowManager(

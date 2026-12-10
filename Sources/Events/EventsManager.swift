@@ -30,7 +30,7 @@ protocol EventsManagerType: AnyObject {
     var eventsListener: EventsListener? { get set }
 
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
-    func track(featureEvent: FeatureEvent) async
+    func track(featureEvent: FeatureEvent, expectedAppUserID: String?) async
 
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
     func track(adEvent: AdEvent) async
@@ -45,6 +45,15 @@ protocol EventsManagerType: AnyObject {
 
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
     func flushFeatureEventsWithBackgroundTask(batchSize: Int)
+}
+
+extension EventsManagerType {
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func track(featureEvent: FeatureEvent) async {
+        await self.track(featureEvent: featureEvent, expectedAppUserID: nil)
+    }
+
 }
 
 @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
@@ -91,13 +100,16 @@ actor EventsManager: EventsManagerType {
         self.priorityFlushRateLimiter = priorityFlushRateLimiter
     }
 
-    func track(featureEvent: FeatureEvent) async {
+    func track(featureEvent: FeatureEvent, expectedAppUserID: String?) async {
         guard featureEvent.shouldStoreEvent else {
             return
         }
 
+        let appUserID = self.userProvider.currentAppUserID
+        if let expectedAppUserID, expectedAppUserID != appUserID { return }
+
         guard let event: StoredFeatureEvent = .init(event: featureEvent,
-                                                    userID: self.userProvider.currentAppUserID,
+                                                    userID: appUserID,
                                                     feature: featureEvent.feature,
                                                     appSessionID: self.appSessionID,
                                                     eventDiscriminator: featureEvent.eventDiscriminator) else {

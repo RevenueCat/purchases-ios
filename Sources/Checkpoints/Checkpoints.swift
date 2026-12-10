@@ -142,6 +142,9 @@ extension CheckpointValue {
     /// The app became active after launch or backgrounding.
     case appForegrounded = "$app_foregrounded"
 
+    /// A new app session, after the required time in the background.
+    case appSessionStarted = "$app_session_started"
+
     /// The event classification for SDK-triggered checkpoints.
     public var checkpointType: CheckpointType { .standard }
 
@@ -163,11 +166,15 @@ public final class CheckpointParams: Equatable, Hashable, CustomStringConvertibl
 
     /// The classification recorded on the `checkpoint_hit` event.
     let checkpointType: CheckpointType
+    let triggerDate: Date?
+    let expectedAppUserID: String?
 
     /// Creates custom checkpoint parameters with the supplied custom variables.
     public init(customVariables: [String: CheckpointValue] = [:]) {
         self.customVariables = customVariables
         self.checkpointType = .custom
+        self.triggerDate = nil
+        self.expectedAppUserID = nil
     }
 
     /// Creates checkpoint parameters with the supplied custom variables and event classification.
@@ -175,6 +182,31 @@ public final class CheckpointParams: Equatable, Hashable, CustomStringConvertibl
     public init(customVariables: [String: CheckpointValue], checkpointType: CheckpointType) {
         self.customVariables = customVariables
         self.checkpointType = checkpointType
+        self.triggerDate = nil
+        self.expectedAppUserID = nil
+    }
+
+    /// Creates checkpoint parameters with the recorded time of the triggering action.
+    @_spi(Internal)
+    public init(customVariables: [String: CheckpointValue], checkpointType: CheckpointType, triggerDate: Date?) {
+        self.customVariables = customVariables
+        self.checkpointType = checkpointType
+        self.triggerDate = triggerDate
+        self.expectedAppUserID = nil
+    }
+
+    /// Creates checkpoint parameters with the triggering action's time and App User ID.
+    @_spi(Internal)
+    public init(
+        customVariables: [String: CheckpointValue],
+        checkpointType: CheckpointType,
+        triggerDate: Date?,
+        expectedAppUserID: String?
+    ) {
+        self.customVariables = customVariables
+        self.checkpointType = checkpointType
+        self.triggerDate = triggerDate
+        self.expectedAppUserID = expectedAppUserID
     }
 
     /// Returns whether two parameter collections contain the same custom variables.

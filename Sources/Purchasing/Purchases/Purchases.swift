@@ -1302,6 +1302,13 @@ public extension Purchases {
         )
     }
 
+    /// App-scoped background timestamp used by the Standard Checkpoints lifecycle.
+    @_spi(Internal)
+    var lastStandardCheckpointBackgroundDate: Date? {
+        get { return self.deviceCache.lastStandardCheckpointBackgroundDate }
+        set { self.deviceCache.lastStandardCheckpointBackgroundDate = newValue }
+    }
+
     internal func offerings(fetchPolicy: OfferingsManager.FetchPolicy) async throws -> Offerings {
         return try await self.offeringsAsync(fetchPolicy: fetchPolicy)
     }

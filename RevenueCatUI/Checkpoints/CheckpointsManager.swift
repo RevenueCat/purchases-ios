@@ -708,32 +708,85 @@ private enum CheckpointOutcome {
 @available(iOS 15.0, *)
 extension CheckpointsManager {
 
-    func startStandardCheckpoints() {
+    func startStandardCheckpoints(
+        loadBackgroundDate: @escaping @MainActor () -> Date?,
+        saveBackgroundDate: @escaping @MainActor (Date) -> Void
+    ) {
         guard self.standardCheckpointCoordinator == nil else { return }
-        self.standardCheckpointCoordinator = StandardCheckpointCoordinator { [weak self] scene in
-            let identifier = StandardCheckpointIdentifier.appForegrounded
-            let params = CheckpointCallParams(
-                customVariables: [:],
-                presentationMode: .default,
-                paywallPresenter: nil,
-                errorDialogFactory: nil,
-                presentationContext: scene,
-                checkpointType: identifier.checkpointType
+        self.standardCheckpointCoordinator = StandardCheckpointCoordinator(
+            loadBackgroundDate: loadBackgroundDate,
+            saveBackgroundDate: saveBackgroundDate
+        ) { [weak self] foreground, scene in
+            let identifiers: [StandardCheckpointIdentifier] = foreground.startsSession
+                ? [.appForegrounded, .appSessionStarted]
+                : [.appForegrounded]
+            try? await self?.executeAutomaticCheckpoints(
+                identifiers,
+                makeParams: { appUserID in
+                    CheckpointCallParams(
+                        standardCheckpointAt: foreground.date, presentationContext: scene, appUserID: appUserID
+                    )
+                },
+                canPresent: { StandardCheckpointCoordinator.canPresent(in: scene) }
             )
-            await self?.executeAutomaticCheckpoint(identifier: identifier, params: params) {
-                StandardCheckpointCoordinator.canPresent(in: scene)
-            }
         }
     }
 
-    func executeAutomaticCheckpoint(
-        identifier: StandardCheckpointIdentifier,
-        params: CheckpointCallParams,
-        canPresent: () -> Bool
-    ) async {
-        let invocation = CheckpointInvocation(identifier: identifier.rawValue, params: params)
-        let outcome = try? await self.executeCheckpointWithContext(invocation, canPresent: canPresent).outcome
-        await self.presentAutomaticCheckpointSyncError(outcome, invocation: invocation)
+    func executeAutomaticCheckpoints(
+        _ identifiers: [StandardCheckpointIdentifier],
+        makeParams: (String) -> CheckpointCallParams,
+        canPresent: @escaping @MainActor () -> Bool
+    ) async throws {
+        guard let appUserID = self.appUserIDProvider() else { return }
+        let generation = self.presentationGeneration
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            var selectedPresentation = false
+            for identifier in identifiers {
+                try Task.checkCancellation()
+                guard self.appUserIDProvider() == appUserID else { break }
+                // Resolving also records the hit, even when an earlier match owns presentation.
+                let invocation = CheckpointInvocation(identifier: identifier.rawValue, params: makeParams(appUserID))
+                guard let resolution = try? await self.resolveInvocation(invocation) else { continue }
+                if case .noAction = resolution { continue }
+                guard !selectedPresentation else { continue }
+                selectedPresentation = true
+                group.addTask { @MainActor in
+                    try await self.presentAutomaticCheckpoint(
+                        invocation: invocation,
+                        resolution: resolution,
+                        appUserID: appUserID,
+                        generation: generation,
+                        canPresent: canPresent
+                    )
+                }
+            }
+            try await group.waitForAll()
+        }
+    }
+
+    private func presentAutomaticCheckpoint(
+        invocation: CheckpointInvocation,
+        resolution: CheckpointResolution,
+        appUserID: String,
+        generation: UInt64,
+        canPresent: @MainActor () -> Bool
+    ) async throws {
+        guard self.appUserIDProvider() == appUserID else { return }
+        let customerInfoBefore = try await self.customerInfoBefore(identifier: invocation.context.identifier)
+        try Task.checkCancellation()
+        guard self.appUserIDProvider() == appUserID,
+              self.presentationGeneration == generation,
+              canPresent() else { return }
+        let execution = try await self.executeCheckpoint(
+            resolution: resolution,
+            customerInfoBefore: customerInfoBefore,
+            globalPaywallPresenter: self.paywallPresenter,
+            invocation: invocation,
+            reportsLifecycleEvents: false
+        )
+        await self.presentAutomaticCheckpointSyncError(
+            execution.outcome, invocation: invocation
+        )
     }
 
     private func presentAutomaticCheckpointSyncError(

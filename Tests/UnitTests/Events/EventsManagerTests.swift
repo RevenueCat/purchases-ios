@@ -93,7 +93,7 @@ class EventsManagerTests: TestCase {
                   result: .noMatch)
         )
 
-        await self.manager.track(featureEvent: event)
+        await self.manager.track(featureEvent: event, expectedAppUserID: Self.userID)
 
         let events = await self.store.storedEvents
         expect(events) == [
