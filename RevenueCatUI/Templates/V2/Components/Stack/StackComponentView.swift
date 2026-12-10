@@ -54,19 +54,6 @@ struct StackComponentView: View {
     @Environment(\.paywallStateDefaults)
     private var paywallStateDefaults
 
-    @Environment(\.paywallHeroLayout)
-    private var heroLayout
-
-    @Environment(\.paywallHeroMediaIdentifier)
-    private var heroMediaIdentifier
-
-    private var safeAreaExemptChildIndex: Int? {
-        if let heroLayout = self.heroLayout {
-            return heroLayout.exemptChildIndicesByStack[ObjectIdentifier(self.viewModel)]
-        }
-        return self.viewModel.firstChildLeadsToHero(self.heroMediaIdentifier) ? 0 : nil
-    }
-
     @Environment(\.paywallRootStackIsZLayer)
     private var paywallRootStackIsZLayer
 
@@ -194,55 +181,16 @@ struct StackComponentView: View {
     }
 
     // swiftlint:disable:next function_body_length
-    private func make(style: StackComponentStyle) -> AnyView {
+    private func make(style: StackComponentStyle) -> some View {
         let layoutSize: PaywallComponent.Size = self.suppressNativeHeaderLayout
             ? .init(width: .fixed(0), height: .fit(nil)) : style.size
-        // Hide the recursive layout's concrete type from callers before Swift substitutes opaque types.
-        // An opaque return type can still crash Release compilation even when the caller wraps it in AnyView.
-        return AnyView(AnyView(Group {
-            switch style.dimension {
-            case .vertical(let horizontalAlignment, let distribution):
-                VerticalStack(
-                    style: style,
-                    horizontalAlignment: horizontalAlignment,
-                    distribution: distribution,
-                    viewModels: self.viewModel.viewModels,
-                    onDismiss: self.onDismiss
-                )
-                // This alignment positions the inner VStack horizontally and vertically
-                .fixedSize(horizontal: self.suppressNativeHeaderLayout, vertical: self.suppressNativeHeaderLayout)
-                .size(layoutSize,
-                      horizontalAlignment: horizontalAlignment.frameAlignment,
-                      verticalAlignment: distribution.verticalFrameAlignment)
-            case .horizontal(let verticalAlignment, let distribution):
-                HorizontalStack(
-                    style: style,
-                    verticalAlignment: verticalAlignment,
-                    distribution: distribution,
-                    viewModels: self.viewModel.viewModels,
-                    onDismiss: self.onDismiss
-                )
-                // This alignment positions the inner VStack horizontally and vertically
-                .fixedSize(horizontal: self.suppressNativeHeaderLayout, vertical: self.suppressNativeHeaderLayout)
-                .size(layoutSize,
-                      horizontalAlignment: distribution.horizontalFrameAlignment,
-                      verticalAlignment: verticalAlignment.frameAlignment)
-            case .zlayer(let alignment):
-                // This alignment defines the position of inner components relative to each other
-                ZStack(alignment: alignment.stackAlignment) {
-                    ComponentsView(
-                        componentViewModels: self.viewModel.viewModels,
-                        onDismiss: self.onDismiss,
-                        safeAreaExemptChildIndex: self.safeAreaExemptChildIndex
-                    )
-                }
-                // These alignments define the position of inner components inside the ZStack
-                .fixedSize(horizontal: self.suppressNativeHeaderLayout, vertical: self.suppressNativeHeaderLayout)
-                .size(layoutSize,
-                      horizontalAlignment: alignment.stackAlignment,
-                      verticalAlignment: alignment.stackAlignment)
-            }
-        })
+        return StackComponentLayout(
+            viewModel: self.viewModel,
+            style: style,
+            layoutSize: layoutSize,
+            suppressNativeHeaderLayout: self.suppressNativeHeaderLayout,
+            onDismiss: self.onDismiss
+        )
         .environment(
             \.nativePaywallHiddenLayoutButtons, self.hiddenLayoutButtons.intersection(self.layoutButtonIdentifiers)
         )
@@ -267,12 +215,11 @@ struct StackComponentView: View {
                 ancestorScrollsVertically: self.paywallAncestorScrollsVertically
             )
         )
-        .shape(border: nil,
-               shape: style.shape,
-               background: style.backgroundStyle,
-               uiConfigProvider: self.viewModel.uiConfigProvider)
-        .apply(badge: style.badge, border: style.border, shadow: style.shadow, shape: style.shape,
-               onDismiss: self.onDismiss)
+        .modifier(StackDecorationModifier(
+            style: style,
+            uiConfigProvider: self.viewModel.uiConfigProvider,
+            onDismiss: self.onDismiss
+        ))
         .padding(self.suppressNativeHeaderLayout ? EdgeInsets() : style.margin)
         .environment(\.nativePaywallLayoutButtons, self.layoutButtonIdentifiers)
         .background {
@@ -292,7 +239,6 @@ struct StackComponentView: View {
             content.hasVisibleContent = content.hasVisibleContent || style.badge != nil
                 || (!self.isHeaderContainer && hasDecoration)
         }
-        )
     }
 
 }
@@ -335,6 +281,27 @@ private extension Axis {
         case .horizontal: return .horizontal
         case .vertical: return .vertical
         }
+    }
+
+}
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+private struct StackDecorationModifier: ViewModifier {
+
+    let style: StackComponentStyle
+    let uiConfigProvider: UIConfigProvider
+    let onDismiss: () -> Void
+
+    func body(content: Content) -> some View {
+        content.shape(border: nil,
+                      shape: self.style.shape,
+                      background: self.style.backgroundStyle,
+                      uiConfigProvider: self.uiConfigProvider)
+            .apply(badge: self.style.badge,
+                   border: self.style.border,
+                   shadow: self.style.shadow,
+                   shape: self.style.shape,
+                   onDismiss: self.onDismiss)
     }
 
 }
@@ -407,7 +374,6 @@ fileprivate extension View {
         }
     }
 
-    // Helper to compute the order or application of border, shadow and badge.
     @ViewBuilder
     func apply(badge: BadgeModifier.BadgeInfo?,
                border: ShapeModifier.BorderInfo?,
@@ -439,6 +405,71 @@ fileprivate extension View {
             self.shape(border: border, shape: shape)
                 .stackBadge(badge, onDismiss: onDismiss)
                 .shadow(shadow: shadow, shape: shape?.toInsettableShape())
+        }
+    }
+
+}
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+private struct StackComponentLayout: View {
+
+    @Environment(\.paywallHeroLayout)
+    private var heroLayout
+
+    @Environment(\.paywallHeroMediaIdentifier)
+    private var heroMediaIdentifier
+
+    let viewModel: StackComponentViewModel
+    let style: StackComponentStyle
+    let layoutSize: PaywallComponent.Size
+    let suppressNativeHeaderLayout: Bool
+    let onDismiss: () -> Void
+
+    private var safeAreaExemptChildIndex: Int? {
+        if let heroLayout = self.heroLayout {
+            return heroLayout.exemptChildIndicesByStack[ObjectIdentifier(self.viewModel)]
+        }
+        return self.viewModel.firstChildLeadsToHero(self.heroMediaIdentifier) ? 0 : nil
+    }
+
+    var body: some View {
+        switch self.style.dimension {
+        case .vertical(let horizontalAlignment, let distribution):
+            VerticalStack(
+                style: self.style,
+                horizontalAlignment: horizontalAlignment,
+                distribution: distribution,
+                viewModels: self.viewModel.viewModels,
+                onDismiss: self.onDismiss
+            )
+            .fixedSize(horizontal: self.suppressNativeHeaderLayout, vertical: self.suppressNativeHeaderLayout)
+            .size(self.layoutSize,
+                  horizontalAlignment: horizontalAlignment.frameAlignment,
+                  verticalAlignment: distribution.verticalFrameAlignment)
+        case .horizontal(let verticalAlignment, let distribution):
+            HorizontalStack(
+                style: self.style,
+                verticalAlignment: verticalAlignment,
+                distribution: distribution,
+                viewModels: self.viewModel.viewModels,
+                onDismiss: self.onDismiss
+            )
+            .fixedSize(horizontal: self.suppressNativeHeaderLayout, vertical: self.suppressNativeHeaderLayout)
+            .size(self.layoutSize,
+                  horizontalAlignment: distribution.horizontalFrameAlignment,
+                  verticalAlignment: verticalAlignment.frameAlignment)
+        case .zlayer(let alignment):
+            ZStack(alignment: alignment.stackAlignment) {
+                ComponentsView(
+                    componentViewModels: self.viewModel.viewModels,
+                    onDismiss: self.onDismiss,
+                    safeAreaExemptChildIndex: self.safeAreaExemptChildIndex
+                )
+            }
+            .fixedSize(horizontal: self.suppressNativeHeaderLayout, vertical: self.suppressNativeHeaderLayout)
+            .size(self.layoutSize,
+                  horizontalAlignment: alignment.stackAlignment,
+                  verticalAlignment: alignment.stackAlignment)
         }
     }
 
