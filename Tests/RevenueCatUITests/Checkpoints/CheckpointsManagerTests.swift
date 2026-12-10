@@ -471,6 +471,40 @@ final class CheckpointsManagerTests: TestCase {
         await self.fulfillment(of: [coldLaunch], timeout: 1)
     }
 
+    func testAutomaticCheckpointSkipsPresentationWhenSceneBecomesUnavailableDuringResolution() async throws {
+        let resolutionStarted = self.expectation(description: "Checkpoint resolution started")
+        var resumeResolution: CheckedContinuation<Void, Never>?
+        var resolvedIdentifiers: [String] = []
+        var canPresent = true
+        let presenter = MockWorkflowPresenter()
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { identifier, _ in
+                await withCheckedContinuation { continuation in
+                    resumeResolution = continuation
+                    resolutionStarted.fulfill()
+                }
+                resolvedIdentifiers.append(identifier)
+                return .matchedWorkflow(Self.workflow())
+            },
+            workflowPresenter: presenter
+        )
+
+        let checkpoint = Task {
+            await manager.executeAutomaticCheckpoint(
+                identifier: .appForegrounded, params: .init(checkpointType: .standard), canPresent: { canPresent }
+            )
+        }
+
+        await self.fulfillment(of: [resolutionStarted], timeout: 1)
+        canPresent = false
+        let resume = try XCTUnwrap(resumeResolution)
+        resume.resume()
+        await checkpoint.value
+
+        XCTAssertEqual(resolvedIdentifiers, ["$app_foregrounded"])
+        XCTAssertTrue(presenter.presentations.isEmpty)
+    }
+
     func testAutomaticCheckpointPresentsPostFlowSyncErrorAfterCancellation() async throws {
         let syncError = NSError(domain: "sync", code: 1)
         let presentationStarted = self.expectation(description: "Paywall presentation started")
@@ -494,7 +528,7 @@ final class CheckpointsManagerTests: TestCase {
         )
 
         let checkpoint = Task {
-            await manager.executeAutomaticCheckpoint(identifier: .appForegrounded, params: params)
+            await manager.executeAutomaticCheckpoint(identifier: .appForegrounded, params: params) { true }
         }
         await self.fulfillment(of: [presentationStarted], timeout: 1)
         let completePaywall = try XCTUnwrap(paywallCompletion)
@@ -531,7 +565,7 @@ final class CheckpointsManagerTests: TestCase {
                 checkpointType: .standard
             )
 
-            await manager.executeAutomaticCheckpoint(identifier: .appForegrounded, params: params)
+            await manager.executeAutomaticCheckpoint(identifier: .appForegrounded, params: params) { true }
 
             XCTAssertEqual(presenter.presentations.count, failsBeforePresentation ? 0 : 1)
             XCTAssertEqual(errors.map(\.kind), failsBeforePresentation ? [] : [.flowResultSyncFailed])

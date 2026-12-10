@@ -136,7 +136,8 @@ private extension CheckpointsManager {
     }
 
     private func executeCheckpointWithContext(
-        _ invocation: CheckpointInvocation
+        _ invocation: CheckpointInvocation,
+        canPresent: () -> Bool = { true }
     ) async throws -> CheckpointExecutionResult {
         let globalPaywallPresenter = self.paywallPresenter
         let identifier = invocation.context.identifier.lowercased()
@@ -149,6 +150,7 @@ private extension CheckpointsManager {
         let resolved = try await self.resolveForPresentation(invocation, skipsCustomerInfoForNoAction: true)
         guard let (resolution, customerInfoBefore) = resolved else { return .init(outcome: .nothingPresented) }
         try Task.checkCancellation()
+        guard canPresent() else { return .init(outcome: .nothingPresented) }
         return try await self.executeCheckpoint(
             resolution: resolution,
             customerInfoBefore: customerInfoBefore,
@@ -718,13 +720,19 @@ extension CheckpointsManager {
                 presentationContext: scene,
                 checkpointType: identifier.checkpointType
             )
-            await self?.executeAutomaticCheckpoint(identifier: identifier, params: params)
+            await self?.executeAutomaticCheckpoint(identifier: identifier, params: params) {
+                StandardCheckpointCoordinator.canPresent(in: scene)
+            }
         }
     }
 
-    func executeAutomaticCheckpoint(identifier: StandardCheckpointIdentifier, params: CheckpointCallParams) async {
+    func executeAutomaticCheckpoint(
+        identifier: StandardCheckpointIdentifier,
+        params: CheckpointCallParams,
+        canPresent: () -> Bool
+    ) async {
         let invocation = CheckpointInvocation(identifier: identifier.rawValue, params: params)
-        let outcome = try? await self.executeCheckpointWithContext(invocation).outcome
+        let outcome = try? await self.executeCheckpointWithContext(invocation, canPresent: canPresent).outcome
         await self.presentAutomaticCheckpointSyncError(outcome, invocation: invocation)
     }
 

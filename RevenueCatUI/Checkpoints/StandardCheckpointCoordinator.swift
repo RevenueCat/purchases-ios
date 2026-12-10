@@ -48,6 +48,15 @@ final class StandardCheckpointCoordinator: NSObject {
         self.checkForeground()
     }
 
+    static func canPresent(in context: PresentationContext) -> Bool {
+        guard let scene = context.windowScene,
+              scene.activationState == .foregroundActive,
+              UIApplication.extensionSafeApplication?.connectedScenes.contains(scene) == true,
+              let window = scene.keyWindow,
+              !window.isHidden else { return false }
+        return context.presentationViewController != nil
+    }
+
     @objc private func didEnterBackground() {
         self.pendingCheck?.cancel()
         self.pendingCheck = nil
@@ -89,10 +98,9 @@ final class StandardCheckpointCoordinator: NSObject {
 private func activePresentationContext() -> PresentationContext? {
     guard let application = UIApplication.extensionSafeApplication else { return nil }
 
-    for case let scene as UIWindowScene in application.connectedScenes
-    where scene.activationState == .foregroundActive {
+    for case let scene as UIWindowScene in application.connectedScenes {
         let context = PresentationContext(scene: scene)
-        if let window = scene.keyWindow, !window.isHidden, context.presentationViewController != nil {
+        if StandardCheckpointCoordinator.canPresent(in: context) {
             return context
         }
     }
