@@ -268,6 +268,27 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         XCTAssertEqual(resolved.checkpointRuleID, "first")
     }
 
+    func testCapReadsHistoryWhenEventStoresCreatedTheirFolderFirst() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        // The event stores create this folder at configuration. The simulator can't create a
+        // folder whose name differs from an existing one only in case.
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("revenuecat/paywall_event_store"),
+                                                withIntermediateDirectories: true)
+        let cache = DeviceCache(systemInfo: MockSystemInfo(finishTransactions: false), userDefaults: MockUserDefaults())
+        cache.cache(appUserID: "user")
+        let history = CheckpointDeliveryHistory(apiKey: "fixture", persistenceDirectory: directory, deviceCache: cache)
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "frequency_cap_checkpoint_rules",
+                                                           withExtension: "json"))
+        let rules = try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(contentsOf: url))
+        self.checkpointsProvider.result = .success(rules)
+        let resolver = self.makeResolver(deliveryHistory: history)
+        let resolved = try await resolver.resolve(
+            identifier: self.checkpointIdentifier, params: self.params, traceID: self.traceID
+        )
+        XCTAssertEqual(resolved.checkpointRuleID, "first")
+    }
+
     func testOnlyConfirmedTerminalOfferingConsumesTheCap() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

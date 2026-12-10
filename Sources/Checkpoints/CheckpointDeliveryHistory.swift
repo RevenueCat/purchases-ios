@@ -111,7 +111,8 @@ final class CheckpointDeliveryHistory: CheckpointDeliveryAttemptProvider, @unche
         let project = Data(apiKey.utf8).sha256String
         self.directory = {
             (persistenceDirectory ?? DirectoryHelper.defaultPersistenceBaseUrl)?
-                .appendingPathComponent("RevenueCat/checkpoint-deliveries")
+                // Same casing as the event stores: the simulator fails to create a case-only variant.
+                .appendingPathComponent("revenuecat/checkpoint-deliveries")
                 .appendingPathComponent(project)
         }
     }
