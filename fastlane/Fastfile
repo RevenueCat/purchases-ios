@@ -2238,11 +2238,39 @@ platform :ios do
     generate_snapshots = ENV["CIRCLECI_TESTS_GENERATE_SNAPSHOTS"] == "true"
     test_configuration = generate_snapshots ? "GenerateSnapshots" : "Default"
     xcargs = "-collect-test-diagnostics never"
+    test_selector = options[:test_selector].to_s.strip
+    isolated_test = !test_selector.empty?
+    parallel_test_execution = ENV.fetch("CIRCLE_NODE_TOTAL", "1").to_i > 1
+    retries_disabled = isolated_test || parallel_test_execution
+    test_plan_name = options[:test_plan] || "BackendIntegrationTests-All"
+    test_plan_path = File.join(__dir__, "..", "BackendIntegrationTests", "#{test_plan_name}.xctestplan")
+    original_test_plan = nil
+
+    if isolated_test && generate_snapshots
+      UI.user_error!("test_selector cannot be combined with snapshot generation")
+    end
 
     replace_api_key_integration_tests
 
     success = false
     begin
+      if isolated_test
+        unless test_selector.match?(%r{\A[A-Za-z_][A-Za-z0-9_]*/[A-Za-z_][A-Za-z0-9_]*(?:/[A-Za-z_][A-Za-z0-9_]*)?\z})
+          UI.user_error!("test_selector must use the format TestTarget/TestClass or TestTarget/TestClass/testMethod")
+        end
+      end
+
+      if retries_disabled
+        # Isolated and parallel full-job executions must produce raw samples. Xcode rejects
+        # `-test-iterations 1` while the test plan also defines repetition settings, so
+        # temporarily remove those settings and restore the original plan in `ensure`.
+        original_test_plan = File.read(test_plan_path)
+        test_plan = JSON.parse(original_test_plan)
+        test_plan.fetch("defaultOptions").delete("maximumTestRepetitions")
+        test_plan.fetch("defaultOptions").delete("testRepetitionMode")
+        File.write(test_plan_path, JSON.pretty_generate(test_plan))
+      end
+
       scan_options = {
         workspace: 'RevenueCat-Tuist.xcworkspace',
         scheme: "BackendIntegrationTests",
@@ -2256,12 +2284,17 @@ platform :ios do
         only_test_configurations: [test_configuration],
         configuration: 'Debug',
         output_directory: "fastlane/test_output/xctest/ios",
-        number_of_retries: generate_snapshots ? 0 : 5,
+        number_of_retries: (generate_snapshots || retries_disabled) ? 0 : 5,
         fail_build: !generate_snapshots,
       }
+      if isolated_test
+        scan_options.merge!(
+          only_testing: [test_selector],
+          number_of_retries: 0,
+          parallel_testing: false
+        )
+      end
       if ENV["RC_STOREKIT_TEST_PREFLIGHT"] == "1" && !generate_snapshots
-        test_plan_name = options[:test_plan] || "BackendIntegrationTests-All"
-        test_plan_path = File.join(__dir__, "..", "BackendIntegrationTests", "#{test_plan_name}.xctestplan")
         preflight_tests = JSON.parse(File.read(test_plan_path)).fetch("testTargets").map do |target|
           "#{target.fetch("target").fetch("name")}/BackendStoreKitPreflightTests"
         end
@@ -2276,11 +2309,31 @@ platform :ios do
         ))
       end
       scan(scan_options)
+      if isolated_test
+        xcresult_path = lane_context[SharedValues::SCAN_GENERATED_XCRESULT_PATH]
+        unless xcresult_path && File.exist?(xcresult_path)
+          UI.user_error!("No xcresult was generated for isolated test selector '#{test_selector}'")
+        end
+
+        test_summary = JSON.parse(
+          sh(
+            "xcrun", "xcresulttool", "get", "test-results", "summary",
+            "--path", xcresult_path, "--compact",
+            log: false
+          )
+        )
+        if test_summary.fetch("totalTestCount").zero?
+          UI.user_error!(
+            "No tests executed for isolated selector '#{test_selector}' in test plan '#{test_plan_name}'"
+          )
+        end
+      end
       success = true
-    rescue => exception
-      raise exception
     ensure
-      if options[:test_plan] == "BackendIntegrationTests-All-CI"
+      if original_test_plan
+        File.write(test_plan_path, original_test_plan)
+      end
+      if options[:test_plan] == "BackendIntegrationTests-All-CI" && !isolated_test && !parallel_test_execution
         # In the All CI backend integration test plan the load shedder tests are ran against us-east-1 and us-east-2 and all the other tests are ran against production
         slack_backend_integration_test_results(
           platform: "iOS",
