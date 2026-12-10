@@ -10,7 +10,10 @@ import GoogleMobileAds
 final class SetupTests: AdapterTestCase {
 
     private static let testToken = RewardVerificationToken(
-        customData: "{\"client_transaction_id\":\"txn_42\"}",
+        customData: """
+        {"api_key":"appl_example","client_transaction_id":"txn_42","impression_id":"imp_42",\
+        "is_debug":false,"is_sandbox":true}
+        """,
         clientTransactionID: "txn_42",
         appUserID: "user_test_42"
     )

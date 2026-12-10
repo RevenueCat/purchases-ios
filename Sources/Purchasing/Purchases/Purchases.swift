@@ -2186,10 +2186,12 @@ extension Purchases {
         impressionId: String
     ) -> RewardVerificationToken {
         let clientTransactionID = UUID().uuidString
-        let payload: [String: String] = [
+        let payload: [String: Any] = [
             "api_key": self.apiKey,
             "client_transaction_id": clientTransactionID,
-            "impression_id": impressionId
+            "impression_id": impressionId,
+            "is_sandbox": self.systemInfo.isSandboxForAPIRequests,
+            "is_debug": self.systemInfo.isDebugBuild
         ]
         let customData: String
         do {

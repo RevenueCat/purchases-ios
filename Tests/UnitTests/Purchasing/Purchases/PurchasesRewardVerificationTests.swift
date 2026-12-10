@@ -627,16 +627,70 @@ extension PurchasesRewardVerificationTests {
         let token = self.purchases.generateRewardVerificationToken(impressionId: impressionId)
 
         let data = try XCTUnwrap(token.customData.data(using: .utf8))
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: String])
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
 
-        expect(json["impression_id"]) == impressionId
-        expect(json["client_transaction_id"]) == token.clientTransactionID
-        expect(json["api_key"]?.isEmpty) == false
+        expect(json["impression_id"] as? String) == impressionId
+        expect(json["client_transaction_id"] as? String) == token.clientTransactionID
+        expect((json["api_key"] as? String)?.isEmpty) == false
+    }
+
+    func testGenerateRewardVerificationTokenMatchesAdEventEnvironment() throws {
+        struct TokenCustomData: Decodable {
+
+            let impressionId: String
+            let isSandbox: Bool
+            let isDebug: Bool
+
+        }
+
+        let sessions: [(name: String, isSandbox: Bool, isDebug: Bool, usesTestStore: Bool)] = [
+            ("Production", false, false, false),
+            ("Debug", false, true, false),
+            ("Sandbox release", true, false, false),
+            ("Test Store release", false, false, true)
+        ]
+        let trackingMetadata = self.makeTrackingMetadata()
+        let eventData = AdRewardEarnedUnverified(
+            networkName: trackingMetadata.networkName,
+            mediatorName: trackingMetadata.mediatorName,
+            adFormat: trackingMetadata.adFormat,
+            placement: trackingMetadata.placement,
+            adUnitId: trackingMetadata.adUnitId,
+            impressionId: trackingMetadata.impressionId,
+            rewardVerificationEnabled: true
+        )
+        let event = AdEvent.rewardEarnedUnverified(.init(captureMethod: .iosAdMobAdapter), eventData)
+        let storedEvent = try XCTUnwrap(StoredAdEvent(event: event,
+                                                      userID: self.identityManager.currentAppUserID,
+                                                      appSessionID: UUID()))
+        let request = HTTPRequest(method: .post(AdEventsRequest(events: [storedEvent])), path: .postAdEvents)
+
+        for session in sessions {
+            let apiKeyValidationResult: Configuration.APIKeyValidationResult = session.usesTestStore
+                ? .simulatedStore
+                : .validApplePlatform
+            self.systemInfo.stubbedIsSandbox = session.isSandbox
+            self.systemInfo.stubbedIsDebugBuild = session.isDebug
+            self.systemInfo.stubbedApiKeyValidationResult = apiKeyValidationResult
+
+            let token = self.purchases.generateRewardVerificationToken(impressionId: eventData.impressionId)
+            let customData = try JSONDecoder.default.decode(TokenCustomData.self, from: Data(token.customData.utf8))
+
+            let headers = request.headers(with: [:],
+                                          defaultHeaders: self.httpClient.defaultHeaders,
+                                          verificationMode: .disabled,
+                                          internalSettings: self.systemInfo.dangerousSettings.internalSettings)
+
+            XCTAssertEqual(customData.impressionId, eventData.impressionId, session.name)
+            XCTAssertEqual(customData.isSandbox, session.isSandbox || session.usesTestStore, session.name)
+            XCTAssertEqual(customData.isDebug, session.isDebug, session.name)
+            XCTAssertEqual(headers["X-Is-Sandbox"], "\(customData.isSandbox)", session.name)
+            XCTAssertEqual(headers["X-Is-Debug-Build"], "\(customData.isDebug)", session.name)
+        }
     }
 
     func testGenerateRewardVerificationTokenCustomDataHasSortedKeys() {
         let token = self.purchases.generateRewardVerificationToken(impressionId: "imp-789")
-        // api_key < client_transaction_id < impression_id alphabetically
         expect(token.customData.hasPrefix("{\"api_key\":")) == true
     }
 

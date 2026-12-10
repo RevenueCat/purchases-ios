@@ -107,6 +107,11 @@ class SystemInfo {
         }
     }
 
+    /// Sandbox classification sent to the backend for this SDK session.
+    var isSandboxForAPIRequests: Bool {
+        return self.isSandbox || self.isSimulatedStoreAPIKey
+    }
+
     /// Whether remote config lifecycle wiring is enabled. Paywall workflows read entirely through
     /// remote config, so this is also the gate for workflows: there's no separate workflows switch,
     /// since the two ship together.
