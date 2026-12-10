@@ -111,6 +111,7 @@ struct ShapeModifier: ViewModifier {
     var border: BorderInfo?
     var shape: Shape
     var background: BackgroundStyle?
+    var clipInset: CGFloat
     var uiConfigProvider: UIConfigProvider?
 
     @Environment(\.colorScheme) var colorScheme
@@ -118,11 +119,13 @@ struct ShapeModifier: ViewModifier {
     init(border: BorderInfo?,
          shape: Shape?,
          background: BackgroundStyle?,
+         clipInset: CGFloat = 0,
          uiConfigProvider: UIConfigProvider?
     ) {
         self.border = border
         self.shape = shape ?? .rectangle(nil)
         self.background = background
+        self.clipInset = clipInset
         self.uiConfigProvider = uiConfigProvider
     }
 
@@ -131,16 +134,17 @@ struct ShapeModifier: ViewModifier {
         switch self.shape {
         case .circle, .pill, .rectangle:
             if let shape = self.shape.toInsettableShape() {
+                let effectiveClipInset = self.border?.width ?? self.clipInset
                 content
                     .backgroundStyle(background)
                 // We want to clip only in case there is a non-Rectangle shape
                 // or if there's a border
-                    .applyIf(!shape.isRectangle() || border != nil) { view in
+                    .applyIf(!shape.isRectangle() || border != nil || clipInset > 0) { view in
                         view
                             .clipShape(
                                 // Adding inset to clip contents within the border
                                 // Mainly to handle transparent borders not showing content
-                                shape.inset(by: border?.width ?? 0 / 2)
+                                shape.inset(by: effectiveClipInset)
                             )
                     }
                 // Place border on top of content
@@ -417,6 +421,7 @@ extension View {
         border: ShapeModifier.BorderInfo?,
         shape: ShapeModifier.Shape?,
         background: BackgroundStyle? = nil,
+        clipInset: CGFloat = 0,
         uiConfigProvider: UIConfigProvider? = nil
     ) -> some View {
         self.modifier(
@@ -424,6 +429,7 @@ extension View {
                 border: border,
                 shape: shape,
                 background: background,
+                clipInset: clipInset,
                 uiConfigProvider: uiConfigProvider
             )
         )

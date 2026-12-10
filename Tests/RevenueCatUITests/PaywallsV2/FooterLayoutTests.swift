@@ -156,18 +156,169 @@ final class FooterLayoutTests: TestCase {
         let size = CGSize(width: 400, height: 600)
         for hasHeader in [false, true] {
             let view = try self.makeSplitPaywallView(hasHeader: hasHeader)
-            let window = self.makeWindow(view: view, size: size, additionalTopInset: 60)
+            let window = self.makeWindow(
+                view: view,
+                size: size,
+                additionalSafeAreaInsets: UIEdgeInsets(top: 60, left: 0, bottom: 0, right: 0)
+            )
             defer { window.isHidden = true }
             let topInset = try XCTUnwrap(window.rootViewController).view.safeAreaInsets.top
             XCTAssertGreaterThanOrEqual(topInset, 60)
 
-            let format = UIGraphicsImageRendererFormat.default()
-            format.scale = 1
-            let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { context in
-                window.layer.render(in: context.cgContext)
-            }
+            let image = self.render(window)
             try self.assertRedPixel(image, column: 300, row: Int(topInset) + 5)
         }
+    }
+
+    @MainActor
+    func testSplitFooterBackgroundExtendsIntoTrailingSafeAreaWhenClipped() throws {
+        let size = CGSize(width: 800, height: 600)
+        let roundedCorners = PaywallComponent.Shape.rectangle(
+            .init(topLeading: 24, topTrailing: 24, bottomLeading: 0, bottomTrailing: 0)
+        )
+        let border = PaywallComponent.Border(color: .init(light: .hex("#00FFFF")), width: 2)
+        let cases: [(PaywallComponent.Shape?, PaywallComponent.Border?, Bool)] = [
+            (roundedCorners, nil, true),
+            (nil, border, false),
+            (roundedCorners, border, true)
+        ]
+
+        for (shape, border, hasRoundedTopTrailing) in cases {
+            let content = PaywallComponent.stack(.init(
+                components: [],
+                size: .init(width: .fill, height: .fixed(100)),
+                backgroundColor: .init(light: .hex("#00FF00")),
+                shape: .rectangle(.init(topLeading: 12, topTrailing: 12, bottomLeading: 12, bottomTrailing: 12))
+            ))
+            let footer = PaywallComponent.StackComponent(
+                components: [content],
+                dimension: .vertical(.center, .center),
+                size: .init(width: .fill, height: .fit(nil)),
+                backgroundColor: .init(light: .hex("#FF0000")),
+                shape: shape,
+                border: border,
+                overflow: .default
+            )
+            let view = try self.makeLoadedPaywallView(componentsConfig: .init(
+                stack: .init(components: []),
+                stickyFooter: .init(stack: footer, layout: .splitTrailing),
+                background: .color(.init(light: .hex("#0000FF")))
+            ))
+            let window = self.makeWindow(
+                view: view,
+                size: size,
+                additionalSafeAreaInsets: UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 60)
+            )
+            defer { window.isHidden = true }
+            let rightInset = Int(try XCTUnwrap(window.rootViewController).view.safeAreaInsets.right)
+            XCTAssertGreaterThanOrEqual(rightInset, 60)
+
+            let image = self.render(window)
+            let trailingSafeAreaX = Int(size.width) - rightInset / 2
+            let contentSafeX = Int(size.width) - rightInset - 20
+
+            // Footer background extends behind trailing safe area, while content stays inside the safe area.
+            try self.assertRedPixel(image, column: trailingSafeAreaX, row: 300)
+            try self.assertPixel(image, column: contentSafeX, row: 300, expected: [0, 255, 0])
+            // Rounded top-trailing corner is at the physical edge, not at the safe-area seam.
+            if hasRoundedTopTrailing {
+                try self.assertPixel(image, column: Int(size.width) - 1, row: 1, expected: [0, 0, 255])
+            }
+            if border != nil {
+                try self.assertPixel(image, column: Int(size.width) - 1, row: 300, expected: [0, 255, 255])
+            }
+            // Body column retains paywall background.
+            try self.assertPixel(image, column: 20, row: 300, expected: [0, 0, 255])
+        }
+    }
+
+    @MainActor
+    func testSplitLeadingFooterBackgroundExtendsIntoLeadingSafeAreaWhenClipped() throws {
+        let size = CGSize(width: 800, height: 600)
+        let content = PaywallComponent.stack(.init(
+            components: [],
+            size: .init(width: .fill, height: .fixed(100)),
+            backgroundColor: .init(light: .hex("#00FF00"))
+        ))
+        let footer = PaywallComponent.StackComponent(
+            components: [content],
+            dimension: .vertical(.center, .center),
+            size: .init(width: .fill, height: .fit(nil)),
+            backgroundColor: .init(light: .hex("#FF0000")),
+            shape: .rectangle(.init(topLeading: 24, topTrailing: 24, bottomLeading: 0, bottomTrailing: 0)),
+            overflow: .default
+        )
+        let view = try self.makeLoadedPaywallView(componentsConfig: .init(
+            stack: .init(components: []),
+            stickyFooter: .init(stack: footer, layout: .splitLeading),
+            background: .color(.init(light: .hex("#0000FF")))
+        ))
+        let window = self.makeWindow(
+            view: view,
+            size: size,
+            additionalSafeAreaInsets: UIEdgeInsets(top: 0, left: 60, bottom: 0, right: 0)
+        )
+        defer { window.isHidden = true }
+        let leftInset = Int(try XCTUnwrap(window.rootViewController).view.safeAreaInsets.left)
+        XCTAssertGreaterThanOrEqual(leftInset, 60)
+
+        let image = self.render(window)
+        try self.assertRedPixel(image, column: leftInset / 2, row: 300)
+        try self.assertPixel(image, column: leftInset + 20, row: 300, expected: [0, 255, 0])
+        try self.assertPixel(image, column: Int(size.width) - 20, row: 300, expected: [0, 0, 255])
+    }
+
+    @MainActor
+    func testNormalFooterBackgroundExtendsIntoTrailingSafeAreaWithoutAffectingContentOrBody() throws {
+        let size = CGSize(width: 400, height: 600)
+        let bodyCard = PaywallComponent.stack(.init(
+            components: [],
+            size: .init(width: .fill, height: .fixed(100)),
+            backgroundColor: .init(light: .hex("#FFFF00")),
+            shape: .rectangle(.init(topLeading: 16, topTrailing: 16, bottomLeading: 16, bottomTrailing: 16))
+        ))
+        let footerContent = PaywallComponent.stack(.init(
+            components: [],
+            size: .init(width: .fill, height: .fixed(80)),
+            backgroundColor: .init(light: .hex("#00FF00")),
+            shape: .rectangle(.init(topLeading: 12, topTrailing: 12, bottomLeading: 12, bottomTrailing: 12))
+        ))
+        let footer = PaywallComponent.StackComponent(
+            components: [footerContent],
+            dimension: .vertical(.center, .start),
+            size: .init(width: .fill, height: .fit(nil)),
+            backgroundColor: .init(light: .hex("#FF0000")),
+            padding: .init(top: 24, bottom: 24, leading: 0, trailing: 0),
+            shape: .rectangle(.init(topLeading: 24, topTrailing: 24, bottomLeading: 0, bottomTrailing: 0)),
+            overflow: .default
+        )
+        let view = try self.makeLoadedPaywallView(componentsConfig: .init(
+            stack: .init(components: [bodyCard], dimension: .vertical(.center, .start)),
+            stickyFooter: .init(stack: footer, layout: .normal),
+            background: .color(.init(light: .hex("#0000FF")))
+        ))
+        let window = self.makeWindow(
+            view: view,
+            size: size,
+            additionalSafeAreaInsets: UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 60)
+        )
+        defer { window.isHidden = true }
+        let rightInset = Int(try XCTUnwrap(window.rootViewController).view.safeAreaInsets.right)
+        let topInset = Int(try XCTUnwrap(window.rootViewController).view.safeAreaInsets.top)
+        XCTAssertGreaterThanOrEqual(rightInset, 60)
+
+        let image = self.render(window)
+        let trailingSafeAreaX = Int(size.width) - rightInset / 2
+        let contentSafeX = Int(size.width) - rightInset - 20
+        let footerContentRow = Int(size.height) - 64
+
+        // Footer background extends behind trailing safe area, while footer content stays inside safe area.
+        try self.assertRedPixel(image, column: trailingSafeAreaX, row: footerContentRow)
+        try self.assertPixel(image, column: contentSafeX, row: footerContentRow, expected: [0, 255, 0])
+        // Body rounded stack does NOT extend into trailing safe area.
+        let bodyRow = topInset + 50
+        try self.assertPixel(image, column: contentSafeX, row: bodyRow, expected: [255, 255, 0])
+        try self.assertPixel(image, column: trailingSafeAreaX, row: bodyRow, expected: [0, 0, 255])
     }
 
     @MainActor
@@ -179,14 +330,21 @@ final class FooterLayoutTests: TestCase {
         let footer = PaywallComponent.StackComponent(
             components: [marker], dimension: .vertical(.center, .start), overflow: .default
         )
+        return try self.makeLoadedPaywallView(componentsConfig: .init(
+            stack: .init(components: []),
+            header: hasHeader ? .init(stack: .init(components: [marker])) : nil,
+            stickyFooter: .init(stack: footer, layout: .splitTrailing),
+            background: .color(.init(light: .hex("#FFFFFF")))
+        ))
+    }
+
+    @MainActor
+    private func makeLoadedPaywallView(
+        componentsConfig: PaywallComponentsData.PaywallComponentsConfig
+    ) throws -> some View {
         let provider = PaywallsV2LayoutFixtures.uiConfigProvider
         let state = try PaywallsV2View.createPaywallState(
-            componentsConfig: .init(
-                stack: .init(components: []),
-                header: hasHeader ? .init(stack: .init(components: [marker])) : nil,
-                stickyFooter: .init(stack: footer, layout: .splitTrailing),
-                background: .color(.init(light: .hex("#FFFFFF")))
-            ),
+            componentsConfig: componentsConfig,
             componentsLocalizations: ["en_US": [:]],
             preferredLocales: [Locale(identifier: "en_US")],
             defaultLocale: "en_US",
@@ -210,6 +368,15 @@ final class FooterLayoutTests: TestCase {
         .environmentObject(PurchaseHandler.mock())
         .environment(\.colorScheme, .light)
         .environment(\.layoutDirection, .leftToRight)
+    }
+
+    @MainActor
+    private func render(_ window: UIWindow) -> UIImage {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        return UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { context in
+            window.layer.render(in: context.cgContext)
+        }
     }
 
     @MainActor
@@ -259,9 +426,13 @@ final class FooterLayoutTests: TestCase {
     }
 
     @MainActor
-    private func makeWindow(view: some View, size: CGSize, additionalTopInset: CGFloat = 0) -> UIWindow {
+    private func makeWindow(
+        view: some View,
+        size: CGSize,
+        additionalSafeAreaInsets: UIEdgeInsets = .zero
+    ) -> UIWindow {
         let controller = UIHostingController(rootView: view)
-        controller.additionalSafeAreaInsets.top = additionalTopInset
+        controller.additionalSafeAreaInsets = additionalSafeAreaInsets
         let window = UIWindow(frame: CGRect(origin: .zero, size: size))
         window.rootViewController = controller
         window.makeKeyAndVisible()

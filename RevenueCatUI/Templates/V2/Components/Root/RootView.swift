@@ -226,6 +226,7 @@ struct RootView: View {
                 if let bottomFooter {
                     StackComponentView(
                         viewModel: bottomFooter.stackViewModel,
+                        isStickyFooter: true,
                         onDismiss: onDismiss,
                         additionalPadding: EdgeInsets(
                             top: 0,
@@ -247,6 +248,7 @@ struct RootView: View {
     private func splitFooter(_ footer: StickyFooterComponentViewModel) -> some View {
         StackComponentView(
             viewModel: footer.stackViewModel,
+            isStickyFooter: true,
             isSplitFooter: true,
             onDismiss: onDismiss,
             additionalPadding: EdgeInsets(

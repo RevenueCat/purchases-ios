@@ -70,6 +70,7 @@ struct StackComponentView: View {
 
     private let viewModel: StackComponentViewModel
     private let isScrollableByDefault: Bool
+    private let isStickyFooter: Bool
     private let isSplitFooter: Bool
     private let onDismiss: () -> Void
     /// Used when this stack needs more padding than defined in the component, e.g. to avoid being drawn in the safe
@@ -82,6 +83,7 @@ struct StackComponentView: View {
     init(
         viewModel: StackComponentViewModel,
         isScrollableByDefault: Bool = false,
+        isStickyFooter: Bool = false,
         isSplitFooter: Bool = false,
         onDismiss: @escaping () -> Void,
         additionalPadding: EdgeInsets? = nil,
@@ -90,6 +92,7 @@ struct StackComponentView: View {
     ) {
         self.viewModel = viewModel
         self.isScrollableByDefault = isScrollableByDefault || isSplitFooter
+        self.isStickyFooter = isStickyFooter || isSplitFooter
         self.isSplitFooter = isSplitFooter
         self.onDismiss = onDismiss
         self.additionalPadding = additionalPadding ?? EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
@@ -218,6 +221,7 @@ struct StackComponentView: View {
         .modifier(StackDecorationModifier(
             style: style,
             uiConfigProvider: self.viewModel.uiConfigProvider,
+            isStickyFooter: self.isStickyFooter,
             onDismiss: self.onDismiss
         ))
         .padding(self.suppressNativeHeaderLayout ? EdgeInsets() : style.margin)
@@ -290,18 +294,27 @@ private struct StackDecorationModifier: ViewModifier {
 
     let style: StackComponentStyle
     let uiConfigProvider: UIConfigProvider
+    let isStickyFooter: Bool
     let onDismiss: () -> Void
 
     func body(content: Content) -> some View {
-        content.shape(border: nil,
-                      shape: self.style.shape,
-                      background: self.style.backgroundStyle,
-                      uiConfigProvider: self.uiConfigProvider)
-            .apply(badge: self.style.badge,
-                   border: self.style.border,
-                   shadow: self.style.shadow,
-                   shape: self.style.shape,
-                   onDismiss: self.onDismiss)
+        if self.isStickyFooter {
+            content.applyStickyFooterDecoration(
+                style: self.style,
+                uiConfigProvider: self.uiConfigProvider,
+                onDismiss: self.onDismiss
+            )
+        } else {
+            content.shape(border: nil,
+                          shape: self.style.shape,
+                          background: self.style.backgroundStyle,
+                          uiConfigProvider: self.uiConfigProvider)
+                .apply(badge: self.style.badge,
+                       border: self.style.border,
+                       shadow: self.style.shadow,
+                       shape: self.style.shape,
+                       onDismiss: self.onDismiss)
+        }
     }
 
 }
@@ -371,6 +384,108 @@ fileprivate extension View {
             self.fixedSize(horizontal: false, vertical: true)
         default:
             self
+        }
+    }
+
+    @ViewBuilder
+    func applyStickyFooterDecoration(
+        style: StackComponentStyle,
+        uiConfigProvider: UIConfigProvider,
+        onDismiss: @escaping () -> Void
+    ) -> some View {
+        let background = style.backgroundStyle
+        let badge = style.badge
+        let border = style.border
+        let shadow = style.shadow
+        let shape = style.shape
+        let clipInset = border?.width ?? 0
+        let outerBadge = Self.shouldApplyStickyFooterBadgeOutsideDecoration(badge)
+        let usesShapeBasedShadow = Self.usesShapeBasedShadow
+
+        // Apply the content clip before `.background` so only the background's clipShape expands into safe areas.
+        let decorated = self
+            .applyStickyFooterContentClip(
+                badge: outerBadge ? nil : badge,
+                clipInset: clipInset,
+                shape: shape,
+                uiConfigProvider: uiConfigProvider,
+                onDismiss: onDismiss
+            )
+            .background {
+                if background != nil || (usesShapeBasedShadow && shadow != nil) {
+                    Color.clear
+                        .shape(
+                            border: nil,
+                            shape: shape,
+                            background: background,
+                            clipInset: clipInset,
+                            uiConfigProvider: uiConfigProvider
+                        )
+                        .applyIf(usesShapeBasedShadow) { view in
+                            view.shadow(shadow: shadow, shape: shape?.toInsettableShape())
+                        }
+                        .ignoresSafeArea()
+                }
+            }
+            .overlay {
+                if let border {
+                    Color.clear
+                        .shape(
+                            border: border,
+                            shape: shape,
+                            background: nil,
+                            uiConfigProvider: uiConfigProvider
+                        )
+                        .allowsHitTesting(false)
+                        .ignoresSafeArea()
+                }
+            }
+            .applyIf(!usesShapeBasedShadow) { view in
+                // macOS 12–13 fall back to alpha-based `.shadow()`, which requires the rendered footer content.
+                view.shadow(shadow: shadow, shape: shape?.toInsettableShape())
+            }
+
+        if outerBadge {
+            decorated.stackBadge(badge, onDismiss: onDismiss)
+        } else {
+            decorated
+        }
+    }
+
+    private static var usesShapeBasedShadow: Bool {
+        if #available(macOS 14.0, *) {
+            return true
+        } else {
+            return false
+        }
+    }
+
+    private static func shouldApplyStickyFooterBadgeOutsideDecoration(_ badge: BadgeModifier.BadgeInfo?) -> Bool {
+        switch badge?.style {
+        case .overlaid:
+            return true
+        case .edgeToEdge:
+            return badge?.alignment == .top || badge?.alignment == .bottom
+        default:
+            return false
+        }
+    }
+
+    @ViewBuilder
+    private func applyStickyFooterContentClip(
+        badge: BadgeModifier.BadgeInfo?,
+        clipInset: CGFloat,
+        shape: ShapeModifier.Shape?,
+        uiConfigProvider: UIConfigProvider,
+        onDismiss: @escaping () -> Void
+    ) -> some View {
+        switch badge?.style {
+        case .nested:
+            self.shape(border: nil, shape: shape, uiConfigProvider: uiConfigProvider)
+                .stackBadge(badge, onDismiss: onDismiss)
+        default:
+            self.shape(border: nil, shape: shape, clipInset: clipInset, uiConfigProvider: uiConfigProvider)
+                .stackBadge(badge, onDismiss: onDismiss)
         }
     }
 
