@@ -161,6 +161,10 @@ internal typealias SK2BillingPlanType = StoreKit.Product.SubscriptionInfo.Billin
     @available(iOS 26.4, tvOS 26.4, watchOS 26.4, macOS 26.4, visionOS 26.4, *)
     @objc public var installmentsInfo: InstallmentsInfo? { self.product.installmentsInfo }
 
+    @available(iOS 27.3, macOS 27.3, tvOS 27.3, watchOS 27.3, visionOS 27.3, *)
+    @_spi(Experimental)
+    @objc public var multiSeatTieredPricing: MultiSeatTieredPricing? { self.product.multiSeatTieredPricing }
+
     /// A unique identifier for this product, including its billing plan.
     /// Use this for caches or lookups whose values can differ between billing plans.
     /// For example, "annual" and "annual:monthly" share a `productIdentifier` but have distinct `id` values.
@@ -278,6 +282,19 @@ internal protocol StoreProductType: Sendable {
     /// and will be nil when the billing plan is upFront or when the billing plan is not specified.
     @available(iOS 26.4, tvOS 26.4, watchOS 26.4, macOS 26.4, visionOS 26.4, *)
     var installmentsInfo: InstallmentsInfo? { get }
+
+    /// Describes the pricing for multiseat purchases when specific volume discount tiers
+    /// are available for the product.
+    ///
+    /// If this product is purchased with multiple seats and this value is nil,
+    /// the price per seat is equal to ``StoreProduct/price``.
+    ///
+    /// This will be nil for StoreKit 2 if the product does not support
+    /// multiseat purchasing, or if the product does not have specific pricing tiers.
+    ///
+    /// Always nil when using StoreKit 1 or the Test Store.
+    @available(iOS 27.3, macOS 27.3, tvOS 27.3, watchOS 27.3, visionOS 27.3, *)
+    var multiSeatTieredPricing: MultiSeatTieredPricing? { get }
 
     /// A unique identifier for this product, including its billing plan.
     /// Use this for caches or lookups whose values can differ between billing plans.

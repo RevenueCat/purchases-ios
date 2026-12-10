@@ -73,6 +73,9 @@ func main() -> Int {
 
     checkStorefrontAPI()
 
+    checkMultiSeatTieredPricingAPI()
+    checkMultiSeatPriceTierAPI()
+
     checkVerificationResultAPI()
 
     checkDangerousSettingsAPI()

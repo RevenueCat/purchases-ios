@@ -84,6 +84,11 @@ internal struct SK1StoreProduct: StoreProductType {
         nil
     }
 
+    var multiSeatTieredPricing: MultiSeatTieredPricing? {
+        // Multiseat purchases are not supported for StoreKit 1.
+        nil
+    }
+
     var id: String { return self.productIdentifier }
 }
 

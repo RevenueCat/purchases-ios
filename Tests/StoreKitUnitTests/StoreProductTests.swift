@@ -12,7 +12,7 @@
 //  Created by Andrés Boedo on 1/9/21.
 
 import Nimble
-@testable @_spi(Internal) import RevenueCat
+@testable @_spi(Internal) @_spi(Experimental) import RevenueCat
 import StoreKitTest
 import XCTest
 
@@ -532,6 +532,43 @@ extension StoreProductTests {
         expect(storeProduct.id) == productIdentifier
     }
 
+    func testMultiSeatTieredPricingIsNilForSK1Product() {
+        let sk1Product = MockSK1Product(mockProductIdentifier: "com.revenuecat.product")
+        let sk1StoreProduct = SK1StoreProduct(sk1Product: sk1Product)
+
+        expect(sk1StoreProduct.multiSeatTieredPricing).to(beNil())
+    }
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func testMultiSeatTieredPricingIsNilForSK2SubscriptionWithoutMultiSeatSupport() async throws {
+        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+
+        let storeProduct = try await self.fetchSk2StoreProduct(Self.productID)
+
+        expect(storeProduct.productCategory) == .subscription
+        expect(storeProduct.multiSeatTieredPricing).to(beNil())
+    }
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func testMultiSeatTieredPricingIsNilForSK2ConsumableProduct() async throws {
+        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+
+        let storeProduct = try await self.fetchSk2StoreProduct(Self.consumableProductId)
+
+        expect(storeProduct.productType) == .consumable
+        expect(storeProduct.multiSeatTieredPricing).to(beNil())
+    }
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func testMultiSeatTieredPricingIsNilForSK2NonConsumableProduct() async throws {
+        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+
+        let storeProduct = try await self.fetchSk2StoreProduct(Self.nonConsumableProductId)
+
+        expect(storeProduct.productType) == .nonConsumable
+        expect(storeProduct.multiSeatTieredPricing).to(beNil())
+    }
+
     func testIdReturnsProductIdentifierForTestProductWithoutInstallmentsInfo() {
         let productIdentifier = "com.revenuecat.product"
         let storeProduct = Self.testProduct(
@@ -700,6 +737,74 @@ extension StoreProductTests {
         )
 
         expect(storeProduct.id) == productIdentifier
+    }
+
+}
+
+// MARK: - Multiseat Tiered Pricing Tests
+
+@available(iOS 14.0, tvOS 14.0, macOS 11.0, watchOS 7.0, *)
+extension StoreProductTests {
+
+    // MARK: SK2StoreProduct initializers
+
+    @available(iOS 26.4, tvOS 26.4, macOS 26.4, watchOS 26.4, visionOS 26.4, *)
+    func testMultiSeatTieredPricingIsNilForSK2ProductCreatedWithCompoundProductIdentifier() async throws {
+        try AvailabilityChecks.iOS264APIAvailableOrSkipTest()
+
+        let sk2Product = try await self.fetchSk2Product(Self.productID)
+        let storeProduct = SK2StoreProduct(
+            sk2Product: sk2Product,
+            compoundProductIdentifier: CompoundProductIdentifier(for: sk2Product)
+        )
+
+        expect(storeProduct.multiSeatTieredPricing).to(beNil())
+    }
+
+    @available(iOS 26.4, tvOS 26.4, macOS 26.4, watchOS 26.4, visionOS 26.4, *)
+    func testMultiSeatTieredPricingIsNilForSK2ProductCreatedWithBillingPlanAndInstallmentsInfo() async throws {
+        try AvailabilityChecks.iOS264APIAvailableOrSkipTest()
+
+        let productIdentifier = Self.productIDWithBillingPlans
+        let compoundProductIdentifier = try XCTUnwrap(CompoundProductIdentifier(
+            compoundProductIdentifier: "\(productIdentifier):monthly"
+        ))
+        let storeProduct = SK2StoreProduct(
+            sk2Product: try await self.fetchSk2Product(productIdentifier),
+            compoundProductIdentifier: compoundProductIdentifier,
+            installmentsInfo: Self.installmentsInfo(commitmentInstallmentsCount: 12)
+        )
+
+        expect(storeProduct.multiSeatTieredPricing).to(beNil())
+    }
+
+    // MARK: Public StoreProduct API
+
+    @available(iOS 27.3, tvOS 27.3, macOS 27.3, watchOS 27.3, visionOS 27.3, *)
+    func testStoreProductMultiSeatTieredPricingIsNilForSK1Product() throws {
+        try AvailabilityChecks.iOS273APIAvailableOrSkipTest()
+
+        let storeProduct = StoreProduct(sk1Product: MockSK1Product(mockProductIdentifier: "com.revenuecat.product"))
+
+        expect(storeProduct.multiSeatTieredPricing).to(beNil())
+    }
+
+    @available(iOS 27.3, tvOS 27.3, macOS 27.3, watchOS 27.3, visionOS 27.3, *)
+    func testStoreProductMultiSeatTieredPricingIsNilForSK2SubscriptionWithoutMultiSeatSupport() async throws {
+        try AvailabilityChecks.iOS273APIAvailableOrSkipTest()
+
+        let storeProduct = StoreProduct(sk2Product: try await self.fetchSk2Product(Self.productID))
+
+        expect(storeProduct.multiSeatTieredPricing).to(beNil())
+    }
+
+    @available(iOS 27.3, tvOS 27.3, macOS 27.3, watchOS 27.3, visionOS 27.3, *)
+    func testStoreProductMultiSeatTieredPricingIsNilForTestStoreProduct() throws {
+        try AvailabilityChecks.iOS273APIAvailableOrSkipTest()
+
+        let storeProduct = Self.testProduct(productIdentifier: "com.revenuecat.product", installmentsInfo: nil)
+
+        expect(storeProduct.multiSeatTieredPricing).to(beNil())
     }
 
 }

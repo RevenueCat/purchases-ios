@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-import RevenueCat
+@_spi(Experimental) import RevenueCat
 
 struct FetchProductsView: View {
 
@@ -118,6 +118,14 @@ struct FetchProductsView: View {
                     }
                 } else {
                     Text("No installmentsInfo")
+                }
+            }
+
+            if #available(iOS 27.3, macOS 27.3, tvOS 27.3, watchOS 27.3, visionOS 27.3, *) {
+                if let multiSeatTieredPricing = storeProduct.multiSeatTieredPricing {
+                    MultiSeatTieredPricingView(multiSeatTieredPricing: multiSeatTieredPricing)
+                } else {
+                    Text("No multiSeatTieredPricing")
                 }
             }
         }

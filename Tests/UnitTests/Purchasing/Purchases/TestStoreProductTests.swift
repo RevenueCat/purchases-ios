@@ -48,6 +48,12 @@ class TestStoreProductTests: TestCase {
 
         expect(product.toStoreProduct().id) == "\(productIdentifier):monthly"
     }
+
+    func testMultiSeatTieredPricingIsNil() {
+        let product = Self.product(productIdentifier: "com.revenuecat.product", installmentsInfo: nil)
+
+        expect(product.multiSeatTieredPricing).to(beNil())
+    }
 }
 
 private extension TestStoreProductTests {

@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D3A15F4461F8B0F368620293 /* RCMultiSeatPriceTierAPI.m in Sources */ = {isa = PBXBuildFile; fileRef = 2E6D996352C65ACCEAA8339C /* RCMultiSeatPriceTierAPI.m */; };
+		65A2AA727839D2FAD12294EE /* RCMultiSeatTieredPricingAPI.m in Sources */ = {isa = PBXBuildFile; fileRef = F8856EE89A4AE709F9CF682C /* RCMultiSeatTieredPricingAPI.m */; };
+		E66C022FBDE437BCA95BF973 /* MultiSeatPriceTierAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C511E59ECCEF8124AFA76B00 /* MultiSeatPriceTierAPI.swift */; };
+		469A0FA936AED25BD05C0A85 /* MultiSeatTieredPricingAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2174828530DCFEC197C5695A /* MultiSeatTieredPricingAPI.swift */; };
+		63A199B03AEC4AA637A4BE8B /* MultiSeatPriceTierAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD09AF289AB28856D82E3412 /* MultiSeatPriceTierAPI.swift */; };
+		1EBC7EC351B900DD10452DAC /* MultiSeatTieredPricingAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB5C92B526BB617B3F0AD5B1 /* MultiSeatTieredPricingAPI.swift */; };
 		C4E7A0022F3B4C5D006E7F81 /* CheckpointAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E7A0012F3B4C5D006E7F81 /* CheckpointAPI.swift */; };
 		1E8A60812CDCF29D0034ACF3 /* RedeemWebPurchasesAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E8A60802CDCF29D0034ACF3 /* RedeemWebPurchasesAPI.swift */; };
 		1EB697C22CD26218003000FC /* WebPurchaseRedemptionResultAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB697C12CD26218003000FC /* WebPurchaseRedemptionResultAPI.swift */; };
@@ -226,6 +232,14 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		2E6D996352C65ACCEAA8339C /* RCMultiSeatPriceTierAPI.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RCMultiSeatPriceTierAPI.m; sourceTree = "<group>"; };
+		7AB0732F2B3C6E4FEA2A842C /* RCMultiSeatPriceTierAPI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RCMultiSeatPriceTierAPI.h; sourceTree = "<group>"; };
+		F8856EE89A4AE709F9CF682C /* RCMultiSeatTieredPricingAPI.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RCMultiSeatTieredPricingAPI.m; sourceTree = "<group>"; };
+		5A38AD180ACC958C03E34BBD /* RCMultiSeatTieredPricingAPI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RCMultiSeatTieredPricingAPI.h; sourceTree = "<group>"; };
+		C511E59ECCEF8124AFA76B00 /* MultiSeatPriceTierAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSeatPriceTierAPI.swift; sourceTree = "<group>"; };
+		2174828530DCFEC197C5695A /* MultiSeatTieredPricingAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSeatTieredPricingAPI.swift; sourceTree = "<group>"; };
+		FD09AF289AB28856D82E3412 /* MultiSeatPriceTierAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSeatPriceTierAPI.swift; sourceTree = "<group>"; };
+		EB5C92B526BB617B3F0AD5B1 /* MultiSeatTieredPricingAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSeatTieredPricingAPI.swift; sourceTree = "<group>"; };
 		C4E7A0012F3B4C5D006E7F81 /* CheckpointAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckpointAPI.swift; sourceTree = "<group>"; };
 		1E8A60802CDCF29D0034ACF3 /* RedeemWebPurchasesAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RedeemWebPurchasesAPI.swift; sourceTree = "<group>"; };
 		1EB697C12CD26218003000FC /* WebPurchaseRedemptionResultAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPurchaseRedemptionResultAPI.swift; sourceTree = "<group>"; };
@@ -542,6 +556,10 @@
 				2D4C61752C5AD31A00A29FD2 /* RCPurchasesDiagnosticsAPI.m */,
 				2D4C61512C5AD31600A29FD2 /* RCStorefrontAPI.h */,
 				2D4C61502C5AD31500A29FD2 /* RCStorefrontAPI.m */,
+				2E6D996352C65ACCEAA8339C /* RCMultiSeatPriceTierAPI.m */,
+				7AB0732F2B3C6E4FEA2A842C /* RCMultiSeatPriceTierAPI.h */,
+				F8856EE89A4AE709F9CF682C /* RCMultiSeatTieredPricingAPI.m */,
+				5A38AD180ACC958C03E34BBD /* RCMultiSeatTieredPricingAPI.h */,
 				2D4C614F2C5AD31500A29FD2 /* RCStoreProductAPI.h */,
 				2D4C61712C5AD31900A29FD2 /* RCStoreProductAPI.m */,
 				2D4C616F2C5AD31900A29FD2 /* RCStoreProductDiscountAPI.h */,
@@ -610,6 +628,8 @@
 				2D4C61D62C5AD62900A29FD2 /* PurchasesDiagnosticsAPI.swift */,
 				2D4C61D12C5AD62900A29FD2 /* PurchasesReceiptParserAPI.swift */,
 				2D4C61CD2C5AD62900A29FD2 /* StorefrontAPI.swift */,
+				FD09AF289AB28856D82E3412 /* MultiSeatPriceTierAPI.swift */,
+				EB5C92B526BB617B3F0AD5B1 /* MultiSeatTieredPricingAPI.swift */,
 				2D4C61BB2C5AD62700A29FD2 /* StoreProductAPI.swift */,
 				2D4C61C62C5AD62800A29FD2 /* StoreProductDiscountAPI.swift */,
 				2D4C61BF2C5AD62800A29FD2 /* StoreTransactionAPI.swift */,
@@ -673,6 +693,8 @@
 				2D4C62452C5ADC4600A29FD2 /* PurchasesDiagnosticsAPI.swift */,
 				2D4C625A2C5ADC4800A29FD2 /* PurchasesReceiptParserAPI.swift */,
 				2D4C624B2C5ADC4600A29FD2 /* StorefrontAPI.swift */,
+				C511E59ECCEF8124AFA76B00 /* MultiSeatPriceTierAPI.swift */,
+				2174828530DCFEC197C5695A /* MultiSeatTieredPricingAPI.swift */,
 				2D4C62532C5ADC4700A29FD2 /* StoreProductAPI.swift */,
 				2D4C62492C5ADC4600A29FD2 /* StoreProductDiscountAPI.swift */,
 				2D4C62512C5ADC4700A29FD2 /* StoreTransactionAPI.swift */,
@@ -1030,6 +1052,8 @@
 				2D4C61872C5AD31A00A29FD2 /* RCEntitlementInfosAPI.m in Sources */,
 				2D4C61852C5AD31A00A29FD2 /* RCPackageAPI.m in Sources */,
 				2D4C61892C5AD31A00A29FD2 /* RCStorefrontAPI.m in Sources */,
+				D3A15F4461F8B0F368620293 /* RCMultiSeatPriceTierAPI.m in Sources */,
+				65A2AA727839D2FAD12294EE /* RCMultiSeatTieredPricingAPI.m in Sources */,
 				2D4C61922C5AD31A00A29FD2 /* RCSubscriptionPeriodAPI.m in Sources */,
 				2D4C61802C5AD31A00A29FD2 /* RCStoreProductAPI.m in Sources */,
 				FDE57B0C2DF8BAB100101CE2 /* RCVirtualCurrenciesAPI.m in Sources */,
@@ -1066,6 +1090,8 @@
 				3502630E2CF61E9F00894270 /* SubscriptionInfoAPI.swift in Sources */,
 				FDE57B082DF8B9C900101CE2 /* VirtualCurrenciesAPI.swift in Sources */,
 				2D4C61EA2C5AD62A00A29FD2 /* StorefrontAPI.swift in Sources */,
+				63A199B03AEC4AA637A4BE8B /* MultiSeatPriceTierAPI.swift in Sources */,
+				1EBC7EC351B900DD10452DAC /* MultiSeatTieredPricingAPI.swift in Sources */,
 				2D4C61E42C5AD62A00A29FD2 /* main.swift in Sources */,
 				2D4C61E62C5AD62A00A29FD2 /* StoreProductDiscountAPI.swift in Sources */,
 				2D4C61EE2C5AD62A00A29FD2 /* ConfigurationAPI.swift in Sources */,
@@ -1143,6 +1169,8 @@
 				2D4C62672C5ADC4800A29FD2 /* NonSubscriptionTransactionAPI.swift in Sources */,
 				2D4C62742C5ADC4800A29FD2 /* StoreProductDiscountAPI.swift in Sources */,
 				2D4C62642C5ADC4800A29FD2 /* StorefrontAPI.swift in Sources */,
+				E66C022FBDE437BCA95BF973 /* MultiSeatPriceTierAPI.swift in Sources */,
+				469A0FA936AED25BD05C0A85 /* MultiSeatTieredPricingAPI.swift in Sources */,
 				2D4C62652C5ADC4800A29FD2 /* EntitlementInfosAPI.swift in Sources */,
 				2D4C626F2C5ADC4800A29FD2 /* IntroEligibilityAPI.swift in Sources */,
 				2D4C626D2C5ADC4800A29FD2 /* PurchasesDiagnosticsAPI.swift in Sources */,

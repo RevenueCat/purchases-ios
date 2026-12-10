@@ -28,6 +28,8 @@
 #import "RCRefundRequestStatusAPI.h"
 #import "RCPurchasesDiagnosticsAPI.h"
 #import "RCStorefrontAPI.h"
+#import "RCMultiSeatTieredPricingAPI.h"
+#import "RCMultiSeatPriceTierAPI.h"
 #import "RCStoreProductAPI.h"
 #import "RCStoreProductDiscountAPI.h"
 #import "RCSubscriptionPeriodAPI.h"
@@ -85,6 +87,9 @@ int main(int argc, const char * argv[]) {
         [RCPurchasesDiagnosticsAPI checkAPI];
 
         [RCStorefrontAPI checkAPI];
+
+        [RCMultiSeatTieredPricingAPI checkAPI];
+        [RCMultiSeatPriceTierAPI checkAPI];
 
         [RCStoreProductAPI checkAPI];
 

@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import RevenueCat_CustomEntitlementComputation
+@_spi(Experimental) import RevenueCat_CustomEntitlementComputation
 
 var product: StoreProduct!
 
@@ -40,6 +40,9 @@ func checkStoreProductAPI() {
     }
     if #available(iOS 26.4, tvOS 26.4, watchOS 26.4, macOS 26.4, visionOS 26.4, *) {
         let installmentsInfo: InstallmentsInfo? = product.installmentsInfo
+    }
+    if #available(iOS 27.3, macOS 27.3, tvOS 27.3, watchOS 27.3, visionOS 27.3, *) {
+        let _: MultiSeatTieredPricing? = product.multiSeatTieredPricing
     }
 
     print(

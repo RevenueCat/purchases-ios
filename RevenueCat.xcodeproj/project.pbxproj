@@ -329,6 +329,8 @@
 		2D9C5EC826F280510057FC45 /* StoreProductTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D69384426DFF93300FCDBC0 /* StoreProductTests.swift */; };
 		2D9C5ECA26F2805C0057FC45 /* ProductsManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D9C5EC926F2805C0057FC45 /* ProductsManagerTests.swift */; };
 		2D9C5ECC26F2805C0057FC45 /* InstallmentsInfoFactoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D9C5ECB26F2805C0057FC45 /* InstallmentsInfoFactoryTests.swift */; };
+		C3A1E7D24B9F40A6B8E21F02 /* MultiSeatTieredPricingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A1E7D24B9F40A6B8E21F01 /* MultiSeatTieredPricingTests.swift */; };
+		C3A1E7D24B9F40A6B8E21F12 /* MultiSeatPriceTierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A1E7D24B9F40A6B8E21F11 /* MultiSeatPriceTierTests.swift */; };
 		2D9C5ED126F2816F0057FC45 /* OHHTTPStubs in Frameworks */ = {isa = PBXBuildFile; productRef = 2D9C5ED026F2816F0057FC45 /* OHHTTPStubs */; };
 		2D9C5ED326F2816F0057FC45 /* OHHTTPStubsSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 2D9C5ED226F2816F0057FC45 /* OHHTTPStubsSwift */; };
 		2D9C5ED526F281750057FC45 /* OHHTTPStubs in Frameworks */ = {isa = PBXBuildFile; productRef = 2D9C5ED426F281750057FC45 /* OHHTTPStubs */; };
@@ -941,6 +943,9 @@
 		57A774612DF3608000EE03EF /* PurchaseInformation+Creation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A774602DF3608000EE03EF /* PurchaseInformation+Creation.swift */; };
 		57ABA76D28F08DDA003D9181 /* Either.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57ABA76C28F08DDA003D9181 /* Either.swift */; };
 		57AC4C182770F55C00DDE30F /* SK2StoreProduct.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57AC4C172770F55C00DDE30F /* SK2StoreProduct.swift */; };
+		EF2B3B98CC4A189B470AA4D6 /* MultiSeatTieredPricing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A9CA05D34B4D14D565D8D4B /* MultiSeatTieredPricing.swift */; };
+		B7E3A1C95D2F48A6B1C0E412 /* MultiSeatPriceTier.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDFC1356891C391C88C745D6 /* MultiSeatPriceTier.swift */; };
+		A4C1F0E2B7D94E3A8F6B2C11 /* MultiSeatTieredPricing+SK2.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C1F0E2B7D94E3A8F6B2C10 /* MultiSeatTieredPricing+SK2.swift */; };
 		57AC4C1C2770F56200DDE30F /* SK1StoreProduct.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57AC4C1B2770F56200DDE30F /* SK1StoreProduct.swift */; };
 		57ACB12428174B9F000DCC9F /* CustomerInfo+TestExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57ACB12328174B9F000DCC9F /* CustomerInfo+TestExtensions.swift */; };
 		57ACB12528174B9F000DCC9F /* CustomerInfo+TestExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57ACB12328174B9F000DCC9F /* CustomerInfo+TestExtensions.swift */; };
@@ -2176,6 +2181,8 @@
 		2D991AC9268BA56900085481 /* StoreKitRequestFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreKitRequestFetcher.swift; sourceTree = "<group>"; };
 		2D9C5EC926F2805C0057FC45 /* ProductsManagerTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProductsManagerTests.swift; sourceTree = "<group>"; };
 		2D9C5ECB26F2805C0057FC45 /* InstallmentsInfoFactoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallmentsInfoFactoryTests.swift; sourceTree = "<group>"; };
+		C3A1E7D24B9F40A6B8E21F01 /* MultiSeatTieredPricingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSeatTieredPricingTests.swift; sourceTree = "<group>"; };
+		C3A1E7D24B9F40A6B8E21F11 /* MultiSeatPriceTierTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSeatPriceTierTests.swift; sourceTree = "<group>"; };
 		2D9C7BB226D838FC006838BE /* UIApplication+RCExtensions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "UIApplication+RCExtensions.swift"; sourceTree = "<group>"; };
 		2D9F4A5426C30CA800B07B43 /* PurchasesOrchestrator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchasesOrchestrator.swift; sourceTree = "<group>"; };
 		2DA037C92D2406BE00109449 /* fr_FR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr_FR; path = fr_FR.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -2882,6 +2889,9 @@
 		57A774602DF3608000EE03EF /* PurchaseInformation+Creation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PurchaseInformation+Creation.swift"; sourceTree = "<group>"; };
 		57ABA76C28F08DDA003D9181 /* Either.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Either.swift; sourceTree = "<group>"; };
 		57AC4C172770F55C00DDE30F /* SK2StoreProduct.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SK2StoreProduct.swift; sourceTree = "<group>"; };
+		9A9CA05D34B4D14D565D8D4B /* MultiSeatTieredPricing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSeatTieredPricing.swift; sourceTree = "<group>"; };
+		EDFC1356891C391C88C745D6 /* MultiSeatPriceTier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSeatPriceTier.swift; sourceTree = "<group>"; };
+		A4C1F0E2B7D94E3A8F6B2C10 /* MultiSeatTieredPricing+SK2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MultiSeatTieredPricing+SK2.swift"; sourceTree = "<group>"; };
 		57AC4C1B2770F56200DDE30F /* SK1StoreProduct.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SK1StoreProduct.swift; sourceTree = "<group>"; };
 		57ACB12328174B9F000DCC9F /* CustomerInfo+TestExtensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CustomerInfo+TestExtensions.swift"; sourceTree = "<group>"; };
 		57ACB13628184CF1000DCC9F /* DecoderExtensionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecoderExtensionTests.swift; sourceTree = "<group>"; };
@@ -3678,6 +3688,7 @@
 		FD6D874E2FAE3D3800CAF0F2 /* CompoundProductIdentifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompoundProductIdentifier.swift; sourceTree = "<group>"; };
 		FD6D875A2FAE691A00CAF0F2 /* FetchProductsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FetchProductsView.swift; sourceTree = "<group>"; };
 		87A54CA4279DD0AE140A38B0 /* PresentAppleHostedMultiseatSheetButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentAppleHostedMultiseatSheetButton.swift; sourceTree = "<group>"; };
+		D5B7B73785BD4C489A94DB41 /* MultiSeatTieredPricingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSeatTieredPricingView.swift; sourceTree = "<group>"; };
 		FD6D87622FAE79E700CAF0F2 /* InstallmentsInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallmentsInfo.swift; sourceTree = "<group>"; };
 		FD89DB862DB97D2E00A8C231 /* VirtualCurrencyBalancesScreenViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualCurrencyBalancesScreenViewModelTests.swift; sourceTree = "<group>"; };
 		FD8C00462DE7A04200224B78 /* VirtualCurrencyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualCurrencyManager.swift; sourceTree = "<group>"; };
@@ -3825,6 +3836,16 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		30C88247DFFA70C80BC77BB2 /* Multiseat */ = {
+			isa = PBXGroup;
+			children = (
+				9A9CA05D34B4D14D565D8D4B /* MultiSeatTieredPricing.swift */,
+				A4C1F0E2B7D94E3A8F6B2C10 /* MultiSeatTieredPricing+SK2.swift */,
+				EDFC1356891C391C88C745D6 /* MultiSeatPriceTier.swift */,
+			);
+			path = Multiseat;
+			sourceTree = "<group>";
+		};
 		A0D300000000000000000001 /* LocalRules */ = {
 			isa = PBXGroup;
 			children = (
@@ -4530,6 +4551,7 @@
 				57536A2527851FFE00E2AE7F /* SK1StoreTransaction.swift */,
 				57DE807228074C76008D6C6F /* SK2Storefront.swift */,
 				57AC4C172770F55C00DDE30F /* SK2StoreProduct.swift */,
+				30C88247DFFA70C80BC77BB2 /* Multiseat */,
 				57C381DB27961547009E3940 /* SK2StoreProductDiscount.swift */,
 				57536A27278522B400E2AE7F /* SK2StoreTransaction.swift */,
 				57DE806C28074976008D6C6F /* Storefront.swift */,
@@ -4553,6 +4575,8 @@
 			children = (
 				FDC4BBC32FB4B914000AC203 /* BillingPlanTypeTests.swift */,
 				2D9C5ECB26F2805C0057FC45 /* InstallmentsInfoFactoryTests.swift */,
+				C3A1E7D24B9F40A6B8E21F11 /* MultiSeatPriceTierTests.swift */,
+				C3A1E7D24B9F40A6B8E21F01 /* MultiSeatTieredPricingTests.swift */,
 				2D1015E0275A676F0086173F /* SubscriptionPeriodTests.swift */,
 				FD18ED4D2837F89200C5AA4F /* StoreKitWorkaroundsTests.swift */,
 				4D24EF3F2B04EA6000E586D2 /* StoreEnvironmentTests.swift */,
@@ -4972,6 +4996,7 @@
 				2DD500DF2C519EB4009C19B7 /* TextFieldAlert.swift */,
 				FD6D875A2FAE691A00CAF0F2 /* FetchProductsView.swift */,
 				87A54CA4279DD0AE140A38B0 /* PresentAppleHostedMultiseatSheetButton.swift */,
+				D5B7B73785BD4C489A94DB41 /* MultiSeatTieredPricingView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -8490,6 +8515,9 @@
 				FD25F3542F32AA20007C1A91 /* PostIsPurchaseAllowedByRestoreBehaviorOperation.swift in Sources */,
 				AAAA44730000000000000010 /* PostExternalPurchaseTokenOperation.swift in Sources */,
 				57AC4C182770F55C00DDE30F /* SK2StoreProduct.swift in Sources */,
+				EF2B3B98CC4A189B470AA4D6 /* MultiSeatTieredPricing.swift in Sources */,
+				B7E3A1C95D2F48A6B1C0E412 /* MultiSeatPriceTier.swift in Sources */,
+				A4C1F0E2B7D94E3A8F6B2C11 /* MultiSeatTieredPricing+SK2.swift in Sources */,
 				2DDF41B524F6F387005BC22D /* AppleReceiptBuilder.swift in Sources */,
 				1ED4CA492CC148CF0021AB8F /* PostRedeemWebPurchaseOperation.swift in Sources */,
 				2D00A41D2767C08300FC3DD8 /* ManageSubscriptionsStrings.swift in Sources */,
@@ -9273,6 +9301,8 @@
 				35D8330A262FBA9A00E60AC5 /* MockUserDefaults.swift in Sources */,
 				E1C0A004BEEF0001CCDD0001 /* HeaderComponentTests.swift in Sources */,
 				2D9C5ECC26F2805C0057FC45 /* InstallmentsInfoFactoryTests.swift in Sources */,
+				C3A1E7D24B9F40A6B8E21F12 /* MultiSeatPriceTierTests.swift in Sources */,
+				C3A1E7D24B9F40A6B8E21F02 /* MultiSeatTieredPricingTests.swift in Sources */,
 				75425E0F2D5DFA9F00E25F60 /* PaywallComponentsDataTests.swift in Sources */,
 				E1C0A005BEEF0001CCDD0001 /* PaywallComponentsConfigHeaderTests.swift in Sources */,
 				2DDF41DF24F6F527005BC22D /* MockProductsManager.swift in Sources */,

@@ -89,9 +89,16 @@ struct OfferingDetailView: View {
                     Spacer()
                     
                     Text("\(package.storeProduct.localizedPriceString)")
-                    
+
                 }
-                
+
+                if #available(iOS 27.3, macOS 27.3, tvOS 27.3, watchOS 27.3, visionOS 27.3, *),
+                   let multiSeatTieredPricing = package.storeProduct.multiSeatTieredPricing {
+                    Divider()
+
+                    MultiSeatTieredPricingView(multiSeatTieredPricing: multiSeatTieredPricing)
+                }
+
                 Divider()
 
                 #if compiler(>=6.4.4)
