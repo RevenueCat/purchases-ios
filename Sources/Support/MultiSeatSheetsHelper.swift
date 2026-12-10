@@ -16,6 +16,8 @@ import StoreKit
 
 #if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
 #endif
 
 internal protocol MultiSeatSheetsHelperType {
@@ -29,6 +31,18 @@ internal protocol MultiSeatSheetsHelperType {
     func presentMultiSeatInvitationSheet(
         for product: StoreProduct,
         from controller: UIViewController
+    ) async throws
+    #endif
+
+    #if os(macOS) && canImport(AppKit)
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    func presentMultiSeatInvitationSheet(
+        for product: StoreProduct,
+        from window: NSWindow
     ) async throws
     #endif
 
@@ -63,6 +77,67 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
         for product: StoreProduct,
         from controller: UIViewController
     ) async throws {
+        try await self.presentMultiSeatSheet(for: product) { originalTransactionID in
+            // The presenter is `@MainActor`, so this call hops to the main actor.
+            try await self.multiSeatSheetPresenter.presentMultiSeatInvitationSheet(
+                from: controller,
+                originalTransactionID: originalTransactionID
+            )
+        }
+    }
+    #endif
+
+    #if os(macOS) && canImport(AppKit)
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    func presentMultiSeatInvitationSheet(
+        for product: StoreProduct,
+        from window: NSWindow
+    ) async throws {
+        try await self.presentMultiSeatSheet(for: product) { originalTransactionID in
+            // The presenter is `@MainActor`, so this call hops to the main actor.
+            try await self.multiSeatSheetPresenter.presentMultiSeatInvitationSheet(
+                from: window,
+                originalTransactionID: originalTransactionID
+            )
+        }
+    }
+    #endif
+
+    /// Shared flow for the imperative (UIKit/AppKit) multiseat sheet presentations:
+    /// looks up the original transaction ID with ``originalTransactionIDForMultiSeatSheet(for:)``, calls
+    /// `presentSheet` with it, and maps any error thrown by `presentSheet` with ``mapMultiSeatSheetError(_:)``.
+    @available(iOS 27.3, macOS 27.3, tvOS 27.3, visionOS 27.3, watchOS 27.3, *)
+    private func presentMultiSeatSheet(
+        for product: StoreProduct,
+        presentSheet: (_ originalTransactionID: UInt64) async throws -> Void
+    ) async throws {
+        let originalTransactionID = try await self.originalTransactionIDForMultiSeatSheet(for: product)
+
+        do {
+            try await presentSheet(originalTransactionID)
+        } catch {
+            if let mappedError = self.mapMultiSeatSheetError(error) {
+                throw mappedError
+            }
+        }
+    }
+
+    /// Validates that a multiseat sheet can be presented for `product`, and looks up the original transaction ID
+    /// of the customer's active subscription in the product's subscription group.
+    ///
+    /// This is the first half of every multiseat sheet presentation. Declarative APIs (e.g. SwiftUI's
+    /// `multiSeatInvitationSheet` modifier) need the original transaction ID before the sheet is shown,
+    /// so they call this directly before presenting.
+    /// - Throws: A `PurchasesError` if the sheet can't be presented for `product`, or
+    /// ``ErrorCode/itemNotPurchasedError`` if the customer has no active subscription they purchased themselves
+    /// in the product's subscription group.
+    /// - Returns: The original transaction ID to pass to StoreKit's multiseat sheet APIs.
+    @available(iOS 27.3, macOS 27.3, tvOS 27.3, visionOS 27.3, watchOS 27.3, *)
+    func originalTransactionIDForMultiSeatSheet(for product: StoreProduct) async throws -> UInt64 {
         let subscriptionGroupIdentifier = try self.validateCanPresentMultiSeatSheet(
             for: product
         )
@@ -72,22 +147,27 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
             throw ErrorUtils.itemNotPurchasedError()
         }
 
-        do {
-            // The presenter is `@MainActor`, so this call hops to the main actor.
-            try await self.multiSeatSheetPresenter.presentMultiSeatInvitationSheet(
-                from: controller,
-                originalTransactionID: originalTransactionID
-            )
-        } catch StoreKitError.userCancelled {
-            return
-        } catch let error as CancellationError {
+        return originalTransactionID
+    }
+
+    /// Maps an error returned by StoreKit's multiseat sheet APIs to the error we surface to developers.
+    ///
+    /// This is the second half of every multiseat sheet presentation. Declarative APIs (e.g. SwiftUI's
+    /// `multiSeatInvitationSheet` modifier) report errors through a completion `Result` rather than throwing,
+    /// so they call this directly with the failure.
+    /// - Returns: `nil` if the user dismissed the sheet, since that isn't an error. Otherwise, a `PurchasesError`.
+    @available(iOS 27.3, macOS 27.3, tvOS 27.3, visionOS 27.3, watchOS 27.3, *)
+    func mapMultiSeatSheetError(_ error: Error) -> PurchasesError? {
+        switch error {
+        case StoreKitError.userCancelled:
+            return nil
+        case let error as CancellationError:
             // Task cancelled error, not sheet was cancelled
-            throw ErrorUtils.purchasesError(withUntypedError: error)
-        } catch {
-            throw ErrorUtils.purchasesError(withStoreKitError: error)
+            return ErrorUtils.purchasesError(withUntypedError: error)
+        default:
+            return ErrorUtils.purchasesError(withStoreKitError: error)
         }
     }
-    #endif
 
     #if compiler(>=6.4.4)
     /// Determines if a multiseat sheet can be presented by the OS for a given StoreProduct.

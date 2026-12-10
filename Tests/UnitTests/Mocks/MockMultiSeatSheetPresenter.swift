@@ -17,6 +17,8 @@ import StoreKit
 
 #if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
 #endif
 
 final class MockMultiSeatSheetPresenter: MultiSeatSheetPresenterType {
@@ -50,6 +52,44 @@ final class MockMultiSeatSheetPresenter: MultiSeatSheetPresenterType {
     ) async throws {
         self._invitationSheetInvocations.modify {
             $0.append(.init(controller: controller, originalTransactionID: originalTransactionID))
+        }
+
+        if let error = self.stubbedInvitationSheetError {
+            throw error
+        }
+    }
+
+    #endif
+
+    // MARK: - AppKit
+
+    #if os(macOS) && canImport(AppKit)
+
+    struct InvitationSheetInvocation {
+        let window: NSWindow
+        let originalTransactionID: UInt64
+    }
+
+    private let _stubbedInvitationSheetError: Atomic<Error?> = .init(nil)
+    private let _invitationSheetInvocations: Atomic<[InvitationSheetInvocation]> = .init([])
+
+    /// The error thrown by ``presentMultiSeatInvitationSheet(from:originalTransactionID:)``, if any.
+    var stubbedInvitationSheetError: Error? {
+        get { self._stubbedInvitationSheetError.value }
+        set { self._stubbedInvitationSheetError.value = newValue }
+    }
+
+    var invitationSheetInvocations: [InvitationSheetInvocation] {
+        return self._invitationSheetInvocations.value
+    }
+
+    @MainActor
+    func presentMultiSeatInvitationSheet(
+        from window: NSWindow,
+        originalTransactionID: UInt64
+    ) async throws {
+        self._invitationSheetInvocations.modify {
+            $0.append(.init(window: window, originalTransactionID: originalTransactionID))
         }
 
         if let error = self.stubbedInvitationSheetError {

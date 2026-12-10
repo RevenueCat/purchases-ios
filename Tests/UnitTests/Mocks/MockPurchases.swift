@@ -16,6 +16,8 @@ import StoreKit
 
 #if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
 #endif
 
 final class MockPurchases {
@@ -387,6 +389,34 @@ extension MockPurchases: PurchasesType {
     func presentMultiSeatInvitationSheet(
         for package: Package,
         from viewController: UIViewController
+    ) async throws {
+        self.unimplemented()
+    }
+
+    #endif
+
+    #if os(macOS) && canImport(AppKit)
+
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    func presentMultiSeatInvitationSheet(
+        for storeProduct: StoreProduct,
+        from window: NSWindow
+    ) async throws {
+        self.unimplemented()
+    }
+
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    func presentMultiSeatInvitationSheet(
+        for package: Package,
+        from window: NSWindow
     ) async throws {
         self.unimplemented()
     }

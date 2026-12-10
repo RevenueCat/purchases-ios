@@ -17,10 +17,14 @@ import Nimble
 import StoreKit
 import XCTest
 
-#if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
+#if ((os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)) || (os(macOS) && canImport(AppKit))
+#if os(macOS)
+import AppKit
+#else
 import UIKit
+#endif
 
-@available(iOS 15.0, *)
+@available(iOS 15.0, macOS 12.0, *)
 class MultiSeatSheetsHelperTests: StoreKitConfigTestCase {
 
     private static let originalTransactionID: UInt64 = 1_000_000_123
@@ -37,6 +41,7 @@ class MultiSeatSheetsHelperTests: StoreKitConfigTestCase {
     }
 }
 
+#if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
 // MARK: - UIKit Functions
 @available(iOS 15.0, *)
 extension MultiSeatSheetsHelperTests {
@@ -307,11 +312,26 @@ extension MultiSeatSheetsHelperTests {
 
         expect(self.presenter.invitationSheetInvocations).to(haveCount(1))
     }
+
+    @MainActor
+    @available(iOS 27.3, *)
+    func testThrowsWhenTaskIsCancelled() async throws {
+        // A cancelled task must not be treated like the user dismissing the sheet.
+        do {
+            try await self.presentInvitationSheet(simulatedPresenterError: CancellationError())
+            fail("Expected presenting the invitation sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.unknownError))
+        }
+
+        expect(self.presenter.invitationSheetInvocations).to(haveCount(1))
+    }
 }
+#endif
 
 // MARK: - Helpers
 
-@available(iOS 15.0, *)
+@available(iOS 15.0, macOS 12.0, *)
 private extension MultiSeatSheetsHelperTests {
 
     func makeHelper(
@@ -329,6 +349,7 @@ private extension MultiSeatSheetsHelperTests {
         )
     }
 
+    #if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
     /// Presents the invitation sheet, rethrowing any error thrown by the helper.
     @available(iOS 27.3, *)
     @MainActor
@@ -365,7 +386,121 @@ private extension MultiSeatSheetsHelperTests {
 
         try await self.presentInvitationSheet(helper: helper, product: product)
     }
+    #endif
 
 }
+
+// MARK: - AppKit Functions
+
+// On macOS, the `#available(macOS 27.3, *)` check in `setUp` tests the host OS, not the SDK the tests were
+// built with. Before Swift 6.4.4 (Xcode 27.3), `validateCanPresentMultiSeatSheet` always throws
+// `unsupportedError`, so these tests would fail on a macOS 27.3+ host when built with an older Xcode.
+#if os(macOS) && canImport(AppKit) && compiler(>=6.4.4)
+@available(macOS 12.0, *)
+extension MultiSeatSheetsHelperTests {
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitPresentsInvitationSheetFromWindowWithOriginalTransactionID() async throws {
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+        let window = NSWindow()
+
+        try await self.makeHelper(supportsMultiSeatPurchaseOverride: true)
+            .presentMultiSeatInvitationSheet(for: product, from: window)
+
+        expect(self.presenter.invitationSheetInvocations).to(haveCount(1))
+        expect(self.presenter.invitationSheetInvocations.first?.window) === window
+        expect(self.presenter.invitationSheetInvocations.first?.originalTransactionID) == Self.originalTransactionID
+        expect(self.transactionFetcher.invokedOriginalTransactionIDForActiveSubscriptionGroupIDs.value) == [
+            "7096FF06"
+        ]
+    }
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitDoesNotPresentWhenValidationFails() async throws {
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+
+        do {
+            try await self.makeHelper(storeKitVersion: .storeKit1)
+                .presentMultiSeatInvitationSheet(for: product, from: NSWindow())
+            fail("Expected presenting the invitation sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.featureNotSupportedWithStoreKit1))
+        }
+
+        expect(self.transactionFetcher.invokedOriginalTransactionIDForActiveSubscriptionGroupIDs.value).to(beEmpty())
+        expect(self.presenter.invitationSheetInvocations).to(beEmpty())
+    }
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitDoesNotPresentWhenThereIsNoActiveSubscriptionInTheSubscriptionGroup() async throws {
+        self.transactionFetcher.stubbedOriginalTransactionIDForActiveSubscription = nil
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+
+        do {
+            try await self.makeHelper(supportsMultiSeatPurchaseOverride: true)
+                .presentMultiSeatInvitationSheet(for: product, from: NSWindow())
+            fail("Expected presenting the invitation sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.itemNotPurchasedError))
+        }
+
+        expect(self.transactionFetcher.invokedOriginalTransactionIDForActiveSubscriptionGroupIDs.value) == [
+            "7096FF06"
+        ]
+        expect(self.presenter.invitationSheetInvocations).to(beEmpty())
+    }
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitDoesNotThrowWhenUserCancels() async throws {
+        self.presenter.stubbedInvitationSheetError = StoreKitError.userCancelled
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+
+        try await self.makeHelper(supportsMultiSeatPurchaseOverride: true)
+            .presentMultiSeatInvitationSheet(for: product, from: NSWindow())
+
+        expect(self.presenter.invitationSheetInvocations).to(haveCount(1))
+    }
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitThrowsMappedPresenterError() async throws {
+        self.presenter.stubbedInvitationSheetError = StoreKitError.networkError(URLError(.notConnectedToInternet))
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+
+        do {
+            try await self.makeHelper(supportsMultiSeatPurchaseOverride: true)
+                .presentMultiSeatInvitationSheet(for: product, from: NSWindow())
+            fail("Expected presenting the invitation sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.networkError))
+        }
+
+        expect(self.presenter.invitationSheetInvocations).to(haveCount(1))
+    }
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitThrowsWhenTaskIsCancelled() async throws {
+        // A cancelled task must not be treated like the user dismissing the sheet.
+        self.presenter.stubbedInvitationSheetError = CancellationError()
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+
+        do {
+            try await self.makeHelper(supportsMultiSeatPurchaseOverride: true)
+                .presentMultiSeatInvitationSheet(for: product, from: NSWindow())
+            fail("Expected presenting the invitation sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.unknownError))
+        }
+
+        expect(self.presenter.invitationSheetInvocations).to(haveCount(1))
+    }
+
+}
+#endif
 
 #endif

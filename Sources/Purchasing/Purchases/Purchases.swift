@@ -3218,6 +3218,40 @@ extension Purchases {
     }
     #endif
 
+    // AppKit
+    #if os(macOS) && canImport(AppKit)
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    @_spi(Experimental)
+    @objc(presentMultiSeatInvitationSheetForStoreProduct:fromWindow:completion:)
+    public func presentMultiSeatInvitationSheet(
+        for storeProduct: StoreProduct,
+        from window: NSWindow
+    ) async throws {
+        try await self.multiSeatSheetsHelper.presentMultiSeatInvitationSheet(
+            for: storeProduct,
+            from: window
+        )
+    }
+
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    @_spi(Experimental)
+    @objc(presentMultiSeatInvitationSheetForPackage:fromWindow:completion:)
+    public func presentMultiSeatInvitationSheet(
+        for package: Package,
+        from window: NSWindow
+    ) async throws {
+        try await self.presentMultiSeatInvitationSheet(for: package.storeProduct, from: window)
+    }
+    #endif
+
 }
 
 internal extension Purchases {

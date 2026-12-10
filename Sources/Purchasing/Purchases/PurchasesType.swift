@@ -19,6 +19,8 @@ import StoreKit
 
 #if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
 #endif
 
 // swiftlint:disable file_length
@@ -987,6 +989,60 @@ public protocol PurchasesType: AnyObject {
         func presentMultiSeatInvitationSheet(
             for package: Package,
             from viewController: UIViewController
+        ) async throws
+
+    #endif
+
+    #if os(macOS) && canImport(AppKit)
+
+        /**
+         * Presents the App Store's multi-seat invitation sheet for the subscription group of the given product,
+         * allowing the subscriber to invite other people to share the seats of their multi-seat subscription.
+         *
+         * - Parameter storeProduct: A multi-seat subscription ``StoreProduct``. The sheet is presented for the
+         * product's subscription group.
+         * - Parameter window: The `NSWindow` to present the sheet from.
+         *
+         * - throws: An `Error` if the sheet can't be presented.
+         *
+         * - Note: If the user dismisses the sheet, this method returns normally without throwing.
+         * In Objective-C, the completion handler is called with a `nil` error.
+         */
+        @available(macOS 27.3, *)
+        @available(iOS, unavailable)
+        @available(watchOS, unavailable)
+        @available(tvOS, unavailable)
+        @available(visionOS, unavailable)
+        @_spi(Experimental)
+        @objc(presentMultiSeatInvitationSheetForStoreProduct:fromWindow:completion:)
+        func presentMultiSeatInvitationSheet(
+            for storeProduct: StoreProduct,
+            from window: NSWindow
+        ) async throws
+
+        /**
+         * Presents the App Store's multi-seat invitation sheet for the subscription group of the given package's
+         * product, allowing the subscriber to invite other people to share the seats of their multi-seat subscription.
+         *
+         * - Parameter package: A ``Package`` whose ``Package/storeProduct`` is a multi-seat subscription.
+         * The sheet is presented for the product's subscription group.
+         * - Parameter window: The `NSWindow` to present the sheet from.
+         *
+         * - throws: An `Error` if the sheet can't be presented.
+         *
+         * - Note: If the user dismisses the sheet, this method returns normally without throwing.
+         * In Objective-C, the completion handler is called with a `nil` error.
+         */
+        @available(macOS 27.3, *)
+        @available(iOS, unavailable)
+        @available(watchOS, unavailable)
+        @available(tvOS, unavailable)
+        @available(visionOS, unavailable)
+        @_spi(Experimental)
+        @objc(presentMultiSeatInvitationSheetForPackage:fromWindow:completion:)
+        func presentMultiSeatInvitationSheet(
+            for package: Package,
+            from window: NSWindow
         ) async throws
 
     #endif

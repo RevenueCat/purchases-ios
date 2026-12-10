@@ -11,6 +11,8 @@ import SwiftUI
 
 #if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
 import UIKit
+#elseif os(macOS) && canImport(AppKit)
+import AppKit
 #endif
 
 /// Presents the Apple-hosted multiseat invitation sheet for `storeProduct`'s subscription group,
@@ -57,8 +59,14 @@ struct PresentAppleHostedMultiseatSheetButton: View {
     private static var unsupportedReason: String? {
         #if !compiler(>=6.4.4)
         return "Requires building with Xcode 27.3+ (Swift 6.4.4+)."
+        #elseif os(macOS) && canImport(AppKit)
+        if #available(macOS 27.3, *) {
+            return nil
+        } else {
+            return "Requires macOS 27.3+."
+        }
         #elseif !((os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit))
-        return "Only available on iOS and Mac Catalyst."
+        return "Only available on iOS, Mac Catalyst and macOS."
         #else
         if #available(iOS 27.3, *) {
             return nil
@@ -71,6 +79,10 @@ struct PresentAppleHostedMultiseatSheetButton: View {
     private func presentMultiSeatInvitationSheetIfSupported() {
         #if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
         if #available(iOS 27.3, *) {
+            self.presentMultiSeatInvitationSheet()
+        }
+        #elseif os(macOS) && canImport(AppKit)
+        if #available(macOS 27.3, *) {
             self.presentMultiSeatInvitationSheet()
         }
         #endif
@@ -107,6 +119,25 @@ struct PresentAppleHostedMultiseatSheetButton: View {
         }
 
         return viewController
+    }
+    #elseif os(macOS) && canImport(AppKit)
+    @available(macOS 27.3, *)
+    private func presentMultiSeatInvitationSheet() {
+        guard let window = NSApplication.shared.keyWindow ?? NSApplication.shared.mainWindow else {
+            self.errorMessage = "Could not find a window to present from."
+            return
+        }
+
+        Task { @MainActor in
+            do {
+                try await Purchases.shared.presentMultiSeatInvitationSheet(
+                    for: self.storeProduct,
+                    from: window
+                )
+            } catch {
+                self.errorMessage = error.localizedDescription
+            }
+        }
     }
     #endif
 

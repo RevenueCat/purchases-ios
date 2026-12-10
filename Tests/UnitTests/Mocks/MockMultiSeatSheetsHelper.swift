@@ -16,6 +16,8 @@ import Foundation
 
 #if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
 #endif
 
 final class MockMultiSeatSheetsHelper: MultiSeatSheetsHelperType {
@@ -52,6 +54,46 @@ final class MockMultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     ) async throws {
         self._invitationSheetInvocations.modify {
             $0.append(.init(product: product, controller: controller))
+        }
+
+        if let error = self.stubbedInvitationSheetError {
+            throw error
+        }
+    }
+    #endif
+
+    // MARK: - AppKit
+    #if os(macOS) && canImport(AppKit)
+
+    struct InvitationSheetInvocation {
+        let product: StoreProduct
+        let window: NSWindow
+    }
+
+    private let _stubbedInvitationSheetError: Atomic<Error?> = .init(nil)
+    private let _invitationSheetInvocations: Atomic<[InvitationSheetInvocation]> = .init([])
+
+    /// The error thrown by ``presentMultiSeatInvitationSheet(for:from:)``, if any.
+    var stubbedInvitationSheetError: Error? {
+        get { self._stubbedInvitationSheetError.value }
+        set { self._stubbedInvitationSheetError.value = newValue }
+    }
+
+    var invitationSheetInvocations: [InvitationSheetInvocation] {
+        return self._invitationSheetInvocations.value
+    }
+
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    func presentMultiSeatInvitationSheet(
+        for product: StoreProduct,
+        from window: NSWindow
+    ) async throws {
+        self._invitationSheetInvocations.modify {
+            $0.append(.init(product: product, window: window))
         }
 
         if let error = self.stubbedInvitationSheetError {

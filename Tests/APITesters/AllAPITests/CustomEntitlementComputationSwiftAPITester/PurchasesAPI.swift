@@ -17,6 +17,8 @@ import StoreKit
 
 #if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
 #endif
 
 func checkPurchasesAPI() {
@@ -274,6 +276,14 @@ private func checkAsyncMethods(purchases: Purchases) async {
             let viewController: UIViewController! = nil
             try await purchases.presentMultiSeatInvitationSheet(for: stp, from: viewController)
             try await purchases.presentMultiSeatInvitationSheet(for: pack, from: viewController)
+        }
+        #endif
+
+        #if os(macOS) && canImport(AppKit)
+        if #available(macOS 27.3, *) {
+            let window: NSWindow! = nil
+            try await purchases.presentMultiSeatInvitationSheet(for: stp, from: window)
+            try await purchases.presentMultiSeatInvitationSheet(for: pack, from: window)
         }
         #endif
 

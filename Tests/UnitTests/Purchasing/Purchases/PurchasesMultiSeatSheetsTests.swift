@@ -16,8 +16,12 @@ import XCTest
 
 @_spi(Experimental) @testable import RevenueCat
 
-#if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
+#if ((os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)) || (os(macOS) && canImport(AppKit))
+#if os(macOS)
+import AppKit
+#else
 import UIKit
+#endif
 
 class PurchasesMultiSeatSheetsTests: BasePurchasesTests {
 
@@ -29,6 +33,7 @@ class PurchasesMultiSeatSheetsTests: BasePurchasesTests {
         self.setupPurchases()
     }
 
+    #if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
     // MARK: - StoreProduct
 
     @MainActor
@@ -90,6 +95,7 @@ class PurchasesMultiSeatSheetsTests: BasePurchasesTests {
 
         expect(self.mockMultiSeatSheetsHelper.invitationSheetInvocations).to(haveCount(1))
     }
+    #endif
 
 }
 
@@ -106,5 +112,75 @@ private extension PurchasesMultiSeatSheetsTests {
     )
 
 }
+
+// MARK: - AppKit
+
+#if os(macOS) && canImport(AppKit)
+extension PurchasesMultiSeatSheetsTests {
+
+    // MARK: - StoreProduct
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitPresentInvitationSheetForStoreProductForwardsToHelper() async throws {
+        let product = Self.product
+        let window = NSWindow()
+
+        try await self.purchases.presentMultiSeatInvitationSheet(for: product, from: window)
+
+        let invocations = self.mockMultiSeatSheetsHelper.invitationSheetInvocations
+        expect(invocations).to(haveCount(1))
+        expect(invocations.first?.product) === product
+        expect(invocations.first?.window) === window
+    }
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitPresentInvitationSheetForStoreProductPropagatesHelperError() async throws {
+        self.mockMultiSeatSheetsHelper.stubbedInvitationSheetError = ErrorUtils.storeProblemError()
+
+        do {
+            try await self.purchases.presentMultiSeatInvitationSheet(for: Self.product, from: NSWindow())
+            fail("Expected presenting the invitation sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.storeProblemError))
+        }
+
+        expect(self.mockMultiSeatSheetsHelper.invitationSheetInvocations).to(haveCount(1))
+    }
+
+    // MARK: - Package
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitPresentInvitationSheetForPackageForwardsPackageProductToHelper() async throws {
+        let package = Self.package
+        let window = NSWindow()
+
+        try await self.purchases.presentMultiSeatInvitationSheet(for: package, from: window)
+
+        let invocations = self.mockMultiSeatSheetsHelper.invitationSheetInvocations
+        expect(invocations).to(haveCount(1))
+        expect(invocations.first?.product) === package.storeProduct
+        expect(invocations.first?.window) === window
+    }
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitPresentInvitationSheetForPackagePropagatesHelperError() async throws {
+        self.mockMultiSeatSheetsHelper.stubbedInvitationSheetError = ErrorUtils.storeProblemError()
+
+        do {
+            try await self.purchases.presentMultiSeatInvitationSheet(for: Self.package, from: NSWindow())
+            fail("Expected presenting the invitation sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.storeProblemError))
+        }
+
+        expect(self.mockMultiSeatSheetsHelper.invitationSheetInvocations).to(haveCount(1))
+    }
+
+}
+#endif
 
 #endif

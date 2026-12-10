@@ -290,6 +290,18 @@ NSURL *url;
     }
 #endif
 
+#if TARGET_OS_OSX
+    if (@available(macOS 27.3, *)) {
+        NSWindow *window = nil;
+        [p presentMultiSeatInvitationSheetForStoreProduct:storeProduct
+                                               fromWindow:window
+                                               completion:^(NSError * _Nullable error) { }];
+        [p presentMultiSeatInvitationSheetForPackage:pack
+                                          fromWindow:window
+                                          completion:^(NSError * _Nullable error) { }];
+    }
+#endif
+
     [p getStorefrontWithCompletion:^(RCStorefront * _Nullable s) { }];
 }
 

@@ -16,6 +16,8 @@ import StoreKit
 
 #if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
 #endif
 
 /// Abstraction over StoreKit's multi-seat sheet presentation APIs, so they can be easily mocked in tests.
@@ -30,6 +32,19 @@ internal protocol MultiSeatSheetPresenterType: Sendable {
     @MainActor
     func presentMultiSeatInvitationSheet(
         from controller: UIViewController,
+        originalTransactionID: UInt64
+    ) async throws
+    #endif
+
+    #if os(macOS) && canImport(AppKit)
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    @MainActor
+    func presentMultiSeatInvitationSheet(
+        from window: NSWindow,
         originalTransactionID: UInt64
     ) async throws
     #endif
@@ -53,6 +68,31 @@ internal struct StoreKitMultiSeatSheetPresenter: MultiSeatSheetPresenterType {
         #if compiler(>=6.4.4)
         try await StoreKit.AppStore.presentMultiSeatInvitationSheet(
             from: controller,
+            originalTransactionID: originalTransactionID
+        )
+        #else
+        throw ErrorUtils.unsupportedError(
+            message: "Cannot present Apple multiseat invitation sheet. Please build your app " +
+            "with Xcode 27.3+ to present the sheet."
+        )
+        #endif
+    }
+    #endif
+
+    #if os(macOS) && canImport(AppKit)
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    @MainActor
+    func presentMultiSeatInvitationSheet(
+        from window: NSWindow,
+        originalTransactionID: UInt64
+    ) async throws {
+        #if compiler(>=6.4.4)
+        try await StoreKit.AppStore.presentMultiSeatInvitationSheet(
+            from: window,
             originalTransactionID: originalTransactionID
         )
         #else
