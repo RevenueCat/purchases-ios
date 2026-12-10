@@ -19,7 +19,8 @@ extension CheckpointCallParams {
         presentationMode: FlowPresentationMode = .default,
         paywallPresenter: PaywallPresentationHandler? = nil,
         errorPresenter: ErrorPresentationHandler? = nil,
-        presentationContext: PresentationContext? = nil
+        presentationContext: PresentationContext? = nil,
+        checkpointType: CheckpointType = .custom
     ) {
         self.init(
             customVariables: customVariables,
@@ -27,7 +28,8 @@ extension CheckpointCallParams {
             paywallPresenter: paywallPresenter,
             errorPresenter: errorPresenter,
             errorDialogFactory: nil,
-            presentationContext: presentationContext
+            presentationContext: presentationContext,
+            checkpointType: checkpointType
         )
     }
 

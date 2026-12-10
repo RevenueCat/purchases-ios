@@ -41,6 +41,18 @@ final class PurchasesUIService: NSObject, PurchasesPostConfigurationStep {
 
     /// Cheap wake-up. Must stay cheap: start subscriptions here later, do not perform heavy work synchronously here.
     @objc static func purchasesDidConfigure() {
+        Self.startPrewarmingIfNeeded()
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if #available(iOS 15.0, *) {
+            _ = Task<Void, Never> { @MainActor in
+                guard Purchases.isConfigured else { return }
+                Purchases.shared.startStandardCheckpoints()
+            }
+        }
+        #endif
+    }
+
+    private static func startPrewarmingIfNeeded() {
         lock.withLock {
             guard !didConfigure else { return }
             self.didConfigure = true

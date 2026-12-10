@@ -25,6 +25,62 @@ import UIKit
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 final class CheckpointsManagerTests: TestCase {
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    func testStandardCheckpointWaitsForSceneAndRunsOncePerForeground() async throws {
+        let sceneClass = try XCTUnwrap(NSClassFromString("UIScene") as? NSObject.Type)
+        let scene = try XCTUnwrap(sceneClass.init() as? UIScene)
+        let notifications = NotificationCenter()
+        var isSceneReady = false
+        var hasEnteredBackground = false
+        var hits = 0
+        let firstCheck = self.expectation(description: "Initial check without a scene")
+        let coldLaunch = self.expectation(description: "Cold launch")
+        let duplicateActivation = self.expectation(description: "Duplicate activation")
+        duplicateActivation.isInverted = true
+        let foregroundReturn = self.expectation(description: "Return from background")
+        let coordinator = StandardCheckpointCoordinator(
+            notificationCenter: notifications,
+            isApplicationActive: { true },
+            presentationContext: {
+                guard isSceneReady else {
+                    firstCheck.fulfill()
+                    return nil
+                }
+                return PresentationContext(scene: scene)
+            },
+            onForeground: { context in
+                XCTAssertTrue(context.scene === scene)
+                hits += 1
+                if hits == 1 {
+                    coldLaunch.fulfill()
+                } else if hasEnteredBackground {
+                    foregroundReturn.fulfill()
+                } else {
+                    duplicateActivation.fulfill()
+                }
+            }
+        )
+        defer { withExtendedLifetime(coordinator) {} }
+
+        await self.fulfillment(of: [firstCheck], timeout: 1)
+        XCTAssertEqual(hits, 0)
+        isSceneReady = true
+        notifications.post(name: UIWindow.didBecomeKeyNotification, object: nil)
+        await self.fulfillment(of: [coldLaunch], timeout: 1)
+
+        notifications.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        notifications.post(name: UIScene.didActivateNotification, object: nil)
+        await self.fulfillment(of: [duplicateActivation], timeout: 0.1)
+        XCTAssertEqual(hits, 1)
+
+        hasEnteredBackground = true
+        notifications.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        notifications.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        await self.fulfillment(of: [foregroundReturn], timeout: 1)
+        XCTAssertEqual(hits, 2)
+    }
+    #endif
+
     func testInvocationEndReleasesListenerBeforeCallingBackAndIsIdempotent() {
         var listener: RecordingCheckpointListener? = .init()
         weak var retainedListener = listener
@@ -342,6 +398,147 @@ final class CheckpointsManagerTests: TestCase {
         await fulfillment(of: [ended], timeout: 5)
         XCTAssertFalse(passed)
     }
+
+    func testStandardCheckpointBacksOffUntilLatePresenterIsReadyWithoutAnotherNotification() async throws {
+        let sceneClass = try XCTUnwrap(NSClassFromString("UIScene") as? NSObject.Type)
+        let scene = try XCTUnwrap(sceneClass.init() as? UIScene)
+        let coldLaunch = self.expectation(description: "Cold launch after the presenter becomes available")
+        let expectedDelays: [UInt64] = [250_000_000, 500_000_000, 1_000_000_000, 2_000_000_000, 2_000_000_000]
+        var delays: [UInt64] = []
+        var hits = 0
+        let coordinator = StandardCheckpointCoordinator(
+            notificationCenter: NotificationCenter(),
+            isApplicationActive: { true },
+            presentationContext: {
+                delays.count >= expectedDelays.count ? PresentationContext(scene: scene) : nil
+            },
+            sleep: { delays.append($0) },
+            onForeground: { _ in
+                hits += 1
+                coldLaunch.fulfill()
+            }
+        )
+        defer { withExtendedLifetime(coordinator) {} }
+
+        await self.fulfillment(of: [coldLaunch], timeout: 1)
+        XCTAssertEqual(delays, expectedDelays)
+        XCTAssertEqual(hits, 1)
+    }
+
+    func testStandardCheckpointCancelsRetryOnBackground() async {
+        let notifications = NotificationCenter()
+        let retryCancelled = self.expectation(description: "Background cancels the retry")
+        var readinessChecks = 0
+        let coordinator = StandardCheckpointCoordinator(
+            notificationCenter: notifications,
+            isApplicationActive: { true },
+            presentationContext: {
+                readinessChecks += 1
+                return nil
+            },
+            sleep: { _ in
+                notifications.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+                XCTAssertTrue(Task.isCancelled)
+                retryCancelled.fulfill()
+            },
+            onForeground: { _ in XCTFail("No presenter is available") }
+        )
+        defer { withExtendedLifetime(coordinator) {} }
+
+        await self.fulfillment(of: [retryCancelled], timeout: 1)
+        XCTAssertEqual(readinessChecks, 1)
+    }
+
+    func testStandardCheckpointChecksImmediatelyOnWindowNotificationDuringBackoff() async throws {
+        let sceneClass = try XCTUnwrap(NSClassFromString("UIScene") as? NSObject.Type)
+        let scene = try XCTUnwrap(sceneClass.init() as? UIScene)
+        let notifications = NotificationCenter()
+        let coldLaunch = self.expectation(description: "Presenter is ready after the window notification")
+        var isPresenterReady = false
+        let coordinator = StandardCheckpointCoordinator(
+            notificationCenter: notifications,
+            isApplicationActive: { true },
+            presentationContext: { isPresenterReady ? PresentationContext(scene: scene) : nil },
+            sleep: { _ in
+                isPresenterReady = true
+                notifications.post(name: UIWindow.didBecomeKeyNotification, object: nil)
+                XCTAssertTrue(Task.isCancelled)
+            },
+            onForeground: { _ in coldLaunch.fulfill() }
+        )
+        defer { withExtendedLifetime(coordinator) {} }
+
+        await self.fulfillment(of: [coldLaunch], timeout: 1)
+    }
+
+    func testAutomaticCheckpointPresentsPostFlowSyncErrorAfterCancellation() async throws {
+        let syncError = NSError(domain: "sync", code: 1)
+        let presentationStarted = self.expectation(description: "Paywall presentation started")
+        var paywallCompletion: PaywallPresentationCompletion?
+        var errors: [ErrorPresentationParams] = []
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { _, _ in .matchedOffering(Self.offering(), traceID: "trace_id", onPresented: nil) },
+            workflowPresenter: MockWorkflowPresenter(),
+            customerInfoSynchronizer: { throw syncError }
+        )
+        let params = CheckpointCallParams(
+            paywallPresenter: { _, completion in
+                paywallCompletion = completion
+                presentationStarted.fulfill()
+            },
+            errorPresenter: { params, completion in
+                errors.append(params)
+                completion.complete()
+            },
+            checkpointType: .standard
+        )
+
+        let checkpoint = Task {
+            await manager.executeAutomaticCheckpoint(identifier: .appForegrounded, params: params)
+        }
+        await self.fulfillment(of: [presentationStarted], timeout: 1)
+        let completePaywall = try XCTUnwrap(paywallCompletion)
+        checkpoint.cancel()
+        completePaywall(.continued)
+        await checkpoint.value
+
+        XCTAssertEqual(errors.map(\.kind), [.flowResultSyncFailed])
+        XCTAssertEqual(errors.first?.error as NSError?, syncError)
+    }
+
+    func testAutomaticCheckpointPresentsOnlyPostFlowSynchronizationError() async throws {
+        let syncError = NSError(domain: "sync", code: 1)
+        let customerInfo = try Self.customerInfo(activeEntitlements: [])
+        for failsBeforePresentation in [true, false] {
+            let presenter = MockWorkflowPresenter()
+            presenter.execution = .synchronizationFailed(syncError)
+            let manager = CheckpointsManager(
+                resolveCheckpoint: { _, _ in .matchedWorkflow(Self.workflow()) },
+                workflowPresenter: presenter,
+                customerInfoProvider: {
+                    if failsBeforePresentation { throw NSError(domain: "initial read", code: 2) }
+                    return customerInfo
+                }
+            )
+            let listener = RecordingCheckpointListener()
+            manager.addCheckpointListener(listener)
+            var errors: [ErrorPresentationParams] = []
+            let params = CheckpointCallParams(
+                errorPresenter: { params, completion in
+                    errors.append(params)
+                    completion.complete()
+                },
+                checkpointType: .standard
+            )
+
+            await manager.executeAutomaticCheckpoint(identifier: .appForegrounded, params: params)
+
+            XCTAssertEqual(presenter.presentations.count, failsBeforePresentation ? 0 : 1)
+            XCTAssertEqual(errors.map(\.kind), failsBeforePresentation ? [] : [.flowResultSyncFailed])
+            XCTAssertEqual(errors.first?.error as NSError?, failsBeforePresentation ? nil : syncError)
+            XCTAssertTrue(listener.events.isEmpty)
+        }
+    }
     #endif
 
     func testCheckpointCallParamsConvertCustomVariableValuesForCoreResolution() {
@@ -570,6 +767,25 @@ final class CheckpointsManagerTests: TestCase {
         guard case .nothingPresented = execution else {
             return XCTFail("Expected nothing to be presented")
         }
+    }
+
+    func testAutomaticCheckpointSkipsCustomerInfoWhenNoActionIsResolved() async throws {
+        var customerInfoReads = 0
+        let manager = CheckpointsManager(
+            appUserIDProvider: { "test-user" },
+            resolveCheckpoint: { _, _ in .noAction(.noMatch) },
+            customerInfoProvider: {
+                customerInfoReads += 1
+                return try Self.customerInfo(activeEntitlements: [])
+            }
+        )
+
+        let execution = try await manager.executeCheckpoint(identifier: "app_foregrounded", params: .init())
+
+        guard case .nothingPresented = execution else {
+            return XCTFail("Expected nothing to be presented")
+        }
+        XCTAssertEqual(customerInfoReads, 0)
     }
 
     func testInvalidCustomVariableKeysDoNotReachResolution() async throws {

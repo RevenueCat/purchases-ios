@@ -1587,6 +1587,7 @@
 		B3A1C0DE00000000000000A3 /* CheckpointWorkflowGateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A1C0DE00000000000000B3 /* CheckpointWorkflowGateController.swift */; };
 		73A640000000000000000005 /* CheckpointsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73A640000000000000000015 /* CheckpointsManager.swift */; };
 		73A680000000000000000001 /* CheckpointPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73A680000000000000000011 /* CheckpointPresenter.swift */; };
+		8ACAE0101020000000000001 /* StandardCheckpointCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ACAE0101020000000000002 /* StandardCheckpointCoordinator.swift */; };
 		73A680000000000000000003 /* PaywallPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73A680000000000000000013 /* PaywallPresenter.swift */; };
 		73A690000000000000000001 /* ErrorPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73A690000000000000000011 /* ErrorPresenter.swift */; };
 		73A6A0000000000000000001 /* DefaultErrorPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73A6A0000000000000000011 /* DefaultErrorPresenter.swift */; };
@@ -2314,6 +2315,7 @@
 		B3A1C0DE00000000000000B3 /* CheckpointWorkflowGateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckpointWorkflowGateController.swift; sourceTree = "<group>"; };
 		73A640000000000000000015 /* CheckpointsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckpointsManager.swift; sourceTree = "<group>"; };
 		73A680000000000000000011 /* CheckpointPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckpointPresenter.swift; sourceTree = "<group>"; };
+		8ACAE0101020000000000002 /* StandardCheckpointCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandardCheckpointCoordinator.swift; sourceTree = "<group>"; };
 		73A680000000000000000015 /* AdPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdPresenter.swift; sourceTree = "<group>"; };
 		73A680000000000000000013 /* PaywallPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallPresenter.swift; sourceTree = "<group>"; };
 		73A690000000000000000011 /* ErrorPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorPresenter.swift; sourceTree = "<group>"; };
@@ -4155,6 +4157,7 @@
 				73A660000000000000000011 /* CheckpointError.swift */,
 				73A670000000000000000011 /* CheckpointIdentifierValidator.swift */,
 				73A680000000000000000011 /* CheckpointPresenter.swift */,
+				8ACAE0101020000000000002 /* StandardCheckpointCoordinator.swift */,
 				73A680000000000000000015 /* AdPresenter.swift */,
 				73A640000000000000000014 /* WorkflowPresentation.swift */,
 				73A640000000000000000021 /* FlowPresentationMode.swift */,
@@ -9498,6 +9501,7 @@
 				73A660000000000000000001 /* CheckpointError.swift in Sources */,
 				73A670000000000000000001 /* CheckpointIdentifierValidator.swift in Sources */,
 				73A680000000000000000001 /* CheckpointPresenter.swift in Sources */,
+				8ACAE0101020000000000001 /* StandardCheckpointCoordinator.swift in Sources */,
 				73A680000000000000000005 /* AdPresenter.swift in Sources */,
 				73A640000000000000000004 /* WorkflowPresentation.swift in Sources */,
 				73A640000000000000000020 /* FlowPresentationMode.swift in Sources */,

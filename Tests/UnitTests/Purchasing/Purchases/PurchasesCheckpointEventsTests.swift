@@ -60,7 +60,7 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
         self.setUpCheckpointPurchases()
 
         _ = try await self.purchases.resolveCheckpoint(
-            identifier: "app_foregrounded",
+            identifier: "$app_foregrounded",
             params: .init(customVariables: [:], checkpointType: .standard),
             traceID: "standard-trace"
         )
@@ -75,9 +75,61 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
         ))
         let request = try XCTUnwrap(FeatureEventsRequest.CheckpointEvent(storedEvent: storedEvent))
         let json = try XCTUnwrap(String(bytes: JSONEncoder().encode(request), encoding: .utf8))
-        expect(json).to(contain("\"identifier\":\"app_foregrounded\""))
+        expect(json).to(contain("\"identifier\":\"$app_foregrounded\""))
         expect(json).to(contain("\"checkpoint_type\":\"standard\""))
         expect(request.result) == "configuration_unavailable"
+    }
+
+    func testCustomAndStandardForegroundCheckpointsResolveIndependently() async throws {
+        let resolver = RecordingCheckpointWorkflowResolver(results: [
+            "app_foregrounded": .noMatch,
+            "$app_foregrounded": .unknownCheckpoint
+        ])
+        self.setUpCheckpointPurchases(resolver: resolver)
+
+        let custom = try await self.purchases.resolveCheckpoint(
+            identifier: "app_foregrounded", params: .init(), traceID: "custom-trace"
+        )
+        let standard = try await self.purchases.resolveCheckpoint(
+            identifier: "$app_foregrounded",
+            params: .init(customVariables: [:], checkpointType: .standard),
+            traceID: "standard-trace"
+        )
+
+        guard case .noAction(.noMatch) = custom,
+              case .noAction(.unknownCheckpoint) = standard else {
+            return XCTFail("Expected each identifier to resolve independently")
+        }
+        let tracked = await (try self.mockEventsManager).trackedEvents.compactMap { $0 as? CheckpointEvent }
+        XCTAssertEqual(resolver.resolvedIdentifiers.value, ["app_foregrounded", "$app_foregrounded"])
+        XCTAssertEqual(tracked.map(\.data.identifier), ["app_foregrounded", "$app_foregrounded"])
+        XCTAssertEqual(tracked.map(\.data.checkpointType), [.custom, .standard])
+    }
+
+    func testRejectsInvalidCheckpointNamespaceAndTypePairingsBeforeResolution() async throws {
+        let resolver = RecordingCheckpointWorkflowResolver()
+        self.setUpCheckpointPurchases(resolver: resolver)
+
+        let invalid: [(String, CheckpointType)] = [
+            ("$app_foregrounded", .custom), ("app$foregrounded", .custom),
+            ("app_foregrounded", .standard), ("$unknown", .standard)
+        ]
+        for (identifier, type) in invalid {
+            do {
+                _ = try await self.purchases.resolveCheckpoint(
+                    identifier: identifier,
+                    params: .init(customVariables: [:], checkpointType: type),
+                    traceID: "invalid-trace"
+                )
+                XCTFail("Expected the resolver to reject \(identifier)")
+            } catch {
+                XCTAssertEqual((error as? PurchasesError)?.error, .configurationError)
+            }
+        }
+
+        XCTAssertTrue(resolver.resolvedIdentifiers.value.isEmpty)
+        let tracked = await (try self.mockEventsManager).trackedEvents
+        XCTAssertTrue(tracked.isEmpty)
     }
 
     func testTracksWhatTheCheckpointResolvedTo() async throws {
@@ -357,10 +409,15 @@ private final class ThrowingCheckpointWorkflowResolver: CheckpointWorkflowResolv
 private final class RecordingCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 
     let resolvedIdentifiers: Atomic<[String]> = .init([])
+    private let results: [String: CheckpointResolutionReason]
+
+    init(results: [String: CheckpointResolutionReason] = [:]) {
+        self.results = results
+    }
 
     func resolve(identifier: String, params: CheckpointParams, traceID: String) async throws -> ResolvedCheckpoint {
         self.resolvedIdentifiers.modify { $0.append(identifier) }
-        return .init(noAction: .unknownCheckpoint, traceID: traceID)
+        return .init(noAction: self.results[identifier] ?? .unknownCheckpoint, traceID: traceID)
     }
 
 }

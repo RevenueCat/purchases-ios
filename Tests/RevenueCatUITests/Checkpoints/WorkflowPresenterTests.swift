@@ -180,7 +180,8 @@ final class WorkflowPresenterTests: TestCase {
         let customer = try CheckpointTestFixtures.customerInfo(activeEntitlements: [])
         var resolverTraceID: String?
         let _: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
-            CheckpointsManager(appUserIDProvider: { "test-user" }, resolveCheckpoint: { _, params in
+            CheckpointsManager(appUserIDProvider: { "test-user" }, resolveCheckpoint: { identifier, params in
+                guard identifier == "onboarding" else { return .noAction(.noMatch) }
                 resolverTraceID = params.traceID
                 if usesFlow {
                     return .matchedWorkflow(.init(

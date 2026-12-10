@@ -21,17 +21,18 @@ import XCTest
 /// the class even if the ObjC keep-alive path failed, hiding the production bug.
 ///
 /// `Purchases` looks the class up with `NSClassFromString("RCPurchasesUIService")`.
-/// SPM links RevenueCatUI statically, so the class is only in the binary when a
-/// public RevenueCatUI entry point is reachable.
+/// This test covers clients with reachable public RevenueCatUI entry points.
 ///
 /// Release modules are built without `-enable-testing`, so this file uses public
 /// / SPI APIs only — no `@testable import`.
 final class PurchasesUIServiceStrippedTests: XCTestCase {
 
-    func testServiceSurvivesSymbolStrippingAndIsDiscoverable() throws {
+    @MainActor
+    func testServiceSurvivesSymbolStrippingAndIsDiscoverable() async throws {
         try skipIfNoPublicKeepAlive()
 
-        self.retainPublicRevenueCatUIEntryPoints()
+        // Keep the entry points reachable at link time and call them after checking auto-start.
+        defer { self.retainPublicRevenueCatUIEntryPoints() }
 
         // Must match `PurchasesConfiguredNotifier.serviceClassNames`.
         let className = "RCPurchasesUIService"
@@ -46,7 +47,22 @@ final class PurchasesUIServiceStrippedTests: XCTestCase {
             "\(className) is present but does not conform to PurchasesPostConfigurationStep."
         )
 
-        _ = Purchases.configure(withAPIKey: "test_purchases_ui_service_stripped")
+        let purchases = Purchases.configure(
+            with: Configuration.Builder(withAPIKey: "test_purchases_ui_service_stripped")
+                .with(dangerousSettings: DangerousSettings(uiPreviewMode: true))
+        )
+
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // The post-configuration task replaces this sentinel with its CheckpointsManager.
+        let before = purchases.getOrCreateCheckpointsManager { NSObject() }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        let after = purchases.getOrCreateCheckpointsManager { NSObject() }
+        XCTAssertFalse(before === after, "Configuration must start Standard Checkpoints before the first UI call.")
+        #else
+        _ = purchases
+        #endif
 
         XCTAssertNotNil(
             NSClassFromString(className) as? PurchasesPostConfigurationStep.Type,

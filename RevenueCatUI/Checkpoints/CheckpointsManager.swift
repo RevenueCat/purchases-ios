@@ -37,6 +37,10 @@ final class CheckpointsManager {
     private let checkpointPresenter: CheckpointPresenterType
     private let errorPresentationQueue = ErrorPresentationQueue()
     private var presentationGeneration: UInt64 = 0
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    private var standardCheckpointCoordinator: StandardCheckpointCoordinator?
+    #endif
+
     var paywallPresenter: PaywallPresenter?
     var errorPresenter: ErrorPresenter?
     var adPresenter: AdPresenter?
@@ -90,7 +94,7 @@ final class CheckpointsManager {
         identifier: String,
         params: CheckpointCallParams
     ) async throws -> CheckpointPresentationOutcome {
-        return try await self.executeCheckpointWithContext(identifier: identifier, params: params).outcome
+        return try await self.executeCheckpointWithContext(.init(identifier: identifier, params: params)).outcome
     }
 
     func checkpointForCallback(_ invocation: CheckpointInvocation) async -> CheckpointCallbackResult {
@@ -127,25 +131,29 @@ final class CheckpointsManager {
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 private extension CheckpointsManager {
 
+    private func resolveInvocation(_ invocation: CheckpointInvocation) async throws -> CheckpointResolution {
+        return try await self.resolveCheckpoint(invocation.context.identifier.lowercased(), invocation.params)
+    }
+
     private func executeCheckpointWithContext(
-        identifier: String,
-        params: CheckpointCallParams
+        _ invocation: CheckpointInvocation
     ) async throws -> CheckpointExecutionResult {
         let globalPaywallPresenter = self.paywallPresenter
-        let identifier = identifier.lowercased()
+        let identifier = invocation.context.identifier.lowercased()
 
-        guard CheckpointIdentifierValidator.isValid(identifier) else {
+        guard invocation.params.checkpointType == .standard || CheckpointIdentifierValidator.isValid(identifier) else {
             Logger.error(CheckpointIdentifierValidator.invalidIdentifierLogMessage(identifier))
             return .init(outcome: .nothingPresented)
         }
 
-        let resolved = try await self.resolveForPresentation(identifier, params: params)
+        let resolved = try await self.resolveForPresentation(invocation, skipsCustomerInfoForNoAction: true)
         guard let (resolution, customerInfoBefore) = resolved else { return .init(outcome: .nothingPresented) }
+        try Task.checkCancellation()
         return try await self.executeCheckpoint(
             resolution: resolution,
             customerInfoBefore: customerInfoBefore,
             globalPaywallPresenter: globalPaywallPresenter,
-            invocation: .init(identifier: identifier, params: params),
+            invocation: invocation,
             reportsLifecycleEvents: false
         )
     }
@@ -203,7 +211,6 @@ private extension CheckpointsManager {
 
     private func checkpointOutcome(_ invocation: CheckpointInvocation) async -> CheckpointOutcome {
         let identifier = invocation.context.identifier.lowercased()
-        let params = invocation.params
         let globalPaywallPresenter = self.paywallPresenter
 
         guard CheckpointIdentifierValidator.isValid(identifier) else {
@@ -213,7 +220,7 @@ private extension CheckpointsManager {
 
         let resolved: (CheckpointResolution, CustomerInfo)?
         do {
-            resolved = try await self.resolveForPresentation(identifier, params: params, notifying: invocation)
+            resolved = try await self.resolveForPresentation(invocation, reportsResolution: true)
         } catch CheckpointError.operationAlreadyInProgress {
             return .suppressed
         } catch {
@@ -381,17 +388,19 @@ private extension CheckpointsManager {
     }
 
     func resolveForPresentation(
-        _ identifier: String,
-        params: CheckpointCallParams,
-        notifying invocation: CheckpointInvocation? = nil
+        _ invocation: CheckpointInvocation,
+        reportsResolution: Bool = false,
+        skipsCustomerInfoForNoAction: Bool = false
     ) async throws -> (CheckpointResolution, CustomerInfo)? {
         let generation = self.presentationGeneration
         let appUserID = self.appUserIDProvider()
-        let resolution = try await self.resolveCheckpoint(identifier, params)
+        let identifier = invocation.context.identifier.lowercased()
+        let resolution = try await self.resolveInvocation(invocation)
         // The resolver reports a user change as unavailable configuration, so drop the hit before it shows an error.
         guard self.isCurrentUser(appUserID, identifier: identifier) else { return nil }
         // Listeners hear about the resolution even when the hit is suppressed afterwards.
-        if let invocation { self.notifyResolution(resolution, invocation: invocation) }
+        if reportsResolution { self.notifyResolution(resolution, invocation: invocation) }
+        if skipsCustomerInfoForNoAction, case .noAction = resolution { return nil }
         let customer = try await self.customerInfoBefore(identifier: identifier)
         guard self.isCurrentUser(appUserID, identifier: identifier) else { return nil }
         switch resolution {
@@ -607,11 +616,14 @@ extension CheckpointsManager {
     private func presentCheckpointError(
         _ error: any Error,
         invocation: CheckpointInvocation,
-        kind: CheckpointFailureKind
+        kind: CheckpointFailureKind,
+        reportsLifecycleEvents: Bool = true
     ) async {
         let identifier = invocation.context.identifier.lowercased()
         let params = invocation.params
-        let errorPresentationHandler = self.errorPresentationHandler(for: params, invocation: invocation)
+        let errorPresentationHandler = self.errorPresentationHandler(
+            for: params, invocation: reportsLifecycleEvents ? invocation : nil
+        )
 
         await withCheckedContinuation { continuation in
             errorPresentationHandler(
@@ -689,3 +701,46 @@ private enum CheckpointOutcome {
     /// The flow passed but its sync failed: `fallback` is delivered once the error has been presented.
     case synchronizationFailed(any Error, fallback: CheckpointResult)
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+@available(iOS 15.0, *)
+extension CheckpointsManager {
+
+    func startStandardCheckpoints() {
+        guard self.standardCheckpointCoordinator == nil else { return }
+        self.standardCheckpointCoordinator = StandardCheckpointCoordinator { [weak self] scene in
+            let identifier = StandardCheckpointIdentifier.appForegrounded
+            let params = CheckpointCallParams(
+                customVariables: [:],
+                presentationMode: .default,
+                paywallPresenter: nil,
+                errorDialogFactory: nil,
+                presentationContext: scene,
+                checkpointType: identifier.checkpointType
+            )
+            await self?.executeAutomaticCheckpoint(identifier: identifier, params: params)
+        }
+    }
+
+    func executeAutomaticCheckpoint(identifier: StandardCheckpointIdentifier, params: CheckpointCallParams) async {
+        let invocation = CheckpointInvocation(identifier: identifier.rawValue, params: params)
+        let outcome = try? await self.executeCheckpointWithContext(invocation).outcome
+        await self.presentAutomaticCheckpointSyncError(outcome, invocation: invocation)
+    }
+
+    private func presentAutomaticCheckpointSyncError(
+        _ outcome: CheckpointPresentationOutcome?,
+        invocation: CheckpointInvocation
+    ) async {
+        // A flow that already presented can finish even if the foreground task was cancelled.
+        guard case let .synchronizationFailed(error)? = outcome else { return }
+        await self.presentCheckpointError(
+            error,
+            invocation: invocation,
+            kind: .flowResultSyncFailed,
+            reportsLifecycleEvents: false
+        )
+    }
+
+}
+#endif

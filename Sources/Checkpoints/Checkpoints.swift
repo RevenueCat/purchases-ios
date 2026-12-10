@@ -134,6 +134,26 @@ extension CheckpointValue {
 
 }
 
+/// A checkpoint triggered by the SDK.
+@_spi(Internal) public enum StandardCheckpointIdentifier: String, Sendable {
+
+    // Before shipping a new Standard Checkpoint, add its exact `$`-prefixed raw value to Khepri's allowlist.
+
+    /// The app became active after launch or backgrounding.
+    case appForegrounded = "$app_foregrounded"
+
+    /// The event classification for SDK-triggered checkpoints.
+    public var checkpointType: CheckpointType { .standard }
+
+    static func isValid(_ identifier: String, type: CheckpointType) -> Bool {
+        switch type {
+        case .custom: return !identifier.contains("$")
+        case .standard: return Self(rawValue: identifier) != nil
+        }
+    }
+
+}
+
 /// Per-call parameters for a checkpoint.
 @_spi(Internal)
 public final class CheckpointParams: Equatable, Hashable, CustomStringConvertible, @unchecked Sendable {

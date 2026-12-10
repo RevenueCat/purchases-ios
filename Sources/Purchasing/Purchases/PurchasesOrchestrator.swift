@@ -313,6 +313,9 @@ final class PurchasesOrchestrator {
         // resolved to.
         let date = self.dateProvider.now()
         let identifier = identifier.lowercased()
+        guard StandardCheckpointIdentifier.isValid(identifier, type: params.checkpointType) else {
+            throw ErrorUtils.configurationError(message: "Invalid checkpoint identifier for its checkpoint type.")
+        }
 
         let resolved = try await self.checkpointResolver.resolve(
             identifier: identifier,

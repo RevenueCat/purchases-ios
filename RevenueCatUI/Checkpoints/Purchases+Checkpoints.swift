@@ -223,6 +223,17 @@ public extension Purchases {
 }
 
 @available(iOS 15.0, *)
+extension Purchases {
+
+    @MainActor
+    func startStandardCheckpoints() {
+        guard self.remoteConfigEnabled else { return }
+        self.checkpointsManager.startStandardCheckpoints()
+    }
+
+}
+
+@available(iOS 15.0, *)
 private extension Purchases {
 
     func performCheckpoint(

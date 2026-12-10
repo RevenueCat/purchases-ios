@@ -82,6 +82,27 @@ class PurchasesUIServiceTests: TestCase {
         self.verifyPurchasesDidConfigureLogged(count: 1)
     }
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    @MainActor
+    func testStandardCheckpointsDoNotCreateManagerInCustomEntitlementMode() async throws {
+        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+
+        if #available(iOS 15.0, *) {
+            let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_purchases_ui_service")
+                .with(appUserID: "custom-entitlement-user")
+                .with(dangerousSettings: DangerousSettings(customEntitlementComputation: true))
+                .build())
+            XCTAssertFalse(purchases.remoteConfigEnabled)
+
+            purchases.startStandardCheckpoints()
+
+            let sentinel = NSObject()
+            let storedManager = purchases.getOrCreateCheckpointsManager { () -> AnyObject in sentinel }
+            XCTAssertTrue(storedManager === sentinel)
+        }
+    }
+    #endif
+
     #if os(iOS)
     func testCustomerCenterViewActivateIfNeededWhenConfigured() throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
