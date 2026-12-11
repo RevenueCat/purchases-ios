@@ -337,6 +337,33 @@ extension BaseStoreKitIntegrationTests {
         ).toNot(equal(.offlineEntitlements), description: "Expected original source not to be offline entitlements")
     }
 
+    /// Polls `provider` until it returns a `CustomerInfo` with an active entitlement for `id`.
+    /// The delegate is updated asynchronously after a receipt is posted, so reading it immediately is racy.
+    static func waitForEntitlement(
+        _ provider: @escaping () -> CustomerInfo?,
+        id: String = BaseStoreKitIntegrationTests.entitlementIdentifier,
+        timeout: NimbleTimeInterval = .seconds(30),
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async throws -> CustomerInfo {
+        let deadline = Date().addingTimeInterval(Double(timeout.nanoseconds) / 1_000_000_000)
+
+        while true {
+            if let info = provider(), info.entitlements[id]?.isActive == true {
+                return info
+            }
+            if Date() >= deadline { break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+
+        XCTFail("Entitlement '\(id)' did not become active within \(timeout)", file: file, line: line)
+        throw WaitForEntitlementError.timedOut
+    }
+
+    enum WaitForEntitlementError: Swift.Error {
+        case timedOut
+    }
+
     func verifyReceiptIsEventuallyPosted(
         timeout: NimbleTimeInterval = .seconds(3),
         file: FileString = #file,

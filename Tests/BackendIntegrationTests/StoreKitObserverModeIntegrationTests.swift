@@ -54,9 +54,9 @@ class StoreKit2ObserverModeIntegrationTests: StoreKit1ObserverModeIntegrationTes
 
         try await simulateAppDidBecomeActive()
 
-        try await self.verifyReceiptIsEventuallyPosted()
-        let customerInfo = try XCTUnwrap(self.purchasesDelegate.customerInfo)
+        let customerInfo = try await Self.waitForEntitlement { self.purchasesDelegate.customerInfo }
         try await self.verifyEntitlementWentThrough(customerInfo)
+        try await self.verifyReceiptIsEventuallyPosted(timeout: .seconds(30))
     }
 
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
