@@ -112,6 +112,32 @@ class SubscriptionPeriodTests: TestCase {
         }
     }
 
+    func testPricePerMonthCanUseCurrencyPrecisionWithoutChangingDefault() {
+        let yearlyPeriod = p(1, .year)
+        let defaultPrice = NSDecimalNumber(string: "816.66").decimalValue
+        let threeDecimalPrice = NSDecimalNumber(string: "9.999").decimalValue
+        let threeDecimalMonthlyPrice = NSDecimalNumber(string: "0.833").decimalValue
+
+        expect(yearlyPeriod.pricePerMonth(withTotalPrice: 9800)) == defaultPrice
+        expect(yearlyPeriod.pricePerMonth(withTotalPrice: 9800, fractionDigits: 0)) == 816
+        expect(yearlyPeriod.pricePerMonth(withTotalPrice: threeDecimalPrice, fractionDigits: 3)) ==
+            threeDecimalMonthlyPrice
+    }
+
+    func testPricePerMonthClampsUnsupportedFractionDigits() {
+        let yearlyPeriod = p(1, .year)
+        let maximumSupportedFractionDigits = Int(Int16.max)
+        let expected = yearlyPeriod.pricePerMonth(
+            withTotalPrice: 9800,
+            fractionDigits: maximumSupportedFractionDigits
+        )
+
+        expect(yearlyPeriod.pricePerMonth(
+            withTotalPrice: 9800,
+            fractionDigits: maximumSupportedFractionDigits + 1
+        )) == expected
+    }
+
     func testPricePerYear() {
         let tests: [Test] = [
             .init(p(1, .day), 1, 365),

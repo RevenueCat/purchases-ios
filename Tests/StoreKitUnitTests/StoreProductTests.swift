@@ -21,6 +21,14 @@ class StoreProductTests: StoreKitConfigTestCase {
 
     private var sk1Fetcher: ProductsFetcherSK1!
 
+    private struct LocalizedPricePerMonthTestData {
+        let price: Decimal
+        let currencyCode: String
+        let locale: String
+        let numericPrice: String
+        let localizedPrice: String
+    }
+
     override func setUp() {
         super.setUp()
 
@@ -518,6 +526,57 @@ class StoreProductTests: StoreKitConfigTestCase {
         expect(storeProduct.localizedPricePerWeek) == "$3.98"
         expect(storeProduct.localizedPricePerMonth) == "$17.33"
         expect(storeProduct.localizedPricePerYear) == "$208.04"
+    }
+
+    func testLocalizedPricePerMonthUsesCurrencyPrecisionWithoutChangingNumericPrice() {
+        let tests: [LocalizedPricePerMonthTestData] = [
+            .init(price: 9800, currencyCode: "JPY", locale: "ja_JP",
+                  numericPrice: "816.66", localizedPrice: "¥816"),
+            .init(price: 59000, currencyCode: "KRW", locale: "ko_KR",
+                  numericPrice: "4916.66", localizedPrice: "₩4,916"),
+            .init(price: 9.999, currencyCode: "KWD", locale: "en_US",
+                  numericPrice: "0.83", localizedPrice: "KWD 0.833"),
+            .init(price: 29.99, currencyCode: "USD", locale: "en_US",
+                  numericPrice: "2.49", localizedPrice: "$2.49"),
+            .init(price: 29.99, currencyCode: "EUR", locale: "de_DE",
+                  numericPrice: "2.49", localizedPrice: "2,49 €")
+        ]
+
+        for test in tests {
+            let product = TestStoreProduct(
+                localizedTitle: "product",
+                price: test.price,
+                currencyCode: test.currencyCode,
+                localizedPriceString: "",
+                productIdentifier: "identifier",
+                productType: .autoRenewableSubscription,
+                localizedDescription: "",
+                subscriptionPeriod: SubscriptionPeriod(value: 1, unit: .year),
+                locale: .init(identifier: test.locale)
+            )
+            let storeProduct = product.toStoreProduct()
+
+            expect(storeProduct.pricePerMonth) == NSDecimalNumber(string: test.numericPrice)
+            expect(storeProduct.localizedPricePerMonth) == test.localizedPrice
+        }
+    }
+
+    func testLocalizedPricePerWeekUsesCurrencyPrecisionWithoutChangingNumericPrice() {
+        let product = TestStoreProduct(
+            localizedTitle: "product",
+            price: 9800,
+            currencyCode: "JPY",
+            localizedPriceString: "¥9,800",
+            productIdentifier: "identifier",
+            productType: .autoRenewableSubscription,
+            localizedDescription: "",
+            subscriptionPeriod: SubscriptionPeriod(value: 1, unit: .year),
+            locale: .init(identifier: "ja_JP")
+        )
+        let storeProduct = product.toStoreProduct()
+
+        expect(storeProduct.pricePerWeek) == NSDecimalNumber(string: "187.94")
+        expect(storeProduct.localizedPricePerWeek) == "¥187"
     }
 
 }
