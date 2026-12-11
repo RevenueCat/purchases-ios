@@ -567,7 +567,7 @@
 			repositoryURL = "https://github.com/RevenueCat/purchases-ios";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 5.108.1;
+				minimumVersion = 5.109.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

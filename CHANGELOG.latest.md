@@ -1,9 +1,19 @@
 ## RevenueCat SDK
 ### 🐞 Bugfixes
-* fix(checkpoints): store delivery history under lowercase revenuecat folder via Cesar de la Vega (@vegaro)
-* fix(ads): align AdMob SSV with SDK reporting environment via Pol Miro (@polmiro)
+* fix(checkpoints): enforce scheduled rule windows on iOS via Takeichi Kanzaki Cabrera (@tkanzakic)
+### Storekit 2
+#### ✨ New Features
+* feat(storekit): present apple-hosted multiseat invitation sheet with appkit via Will Taylor (@fire-at-will)
+
+## RevenueCatUI SDK
+### ✨ New Features
+* feat(checkpoints): add app session started standard checkpoint via Takeichi Kanzaki Cabrera (@tkanzakic)
+* feat(checkpoints): add app foregrounded standard checkpoint via Takeichi Kanzaki Cabrera (@tkanzakic)
+### 🐞 Bugfixes
+* fix: revalidate the foreground checkpoint scene before presenting via Takeichi Kanzaki Cabrera (@tkanzakic)
+### Paywallsv2
+#### 🐞 Bugfixes
+* fix(paywalls): Footer background and horizontal safe area via Jacob Rakidzich (@JZDesign)
 
 ### 🔄 Other Changes
-* ci: give the on-demand jobs the sdk-ios context via Álvaro Brey (@AlvaroBrey)
-* ci: add isolated and parallel iOS test execution via Rick (@rickvdl)
-* ci: run the setup config from a subfolder when sdk_root is set via Álvaro Brey (@AlvaroBrey)
+* refactor(paywalls): give stack layout and decoration concrete types via Jacob Rakidzich (@JZDesign)

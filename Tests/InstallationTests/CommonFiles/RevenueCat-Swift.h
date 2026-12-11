@@ -2483,6 +2483,7 @@ SWIFT_CLASS_NAMED("PurchaserInfo") SWIFT_AVAILABILITY(macos,obsoleted=1,message=
 
 @protocol RCPurchasesDelegate;
 @class RCStorefront;
+@class NSWindow;
 @class RCWebPurchaseRedemption;
 @class RCVirtualCurrencies;
 /// Interface for <code>Purchases</code>.
@@ -3188,6 +3189,34 @@ SWIFT_PROTOCOL_NAMED("PurchasesType")
 /// the <code>CustomerInfo</code> will be opened. If <code>CustomerInfo/managementURL</code> is not available,
 /// the App Store’s subscription management section will be opened.
 - (void)showManageSubscriptionsWithCompletionHandler:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(macos,introduced=10.15) SWIFT_AVAILABILITY(ios,introduced=13.0) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable);
+/// Presents the App Store’s multi-seat invitation sheet for the subscription group of the given product,
+/// allowing the subscriber to invite other people to share the seats of their multi-seat subscription.
+/// note:
+/// If the user dismisses the sheet, this method returns normally without throwing.
+/// In Objective-C, the completion handler is called with a <code>nil</code> error.
+/// \param storeProduct A multi-seat subscription <code>StoreProduct</code>. The sheet is presented for the
+/// product’s subscription group.
+///
+/// \param window The <code>NSWindow</code> to present the sheet from.
+///
+///
+/// throws:
+/// An <code>Error</code> if the sheet can’t be presented.
+- (void)presentMultiSeatInvitationSheetForStoreProduct:(RCStoreProduct * _Nonnull)storeProduct fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
+/// Presents the App Store’s multi-seat invitation sheet for the subscription group of the given package’s
+/// product, allowing the subscriber to invite other people to share the seats of their multi-seat subscription.
+/// note:
+/// If the user dismisses the sheet, this method returns normally without throwing.
+/// In Objective-C, the completion handler is called with a <code>nil</code> error.
+/// \param package A <code>Package</code> whose <code>Package/storeProduct</code> is a multi-seat subscription.
+/// The sheet is presented for the product’s subscription group.
+///
+/// \param window The <code>NSWindow</code> to present the sheet from.
+///
+///
+/// throws:
+/// An <code>Error</code> if the sheet can’t be presented.
+- (void)presentMultiSeatInvitationSheetForPackage:(RCPackage * _Nonnull)package fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
 /// <code>Attribution</code> object that is responsible for all explicit attribution APIs
 /// as well as subscriber attributes that RevenueCat offers.
 /// <h4>Example:</h4>
@@ -3491,6 +3520,11 @@ SWIFT_PROTOCOL("_TtP10RevenueCat29PurchasesOrchestratorDelegate_")
 /// Each call creates a separate impression event. Call this once per paywall presentation,
 /// not in SwiftUI’s <code>onAppear</code> or similar callbacks that may fire multiple times for the same display.
 - (void)trackCustomPaywallImpression SWIFT_AVAILABILITY(watchos,introduced=8.0) SWIFT_AVAILABILITY(tvos,introduced=15.0) SWIFT_AVAILABILITY(macos,introduced=12.0) SWIFT_AVAILABILITY(ios,introduced=15.0);
+@end
+
+@interface RCPurchases (SWIFT_EXTENSION(RevenueCat))
+- (void)presentMultiSeatInvitationSheetForStoreProduct:(RCStoreProduct * _Nonnull)storeProduct fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
+- (void)presentMultiSeatInvitationSheetForPackage:(RCPackage * _Nonnull)package fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
 @end
 
 @interface RCPurchases (SWIFT_EXTENSION(RevenueCat))
