@@ -26,7 +26,12 @@ struct DiscountSavings: Equatable {
     /// An offer counts for the part of the first period it covers; the regular price is prorated over the rest.
     ///
     /// `nil` when the product isn't a subscription, the baseline is unknown, or nothing is saved.
-    init?(firstPeriodOf product: StoreProduct, discount: StoreProductDiscount?, baseline: Decimal?) {
+    init?(
+        firstPeriodOf product: StoreProduct,
+        discount: StoreProductDiscount?,
+        baseline: Decimal?,
+        fractionDigits: Int
+    ) {
         guard let baseline, let period = product.subscriptionPeriod else {
             return nil
         }
@@ -35,14 +40,19 @@ struct DiscountSavings: Equatable {
             Self.firstPeriodCost(price: product.price, period: period, discount: $0)
         } ?? product.price
 
-        self.init(product: product, baseline: baseline, cost: cost)
+        self.init(baseline: baseline, cost: cost, fractionDigits: fractionDigits)
     }
 
     /// Without a paid offer, the term is one period of the product at its regular price. A free trial counts as
     /// no offer, since "100% off" isn't the claim this makes.
     ///
     /// `nil` when the product isn't a subscription, the most expensive price is unknown, or nothing is saved.
-    init?(offerTermOf product: StoreProduct, discount: StoreProductDiscount?, mostExpensivePricePerMonth: Decimal?) {
+    init?(
+        offerTermOf product: StoreProduct,
+        discount: StoreProductDiscount?,
+        mostExpensivePricePerMonth: Decimal?,
+        fractionDigits: Int
+    ) {
         guard let mostExpensivePricePerMonth, let period = product.subscriptionPeriod else {
             return nil
         }
@@ -57,12 +67,16 @@ struct DiscountSavings: Equatable {
             cost = product.price
         }
 
-        self.init(product: product, baseline: mostExpensivePricePerMonth * months, cost: cost)
+        self.init(
+            baseline: mostExpensivePricePerMonth * months,
+            cost: cost,
+            fractionDigits: fractionDigits
+        )
     }
 
-    private init?(product: StoreProduct, baseline: Decimal, cost: Decimal) {
+    private init?(baseline: Decimal, cost: Decimal, fractionDigits: Int) {
         let saved = baseline - cost
-        let amount = saved.rounded(scale: product.priceFormatter?.maximumFractionDigits ?? 2)
+        let amount = saved.rounded(scale: fractionDigits)
         guard baseline > 0, amount > 0 else {
             return nil
         }

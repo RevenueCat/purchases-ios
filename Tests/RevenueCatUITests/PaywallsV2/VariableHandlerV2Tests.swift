@@ -597,6 +597,20 @@ class VariableHandlerV2Test: TestCase {
         expect(result).to(equal("$1.23"))
     }
 
+    func testCurrencyFractionDigitsPrefersPaywallFormatterThenStoreFormatter() {
+        let formatter = NumberFormatter()
+        formatter.maximumFractionDigits = 3
+
+        expect(VariablesV2.productPrice.currencyFractionDigits(
+            package: TestData.monthlyPackage,
+            paywallFormatter: formatter
+        )).to(equal(3))
+        expect(VariablesV2.productPrice.currencyFractionDigits(
+            package: TestData.monthlyPackage,
+            paywallFormatter: nil
+        )).to(equal(2))
+    }
+
     func testProductPricePerYear() {
         let result = variableHandler.processVariables(
             in: "{{ product.price_per_year }}",

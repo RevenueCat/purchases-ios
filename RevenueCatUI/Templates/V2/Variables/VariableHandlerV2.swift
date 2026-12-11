@@ -745,7 +745,8 @@ extension VariablesV2 {
                 return self.absoluteDiscount(
                     self.standardSavings(
                         package: package,
-                        mostExpensivePricePerMonth: context.mostExpensivePricePerMonth
+                        mostExpensivePricePerMonth: context.mostExpensivePricePerMonth,
+                        priceFormatting: priceFormatting
                     ),
                     package: package,
                     priceFormatting: priceFormatting
@@ -1161,9 +1162,7 @@ extension VariablesV2 {
             package: package,
             priceFormatting: offerContext.priceFormatting
         )
-        let fractionDigits = formatter?.maximumFractionDigits
-            ?? package.storeProduct.priceFormatter?.maximumFractionDigits
-            ?? 2
+        let fractionDigits = self.currencyFractionDigits(package: package, paywallFormatter: formatter)
 
         return formatDiscountPrice(
             self.discountPrice(discount, unit: unit, fractionDigits: fractionDigits),
@@ -1434,7 +1433,11 @@ extension VariablesV2 {
         return String(format: localizedFormat, locale: priceLocale, percent)
     }
 
-    private func standardSavings(package: Package, mostExpensivePricePerMonth: Decimal?) -> DiscountSavings? {
+    private func standardSavings(
+        package: Package,
+        mostExpensivePricePerMonth: Decimal?,
+        priceFormatting: PriceFormatting
+    ) -> DiscountSavings? {
         guard !self.isLifetime(package: package) else {
             return nil
         }
@@ -1445,7 +1448,8 @@ extension VariablesV2 {
             baseline: self.mostExpensiveBaseline(
                 package: package,
                 mostExpensivePricePerMonth: mostExpensivePricePerMonth
-            )
+            ),
+            fractionDigits: self.currencyFractionDigits(package: package, priceFormatting: priceFormatting)
         )
     }
 
@@ -1468,7 +1472,11 @@ extension VariablesV2 {
         return DiscountSavings(
             firstPeriodOf: package.storeProduct,
             discount: discount,
-            baseline: package.storeProduct.price
+            baseline: package.storeProduct.price,
+            fractionDigits: self.currencyFractionDigits(
+                package: package,
+                priceFormatting: offerContext.priceFormatting
+            )
         )
     }
 
@@ -1488,6 +1496,10 @@ extension VariablesV2 {
             baseline: self.mostExpensiveBaseline(
                 package: package,
                 mostExpensivePricePerMonth: mostExpensivePricePerMonth
+            ),
+            fractionDigits: self.currencyFractionDigits(
+                package: package,
+                priceFormatting: offerContext.priceFormatting
             )
         )
     }
@@ -1505,7 +1517,11 @@ extension VariablesV2 {
         return DiscountSavings(
             offerTermOf: package.storeProduct,
             discount: self.resolvedDiscount(for: package, offerContext: offerContext),
-            mostExpensivePricePerMonth: mostExpensivePricePerMonth
+            mostExpensivePricePerMonth: mostExpensivePricePerMonth,
+            fractionDigits: self.currencyFractionDigits(
+                package: package,
+                priceFormatting: offerContext.priceFormatting
+            )
         )
     }
 
@@ -1545,6 +1561,15 @@ extension VariablesV2 {
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 extension VariablesV2 {
 
+    private static let fallbackCurrencyFractionDigits = 2
+
+    /// Uses the paywall formatter when available, then StoreKit's formatter, then the historical two-digit default.
+    func currencyFractionDigits(package: Package, paywallFormatter: NumberFormatter?) -> Int {
+        return paywallFormatter?.maximumFractionDigits
+            ?? package.storeProduct.priceFormatter?.maximumFractionDigits
+            ?? Self.fallbackCurrencyFractionDigits
+    }
+
     func formatDiscountPrice(
         _ price: Decimal,
         package: Package,
@@ -1565,6 +1590,11 @@ extension VariablesV2 {
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 private extension VariablesV2 {
+
+    func currencyFractionDigits(package: Package, priceFormatting: PriceFormatting) -> Int {
+        let formatter = self.paywallPriceFormatter(package: package, priceFormatting: priceFormatting)
+        return self.currencyFractionDigits(package: package, paywallFormatter: formatter)
+    }
 
     func canDiscountDisplay(_ discount: StoreProductDiscount, unit: SubscriptionPeriod.Unit) -> Bool {
         return unit.rawValue <= discount.subscriptionPeriod.unit.rawValue
@@ -1628,7 +1658,8 @@ private extension VariablesV2 {
             return fallback()
         }
 
-        let price = calculation(period)(package.storeProduct.price, formatter.maximumFractionDigits)
+        let fractionDigits = self.currencyFractionDigits(package: package, paywallFormatter: formatter)
+        let price = calculation(period)(package.storeProduct.price, fractionDigits)
 
         return formatter.formattedPriceStrippingTrailingZerosIfNeeded(
             price,
