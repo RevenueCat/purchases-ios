@@ -444,6 +444,26 @@ class VariableHandlerV2Test: TestCase {
         expect(result).to(equal("$0.23"))
     }
 
+    func testProductPricePerDayUsesCurrencyPrecision() {
+        let package = discountTestPackage(
+            price: 9800,
+            period: .init(value: 1, unit: .year),
+            packageType: .annual,
+            offer: nil,
+            currencyCode: "JPY"
+        )
+
+        let result = variableHandler.processVariables(
+            in: "{{ product.price_per_day }}",
+            with: package,
+            locale: locale,
+            localizations: localizations["en_US"]!,
+            isEligibleForIntroOffer: true
+        )
+
+        expect(result).to(equal("¥26"))
+    }
+
     func testProductPricePerWeek() {
         let result = variableHandler.processVariables(
             in: "{{ product.price_per_week }}",
@@ -464,6 +484,117 @@ class VariableHandlerV2Test: TestCase {
             isEligibleForIntroOffer: true
         )
         expect(result).to(equal("$6.99"))
+    }
+
+    func testProductPricePerMonthUsesCurrencyPrecision() {
+        let package = discountTestPackage(
+            price: 9800,
+            period: .init(value: 1, unit: .year),
+            packageType: .annual,
+            offer: nil,
+            currencyCode: "JPY"
+        )
+
+        let result = variableHandler.processVariables(
+            in: "{{ product.price_per_month }}",
+            with: package,
+            locale: locale,
+            localizations: localizations["en_US"]!,
+            isEligibleForIntroOffer: true
+        )
+
+        expect(result).to(equal("¥816"))
+    }
+
+    func testProductPricePerMonthUsesCurrencyPrecisionWithNonUSPaywallLocale() {
+        let package = discountTestPackage(
+            price: 9800,
+            period: .init(value: 1, unit: .year),
+            packageType: .annual,
+            offer: nil,
+            currencyCode: "JPY"
+        )
+
+        let result = variableHandler.processVariables(
+            in: "{{ product.price_per_month }}",
+            with: package,
+            locale: Locale(identifier: "de_DE"),
+            localizations: localizations["en_US"]!,
+            isEligibleForIntroOffer: true
+        )
+
+        expect(result).to(equal("816\u{00a0}¥"))
+    }
+
+    func testProductPricePerMonthFallsBackWithoutCurrencyCode() {
+        var product = TestStoreProduct(
+            localizedTitle: "Pro",
+            price: 29.99,
+            currencyCode: "USD",
+            localizedPriceString: "$29.99",
+            productIdentifier: "com.revenuecat.product.currency_fallback",
+            productType: .autoRenewableSubscription,
+            localizedDescription: "Pro",
+            subscriptionPeriod: .init(value: 1, unit: .year),
+            locale: Locale(identifier: "en_US")
+        )
+        product.currencyCode = nil
+        let package = Package(
+            identifier: PackageType.annual.identifier,
+            packageType: .annual,
+            storeProduct: product.toStoreProduct(),
+            offeringIdentifier: "offering",
+            webCheckoutUrl: nil
+        )
+
+        let result = variableHandler.processVariables(
+            in: "{{ product.price_per_month }}",
+            with: package,
+            locale: locale,
+            localizations: localizations["en_US"]!,
+            isEligibleForIntroOffer: true
+        )
+
+        expect(result).to(equal("$29.99"))
+    }
+
+    func testDiscountFormattingUsesPaywallFormatterWhenStoreFormatterIsUnavailable() {
+        var product = TestStoreProduct(
+            localizedTitle: "Pro",
+            price: 29.99,
+            currencyCode: "USD",
+            localizedPriceString: "$29.99",
+            productIdentifier: "com.revenuecat.product.currency_fallback",
+            productType: .autoRenewableSubscription,
+            localizedDescription: "Pro",
+            subscriptionPeriod: .init(value: 1, unit: .year),
+            locale: Locale(identifier: "en_US")
+        )
+        product.currencyCode = nil
+        let package = Package(
+            identifier: PackageType.annual.identifier,
+            packageType: .annual,
+            storeProduct: product.toStoreProduct(),
+            offeringIdentifier: "offering",
+            webCheckoutUrl: nil
+        )
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.currencyCode = "USD"
+
+        let result = VariablesV2.productAbsoluteDiscount.formatDiscountPrice(
+            1.23,
+            package: package,
+            priceFormatting: .init(
+                locale: Locale(identifier: "en_US"),
+                allowsRightToLeftSymbol: false,
+                showZeroDecimalPlacePrices: false
+            ),
+            paywallFormatter: formatter
+        )
+
+        expect(result).to(equal("$1.23"))
     }
 
     func testProductPricePerYear() {
@@ -787,6 +918,64 @@ class VariableHandlerV2Test: TestCase {
             isEligibleForIntroOffer: true
         )
         expect(result).to(equal(""))
+    }
+
+    func testOfferPricePerMonthUsesCurrencyPrecision() {
+        let package = discountTestPackage(
+            price: 19.999,
+            period: .init(value: 1, unit: .year),
+            packageType: .annual,
+            offer: .init(
+                paymentMode: .payUpFront,
+                price: 9.999,
+                period: .init(value: 1, unit: .year),
+                periods: 1
+            ),
+            currencyCode: "KWD",
+            localizedPriceString: "KWD\u{00a0}19.999"
+        )
+
+        let result = variableHandler.processVariables(
+            in: "{{ product.offer_price_per_month }}",
+            with: package,
+            locale: locale,
+            localizations: localizations["en_US"]!,
+            isEligibleForIntroOffer: true
+        )
+
+        expect(result).to(equal("KWD\u{00a0}0.833"))
+    }
+
+    func testPromoOfferPricePerDayUsesCurrencyPrecision() {
+        let package = discountTestPackage(
+            price: 19600,
+            period: .init(value: 1, unit: .year),
+            packageType: .annual,
+            offer: .init(
+                paymentMode: .payUpFront,
+                price: 9800,
+                period: .init(value: 1, unit: .year),
+                periods: 1
+            ),
+            currencyCode: "JPY",
+            localizedPriceString: "¥19,600",
+            isPromotionalOffer: true
+        )
+        let discount = package.storeProduct.discounts.first!
+
+        let result = variableHandler.processVariables(
+            in: "{{ product.offer_price_per_day }}",
+            with: package,
+            locale: locale,
+            localizations: localizations["en_US"]!,
+            isEligibleForIntroOffer: false,
+            promoOffer: .init(
+                discount: discount,
+                signedData: .init(identifier: "", keyIdentifier: "", nonce: .init(), signature: "", timestamp: 0)
+            )
+        )
+
+        expect(result).to(equal("¥26"))
     }
 
     func testOfferPricePerYearReturnsEmptyForDayBasedTrial() {
@@ -3245,8 +3434,22 @@ private func discountTestPackage(
     period: SubscriptionPeriod,
     packageType: PackageType,
     offer: DiscountTestOffer?,
-    currencyCode: String = "USD"
+    currencyCode: String = "USD",
+    localizedPriceString: String? = nil,
+    isPromotionalOffer: Bool = false
 ) -> Package {
+    let testOffer = offer.map {
+        TestStoreProductDiscount(
+            identifier: "offer",
+            price: $0.price,
+            localizedPriceString: "$\($0.price)",
+            paymentMode: $0.paymentMode,
+            subscriptionPeriod: $0.period,
+            numberOfPeriods: $0.periods,
+            type: isPromotionalOffer ? .promotional : .introductory
+        )
+    }
+
     return Package(
         identifier: packageType.identifier,
         packageType: packageType,
@@ -3254,23 +3457,14 @@ private func discountTestPackage(
             localizedTitle: "Pro",
             price: price,
             currencyCode: currencyCode,
-            localizedPriceString: "$\(price)",
+            localizedPriceString: localizedPriceString ?? "$\(price)",
             productIdentifier: "com.revenuecat.product.discount_variables",
             productType: .autoRenewableSubscription,
             localizedDescription: "PRO",
             subscriptionGroupIdentifier: "group",
             subscriptionPeriod: period,
-            introductoryDiscount: offer.map {
-                .init(
-                    identifier: "intro",
-                    price: $0.price,
-                    localizedPriceString: "$\($0.price)",
-                    paymentMode: $0.paymentMode,
-                    subscriptionPeriod: $0.period,
-                    numberOfPeriods: $0.periods,
-                    type: .introductory
-                )
-            },
+            introductoryDiscount: isPromotionalOffer ? nil : testOffer,
+            discounts: isPromotionalOffer ? testOffer.map { [$0] } ?? [] : [],
             locale: Locale(identifier: "en_US")
         ).toStoreProduct(),
         offeringIdentifier: "offering",

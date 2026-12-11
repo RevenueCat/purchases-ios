@@ -13,7 +13,7 @@
 
 import Foundation
 import Nimble
-@testable import RevenueCat
+@_spi(Internal) @testable import RevenueCat
 import StoreKit
 import XCTest
 
@@ -71,7 +71,10 @@ class SubscriptionPeriodTests: TestCase {
         ]
 
         for test in tests {
-            let pricePerWeek = test.period.pricePerWeek(withTotalPrice: test.price) as NSDecimalNumber
+            let pricePerWeek = test.period.pricePerWeek(
+                withTotalPrice: test.price,
+                fractionDigits: 2
+            ) as NSDecimalNumber
             let result = Double(truncating: pricePerWeek)
             let expected = Double(truncating: test.expected as NSDecimalNumber)
 
@@ -100,7 +103,10 @@ class SubscriptionPeriodTests: TestCase {
         ]
 
         for test in tests {
-            let pricePerMonth = test.period.pricePerMonth(withTotalPrice: test.price) as NSDecimalNumber
+            let pricePerMonth = test.period.pricePerMonth(
+                withTotalPrice: test.price,
+                fractionDigits: 2
+            ) as NSDecimalNumber
             let result = Double(truncating: pricePerMonth)
             let expected = Double(truncating: test.expected as NSDecimalNumber)
 
@@ -118,7 +124,7 @@ class SubscriptionPeriodTests: TestCase {
         let threeDecimalPrice = NSDecimalNumber(string: "9.999").decimalValue
         let threeDecimalMonthlyPrice = NSDecimalNumber(string: "0.833").decimalValue
 
-        expect(yearlyPeriod.pricePerMonth(withTotalPrice: 9800)) == defaultPrice
+        expect(yearlyPeriod.pricePerMonth(withTotalPrice: 9800, fractionDigits: 2)) == defaultPrice
         expect(yearlyPeriod.pricePerMonth(withTotalPrice: 9800, fractionDigits: 0)) == 816
         expect(yearlyPeriod.pricePerMonth(withTotalPrice: threeDecimalPrice, fractionDigits: 3)) ==
             threeDecimalMonthlyPrice
@@ -157,7 +163,10 @@ class SubscriptionPeriodTests: TestCase {
         ]
 
         for test in tests {
-            let pricePerYear = test.period.pricePerYear(withTotalPrice: test.price) as NSDecimalNumber
+            let pricePerYear = test.period.pricePerYear(
+                withTotalPrice: test.price,
+                fractionDigits: 2
+            ) as NSDecimalNumber
             let result = Double(truncating: pricePerYear)
             let expected = Double(truncating: test.expected as NSDecimalNumber)
 

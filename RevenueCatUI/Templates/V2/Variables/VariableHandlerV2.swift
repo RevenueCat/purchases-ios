@@ -970,27 +970,47 @@ extension VariablesV2 {
     }
 
     func productPricePerDay(package: Package, priceFormatting: PriceFormatting) -> String {
-        return package.storeProduct.pricePerDay.flatMap {
-            self.formatPrice($0.decimalValue, package: package, priceFormatting: priceFormatting)
-        } ?? package.localizedPricePerDay(showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices)
+        return self.productPricePerPeriod(
+            package: package,
+            priceFormatting: priceFormatting,
+            calculatedBy: SubscriptionPeriod.pricePerDay,
+            fallback: package.localizedPricePerDay(
+                showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices
+            )
+        )
     }
 
     func productPricePerWeek(package: Package, priceFormatting: PriceFormatting) -> String {
-        return package.storeProduct.pricePerWeek.flatMap {
-            self.formatPrice($0.decimalValue, package: package, priceFormatting: priceFormatting)
-        } ?? package.localizedPricePerWeek(showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices)
+        return self.productPricePerPeriod(
+            package: package,
+            priceFormatting: priceFormatting,
+            calculatedBy: SubscriptionPeriod.pricePerWeek,
+            fallback: package.localizedPricePerWeek(
+                showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices
+            )
+        )
     }
 
     func productPricePerMonth(package: Package, priceFormatting: PriceFormatting) -> String {
-        return package.storeProduct.pricePerMonth.flatMap {
-            self.formatPrice($0.decimalValue, package: package, priceFormatting: priceFormatting)
-        } ?? package.localizedPricePerMonth(showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices)
+        return self.productPricePerPeriod(
+            package: package,
+            priceFormatting: priceFormatting,
+            calculatedBy: SubscriptionPeriod.pricePerMonth,
+            fallback: package.localizedPricePerMonth(
+                showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices
+            )
+        )
     }
 
     func productPricePerYear(package: Package, priceFormatting: PriceFormatting) -> String {
-        return package.storeProduct.pricePerYear.flatMap {
-            self.formatPrice($0.decimalValue, package: package, priceFormatting: priceFormatting)
-        } ?? package.localizedPricePerYear(showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices)
+        return self.productPricePerPeriod(
+            package: package,
+            priceFormatting: priceFormatting,
+            calculatedBy: SubscriptionPeriod.pricePerYear,
+            fallback: package.localizedPricePerYear(
+                showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices
+            )
+        )
     }
 
     func productPeriod(package: Package, localizations: [String: String], priceLocale: Locale?) -> String {
@@ -1137,10 +1157,19 @@ extension VariablesV2 {
             return localizations[VariableLocalizationKey.freePrice.rawValue] ?? ""
         }
 
-        return formatDiscountPrice(
-            self.discountPrice(discount, unit: unit),
+        let formatter = self.paywallPriceFormatter(
             package: package,
             priceFormatting: offerContext.priceFormatting
+        )
+        let fractionDigits = formatter?.maximumFractionDigits
+            ?? package.storeProduct.priceFormatter?.maximumFractionDigits
+            ?? 2
+
+        return formatDiscountPrice(
+            self.discountPrice(discount, unit: unit, fractionDigits: fractionDigits),
+            package: package,
+            priceFormatting: offerContext.priceFormatting,
+            paywallFormatter: formatter
         )
     }
 
@@ -1174,16 +1203,32 @@ extension VariablesV2 {
         }
     }
 
-    private func discountPrice(_ discount: StoreProductDiscount, unit: SubscriptionPeriod.Unit) -> Decimal? {
+    private func discountPrice(
+        _ discount: StoreProductDiscount,
+        unit: SubscriptionPeriod.Unit,
+        fractionDigits: Int
+    ) -> Decimal {
         switch unit {
         case .day:
-            return discount.pricePerDay?.decimalValue
+            return discount.subscriptionPeriod.pricePerDay(
+                withTotalPrice: discount.price,
+                fractionDigits: fractionDigits
+            )
         case .week:
-            return discount.pricePerWeek?.decimalValue
+            return discount.subscriptionPeriod.pricePerWeek(
+                withTotalPrice: discount.price,
+                fractionDigits: fractionDigits
+            )
         case .month:
-            return discount.pricePerMonth?.decimalValue
+            return discount.subscriptionPeriod.pricePerMonth(
+                withTotalPrice: discount.price,
+                fractionDigits: fractionDigits
+            )
         case .year:
-            return discount.pricePerYear?.decimalValue
+            return discount.subscriptionPeriod.pricePerYear(
+                withTotalPrice: discount.price,
+                fractionDigits: fractionDigits
+            )
         }
     }
 
@@ -1469,10 +1514,17 @@ extension VariablesV2 {
         package: Package,
         priceFormatting: PriceFormatting
     ) -> String {
+        guard let amount = savings?.amount else {
+            return ""
+        }
+
+        let formatter = self.paywallPriceFormatter(package: package, priceFormatting: priceFormatting)
+
         return self.formatDiscountPrice(
-            savings?.amount,
+            amount,
             package: package,
-            priceFormatting: priceFormatting
+            priceFormatting: priceFormatting,
+            paywallFormatter: formatter
         )
     }
 
@@ -1486,6 +1538,27 @@ extension VariablesV2 {
         }
 
         return value.formatted(.number.locale(locale).grouping(.never).precision(.integerLength(minimumDigits...)))
+    }
+
+}
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+extension VariablesV2 {
+
+    func formatDiscountPrice(
+        _ price: Decimal,
+        package: Package,
+        priceFormatting: PriceFormatting,
+        paywallFormatter: NumberFormatter?
+    ) -> String {
+        guard let formatter = paywallFormatter ?? package.storeProduct.priceFormatter else {
+            return ""
+        }
+
+        return formatter.formattedPriceStrippingTrailingZerosIfNeeded(
+            price,
+            showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices
+        ) ?? ""
     }
 
 }
@@ -1523,25 +1596,6 @@ private extension VariablesV2 {
         return offerContext.promoOffer?.discount ?? introDiscount
     }
 
-    func formatDiscountPrice(
-        _ price: Decimal?,
-        package: Package,
-        priceFormatting: PriceFormatting,
-        fallback: String = ""
-    ) -> String {
-        guard let price, let formatter = package.storeProduct.priceFormatter else {
-            return fallback
-        }
-        return self.formatPrice(
-            price,
-            package: package,
-            priceFormatting: priceFormatting
-        ) ?? formatter.formattedPriceStrippingTrailingZerosIfNeeded(
-            price,
-            showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices
-        ) ?? fallback
-    }
-
     /// Formats with the paywall's price locale and the product's currency, so every price on the paywall has the
     /// same digits and separators. `nil` without a currency code, so callers keep StoreKit's formatting.
     func formatPrice(
@@ -1549,6 +1603,43 @@ private extension VariablesV2 {
         package: Package,
         priceFormatting: PriceFormatting
     ) -> String? {
+        guard let formatter = self.paywallPriceFormatter(
+            package: package,
+            priceFormatting: priceFormatting
+        ) else {
+            return nil
+        }
+
+        return formatter.formattedPriceStrippingTrailingZerosIfNeeded(
+            price,
+            showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices
+        )
+    }
+
+    private func productPricePerPeriod(
+        package: Package,
+        priceFormatting: PriceFormatting,
+        calculatedBy calculation: (SubscriptionPeriod) -> (Decimal, Int) -> Decimal,
+        fallback: @autoclosure () -> String
+    ) -> String {
+        guard let period = package.storeProduct.subscriptionPeriod,
+              let formatter = self.paywallPriceFormatter(package: package, priceFormatting: priceFormatting)
+        else {
+            return fallback()
+        }
+
+        let price = calculation(period)(package.storeProduct.price, formatter.maximumFractionDigits)
+
+        return formatter.formattedPriceStrippingTrailingZerosIfNeeded(
+            price,
+            showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices
+        ) ?? fallback()
+    }
+
+    private func paywallPriceFormatter(
+        package: Package,
+        priceFormatting: PriceFormatting
+    ) -> NumberFormatter? {
         guard let currencyCode = package.storeProduct.currencyCode else {
             return nil
         }
@@ -1564,10 +1655,7 @@ private extension VariablesV2 {
             formatter.currencySymbol = storefrontSymbol
         }
 
-        return formatter.formattedPriceStrippingTrailingZerosIfNeeded(
-            price,
-            showZeroDecimalPlacePrices: priceFormatting.showZeroDecimalPlacePrices
-        )
+        return formatter
     }
 
     /// Formats an already-displayed discount price string, mirroring `Package.localizedPrice`.
