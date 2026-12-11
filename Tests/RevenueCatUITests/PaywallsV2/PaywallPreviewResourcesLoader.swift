@@ -16,36 +16,53 @@ import Foundation
 @testable import RevenueCatUI
 
 enum PaywallPreviewResourcesError: Error {
+
     case noValidResourceDirectories
     case couldNotReadOfferingsFile
     case failedToConvertJSONToData
     case failedToDecodeOfferings
     case couldNotParsePackagesData
     case failedToDecodePackages
+
 }
 
 class PaywallPreviewResourcesLoader {
+
     struct PackageData: Decodable {
-        let packages: [OfferingsResponse.Offering.Package]
+
+        let packages: [PreviewPackage]
+
+    }
+
+    struct PreviewPackage: Decodable {
+
+        let identifier: String
+        let platformProductIdentifier: String
+        let webCheckoutUrl: URL?
+
     }
 
     private var baseResourcesURL: URL
     private var offerings: [String: Offering] = [:]
+    private(set) var expectedPaywallCount: Int = 0
 
     init(baseResourcesURL: URL) throws {
         self.baseResourcesURL = baseResourcesURL
 
-        self.offerings = try loadOfferings()
+        let (offerings, expectedPaywallCount) = try self.loadOfferings()
+        self.offerings = offerings
+        self.expectedPaywallCount = expectedPaywallCount
     }
 
     var allOfferings: [Offering] {
-        return Array(offerings.values)
+        return Array(self.offerings.values)
     }
 
-    private func loadOfferings() throws -> [String: Offering] {
+    private func loadOfferings() throws -> (offerings: [String: Offering], expectedPaywallCount: Int) {
         var result: [String: Offering] = [:]
+        var expectedPaywallCount = 0
         let resourceDirectories = (try? FileManager.default.contentsOfDirectory(
-            at: baseResourcesURL,
+            at: self.baseResourcesURL,
             includingPropertiesForKeys: [.isDirectoryKey],
             options: .skipsHiddenFiles
         ))?.filter { url in
@@ -56,128 +73,183 @@ class PaywallPreviewResourcesLoader {
             throw PaywallPreviewResourcesError.noValidResourceDirectories
         }
 
-        for resourceURL in resourceDirectories {
-            let resource = resourceURL.lastPathComponent
-            let offeringsFileName = "offerings.json"
-
-            let packagesPath = baseResourcesURL
-                .appendingPathComponent("packages.json")
-
-            let offeringsPath = baseResourcesURL
-                .appendingPathComponent(resource)
-                .appendingPathComponent(offeringsFileName)
-
-            let originalImagesURL = "https://assets.pawwalls.com"
-            let replacementImagesURL = baseResourcesURL
-                .appendingPathComponent(resource)
-                .appendingPathComponent("pawwalls")
-                .appendingPathComponent("assets")
-                .absoluteString
-            let originalIconsURL = "https://icons.pawwalls.com"
-            let replacementIconsURL = baseResourcesURL
-                .appendingPathComponent(resource)
-                .appendingPathComponent("pawwalls")
-                .appendingPathComponent("icons")
-                .absoluteString
-
-            // Read original file as String
-            guard let offeringsRawString = try? String(contentsOf: offeringsPath) else {
-                throw PaywallPreviewResourcesError.couldNotReadOfferingsFile
-            }
-
-            // Replace URLs
-            let modifiedJSON = offeringsRawString
-                .replacingOccurrences(of: originalImagesURL, with: replacementImagesURL)
-                .replacingOccurrences(of: originalIconsURL, with: replacementIconsURL)
-
-            // Decode updated JSON
-            guard let modifiedData = modifiedJSON.data(using: .utf8) else {
-                throw PaywallPreviewResourcesError.failedToConvertJSONToData
-            }
-            guard let offeringsResponse = try? JSONDecoder.default.decode(
-                OfferingsResponse.self, from: modifiedData
-            ) else {
-                throw PaywallPreviewResourcesError.failedToDecodeOfferings
-            }
-
-            // Read and decode or print contents
-            guard let packagesData = try? Data(contentsOf: packagesPath) else {
-                throw PaywallPreviewResourcesError.couldNotParsePackagesData
-            }
-            guard let packages = try? JSONDecoder.default.decode(PackageData.self, from: packagesData) else {
-                throw PaywallPreviewResourcesError.failedToDecodePackages
-            }
-
-            let offeringsWithPackages = offeringsResponse.offerings.map { offering in
-                return OfferingsResponse.Offering(
-                    identifier: offering.identifier,
-                    description: offering.description,
-                    packages: packages.packages,
-                    paywallComponents: offering.paywallComponents,
-                    hasPaywallComponents: offering.hasPaywallComponents,
-                    webCheckoutUrl: offering.webCheckoutUrl
-                )
-            }
-
-            let offeringsResponseWithPackages = OfferingsResponse(
-                currentOfferingId: offeringsResponse.currentOfferingId,
-                offerings: offeringsWithPackages,
-                placements: offeringsResponse.placements,
-                targeting: offeringsResponse.targeting,
-                uiConfig: offeringsResponse.uiConfig
-            )
-
-            let systemInfo = SystemInfo(
-                platformInfo: nil,
-                finishTransactions: true,
-                apiKey: "preview_api_key",
-                deviceIdentifierCollectionMode: .automatic,
-                preferredLocalesProvider: .init(preferredLocaleOverride: nil)
-            )
-            let offerings = OfferingsFactory(systemInfo: systemInfo).createOfferings(from: [
-                "com.revenuecat.lifetime_product": .init(sk1Product: PreviewMock.Product(
-                    price: 1.99,
-                    unit: .week,
-                    localizedTitle: "Lifeime"
-                )),
-                "com.revenuecat.annual_product": .init(sk1Product: PreviewMock.Product(
-                    price: 1.99,
-                    unit: .year,
-                    localizedTitle: "Annual"
-                )),
-                "com.revenuecat.semester_product": .init(sk1Product: PreviewMock.Product(
-                    price: 1.99,
-                    unit: .month,
-                    localizedTitle: "6 Month"
-                )),
-                "com.revenuecat.quarterly_product": .init(sk1Product: PreviewMock.Product(
-                    price: 1.99,
-                    unit: .week,
-                    localizedTitle: "3 Month"
-                )),
-                "com.revenuecat.bimonthly_product": .init(sk1Product: PreviewMock.Product(
-                    price: 1.99,
-                    unit: .week,
-                    localizedTitle: "2 Month"
-                )),
-                "com.revenuecat.monthly_product": .init(sk1Product: PreviewMock.Product(
-                    price: 1.99,
-                    unit: .month,
-                    localizedTitle: "Monthly"
-                )),
-                "com.revenuecat.weekly_product": .init(sk1Product: PreviewMock.Product(
-                    price: 1.99,
-                    unit: .week,
-                    localizedTitle: "Weekly"
-                ))
-            ], contents: Offerings.Contents(response: offeringsResponseWithPackages,
-                                            httpResponseOriginalSource: .mainServer),
-                                                               loadedFromDiskCache: false)
-
-            result.merge(offerings!.all)
+        let packagesPath = self.baseResourcesURL.appendingPathComponent("packages.json")
+        guard let packagesData = try? Data(contentsOf: packagesPath) else {
+            throw PaywallPreviewResourcesError.couldNotParsePackagesData
+        }
+        guard let packages = try? JSONDecoder.default.decode(PackageData.self, from: packagesData) else {
+            throw PaywallPreviewResourcesError.failedToDecodePackages
         }
 
-        return result
+        let productsByID = Self.previewProductsByID()
+
+        for resourceURL in resourceDirectories {
+            let (offeringsResponse, rawPaywallCount) = try self.decodeOfferingsResponse(
+                for: resourceURL.lastPathComponent
+            )
+            expectedPaywallCount += rawPaywallCount
+            for offering in offeringsResponse.offerings {
+                if let builtOffering = Self.makeOffering(
+                    from: offering,
+                    uiConfig: offeringsResponse.uiConfig,
+                    packages: packages.packages,
+                    productsByID: productsByID
+                ) {
+                    result[builtOffering.identifier] = builtOffering
+                }
+            }
+        }
+
+        return (result, expectedPaywallCount)
+    }
+
+}
+
+private extension PaywallPreviewResourcesLoader {
+
+    struct PreviewOfferingsResponse: Decodable {
+
+        let offerings: [PreviewOffering]
+        let uiConfig: UIConfig?
+
+    }
+
+    struct PreviewOffering: Decodable {
+
+        let identifier: String
+        let description: String
+        let paywallComponents: PaywallComponentsData?
+        let webCheckoutUrl: URL?
+
+    }
+
+    func decodeOfferingsResponse(
+        for resource: String
+    ) throws -> (response: PreviewOfferingsResponse, rawPaywallCount: Int) {
+        let resourceURL = self.baseResourcesURL.appendingPathComponent(resource)
+        let offeringsPath = resourceURL.appendingPathComponent("offerings.json")
+        let pawwallsURL = resourceURL.appendingPathComponent("pawwalls")
+
+        guard let offeringsRawString = try? String(contentsOf: offeringsPath) else {
+            throw PaywallPreviewResourcesError.couldNotReadOfferingsFile
+        }
+
+        let modifiedJSON = offeringsRawString
+            .replacingOccurrences(
+                of: "https://assets.pawwalls.com",
+                with: pawwallsURL.appendingPathComponent("assets").absoluteString
+            )
+            .replacingOccurrences(
+                of: "https://icons.pawwalls.com",
+                with: pawwallsURL.appendingPathComponent("icons").absoluteString
+            )
+            .replacingOccurrences(
+                of: "https://video.pawwalls.com",
+                with: pawwallsURL.appendingPathComponent("video").absoluteString
+            )
+
+        guard let modifiedData = modifiedJSON.data(using: .utf8) else {
+            throw PaywallPreviewResourcesError.failedToConvertJSONToData
+        }
+        let rawPaywallCount = try Self.countRawPaywallComponents(in: modifiedData)
+        guard let offeringsResponse = try? JSONDecoder.default.decode(
+            PreviewOfferingsResponse.self, from: modifiedData
+        ) else {
+            throw PaywallPreviewResourcesError.failedToDecodeOfferings
+        }
+
+        return (offeringsResponse, rawPaywallCount)
+    }
+
+    static func countRawPaywallComponents(in data: Data) throws -> Int {
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let offerings = root["offerings"] as? [[String: Any]] else {
+            throw PaywallPreviewResourcesError.failedToDecodeOfferings
+        }
+
+        return offerings.filter { offering in
+            guard let paywallComponents = offering["paywall_components"] else { return false }
+            return !(paywallComponents is NSNull)
+        }.count
+    }
+
+    static func makeOffering(
+        from offering: PreviewOffering,
+        uiConfig: UIConfig?,
+        packages: [PreviewPackage],
+        productsByID: [String: StoreProduct]
+    ) -> Offering? {
+        let availablePackages: [Package] = packages.compactMap { package in
+            guard let storeProduct = productsByID[package.platformProductIdentifier] else {
+                return nil
+            }
+            return Package(
+                identifier: package.identifier,
+                packageType: Package.packageType(from: package.identifier),
+                storeProduct: storeProduct,
+                offeringIdentifier: offering.identifier,
+                webCheckoutUrl: package.webCheckoutUrl
+            )
+        }
+        guard !availablePackages.isEmpty else {
+            return nil
+        }
+
+        let paywallComponents: Offering.PaywallComponents? = {
+            guard let uiConfig,
+                  let data = offering.paywallComponents else {
+                return nil
+            }
+            return Offering.PaywallComponents(uiConfig: uiConfig, data: data)
+        }()
+
+        return Offering(
+            identifier: offering.identifier,
+            serverDescription: offering.description,
+            paywallComponents: paywallComponents,
+            availablePackages: availablePackages,
+            webCheckoutUrl: offering.webCheckoutUrl
+        )
+    }
+
+    static func previewProductsByID() -> [String: StoreProduct] {
+        return [
+            "com.revenuecat.lifetime_product": .init(sk1Product: PreviewMock.Product(
+                price: 1.99,
+                unit: .week,
+                localizedTitle: "Lifeime"
+            )),
+            "com.revenuecat.annual_product": .init(sk1Product: PreviewMock.Product(
+                price: 1.99,
+                unit: .year,
+                localizedTitle: "Annual"
+            )),
+            "com.revenuecat.semester_product": .init(sk1Product: PreviewMock.Product(
+                price: 1.99,
+                unit: .month,
+                localizedTitle: "6 Month"
+            )),
+            "com.revenuecat.quarterly_product": .init(sk1Product: PreviewMock.Product(
+                price: 1.99,
+                unit: .week,
+                localizedTitle: "3 Month"
+            )),
+            "com.revenuecat.bimonthly_product": .init(sk1Product: PreviewMock.Product(
+                price: 1.99,
+                unit: .week,
+                localizedTitle: "2 Month"
+            )),
+            "com.revenuecat.monthly_product": .init(sk1Product: PreviewMock.Product(
+                price: 1.99,
+                unit: .month,
+                localizedTitle: "Monthly"
+            )),
+            "com.revenuecat.weekly_product": .init(sk1Product: PreviewMock.Product(
+                price: 1.99,
+                unit: .week,
+                localizedTitle: "Weekly"
+            ))
+        ]
     }
 
 }

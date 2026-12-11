@@ -39,18 +39,34 @@ class TakeScreenshotTests: BaseSnapshotTest {
 
         let paywallPreviewsResourceLoader = try PaywallPreviewResourcesLoader(baseResourcesURL: baseResourcesURL)
 
+        var renderedCount = 0
         for offering in paywallPreviewsResourceLoader.allOfferings {
             let offeringId = offering.id
 
-            if offering.internalPaywallComponents != nil {
+            if let paywallComponents = offering.internalPaywallComponents {
+                XCTAssertTrue(
+                    paywallComponents.data.errorInfo?.isEmpty ?? true,
+                    "Paywall \(offeringId) decoded with errors: \(String(describing: paywallComponents.data.errorInfo))"
+                )
                 let view = Self.createPaywall(offering: offering)
                     .frame(width: 450, height: 1000)
                 self.snapshotAndSave(view: view,
                                      size: CGSize(width: 450, height: 1000),
                                      filename: "\(offeringId)__END.png",
                                      template: offeringId)
+                renderedCount += 1
             }
         }
+
+        XCTAssertGreaterThan(renderedCount, 0, "Expected at least one paywall screenshot to be rendered")
+        XCTAssertEqual(
+            renderedCount,
+            paywallPreviewsResourceLoader.expectedPaywallCount,
+            """
+            Rendered \(renderedCount) paywalls, but paywall-preview-resources \
+            contains \(paywallPreviewsResourceLoader.expectedPaywallCount)
+            """
+        )
 
     }
 
@@ -75,7 +91,7 @@ class TakeScreenshotTests: BaseSnapshotTest {
             attachment.lifetime = .keepAlways
             self.add(attachment)
         } else {
-            print("❌ Failed to generate PNG data from image")
+            XCTFail("Failed to generate PNG data from image for \(filename)")
         }
     }
 
