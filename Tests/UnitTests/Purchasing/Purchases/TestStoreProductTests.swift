@@ -54,6 +54,12 @@ class TestStoreProductTests: TestCase {
 
         expect(product.multiSeatTieredPricing).to(beNil())
     }
+
+    func testSupportsMultiSeatPurchaseIsFalse() {
+        let product = Self.product(productIdentifier: "com.revenuecat.product", installmentsInfo: nil)
+
+        expect(product.supportsMultiSeatPurchase) == false
+    }
 }
 
 private extension TestStoreProductTests {

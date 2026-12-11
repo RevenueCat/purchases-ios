@@ -164,6 +164,11 @@ extension TestStoreProduct: StoreProductType {
         nil
     }
 
+    internal var supportsMultiSeatPurchase: Bool {
+        // Multiseat purchases are not supported for Test Store products.
+        false
+    }
+
     internal var priceFormatter: NumberFormatter? {
         return self.currencyCode.map {
             self.priceFormatterProvider.priceFormatterForSK2(withCurrencyCode: $0, locale: self.locale)

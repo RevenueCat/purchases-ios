@@ -48,6 +48,7 @@ func checkStoreProductAPI() {
     }
     if #available(iOS 27.3, macOS 27.3, tvOS 27.3, watchOS 27.3, visionOS 27.3, *) {
         let _: MultiSeatTieredPricing? = product.multiSeatTieredPricing
+        let _: Bool = product.supportsMultiSeatPurchase
     }
 
     _ = Task<Void, Never> {

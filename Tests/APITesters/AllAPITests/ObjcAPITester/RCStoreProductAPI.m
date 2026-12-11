@@ -31,6 +31,7 @@
     }
     if (@available(iOS 27.3, macOS 27.3, tvOS 27.3, watchOS 27.3, visionOS 27.3, *)) {
         RCMultiSeatTieredPricing *multiSeatTieredPricing __unused = product.multiSeatTieredPricing;
+        BOOL supportsMultiSeatPurchase __unused = product.supportsMultiSeatPurchase;
     }
     NSString *subscriptionGroupIdentifier  __unused = product.subscriptionGroupIdentifier;
     NSNumberFormatter *priceFormatter  __unused = product.priceFormatter;

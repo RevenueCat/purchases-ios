@@ -122,6 +122,8 @@ struct FetchProductsView: View {
             }
 
             if #available(iOS 27.3, macOS 27.3, tvOS 27.3, watchOS 27.3, visionOS 27.3, *) {
+                Text("supportsMultiSeatPurchase: \(storeProduct.supportsMultiSeatPurchase)")
+
                 if let multiSeatTieredPricing = storeProduct.multiSeatTieredPricing {
                     MultiSeatTieredPricingView(multiSeatTieredPricing: multiSeatTieredPricing)
                 } else {

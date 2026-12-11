@@ -868,6 +868,81 @@ extension StoreProductTests {
 
 }
 
+// MARK: - Multiseat Purchase Support Tests
+
+@available(iOS 14.0, tvOS 14.0, macOS 11.0, watchOS 7.0, *)
+extension StoreProductTests {
+
+    func testSupportsMultiSeatPurchaseIsFalseForSK1Product() {
+        let sk1Product = MockSK1Product(mockProductIdentifier: "com.revenuecat.product")
+        let sk1StoreProduct = SK1StoreProduct(sk1Product: sk1Product)
+
+        expect(sk1StoreProduct.supportsMultiSeatPurchase) == false
+    }
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func testSupportsMultiSeatPurchaseIsFalseForSK2SubscriptionWithoutMultiSeatSupport() async throws {
+        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+
+        let storeProduct = try await self.fetchSk2StoreProduct(Self.productID)
+
+        expect(storeProduct.productCategory) == .subscription
+        expect(storeProduct.supportsMultiSeatPurchase) == false
+    }
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func testSupportsMultiSeatPurchaseIsFalseForSK2ConsumableProduct() async throws {
+        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
+
+        let storeProduct = try await self.fetchSk2StoreProduct(Self.consumableProductId)
+
+        expect(storeProduct.productType) == .consumable
+        expect(storeProduct.supportsMultiSeatPurchase) == false
+    }
+
+    @available(iOS 27.3, tvOS 27.3, macOS 27.3, watchOS 27.3, visionOS 27.3, *)
+    func testSupportsMultiSeatPurchaseMatchesUnderlyingSK2Product() async throws {
+        try AvailabilityChecks.iOS273APIAvailableOrSkipTest()
+
+        #if compiler(>=6.4.4)
+        let sk2Product = try await self.fetchSk2Product(Self.productID)
+        let storeProduct = SK2StoreProduct(sk2Product: sk2Product)
+
+        expect(storeProduct.supportsMultiSeatPurchase) == sk2Product.supportsMultiSeatPurchase
+        #else
+        throw XCTSkip("Multiseat purchases require Xcode 27.3 or later")
+        #endif
+    }
+
+    @available(iOS 27.3, tvOS 27.3, macOS 27.3, watchOS 27.3, visionOS 27.3, *)
+    func testStoreProductSupportsMultiSeatPurchaseIsFalseForSK1Product() throws {
+        try AvailabilityChecks.iOS273APIAvailableOrSkipTest()
+
+        let storeProduct = StoreProduct(sk1Product: MockSK1Product(mockProductIdentifier: "com.revenuecat.product"))
+
+        expect(storeProduct.supportsMultiSeatPurchase) == false
+    }
+
+    @available(iOS 27.3, tvOS 27.3, macOS 27.3, watchOS 27.3, visionOS 27.3, *)
+    func testStoreProductSupportsMultiSeatPurchaseIsFalseForSK2SubscriptionWithoutMultiSeatSupport() async throws {
+        try AvailabilityChecks.iOS273APIAvailableOrSkipTest()
+
+        let storeProduct = StoreProduct(sk2Product: try await self.fetchSk2Product(Self.productID))
+
+        expect(storeProduct.supportsMultiSeatPurchase) == false
+    }
+
+    @available(iOS 27.3, tvOS 27.3, macOS 27.3, watchOS 27.3, visionOS 27.3, *)
+    func testStoreProductSupportsMultiSeatPurchaseIsFalseForTestStoreProduct() throws {
+        try AvailabilityChecks.iOS273APIAvailableOrSkipTest()
+
+        let storeProduct = Self.testProduct(productIdentifier: "com.revenuecat.product", installmentsInfo: nil)
+
+        expect(storeProduct.supportsMultiSeatPurchase) == false
+    }
+
+}
+
 // MARK: - Billing Plan Tests
 @available(iOS 26.4, tvOS 26.4, watchOS 26.4, macOS 26.4, visionOS 26.4, *)
 extension StoreProductTests {
