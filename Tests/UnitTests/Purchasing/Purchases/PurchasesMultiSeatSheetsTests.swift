@@ -33,6 +33,46 @@ class PurchasesMultiSeatSheetsTests: BasePurchasesTests {
         self.setupPurchases()
     }
 
+    // MARK: - Original transaction ID
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testOriginalTransactionIDForMultiSeatSheetForwardsProductToHelper() async throws {
+        let product = Self.product
+
+        _ = try await self.purchases.originalTransactionIDForMultiSeatSheet(for: product)
+
+        let invocations = self.mockMultiSeatSheetsHelper.originalTransactionIDInvocations
+        expect(invocations).to(haveCount(1))
+        expect(invocations.first) === product
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testOriginalTransactionIDForMultiSeatSheetReturnsHelperResult() async throws {
+        self.mockMultiSeatSheetsHelper.stubbedOriginalTransactionIDHandler = { _ in 123 }
+
+        let originalTransactionID = try await self.purchases.originalTransactionIDForMultiSeatSheet(
+            for: Self.product
+        )
+
+        expect(originalTransactionID) == 123
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testOriginalTransactionIDForMultiSeatSheetPropagatesHelperError() async throws {
+        self.mockMultiSeatSheetsHelper.stubbedOriginalTransactionIDHandler = { _ in
+            throw ErrorUtils.itemNotPurchasedError()
+        }
+
+        do {
+            _ = try await self.purchases.originalTransactionIDForMultiSeatSheet(for: Self.product)
+            fail("Expected looking up the original transaction ID to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.itemNotPurchasedError))
+        }
+
+        expect(self.mockMultiSeatSheetsHelper.originalTransactionIDInvocations).to(haveCount(1))
+    }
+
     #if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
     // MARK: - StoreProduct
 

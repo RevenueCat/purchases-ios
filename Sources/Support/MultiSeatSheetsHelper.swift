@@ -46,6 +46,10 @@ internal protocol MultiSeatSheetsHelperType {
     ) async throws
     #endif
 
+    /// See ``MultiSeatSheetsHelper/originalTransactionIDForMultiSeatSheet(for:)``.
+    @available(iOS 27.3, macOS 27.3, tvOS 27.3, visionOS 27.3, watchOS 27.3, *)
+    func originalTransactionIDForMultiSeatSheet(for product: StoreProduct) async throws -> UInt64
+
 }
 
 internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
@@ -120,7 +124,7 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
         do {
             try await presentSheet(originalTransactionID)
         } catch {
-            if let mappedError = self.mapMultiSeatSheetError(error) {
+            if let mappedError = Self.mapMultiSeatSheetError(error) {
                 throw mappedError
             }
         }
@@ -157,7 +161,7 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     /// so they call this directly with the failure.
     /// - Returns: `nil` if the user dismissed the sheet, since that isn't an error. Otherwise, a `PurchasesError`.
     @available(iOS 27.3, macOS 27.3, tvOS 27.3, visionOS 27.3, watchOS 27.3, *)
-    func mapMultiSeatSheetError(_ error: Error) -> PurchasesError? {
+    static func mapMultiSeatSheetError(_ error: Error) -> PurchasesError? {
         switch error {
         case StoreKitError.userCancelled:
             return nil

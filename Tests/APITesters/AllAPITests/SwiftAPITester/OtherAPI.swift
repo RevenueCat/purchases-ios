@@ -7,7 +7,7 @@
 
 import Foundation
 
-@_spi(Internal) import RevenueCat
+@_spi(Internal) @_spi(Experimental) import RevenueCat
 import StoreKit
 import SwiftUI
 
@@ -72,6 +72,29 @@ struct PaywallViews: View {
         SubscriptionStoreView.forOffering(self.offering) {
             Text("Marketing content")
         }
+    }
+
+}
+
+#endif
+
+#if os(iOS) || os(macOS)
+
+@available(iOS 27.3, macOS 27.3, *)
+@available(tvOS, unavailable)
+@available(watchOS, unavailable)
+@available(visionOS, unavailable)
+struct MultiSeatSheetsViews: View {
+
+    @State private var storeProduct: StoreProduct?
+    @State private var package: Package?
+
+    var body: some View {
+        EmptyView()
+            .multiSeatInvitationSheet(storeProduct: self.$storeProduct)
+            .multiSeatInvitationSheet(storeProduct: self.$storeProduct) { (_: Result<Void, PublicError>) in }
+            .multiSeatInvitationSheet(package: self.$package)
+            .multiSeatInvitationSheet(package: self.$package) { (_: Result<Void, PublicError>) in }
     }
 
 }

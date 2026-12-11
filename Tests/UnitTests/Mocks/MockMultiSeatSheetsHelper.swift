@@ -102,4 +102,29 @@ final class MockMultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     }
     #endif
 
+    // MARK: - Original transaction ID
+
+    typealias OriginalTransactionIDHandler = @Sendable (StoreProduct) async throws -> UInt64
+
+    private let _stubbedOriginalTransactionIDHandler: Atomic<OriginalTransactionIDHandler> = .init({ _ in 1 })
+    private let _originalTransactionIDInvocations: Atomic<[StoreProduct]> = .init([])
+
+    /// Produces the result of ``originalTransactionIDForMultiSeatSheet(for:)``. Tests can replace it to return
+    /// a different result per product, or to suspend the lookup.
+    var stubbedOriginalTransactionIDHandler: OriginalTransactionIDHandler {
+        get { self._stubbedOriginalTransactionIDHandler.value }
+        set { self._stubbedOriginalTransactionIDHandler.value = newValue }
+    }
+
+    var originalTransactionIDInvocations: [StoreProduct] {
+        return self._originalTransactionIDInvocations.value
+    }
+
+    @available(iOS 27.3, macOS 27.3, tvOS 27.3, visionOS 27.3, watchOS 27.3, *)
+    func originalTransactionIDForMultiSeatSheet(for product: StoreProduct) async throws -> UInt64 {
+        self._originalTransactionIDInvocations.modify { $0.append(product) }
+
+        return try await self.stubbedOriginalTransactionIDHandler(product)
+    }
+
 }

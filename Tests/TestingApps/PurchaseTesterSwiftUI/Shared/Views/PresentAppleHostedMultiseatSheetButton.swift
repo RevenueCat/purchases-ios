@@ -18,6 +18,9 @@ import AppKit
 /// Presents the Apple-hosted multiseat invitation sheet for `storeProduct`'s subscription group,
 /// showing an alert if presenting it fails.
 ///
+/// Tapping the button shows a menu to choose between the imperative (UIKit/AppKit) presentation API and the
+/// SwiftUI `multiSeatInvitationSheet(storeProduct:onCompletion:)` modifier.
+///
 /// When the sheet isn't supported in the current build or OS, the button is disabled and the reason is
 /// shown underneath it.
 struct PresentAppleHostedMultiseatSheetButton: View {
@@ -26,14 +29,14 @@ struct PresentAppleHostedMultiseatSheetButton: View {
 
     @State private var errorMessage: String?
 
+    /// The product the SwiftUI modifier presents the sheet for. The modifier sets it back to `nil` when the sheet
+    /// is dismissed or can't be presented.
+    @State private var swiftUISheetProduct: StoreProduct?
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Button {
-                self.presentMultiSeatInvitationSheetIfSupported()
-            } label: {
-                Text("Show Apple-hosted Multiseat Invitation Sheet")
-            }
-            .disabled(Self.unsupportedReason != nil)
+            self.presentationMenu
+                .disabled(Self.unsupportedReason != nil)
 
             if let unsupportedReason = Self.unsupportedReason {
                 Text(unsupportedReason)
@@ -53,6 +56,44 @@ struct PresentAppleHostedMultiseatSheetButton: View {
         } message: { message in
             Text(message)
         }
+        .modifier(SwiftUIMultiSeatInvitationSheet(
+            storeProduct: self.$swiftUISheetProduct,
+            errorMessage: self.$errorMessage
+        ))
+    }
+
+    @ViewBuilder
+    private var presentationMenu: some View {
+        #if os(iOS) || os(macOS)
+        Menu {
+            Button(Self.imperativeOptionTitle) {
+                self.presentMultiSeatInvitationSheetIfSupported()
+            }
+            Button("SwiftUI") {
+                self.swiftUISheetProduct = self.storeProduct
+            }
+        } label: {
+            Text(Self.title)
+                .multilineTextAlignment(.leading)
+        }
+        #else
+        // The sheet isn't available on these platforms, so the button is always disabled. `Menu` also requires
+        // tvOS 17, which is above PurchaseTester's deployment target.
+        Button {} label: {
+            Text(Self.title)
+                .multilineTextAlignment(.leading)
+        }
+        #endif
+    }
+
+    private static let title = "Show Apple-hosted Multiseat Invitation Sheet"
+
+    private static var imperativeOptionTitle: String {
+        #if os(macOS) && canImport(AppKit)
+        return "Imperative (AppKit)"
+        #else
+        return "Imperative (UIKit)"
+        #endif
     }
 
     /// Why the sheet can't be presented in this build or on this OS, or `nil` if it can.
@@ -140,5 +181,31 @@ struct PresentAppleHostedMultiseatSheetButton: View {
         }
     }
     #endif
+
+}
+
+/// Applies RevenueCat's SwiftUI `multiSeatInvitationSheet(storeProduct:onCompletion:)` modifier where it's
+/// available, showing an alert if presenting the sheet fails.
+private struct SwiftUIMultiSeatInvitationSheet: ViewModifier {
+
+    @Binding var storeProduct: StoreProduct?
+    @Binding var errorMessage: String?
+
+    func body(content: Content) -> some View {
+        #if os(iOS) || os(macOS)
+        if #available(iOS 27.3, macOS 27.3, *) {
+            content
+                .multiSeatInvitationSheet(storeProduct: self.$storeProduct) { result in
+                    if case let .failure(error) = result {
+                        self.errorMessage = error.localizedDescription
+                    }
+                }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
 
 }

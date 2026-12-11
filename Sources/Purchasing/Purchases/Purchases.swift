@@ -3252,6 +3252,13 @@ extension Purchases {
     }
     #endif
 
+    /// Used by the SwiftUI multiseat sheet modifiers, which need the original transaction ID before
+    /// presenting StoreKit's sheet.
+    @available(iOS 27.3, macOS 27.3, tvOS 27.3, visionOS 27.3, watchOS 27.3, *)
+    internal func originalTransactionIDForMultiSeatSheet(for storeProduct: StoreProduct) async throws -> UInt64 {
+        return try await self.multiSeatSheetsHelper.originalTransactionIDForMultiSeatSheet(for: storeProduct)
+    }
+
 }
 
 internal extension Purchases {
