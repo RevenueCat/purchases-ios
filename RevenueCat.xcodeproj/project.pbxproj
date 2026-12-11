@@ -3399,6 +3399,12 @@
 		B908F5CB817F396D0FC1FE01 /* NativePaywallUIKitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePaywallUIKitTests.swift; sourceTree = "<group>"; };
 		BD9C71EFAD89F3607CAA511C /* NativePaywallNavigationTestCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePaywallNavigationTestCase.swift; sourceTree = "<group>"; };
 		8791899B9EC6689C720D475D /* NativePaywallNavigationPreferenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePaywallNavigationPreferenceTests.swift; sourceTree = "<group>"; };
+		77FE9FC7F46CB149AA28551F /* WorkflowPaywallViewReappearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowPaywallViewReappearanceTests.swift; sourceTree = "<group>"; };
+		4FE420F7DB38126C01278480 /* WorkflowPaywallViewDismissalEventTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowPaywallViewDismissalEventTests.swift; sourceTree = "<group>"; };
+		F54D932DB7C1426706E7EB8E /* WorkflowPresenterRestoreDismissalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowPresenterRestoreDismissalTests.swift; sourceTree = "<group>"; };
+		AB4CB42A6CB29D1326B2DA61 /* WorkflowPresenterPaywallEventTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowPresenterPaywallEventTests.swift; sourceTree = "<group>"; };
+		44493CEB835B61497C3141B3 /* WorkflowPaywallTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowPaywallTestFixtures.swift; sourceTree = "<group>"; };
+		1C46C088D20F78A1B5259B0B /* WorkflowPresenterTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowPresenterTestFixtures.swift; sourceTree = "<group>"; };
 		767283B01A8711A5E4DC7014 /* NativePaywallCloseButtonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePaywallCloseButtonTests.swift; sourceTree = "<group>"; };
 		A1E0F0012F297A0100000001 /* EventsManagerStrings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventsManagerStrings.swift; sourceTree = "<group>"; };
 		A524378A284FFF0200E788BD /* AttributionPosterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttributionPosterTests.swift; sourceTree = "<group>"; };
@@ -3985,12 +3991,7 @@
 				6EFD5F7BD8404B6E828C4E10 /* WorkflowPaywallViewTests.swift */,
 				0E4CCD8E9E454A2EB3760E06 /* ButtonComponentViewModelMappingTests.swift */,
 				BF1EED2238264990801EEA0B /* ButtonComponentAccessibilityLabelTests.swift */,
-				A1D3F80D2D524F51BA60157C /* ButtonComponentViewTests.swift */,
-				26F8E4EA1437C98E6F2ECBE4 /* NativePaywallWorkflowTests.swift */,
-				B908F5CB817F396D0FC1FE01 /* NativePaywallUIKitTests.swift */,
-				BD9C71EFAD89F3607CAA511C /* NativePaywallNavigationTestCase.swift */,
 				8791899B9EC6689C720D475D /* NativePaywallNavigationPreferenceTests.swift */,
-				767283B01A8711A5E4DC7014 /* NativePaywallCloseButtonTests.swift */,
 				9F2A6D48C1B34E7295D8F0A3 /* BrowserNavigateToTests.swift */,
 				AAAA44750000000000000031 /* ExternalPurchaseLinkTests.swift */,
 				AAAA44830000000000000021 /* HostedCheckoutTests.swift */,
@@ -6172,6 +6173,7 @@
 			children = (
 				577E58252DF86F370015BB60 /* MockTransaction.swift */,
 				57F9726A2DC3EF9500C6E540 /* MockStoreProductDiscount.swift */,
+				16E146B42E99FF640089B609 /* MockStoreTransaction.swift */,
 			);
 			path = Mocks;
 			sourceTree = "<group>";
@@ -6924,6 +6926,7 @@
 				830003FD2E26160D00143F9F /* CrossPlatform */,
 				353756642C382C2800A1B8D6 /* CustomerCenter */,
 				887A62242C1D168B00E1A461 /* RevenueCatUITests */,
+				F23C47AA13C70135F71AF460 /* RevenueCatUIHostedTests */,
 				887A5FDD2C1D037000E1A461 /* Data */,
 				887A5FE72C1D037000E1A461 /* Helpers */,
 				887A5FEC2C1D037000E1A461 /* Modifiers */,
@@ -6978,7 +6981,6 @@
 			children = (
 				73A6E0000000000000000013 /* CheckpointCallParams+TestConvenience.swift */,
 				B3A1C0DE00000000000000D4 /* RecordingCheckpointListener.swift */,
-				169FF4EB2F4E014B00D2F8ED /* ColorComputationHelpersTests.swift */,
 				887A612E2C1D168B00E1A461 /* AsyncTestHelpers.swift */,
 				1D76F25B2F921D3500863AF8 /* PaywallEventTrackerTestDispatcher.swift */,
 				887A612F2C1D168B00E1A461 /* AvailabilityChecks.swift */,
@@ -6990,6 +6992,8 @@
 				887A61342C1D168B00E1A461 /* SnapshotTesting+Extensions.swift */,
 				755B63E42E7438D500919833 /* TestLogHandler.swift */,
 				887A61352C1D168B00E1A461 /* TestCase.swift */,
+				44493CEB835B61497C3141B3 /* WorkflowPaywallTestFixtures.swift */,
+				1C46C088D20F78A1B5259B0B /* WorkflowPresenterTestFixtures.swift */,
 			);
 			path = Helpers;
 			sourceTree = "<group>";
@@ -7001,7 +7005,6 @@
 				1F73FB16F7644A5CBD7FB08A /* PackageSelectionHapticFeedbackTests.swift */,
 				166BA7A12F84028600BB46C9 /* PaywallEventTrackerTests.swift */,
 				57F4B2C12F8E10A600BB46C9 /* ExitOfferHelperTests.swift */,
-				16E146B42E99FF640089B609 /* MockStoreTransaction.swift */,
 				887A61372C1D168B00E1A461 /* PurchaseHandlerTests.swift */,
 				16E147A52F3B4C010089B609 /* PurchasesUIServiceTests.swift */,
 				45010544C32C2A21A2F323D7 /* OnWebCheckoutOpenedModifierTests.swift */,
@@ -7079,9 +7082,27 @@
 				552CE0E72FD32413006E41B4 /* Purchases+PreviewPaywallTests.swift */,
 				887A62232C1D168B00E1A461 /* PurchaseCompletedHandlerTests.swift */,
 				88AD4C472C24E8EA00943C3E /* ExternalPurchaseAndRestoreTests.swift */,
+				169FF4EB2F4E014B00D2F8ED /* ColorComputationHelpersTests.swift */,
 			);
 			name = RevenueCatUITests;
 			path = Tests/RevenueCatUITests;
+			sourceTree = SOURCE_ROOT;
+		};
+		F23C47AA13C70135F71AF460 /* RevenueCatUIHostedTests */ = {
+			isa = PBXGroup;
+			children = (
+				A1D3F80D2D524F51BA60157C /* ButtonComponentViewTests.swift */,
+				767283B01A8711A5E4DC7014 /* NativePaywallCloseButtonTests.swift */,
+				BD9C71EFAD89F3607CAA511C /* NativePaywallNavigationTestCase.swift */,
+				B908F5CB817F396D0FC1FE01 /* NativePaywallUIKitTests.swift */,
+				26F8E4EA1437C98E6F2ECBE4 /* NativePaywallWorkflowTests.swift */,
+				77FE9FC7F46CB149AA28551F /* WorkflowPaywallViewReappearanceTests.swift */,
+				4FE420F7DB38126C01278480 /* WorkflowPaywallViewDismissalEventTests.swift */,
+				F54D932DB7C1426706E7EB8E /* WorkflowPresenterRestoreDismissalTests.swift */,
+				AB4CB42A6CB29D1326B2DA61 /* WorkflowPresenterPaywallEventTests.swift */,
+			);
+			name = RevenueCatUIHostedTests;
+			path = Tests/RevenueCatUIHostedTests;
 			sourceTree = SOURCE_ROOT;
 		};
 		88AD010B2C740CF400AA1F2B /* Components */ = {

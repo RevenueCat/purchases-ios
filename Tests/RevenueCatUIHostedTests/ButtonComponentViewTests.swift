@@ -12,7 +12,7 @@
 //  Created by RevenueCat on 5/19/26.
 
 @_spi(Internal) import RevenueCat
-@testable import RevenueCatUI
+@_spi(Internal) @testable import RevenueCatUI
 import SwiftUI
 import XCTest
 
@@ -39,7 +39,7 @@ final class ButtonComponentViewTests: TestCase {
         )
         .environment(\.nativePaywallCloseCoordinator, coordinator)
         .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
-        .environmentObject(IntroOfferEligibilityContext(introEligibilityChecker: BaseSnapshotTest.eligibleChecker))
+        .environmentObject(IntroOfferEligibilityContext(introEligibilityChecker: .producing(eligibility: .eligible)))
         .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
         let (window, _) = Self.host(view)
         defer { window.isHidden = true; window.rootViewController = nil }
@@ -112,7 +112,7 @@ final class ButtonComponentViewTests: TestCase {
             var triggered: [String] = []
             let view = PaywallsV2View(
                 paywallComponents: components, offering: offering, purchaseHandler: .mock(),
-                introEligibilityChecker: BaseSnapshotTest.eligibleChecker, showZeroDecimalPlacePrices: false,
+                introEligibilityChecker: .producing(eligibility: .eligible), showZeroDecimalPlacePrices: false,
                 onDismiss: {}, failedToLoadFont: { _ in }, colorScheme: .light
             )
             .environment(\.nativePaywallCloseCoordinator, coordinator)
@@ -208,7 +208,7 @@ final class ButtonComponentViewTests: TestCase {
         var hiddenButtons = 0
         let view = PaywallsV2View(
             paywallComponents: components, offering: offering, purchaseHandler: .mock(),
-            introEligibilityChecker: BaseSnapshotTest.eligibleChecker, showZeroDecimalPlacePrices: false,
+            introEligibilityChecker: .producing(eligibility: .eligible), showZeroDecimalPlacePrices: false,
             onDismiss: {}, failedToLoadFont: { _ in }, colorScheme: .light, isActiveWorkflowPage: false
         )
         .environment(\.nativePaywallCloseCoordinator, coordinator)
@@ -312,7 +312,7 @@ final class ButtonComponentViewTests: TestCase {
             .environmentObject(PurchaseHandler.default())
             .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
             .environmentObject(IntroOfferEligibilityContext(
-                introEligibilityChecker: BaseSnapshotTest.eligibleChecker
+                introEligibilityChecker: .producing(eligibility: .eligible)
             ))
             .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
         let (window, hosted) = Self.host(view)
@@ -696,7 +696,9 @@ final class ButtonComponentViewTests: TestCase {
         content.environment(\.nativePaywallCloseCoordinator, coordinator)
             .environmentObject(PurchaseHandler.default())
             .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
-            .environmentObject(IntroOfferEligibilityContext(introEligibilityChecker: BaseSnapshotTest.eligibleChecker))
+            .environmentObject(
+                IntroOfferEligibilityContext(introEligibilityChecker: .producing(eligibility: .eligible))
+            )
             .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
             .environment(\.safeAreaInsets, safeAreaInsets)
     }
@@ -722,7 +724,7 @@ final class ButtonComponentViewTests: TestCase {
             .environmentObject(PurchaseHandler.default())
             .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
             .environmentObject(IntroOfferEligibilityContext(
-                introEligibilityChecker: BaseSnapshotTest.eligibleChecker
+                introEligibilityChecker: .producing(eligibility: .eligible)
             ))
             .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
         let (window, _) = Self.host(view)
@@ -773,7 +775,7 @@ final class ButtonComponentViewTests: TestCase {
                 .environmentObject(PurchaseHandler.default())
                 .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
                 .environmentObject(IntroOfferEligibilityContext(
-                    introEligibilityChecker: BaseSnapshotTest.eligibleChecker
+                    introEligibilityChecker: .producing(eligibility: .eligible)
                 ))
                 .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
                 .environment(\.safeAreaInsets, EdgeInsets())
@@ -803,7 +805,7 @@ final class ButtonComponentViewTests: TestCase {
             .environmentObject(PurchaseHandler.default())
             .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
             .environmentObject(
-                IntroOfferEligibilityContext(introEligibilityChecker: BaseSnapshotTest.eligibleChecker)
+                IntroOfferEligibilityContext(introEligibilityChecker: .producing(eligibility: .eligible))
             )
             .environmentObject(
                 PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker())
@@ -839,7 +841,7 @@ final class ButtonComponentViewTests: TestCase {
             .environmentObject(PurchaseHandler.default())
             .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
             .environmentObject(
-                IntroOfferEligibilityContext(introEligibilityChecker: BaseSnapshotTest.eligibleChecker)
+                IntroOfferEligibilityContext(introEligibilityChecker: .producing(eligibility: .eligible))
             )
             .environmentObject(
                 PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker())
@@ -970,7 +972,7 @@ final class ButtonComponentViewTests: TestCase {
                     .environmentObject(PurchaseHandler.default())
                     .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
                     .environmentObject(IntroOfferEligibilityContext(
-                        introEligibilityChecker: BaseSnapshotTest.eligibleChecker
+                        introEligibilityChecker: .producing(eligibility: .eligible)
                     ))
                     .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
                 } else {
@@ -1060,7 +1062,7 @@ final class ButtonComponentViewTests: TestCase {
                 .environmentObject(PurchaseHandler.default())
                 .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
                 .environmentObject(
-                    IntroOfferEligibilityContext(introEligibilityChecker: BaseSnapshotTest.eligibleChecker)
+                    IntroOfferEligibilityContext(introEligibilityChecker: .producing(eligibility: .eligible))
                 )
                 .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
                 .environment(\.screenCondition, .compact)
@@ -1125,7 +1127,7 @@ final class ButtonComponentViewTests: TestCase {
         let owner = NativePaywallUIKitOwner()
         let paywall = PaywallsV2View(
             paywallComponents: fixture.paywallComponents, offering: fixture.offering,
-            purchaseHandler: .default(), introEligibilityChecker: BaseSnapshotTest.ineligibleChecker,
+            purchaseHandler: .default(), introEligibilityChecker: .producing(eligibility: .ineligible),
             showZeroDecimalPlacePrices: true, onDismiss: { dismissals += 1 },
             closeWorkflowAction: { dismissals += 1 },
             failedToLoadFont: { _ in }, colorScheme: .light
@@ -1385,7 +1387,7 @@ final class ButtonComponentViewTests: TestCase {
                 .environmentObject(PurchaseHandler.default())
                 .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
                 .environmentObject(IntroOfferEligibilityContext(
-                    introEligibilityChecker: BaseSnapshotTest.eligibleChecker
+                    introEligibilityChecker: .producing(eligibility: .eligible)
                 ))
                 .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
                 .environment(\.safeAreaInsets, EdgeInsets())
@@ -1440,7 +1442,7 @@ final class ButtonComponentViewTests: TestCase {
                 .environmentObject(PurchaseHandler.default())
                 .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
                 .environmentObject(IntroOfferEligibilityContext(
-                    introEligibilityChecker: BaseSnapshotTest.eligibleChecker
+                    introEligibilityChecker: .producing(eligibility: .eligible)
                 ))
                 .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
                 .environment(\.safeAreaInsets, EdgeInsets())
@@ -1498,7 +1500,7 @@ final class ButtonComponentViewTests: TestCase {
                 .environmentObject(PurchaseHandler.default())
                 .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
                 .environmentObject(IntroOfferEligibilityContext(
-                    introEligibilityChecker: BaseSnapshotTest.eligibleChecker
+                    introEligibilityChecker: .producing(eligibility: .eligible)
                 ))
                 .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
                 .environment(\.safeAreaInsets, EdgeInsets())
@@ -1560,7 +1562,7 @@ final class ButtonComponentViewTests: TestCase {
             .environmentObject(PurchaseHandler.default())
             .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
             .environmentObject(IntroOfferEligibilityContext(
-                    introEligibilityChecker: BaseSnapshotTest.eligibleChecker
+                    introEligibilityChecker: .producing(eligibility: .eligible)
                 ))
             .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
             .environment(\.componentViewState, .default)
@@ -1582,7 +1584,7 @@ private extension ButtonComponentViewTests {
             .environmentObject(purchaseHandler)
             .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
             .environmentObject(
-                IntroOfferEligibilityContext(introEligibilityChecker: BaseSnapshotTest.eligibleChecker)
+                IntroOfferEligibilityContext(introEligibilityChecker: .producing(eligibility: .eligible))
             )
             .environmentObject(
                 PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker())

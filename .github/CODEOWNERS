@@ -20,6 +20,7 @@
 # Paywalls (V1 templates and V2 components)
 /RevenueCatUI/ @RevenueCat/paywalls
 /Tests/RevenueCatUITests/ @RevenueCat/paywalls
+/Tests/RevenueCatUIHostedTests/ @RevenueCat/paywalls
 /Sources/Paywalls/ @RevenueCat/paywalls
 /Tests/UnitTests/Paywalls/ @RevenueCat/paywalls
 /Projects/Paywall*/ @RevenueCat/paywalls

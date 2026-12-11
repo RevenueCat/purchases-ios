@@ -335,6 +335,30 @@ let project = Project(
             ] + (Environment.uiTestsHostApp.getBoolean(default: false)
                 ? [.target(name: "UnitTestsHostApp")] : []),
             metadata: .metadata(tags: ["RevenueCatTests"])
+        ),
+
+        // MARK: – RevenueCatUIHostedTests
+        // Tests that need a host app, e.g. to present modals, or for SwiftUI to receive appearance changes before
+        // iOS 26. They always run in UnitTestsHostApp, so they're not part of the SPM RevenueCatUITests target.
+        .target(
+            name: "RevenueCatUIHostedTests",
+            destinations: .iOS,
+            product: .unitTests,
+            bundleId: "com.revenuecat.RevenueCatUIHostedTests",
+            deploymentTargets: .iOS("15.0"),
+            infoPlist: .default,
+            sources: [
+                "../../Tests/RevenueCatUIHostedTests/**/*.swift",
+                "../../Tests/RevenueCatUITests/Helpers/**/*.swift",
+                "../../Tests/RevenueCatUITests/Mocks/**/*.swift"
+            ],
+            dependencies: [
+                .revenueCatUI,
+                .target(name: "UnitTestsHostApp"),
+                .nimble,
+                .snapshotTesting
+            ],
+            metadata: .metadata(tags: ["RevenueCatTests"])
         )
 
     ].addingXcodeDeploymentTargetOverrides(),
@@ -415,6 +439,16 @@ let project = Project(
             buildAction: .buildAction(targets: ["RevenueCatUITests"]),
             testAction: .targets([
                 .testableTarget(target: .init(stringLiteral: "RevenueCatUITests"))
+            ]),
+            runAction: .runAction(configuration: "Debug")
+        ),
+
+        .scheme(
+            name: "RevenueCatUIHostedTests",
+            shared: true,
+            buildAction: .buildAction(targets: ["RevenueCatUIHostedTests"]),
+            testAction: .targets([
+                .testableTarget(target: .init(stringLiteral: "RevenueCatUIHostedTests"))
             ]),
             runAction: .runAction(configuration: "Debug")
         )
