@@ -251,6 +251,9 @@ private struct Shimmer: ViewModifier {
     @State
     private var initialState: Bool = true
 
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
+
     func body(content: Content) -> some View {
         content
             .mask(
@@ -266,6 +269,8 @@ private struct Shimmer: ViewModifier {
                 .edgesIgnoringSafeArea(.all)
             )
             .onAppear {
+                guard !self.reduceMotion else { return }
+
                 withAnimation(
                     .linear(duration: self.duration)
                     .delay(self.duration / 2.0)
@@ -277,11 +282,11 @@ private struct Shimmer: ViewModifier {
     }
 
     private var startPoint: UnitPoint {
-        return self.initialState ? UnitPoint(x: -0.3, y: -0.3) : UnitPoint(x: 1, y: 1)
+        return self.initialState && !self.reduceMotion ? UnitPoint(x: -0.3, y: -0.3) : UnitPoint(x: 1, y: 1)
     }
 
     private var endPoint: UnitPoint {
-        return self.initialState ? UnitPoint(x: 0, y: 0) : UnitPoint(x: 1.3, y: 1.3)
+        return self.initialState && !self.reduceMotion ? UnitPoint(x: 0, y: 0) : UnitPoint(x: 1.3, y: 1.3)
     }
 
 }
