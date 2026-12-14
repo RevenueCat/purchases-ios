@@ -196,6 +196,80 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         XCTAssertEqual(result.checkpointRuleID, "rule_\(self.workflowID)")
     }
 
+    func testUnsupportedOrInvalidRequirementsStopBeforeNextRule() async throws {
+        let requirements = [
+            #"{"future_v1":{"type":"stop"}}"#,
+            #"{"skip_v1":{"type":"skip"},"stop_v1":{"type":"stop"}}"#,
+            #"{"stop_v1":{"type":"stop"},"skip_v1":{"type":"skip"}}"#,
+            "null",
+            #"{"future_v1":{}}"#,
+            #"{"frequency_cap_v1":{"type":"skip"},"future_v1":{}}"#,
+            #"{"future_v1":{},"frequency_cap_v1":{"type":"skip"}}"#,
+            #"{"future_v1":{"type":"unknown"}}"#
+        ]
+        for requirement in requirements {
+            let payload = """
+            {"rules":[
+                {"audience_id":"audience","workflow_id":"first","required_features":\(requirement)},
+                {"audience_id":"audience","workflow_id":"\(self.workflowID)"}
+            ]}
+            """
+            self.checkpointsProvider.result = .success(
+                try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+            )
+            self.workflowsProvider.stubbedGetWorkflowResult["first"] = Self.workflowDataResult(id: "first")
+
+            let result = try await self.resolveCheckpoint()
+
+            XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable, requirement)
+            XCTAssertNil(result.checkpointRuleID, requirement)
+        }
+    }
+
+    func testNonmatchingAudienceFallsThroughWithUnsupportedStop() async throws {
+        self.audiencesProvider.rulesByAudienceID["nonmatching"] = "false"
+        self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
+            Self.rule(workflowID: "first", audienceID: "nonmatching",
+                      requiredFeatures: .valid(["future_v1": .stop])),
+            Self.rule(workflowID: self.workflowID)
+        ]))
+
+        let result = try await self.resolveCheckpoint()
+
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
+        XCTAssertEqual(result.checkpointRuleID, "rule_\(self.workflowID)")
+    }
+
+    func testSupportedStopKeepsFirstMatchingRule() async throws {
+        self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
+            Self.rule(workflowID: "first", requiredFeatures: .valid(["frequency_cap_v1": .stop])),
+            Self.rule(workflowID: self.workflowID)
+        ]))
+        self.workflowsProvider.stubbedGetWorkflowResult["first"] = Self.workflowDataResult(id: "first")
+
+        let result = try await self.resolveCheckpoint()
+
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, "first")
+        XCTAssertEqual(result.checkpointRuleID, "rule_first")
+    }
+
+    func testNonmatchingAudienceFallsThroughWithMalformedRequirements() async throws {
+        self.audiencesProvider.rulesByAudienceID["nonmatching"] = "false"
+        let payload = """
+        {"rules":[
+            {"audience_id":"nonmatching","workflow_id":"first","required_features":null},
+            {"audience_id":"audience","workflow_id":"\(self.workflowID)"}
+        ]}
+        """
+        self.checkpointsProvider.result = .success(
+            try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+        )
+
+        let result = try await self.resolveCheckpoint()
+
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
+    }
+
     func testSupportedFeatureKeepsFirstMatchingRule() async throws {
         self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
             Self.rule(workflowID: "first", requiredFeatures: .valid(["frequency_cap_v1": .skip])),

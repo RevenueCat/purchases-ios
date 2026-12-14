@@ -384,6 +384,8 @@ private struct AudienceUnavailableError: Error, CustomStringConvertible {
         return "audience '\(self.audienceID)' could not be read"
     }
 }
+private struct UnsupportedRequirementStop: Error {}
+
 private enum AudienceRuleEvaluation {
     case completed(CheckpointRule?)
     case unavailable(any Error)
@@ -410,7 +412,11 @@ private extension DefaultCheckpointWorkflowResolver {
                 evaluationDate: eligible.date,
                 logPrefix: "[Checkpoint '\(identifier)'] ",
                 additionalCondition: { rule, snapshot in
-                    guard !Self.hasUnsupportedSkipRequirement(rule) else { return false }
+                    switch Self.requirementFallback(rule) {
+                    case .stop: throw UnsupportedRequirementStop()
+                    case .skip: return false
+                    case nil: break
+                    }
                     return try await self.matchesTimingFrequencyPredicate(rule, snapshot: snapshot, attempt: attempt)
                 },
                 predicate: { rule in
@@ -428,10 +434,16 @@ private extension DefaultCheckpointWorkflowResolver {
         }
     }
 
-    static func hasUnsupportedSkipRequirement(_ rule: CheckpointRule) -> Bool {
-        guard case let .valid(features) = rule.requiredFeatures else { return false }
-        return features.contains { feature, fallback in
-            !Self.supportedFeatures.contains(feature) && fallback == .skip
+    static func requirementFallback(_ rule: CheckpointRule) -> CheckpointRule.Fallback? {
+        switch rule.requiredFeatures {
+        case .absent:
+            return nil
+        case .invalid:
+            return .stop
+        case let .valid(features):
+            let unsupported = features.filter { !Self.supportedFeatures.contains($0.key) }
+            if unsupported.values.contains(.stop) { return .stop }
+            return unsupported.isEmpty ? nil : .skip
         }
     }
 
