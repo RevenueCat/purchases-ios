@@ -168,7 +168,7 @@ Build the Paywalls Test app for Emerge Snapshots
 [bundle exec] fastlane ios record_and_upload_v1_snapshots
 ```
 
-Record V1 template snapshots and upload to Emerge
+Record V1 template snapshots and upload to Emerge and Sentry
 
 ### ios upload_v1_snapshots_to_emerge
 

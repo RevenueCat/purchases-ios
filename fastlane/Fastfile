@@ -405,40 +405,33 @@ platform :ios do
     UI.user_error!("No snapshot PNGs found in #{images_path}") if pngs.empty?
     UI.message("Found #{pngs.count} #{platform} paywall rendering images to upload to Sentry")
 
-    Dir.mktmpdir("sentry-paywall-snapshots") do |snapshot_dir|
-      pngs.each do |png|
-        filename = File.basename(png)
-        offering_id = File.basename(png, File.extname(png))
-        FileUtils.cp(png, File.join(snapshot_dir, filename))
-        File.write(
-          File.join(snapshot_dir, "#{offering_id}.json"),
-          JSON.pretty_generate(
-            display_name: offering_id,
-            group: "Paywall Rendering Validation",
-            tags: {
+    snapshots = pngs.map do |png|
+      filename = File.basename(png)
+      offering_id = File.basename(png, File.extname(png))
+      {
+        path: png,
+        relative_path: filename,
+        metadata: {
+          display_name: offering_id,
+          group: "Paywall Rendering Validation",
+          tags: {
+            offering_id: offering_id,
+            platform: platform
+          },
+          context: {
+            paywall: {
               offering_id: offering_id,
               platform: platform
-            },
-            context: {
-              paywall: {
-                offering_id: offering_id,
-                platform: platform
-              }
             }
-          )
-        )
-      end
-
-      sentry_upload_snapshots(
-        sentry_ci_metadata(
-          org_slug: SENTRY_ORG_SLUG,
-          project_slug: SENTRY_PROJECT_SLUG
-        ).merge(
-          path: snapshot_dir,
-          app_id: "com.revenuecat.paywall-rendering-validation.#{platform}"
-        )
-      )
+          }
+        }
+      }
     end
+
+    stage_and_upload_snapshots_to_sentry(
+      snapshots: snapshots,
+      app_id: "com.revenuecat.paywall-rendering-validation.#{platform}"
+    )
   end
 
   # Apple platforms we render Paywalls V2 template screenshots for.
@@ -644,7 +637,7 @@ platform :ios do
     # build_paywalls_tester_for_emerge_mac(platform: "iphone-app-on-mac")
   end
 
-  desc "Record V1 template snapshots and upload to Emerge"
+  desc "Record V1 template snapshots and upload to Emerge and Sentry"
   lane :record_and_upload_v1_snapshots do
     platform = ENV['PLATFORM'] || 'iOS Simulator'
     destination = ENV['DEVICE'] || "iPhone 17,OS=26.2"
@@ -667,10 +660,73 @@ platform :ios do
       if pngs.empty?
         UI.user_error!("Tests failed and no snapshots were recorded — this is likely a build or runtime error, not a snapshot recording failure: #{e.message}")
       end
-      UI.important("V1 snapshot tests failed but #{pngs.count} snapshots were recorded — this is probably expected because recording mode causes assertion failures, please verify the diff in Emerge: #{e.message}")
+      UI.important("V1 snapshot tests failed but #{pngs.count} snapshots were recorded — this is probably expected because recording mode causes assertion failures, please verify the diffs in Emerge and Sentry: #{e.message}")
     end
 
-    upload_v1_snapshots_to_emerge
+    upload_failures = []
+
+    begin
+      upload_v1_snapshots_to_sentry(platform: platform, destination: destination, sdk: sdk)
+    rescue StandardError => e
+      UI.error("Sentry V1 snapshot upload failed: #{e.message}")
+      upload_failures << "Sentry: #{e.message}"
+    end
+
+    begin
+      upload_v1_snapshots_to_emerge
+    rescue StandardError => e
+      UI.error("Emerge V1 snapshot upload failed: #{e.message}")
+      upload_failures << "Emerge: #{e.message}"
+    end
+
+    unless upload_failures.empty?
+      UI.user_error!("V1 snapshot uploads failed: #{upload_failures.join('; ')}")
+    end
+  end
+
+  private_lane :upload_v1_snapshots_to_sentry do |options|
+    platform = options[:platform] || UI.user_error!("No V1 snapshot platform provided")
+    destination = options[:destination] || UI.user_error!("No V1 snapshot destination provided")
+    sdk = options[:sdk] || UI.user_error!("No V1 snapshot SDK provided")
+    snapshots_path = File.expand_path("../Tests/RevenueCatUITests/Templates/__Snapshots__")
+    pngs = Dir.glob(File.join(snapshots_path, "**", "*.png")).sort
+    UI.user_error!("No snapshot PNGs found in #{snapshots_path}. Recording may have failed.") if pngs.empty?
+    UI.message("Found #{pngs.count} V1 snapshot images to upload to Sentry")
+
+    snapshots = pngs.map do |png|
+      relative_path = png.delete_prefix("#{snapshots_path}/")
+      test_suite = File.dirname(relative_path).split(File::SEPARATOR).last
+      snapshot_name = File.basename(relative_path, File.extname(relative_path))
+      {
+        path: png,
+        relative_path: relative_path,
+        metadata: {
+          display_name: snapshot_name,
+          group: test_suite,
+          tags: {
+            test_suite: test_suite,
+            snapshot_name: snapshot_name,
+            platform: platform,
+            device: destination,
+            sdk: sdk
+          },
+          context: {
+            snapshot: {
+              test_suite: test_suite,
+              snapshot_name: snapshot_name,
+              platform: platform,
+              device: destination,
+              sdk: sdk
+            }
+          }
+        }
+      }
+    end
+
+    stage_and_upload_snapshots_to_sentry(
+      snapshots: snapshots,
+      app_id: "com.revenuecat.PaywallsTester.v1-snapshots"
+    )
   end
 
   desc "Upload V1 template snapshots to Emerge using BYOS"
@@ -711,6 +767,41 @@ platform :ios do
     args.push(options[:images_path]) if options[:images_path]
 
     sh(*args)
+  end
+
+  private_lane :stage_and_upload_snapshots_to_sentry do |options|
+    snapshots = options[:snapshots] || UI.user_error!("No snapshots provided for Sentry upload")
+    app_id = options[:app_id] || UI.user_error!("No app ID provided for Sentry upload")
+    UI.user_error!("No snapshots provided for Sentry upload") if snapshots.empty?
+
+    relative_paths = snapshots.map { |snapshot| snapshot[:relative_path] }
+    duplicate_paths = relative_paths.tally.select { |_, count| count > 1 }.keys
+    unless duplicate_paths.empty?
+      UI.user_error!("Duplicate Sentry snapshot paths: #{duplicate_paths.join(', ')}")
+    end
+
+    Dir.mktmpdir("sentry-snapshots") do |snapshot_dir|
+      snapshots.each do |snapshot|
+        relative_path = snapshot[:relative_path]
+        destination = File.join(snapshot_dir, relative_path)
+        FileUtils.mkdir_p(File.dirname(destination))
+        FileUtils.cp(snapshot[:path], destination)
+        File.write(
+          destination.sub(/\.png\z/i, ".json"),
+          JSON.pretty_generate(snapshot[:metadata])
+        )
+      end
+
+      sentry_upload_snapshots(
+        sentry_ci_metadata(
+          org_slug: SENTRY_ORG_SLUG,
+          project_slug: SENTRY_PROJECT_SLUG
+        ).merge(
+          path: snapshot_dir,
+          app_id: app_id
+        )
+      )
+    end
   end
 
   lane :build_paywalls_tester_for_emerge_ios do |options|
