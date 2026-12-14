@@ -116,7 +116,6 @@ custom_rules:
     included:
       - "Sources/.*\\.swift"
       - "RevenueCatUI/.*\\.swift"
-      - "AdapterSDKs/RevenueCatAdMob/Sources/.*\\.swift"
     excluded_match_kinds:
       - comment
       - doccomment
@@ -133,7 +132,6 @@ custom_rules:
     included:
       - "Sources/.*\\.swift"
       - "RevenueCatUI/.*\\.swift"
-      - "AdapterSDKs/RevenueCatAdMob/Sources/.*\\.swift"
     regex: '(?s)(?<!@_spi\(Internal\)\s)\bpublic\s+(?:indirect\s+)?enum\s+[A-Z]'
 
   no_new_public_inits:
@@ -143,7 +141,6 @@ custom_rules:
     included:
       - "Sources/.*\\.swift"
       - "RevenueCatUI/.*\\.swift"
-      - "AdapterSDKs/RevenueCatAdMob/Sources/.*\\.swift"
     excluded_match_kinds:
       - comment
       - doccomment
