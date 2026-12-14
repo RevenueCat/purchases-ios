@@ -13,8 +13,22 @@ struct CheckpointRuleSet: Equatable, Sendable {
     /// Served in priority order, first match wins. Never re-sorted here.
     let rules: [CheckpointRule]
 
-    init(rules: [CheckpointRule]) {
+    let fallbackRules: FallbackRules
+
+    enum FallbackRules: Equatable, Sendable {
+        case absent
+        case valid([String: FallbackRule])
+        case invalid
+    }
+
+    enum FallbackRule: Equatable, Sendable {
+        case valid(CheckpointRule)
+        case invalid
+    }
+
+    init(rules: [CheckpointRule], fallbackRules: FallbackRules) {
         self.rules = rules
+        self.fallbackRules = fallbackRules
     }
 
 }
@@ -40,11 +54,12 @@ struct CheckpointRule: Equatable, Sendable {
 
     }
 
-    enum Fallback: String, Decodable, Sendable {
+    enum Fallback: Equatable, Sendable {
 
         case skip
         case stop
         case ignore
+        case rule(String)
 
     }
 
@@ -53,6 +68,30 @@ struct CheckpointRule: Equatable, Sendable {
 private struct RequiredFeature: Decodable {
 
     let type: CheckpointRule.Fallback
+
+    private enum CodingKeys: String, CodingKey {
+        case type
+        case ruleId
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decode(String.self, forKey: .type) {
+        case "skip": self.type = .skip
+        case "stop": self.type = .stop
+        case "ignore": self.type = .ignore
+        case "rule":
+            let id = try container.decode(String.self, forKey: .ruleId)
+            guard !id.isEmpty else {
+                throw DecodingError.dataCorruptedError(forKey: .ruleId, in: container,
+                                                       debugDescription: "Rule fallback ID is empty")
+            }
+            self.type = .rule(id)
+        default:
+            throw DecodingError.dataCorruptedError(forKey: .type, in: container,
+                                                   debugDescription: "Unknown fallback type")
+        }
+    }
 
 }
 
@@ -73,6 +112,7 @@ extension CheckpointRuleSet: Decodable {
 
     private enum CodingKeys: String, CodingKey {
         case rules
+        case fallbackRules
     }
 
     /// A rule the SDK can't make sense of is skipped rather than failing the checkpoint, so one bad rule
@@ -82,6 +122,15 @@ extension CheckpointRuleSet: Decodable {
 
         self.rules = (try container.decodeIfPresent([SkippableRule].self, forKey: .rules) ?? [])
             .compactMap(\.rule)
+        if container.contains(.fallbackRules) {
+            if let rules = try? container.decode([String: DecodedFallbackRule].self, forKey: .fallbackRules) {
+                self.fallbackRules = .valid(rules.mapValues(\.value))
+            } else {
+                self.fallbackRules = .invalid
+            }
+        } else {
+            self.fallbackRules = .absent
+        }
     }
 
 }
@@ -214,6 +263,21 @@ private struct SkippableRule: Decodable {
         } catch {
             Logger.warn(Strings.checkpoints.ruleSkipped(reason: "\(error)"))
             self.rule = nil
+        }
+    }
+
+}
+
+/// Preserve malformed entries so a later lookup can fail closed without losing valid siblings.
+private struct DecodedFallbackRule: Decodable {
+
+    let value: CheckpointRuleSet.FallbackRule
+
+    init(from decoder: Decoder) throws {
+        if let rule = try? CheckpointRule(from: decoder) {
+            self.value = .valid(rule)
+        } else {
+            self.value = .invalid
         }
     }
 

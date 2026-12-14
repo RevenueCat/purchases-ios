@@ -413,7 +413,7 @@ private extension DefaultCheckpointWorkflowResolver {
                 logPrefix: "[Checkpoint '\(identifier)'] ",
                 additionalCondition: { rule, snapshot in
                     switch Self.requirementFallback(rule) {
-                    case .stop: throw UnsupportedRequirementStop()
+                    case .stop, .rule: throw UnsupportedRequirementStop()
                     case .skip: return false
                     case .ignore: break
                     case nil: break
@@ -445,6 +445,9 @@ private extension DefaultCheckpointWorkflowResolver {
             let unsupported = features.filter { !Self.supportedFeatures.contains($0.key) }
             if unsupported.values.contains(.stop) { return .stop }
             if unsupported.values.contains(.skip) { return .skip }
+            for fallback in unsupported.values {
+                if case .rule = fallback { return .stop }
+            }
             return nil
         }
     }

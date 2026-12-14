@@ -239,6 +239,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
     func testUnsupportedOrInvalidRequirementsStopBeforeNextRule() async throws {
         let requirements = [
             #"{"future_v1":{"type":"stop"}}"#,
+            #"{"future_v1":{"type":"rule","rule_id":"target"}}"#,
+            #"{"future_v1":{"type":"rule","rule_id":"target"},"other":{"type":"ignore"}}"#,
             #"{"skip_v1":{"type":"skip"},"stop_v1":{"type":"stop"}}"#,
             #"{"stop_v1":{"type":"stop"},"skip_v1":{"type":"skip"}}"#,
             "null",
@@ -2278,6 +2280,14 @@ private final class MockCheckpointsConfigProvider: CheckpointsConfigProviderType
 
     func checkpointIds() async -> [String] {
         return []
+    }
+
+}
+
+private extension CheckpointRuleSet {
+
+    init(rules: [CheckpointRule]) {
+        self.init(rules: rules, fallbackRules: .absent)
     }
 
 }

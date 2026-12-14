@@ -88,6 +88,57 @@ final class CheckpointRulesTests: TestCase {
         }
     }
 
+    func testRuleFallbackReferenceIsDecodedWithoutInvalidatingSiblings() throws {
+        let rules = try Self.decode("""
+        {"rules":[
+            {"audience_id":"a","workflow_id":"first","required_features":{
+                "future":{"type":"rule","rule_id":"target"}}},
+            {"audience_id":"a","workflow_id":"second"}
+        ]}
+        """).rules
+        XCTAssertEqual(rules.map(\.workflowId), ["first", "second"])
+        XCTAssertEqual(rules[0].requiredFeatures, .valid(["future": .rule("target")]))
+        XCTAssertEqual(rules[1].requiredFeatures, .absent)
+    }
+
+    func testMalformedRuleReferencesKeepTheSourceRuleInvalid() throws {
+        let values = [#"{"type":"rule"}"#, #"{"type":"rule","rule_id":null}"#,
+                      #"{"type":"rule","rule_id":1}"#, #"{"type":"rule","rule_id":""}"#]
+        for value in values {
+            let rules = try Self.decode("""
+            {"rules":[{"audience_id":"a","workflow_id":"first",
+            "required_features":{"future":\(value)}}, \(Self.rule("second"))]}
+            """).rules
+            XCTAssertEqual(rules.map(\.workflowId), ["first", "second"], value)
+            XCTAssertEqual(rules[0].requiredFeatures, .invalid, value)
+        }
+    }
+
+    func testFallbackRulesPreserveValidAndInvalidMaps() throws {
+        let absent = try Self.decode(#"{"rules":[]}"#)
+        XCTAssertEqual(absent.fallbackRules, .absent)
+        let valid = try Self.decode("""
+        {"rules":[\(Self.rule("normal"))], "fallback_rules":{
+            "target":{"id":"source","audience_id":"a","workflow_id":"fallback"},
+            "broken":null, "also_broken":{"audience_id":"a"}}}
+        """)
+        guard case let .valid(map) = valid.fallbackRules else { return XCTFail("Expected valid map") }
+        XCTAssertEqual(valid.rules.map(\.workflowId), ["normal"])
+        guard case let .valid(target) = map["target"] else { return XCTFail("Expected valid target") }
+        XCTAssertEqual(target.id, "source")
+        XCTAssertEqual(target.workflowId, "fallback")
+        XCTAssertEqual(map["broken"], .invalid)
+        XCTAssertEqual(map["also_broken"], .invalid)
+        for value in ["null", "[]", "1"] {
+            let decoded = try Self.decode("""
+            {"rules":[\(Self.rule("normal"))],"fallback_rules":\(value)}
+            """)
+            XCTAssertEqual(decoded.rules.map(\.workflowId), ["normal"], value)
+            XCTAssertEqual(decoded.fallbackRules, .invalid, value)
+        }
+        XCTAssertEqual(try Self.decode(#"{"fallback_rules":{}}"#).fallbackRules, .valid([:]))
+    }
+
     func testDecodesEventCountModesWithTheirExpectedArguments() throws {
         let cases: [(String, RulesEngine.EventCountMode)] = [
             (#""period",300"#, .period(windowSeconds: 300)),
