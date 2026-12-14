@@ -183,6 +183,59 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         XCTAssertNil(resolved.checkpointRuleID)
     }
 
+    func testUnsupportedSkipSelectsNextRule() async throws {
+        self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
+            Self.rule(workflowID: "first", requiredFeatures: .valid(["future_v1": .skip])),
+            Self.rule(workflowID: self.workflowID)
+        ]))
+        self.workflowsProvider.stubbedGetWorkflowResult["first"] = Self.workflowDataResult(id: "first")
+
+        let result = try await self.resolveCheckpoint()
+
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
+        XCTAssertEqual(result.checkpointRuleID, "rule_\(self.workflowID)")
+    }
+
+    func testSupportedFeatureKeepsFirstMatchingRule() async throws {
+        self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
+            Self.rule(workflowID: "first", requiredFeatures: .valid(["frequency_cap_v1": .skip])),
+            Self.rule(workflowID: self.workflowID)
+        ]))
+        self.workflowsProvider.stubbedGetWorkflowResult["first"] = Self.workflowDataResult(id: "first")
+
+        let result = try await self.resolveCheckpoint()
+
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, "first")
+        XCTAssertEqual(result.checkpointRuleID, "rule_first")
+    }
+
+    func testAbsentRequirementsKeepFirstMatchingRule() async throws {
+        self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
+            Self.rule(workflowID: "first"), Self.rule(workflowID: self.workflowID)
+        ]))
+        self.workflowsProvider.stubbedGetWorkflowResult["first"] = Self.workflowDataResult(id: "first")
+
+        let result = try await self.resolveCheckpoint()
+
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, "first")
+        XCTAssertEqual(result.checkpointRuleID, "rule_first")
+    }
+
+    func testNonmatchingAudienceFallsThroughWithUnsupportedSkip() async throws {
+        self.audiencesProvider.rulesByAudienceID["nonmatching"] = "false"
+        self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
+            Self.rule(workflowID: "first", audienceID: "nonmatching",
+                      requiredFeatures: .valid(["future_v1": .skip])),
+            Self.rule(workflowID: self.workflowID)
+        ]))
+        self.workflowsProvider.stubbedGetWorkflowResult["first"] = Self.workflowDataResult(id: "first")
+
+        let result = try await self.resolveCheckpoint()
+
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
+        XCTAssertEqual(result.checkpointRuleID, "rule_\(self.workflowID)")
+    }
+
     func testCheckpointWithNoRulesResolvesNoMatch() async throws {
         self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: []))
 
@@ -1914,10 +1967,11 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
     private static func rule(
         workflowID: String,
         audienceID: String = "audience",
-        timingFrequencyPredicate: RulesEngine.Value? = nil
+        timingFrequencyPredicate: RulesEngine.Value? = nil,
+        requiredFeatures: CheckpointRule.RequiredFeatures = .absent
     ) -> CheckpointRule {
         return CheckpointRule(id: "rule_\(workflowID)", audienceId: audienceID, workflowId: workflowID,
-                              requiredFeatures: .absent, schedule: nil,
+                              requiredFeatures: requiredFeatures, schedule: nil,
                               timingFrequencyPredicate: timingFrequencyPredicate)
     }
 

@@ -391,6 +391,9 @@ private enum AudienceRuleEvaluation {
 
 private extension DefaultCheckpointWorkflowResolver {
 
+    static let frequencyCapFeature = "frequency_cap_v1"
+    static let supportedFeatures: Set<String> = [frequencyCapFeature]
+
     func evaluateRules(
         for identifier: String,
         eligible: (rules: [CheckpointRule], date: Date),
@@ -406,8 +409,9 @@ private extension DefaultCheckpointWorkflowResolver {
                 entryCheckpointIdentifier: nil,
                 evaluationDate: eligible.date,
                 logPrefix: "[Checkpoint '\(identifier)'] ",
-                additionalCondition: {
-                    try await self.matchesTimingFrequencyPredicate($0, snapshot: $1, attempt: attempt)
+                additionalCondition: { rule, snapshot in
+                    guard !Self.hasUnsupportedSkipRequirement(rule) else { return false }
+                    return try await self.matchesTimingFrequencyPredicate(rule, snapshot: snapshot, attempt: attempt)
                 },
                 predicate: { rule in
                     guard let audience = audienceConfiguration.audiences[rule.audienceId] else {
@@ -421,6 +425,13 @@ private extension DefaultCheckpointWorkflowResolver {
             throw error
         } catch {
             return .unavailable(error)
+        }
+    }
+
+    static func hasUnsupportedSkipRequirement(_ rule: CheckpointRule) -> Bool {
+        guard case let .valid(features) = rule.requiredFeatures else { return false }
+        return features.contains { feature, fallback in
+            !Self.supportedFeatures.contains(feature) && fallback == .skip
         }
     }
 
