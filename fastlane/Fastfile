@@ -1155,7 +1155,7 @@ platform :ios do
     build_release(platform: 'macOS')
   end
 
-  desc "Build BinarySizeTest app and upload it for size analysis"
+  desc "Build BinarySizeTest app and upload it to Sentry for size analysis"
   lane :build_and_upload_binary_size_analysis do |options|
     integration_method = options[:integration_method]
     unless integration_method
@@ -1164,10 +1164,6 @@ platform :ios do
 
     build = build_binary_size_test_app(
       integration_method: integration_method
-    )
-
-    send_to_emerge(
-      archive_path: build[:archive_path]
     )
 
     send_to_sentry(

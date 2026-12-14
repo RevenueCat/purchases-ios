@@ -288,7 +288,7 @@ macOS build
 [bundle exec] fastlane ios build_and_upload_binary_size_analysis
 ```
 
-Build BinarySizeTest app and upload it for size analysis
+Build BinarySizeTest app and upload it to Sentry for size analysis
 
 ### ios archive
 
