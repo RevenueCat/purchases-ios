@@ -66,6 +66,28 @@ final class CheckpointRulesTests: TestCase {
         XCTAssertEqual(rules.map(\.timingFrequencyPredicate), [nil, .null, .string("invalid"), count])
     }
 
+    func testRetainsRequiredFeaturesAndMalformedMetadata() throws {
+        let values = [
+            ("", CheckpointRule.RequiredFeatures.absent),
+            (#", "required_features":{"frequency_cap_v1":{"type":"stop"},"future_v1":{"type":"skip"}}"#,
+             .valid(["frequency_cap_v1": .stop, "future_v1": .skip])),
+            (#", "required_features":null"#, .invalid),
+            (#", "required_features":[]"#, .invalid),
+            (#", "required_features":{"future_v1":null}"#, .invalid),
+            (#", "required_features":{"future_v1":{}}"#, .invalid),
+            (#", "required_features":{"future_v1":{"type":"unknown"}}"#, .invalid),
+            (#", "required_features":{"future_v1":{"type":1}}"#, .invalid)
+        ]
+        for (field, expected) in values {
+            let rules = try Self.decode("""
+            {"rules":[{"audience_id":"a","workflow_id":"first"\(field)}, \(Self.rule("second"))]}
+            """).rules
+            XCTAssertEqual(rules.map(\.workflowId), ["first", "second"], field)
+            XCTAssertEqual(rules.first?.requiredFeatures, expected, field)
+            XCTAssertEqual(rules.last?.requiredFeatures, .absent, field)
+        }
+    }
+
     func testDecodesEventCountModesWithTheirExpectedArguments() throws {
         let cases: [(String, RulesEngine.EventCountMode)] = [
             (#""period",300"#, .period(windowSeconds: 300)),

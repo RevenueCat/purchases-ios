@@ -26,10 +26,32 @@ struct CheckpointRule: Equatable, Sendable {
     /// can never end up targeting everyone by omission.
     let audienceId: String
     let workflowId: String
+    let requiredFeatures: RequiredFeatures
     let schedule: CheckpointRuleSchedule?
 
     /// Omission leaves the rule uncapped. Explicit null stays invalid until its audience matches.
     let timingFrequencyPredicate: RulesEngine.Value?
+
+    enum RequiredFeatures: Equatable, Sendable {
+
+        case absent
+        case valid([String: Fallback])
+        case invalid
+
+    }
+
+    enum Fallback: String, Decodable, Sendable {
+
+        case skip
+        case stop
+
+    }
+
+}
+
+private struct RequiredFeature: Decodable {
+
+    let type: CheckpointRule.Fallback
 
 }
 
@@ -69,6 +91,7 @@ extension CheckpointRule: Decodable {
         case id
         case audienceId
         case workflowId
+        case requiredFeatures
         case schedule
         case timingFrequencyPredicate
     }
@@ -81,6 +104,15 @@ extension CheckpointRule: Decodable {
         self.id = try container.decodeIfPresent(String.self, forKey: .id)
         self.audienceId = try container.decode(String.self, forKey: .audienceId)
         self.workflowId = try container.decode(String.self, forKey: .workflowId)
+        if container.contains(.requiredFeatures) {
+            if let features = try? container.decode([String: RequiredFeature].self, forKey: .requiredFeatures) {
+                self.requiredFeatures = .valid(features.mapValues(\.type))
+            } else {
+                self.requiredFeatures = .invalid
+            }
+        } else {
+            self.requiredFeatures = .absent
+        }
         self.schedule = container.contains(.schedule) ? try container.decode(
             CheckpointRuleSchedule.self, forKey: .schedule
         ) : nil

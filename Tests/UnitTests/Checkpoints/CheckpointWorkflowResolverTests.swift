@@ -161,6 +161,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
                     id: nil,
                     audienceId: "audience",
                     workflowId: self.workflowID,
+                    requiredFeatures: .absent,
                     schedule: nil,
                     timingFrequencyPredicate: nil
                 )
@@ -1916,7 +1917,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         timingFrequencyPredicate: RulesEngine.Value? = nil
     ) -> CheckpointRule {
         return CheckpointRule(id: "rule_\(workflowID)", audienceId: audienceID, workflowId: workflowID,
-                              schedule: nil, timingFrequencyPredicate: timingFrequencyPredicate)
+                              requiredFeatures: .absent, schedule: nil,
+                              timingFrequencyPredicate: timingFrequencyPredicate)
     }
 
     private static func workflowDataResult(
