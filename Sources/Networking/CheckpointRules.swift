@@ -44,6 +44,7 @@ struct CheckpointRule: Equatable, Sendable {
 
         case skip
         case stop
+        case ignore
 
     }
 

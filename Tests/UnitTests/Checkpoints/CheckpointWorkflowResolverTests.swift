@@ -183,6 +183,46 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         XCTAssertNil(resolved.checkpointRuleID)
     }
 
+    func testIgnoredUnsupportedFeatureKeepsSupportedConditionsAndPrecedence() async throws {
+        let cases: [(String, String?, Bool)] = [
+            (#"{"future":{"type":"ignore"}}"#, "first", false),
+            (#"{"future":{"type":"ignore"},"frequency_cap_v1":{"type":"stop"}}"#, self.workflowID, true),
+            (#"{"future":{"type":"ignore"},"other":{"type":"skip"}}"#, self.workflowID, false),
+            (#"{"other":{"type":"skip"},"future":{"type":"ignore"}}"#, self.workflowID, false),
+            (#"{"future":{"type":"ignore"},"other":{"type":"stop"}}"#, nil, false),
+            (#"{"other":{"type":"stop"},"future":{"type":"ignore"}}"#, nil, false),
+            (#"{"ignore":{"type":"ignore"},"skip":{"type":"skip"},"stop":{"type":"stop"}}"#, nil, false),
+            (#"{"stop":{"type":"stop"},"skip":{"type":"skip"},"ignore":{"type":"ignore"}}"#, nil, false),
+            (#"{"future":{"type":"ignore"},"other":{"type":"unknown"}}"#, nil, false),
+            (#"{"future":{"type":"ignore"},"other":{}}"#, nil, false)
+        ]
+        self.workflowsProvider.stubbedGetWorkflowResult["first"] = Self.workflowDataResult(id: "first")
+        let resolver = self.makeResolver(eventCountSourceAt: { _ in { _, _ in 1 } })
+        for (requirements, expected, capped) in cases {
+            let predicate = capped
+                ? #", "timing_frequency_predicate":{"===":["#
+                    + #"{"rc.eventCount":["rule_delivered","first","period",300]},0]}"#
+                : ""
+            let payload = """
+            {"rules":[
+                {"id":"first","audience_id":"audience","workflow_id":"first",
+                 "required_features":\(requirements)\(predicate)},
+                {"audience_id":"audience","workflow_id":"\(self.workflowID)"}
+            ]}
+            """
+            self.checkpointsProvider.result = .success(
+                try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+            )
+            let result = try await resolver.resolve(identifier: self.checkpointIdentifier,
+                                                    params: self.params, traceID: self.traceID)
+            XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, expected, requirements)
+            if expected == "first" { XCTAssertEqual(result.checkpointRuleID, "first", requirements) }
+            if expected == nil {
+                XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable, requirements)
+            }
+        }
+    }
+
     func testUnsupportedSkipSelectsNextRule() async throws {
         self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
             Self.rule(workflowID: "first", requiredFeatures: .valid(["future_v1": .skip])),

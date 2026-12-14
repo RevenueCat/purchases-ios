@@ -415,6 +415,7 @@ private extension DefaultCheckpointWorkflowResolver {
                     switch Self.requirementFallback(rule) {
                     case .stop: throw UnsupportedRequirementStop()
                     case .skip: return false
+                    case .ignore: break
                     case nil: break
                     }
                     return try await self.matchesTimingFrequencyPredicate(rule, snapshot: snapshot, attempt: attempt)
@@ -443,7 +444,8 @@ private extension DefaultCheckpointWorkflowResolver {
         case let .valid(features):
             let unsupported = features.filter { !Self.supportedFeatures.contains($0.key) }
             if unsupported.values.contains(.stop) { return .stop }
-            return unsupported.isEmpty ? nil : .skip
+            if unsupported.values.contains(.skip) { return .skip }
+            return nil
         }
     }
 
