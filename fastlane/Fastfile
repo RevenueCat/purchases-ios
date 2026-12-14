@@ -401,7 +401,9 @@ platform :ios do
 
     stage_and_upload_snapshots_to_sentry(
       snapshots: snapshots,
-      app_id: "com.revenuecat.paywall-rendering-validation.#{platform}"
+      app_id: "com.revenuecat.paywall-rendering-validation.#{platform}",
+      org_slug: SENTRY_ORG_SLUG,
+      project_slug: SENTRY_PROJECT_SLUG
     )
   end
 
@@ -700,7 +702,9 @@ platform :ios do
 
     stage_and_upload_snapshots_to_sentry(
       snapshots: snapshots,
-      app_id: "com.revenuecat.PaywallsTester"
+      app_id: "com.revenuecat.PaywallsTester",
+      org_slug: SENTRY_ORG_SLUG,
+      project_slug: SENTRY_PROJECT_SLUG
     )
   end
 
@@ -774,43 +778,10 @@ platform :ios do
 
     stage_and_upload_snapshots_to_sentry(
       snapshots: snapshots,
-      app_id: "com.revenuecat.PaywallsTester.v1-snapshots"
+      app_id: "com.revenuecat.PaywallsTester.v1-snapshots",
+      org_slug: SENTRY_ORG_SLUG,
+      project_slug: SENTRY_PROJECT_SLUG
     )
-  end
-
-  private_lane :stage_and_upload_snapshots_to_sentry do |options|
-    snapshots = options[:snapshots] || UI.user_error!("No snapshots provided for Sentry upload")
-    app_id = options[:app_id] || UI.user_error!("No app ID provided for Sentry upload")
-    UI.user_error!("No snapshots provided for Sentry upload") if snapshots.empty?
-
-    relative_paths = snapshots.map { |snapshot| snapshot[:relative_path] }
-    duplicate_paths = relative_paths.tally.select { |_, count| count > 1 }.keys
-    unless duplicate_paths.empty?
-      UI.user_error!("Duplicate Sentry snapshot paths: #{duplicate_paths.join(', ')}")
-    end
-
-    Dir.mktmpdir("sentry-snapshots") do |snapshot_dir|
-      snapshots.each do |snapshot|
-        relative_path = snapshot[:relative_path]
-        destination = File.join(snapshot_dir, relative_path)
-        FileUtils.mkdir_p(File.dirname(destination))
-        FileUtils.cp(snapshot[:path], destination)
-        File.write(
-          destination.sub(/\.png\z/i, ".json"),
-          JSON.pretty_generate(snapshot[:metadata])
-        )
-      end
-
-      sentry_upload_snapshots(
-        sentry_ci_metadata(
-          org_slug: SENTRY_ORG_SLUG,
-          project_slug: SENTRY_PROJECT_SLUG
-        ).merge(
-          path: snapshot_dir,
-          app_id: app_id
-        )
-      )
-    end
   end
 
   private_lane :detect_pr_number do
