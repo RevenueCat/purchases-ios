@@ -280,6 +280,22 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         }
     }
 
+    func testFallbackOnlyCanUseIndependentIdentity() async throws {
+        let payload = #"""
+        {"rules":[{"id":"source","audience_id":"audience","workflow_id":"source",
+          "required_features":{"f":{"type":"rule","rule_id":"lookup"}}},
+          {"id":"lookup","audience_id":"audience","workflow_id":"normal"}],
+         "fallback_rules":{"lookup":{"id":"independent","audience_id":"audience","workflow_id":"target"}}}
+        """#
+        self.checkpointsProvider.result = .success(
+            try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+        )
+        self.workflowsProvider.stubbedGetWorkflowResult["target"] = Self.workflowDataResult(id: "target")
+        let result = try await self.resolveCheckpoint()
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, "target")
+        XCTAssertEqual(result.checkpointRuleID, "independent")
+    }
+
     func testMalformedFallbackPredicateIsCheckedOnlyWhenReached() async throws {
         let predicates = ["null", "false", "{}", #"{"a":1,"b":2}"#]
         let cases: [(String, String, String, String?)] = [
@@ -309,6 +325,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
                 }
             }
         }
+
     }
 
     func testFallbackOnlyValidationAndTraversal() async throws {
@@ -319,8 +336,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             (#""id":"source","#, #""id":"source","#,
              #", "required_features":{"f":{"type":"rule","rule_id":"other"}}"#, nil),
             (#""id":"source","#, "", "", nil),
-            (#""id":"source","#, #""id":"different","#, "", nil),
-            ("", #""id":"source","#, "", nil),
+            (#""id":"source","#, #""id":"different","#, "", "different"),
+            ("", #""id":"source","#, "", "source"),
             (#""id":"","#, #""id":"","#, "", nil)
         ]
         self.workflowsProvider.stubbedGetWorkflowResult["target"] = Self.workflowDataResult(id: "target")
@@ -442,8 +459,16 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
     }
 
     #if !ENABLE_CUSTOM_ENTITLEMENT_COMPUTATION
-    func testFallbackOnlySharesConfirmedDeliveryHistoryInBothDirections() async throws {
-        for fallbackFirst in [true, false] {
+    func testFallbackDeliveryIdentitiesAndHistory() async throws {
+        enum Path { case normal, fallback, source }
+        let scenarios: [(owner: String, limit: Int, deliveries: [Path], capped: Path)] = [
+            ("source", 1, [.normal], .fallback),
+            ("source", 1, [.fallback], .normal),
+            ("standard", 2, [.normal, .fallback], .fallback),
+            ("standard", 2, [.fallback, .normal], .fallback),
+            ("independent", 1, [.fallback], .fallback)
+        ]
+        for scenario in scenarios {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }
             let cache = DeviceCache(systemInfo: MockSystemInfo(finishTransactions: false),
@@ -454,15 +479,22 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             let resolver = self.makeResolver(deliveryHistory: history)
             self.stubOfferingWorkflow(offeringID: self.offeringID)
             self.workflowsProvider.stubbedGetWorkflowResult["next"] = Self.workflowDataResult(id: "next")
-            func configure(fallback: Bool) throws {
+            func configure(_ path: Path) throws {
+                let fallback = path == .fallback
                 let requirements = fallback
                     ? #", "required_features":{"future":{"type":"rule","rule_id":"lookup"}}"# : ""
+                let id = path == .normal ? scenario.owner : "source"
+                let workflow = fallback ? "source" : "wf1234"
+                let sibling = fallback && scenario.owner == "standard"
+                    ? #", {"id":"standard","audience_id":"audience","workflow_id":"standard"}"# : ""
                 let payload = """
-                {"rules":[{"id":"source","audience_id":"audience","workflow_id":"wf1234"\(requirements),
-                  "timing_frequency_predicate":{"===":[{"rc.eventCount":["rule_delivered","source","ever"]},0]}},
-                  {"id":"next","audience_id":"audience","workflow_id":"next"}],
-                 "fallback_rules":{"lookup":{"id":"source","audience_id":"audience","workflow_id":"wf1234",
-                  "timing_frequency_predicate":{"===":[{"rc.eventCount":["rule_delivered","source","ever"]},0]}}}}
+                {"rules":[{"id":"\(id)","audience_id":"audience","workflow_id":"\(workflow)"\(requirements),
+                  "timing_frequency_predicate":{"<":[
+                    {"rc.eventCount":["rule_delivered","\(id)","ever"]},\(scenario.limit)]}},
+                  {"id":"next","audience_id":"audience","workflow_id":"next"}\(sibling)],
+                 "fallback_rules":{"lookup":{"id":"\(scenario.owner)","audience_id":"audience","workflow_id":"wf1234",
+                  "timing_frequency_predicate":{"<":[
+                    {"rc.eventCount":["rule_delivered","\(scenario.owner)","ever"]},\(scenario.limit)]}}}}
                 """
                 self.checkpointsProvider.result = .success(
                     try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
@@ -472,20 +504,44 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
                 try await resolver.resolve(identifier: self.checkpointIdentifier,
                                            params: self.params, traceID: self.traceID)
             }
-            try configure(fallback: fallbackFirst)
-            let abandoned = try await hit()
-            XCTAssertEqual(abandoned.checkpointRuleID, "source")
-            let selected = try await hit()
-            XCTAssertEqual(selected.checkpointRuleID, "source")
-            let event = CheckpointEvent.Data(identifier: self.checkpointIdentifier, date: Date(), resolved: selected)
-            XCTAssertEqual(event.checkpointRuleID, "source")
-            guard case let .matchedOffering(_, _, onPresented?) = selected.resolution else {
-                return XCTFail("Expected offering presentation callback")
+            var reader: CheckpointRuleDeliveryStore?
+            for (index, path) in scenario.deliveries.enumerated() {
+                try configure(path)
+                let abandoned = try await hit()
+                XCTAssertEqual(abandoned.checkpointRuleID, scenario.owner)
+                let selected = try await hit()
+                XCTAssertEqual(selected.checkpointRuleID, scenario.owner)
+                let event = CheckpointEvent.Data(identifier: self.checkpointIdentifier,
+                                                 date: Date(), resolved: selected)
+                XCTAssertEqual(event.checkpointRuleID, scenario.owner)
+                guard case let .matchedOffering(offering, _, onPresented?) = selected.resolution else {
+                    return XCTFail("Expected offering presentation callback")
+                }
+                XCTAssertEqual(offering.identifier, self.offeringID)
+                if reader == nil {
+                    let database = try XCTUnwrap(FileManager.default.subpathsOfDirectory(atPath: directory.path)
+                        .first { $0.hasSuffix(".sqlite") })
+                    reader = try CheckpointRuleDeliveryStore(databaseURL: directory.appendingPathComponent(database))
+                }
+                let store = try XCTUnwrap(reader)
+                XCTAssertEqual(try store.countDeliveriesEver(ruleID: scenario.owner, evaluationMillis: .max),
+                               Int64(index))
+                onPresented()
+                _ = try await hit()
+                XCTAssertEqual(try store.countDeliveriesEver(ruleID: scenario.owner, evaluationMillis: .max),
+                               Int64(index + 1))
             }
-            onPresented()
-            try configure(fallback: !fallbackFirst)
-            let next = try await hit()
-            XCTAssertEqual(next.checkpointRuleID, "next")
+            try configure(scenario.capped)
+            let capped = try await hit()
+            XCTAssertEqual(capped.checkpointRuleID, "next")
+            let store = try XCTUnwrap(reader)
+            XCTAssertEqual(try store.countDeliveriesEver(ruleID: "lookup", evaluationMillis: .max), 0)
+            if scenario.owner != "source" {
+                XCTAssertEqual(try store.countDeliveriesEver(ruleID: "source", evaluationMillis: .max), 0)
+                try configure(.source)
+                let source = try await hit()
+                XCTAssertEqual(source.checkpointRuleID, "source")
+            }
         }
     }
 

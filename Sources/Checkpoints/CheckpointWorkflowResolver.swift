@@ -407,11 +407,11 @@ private extension DefaultCheckpointWorkflowResolver {
         audienceConfiguration: AudienceConfigurationSnapshot,
         attempt: CheckpointDeliveryAttempt
     ) async throws -> AudienceRuleEvaluation {
-        func evaluateFallbackTarget(_ id: String, source: CheckpointRule, snapshot: DimensionSnapshot)
+        func evaluateFallbackTarget(_ id: String, snapshot: DimensionSnapshot)
             async throws -> CheckpointRule? {
             guard case let .valid(fallbackRules) = eligible.ruleSet.fallbackRules,
                   case let .valid(target) = fallbackRules[id],
-                  let sourceID = source.id, !sourceID.isEmpty, target.id == sourceID else {
+                  let targetID = target.id, !targetID.isEmpty else {
                 throw UnsupportedRequirementStop()
             }
             let decision = Self.requirementFallback(target)
@@ -441,7 +441,7 @@ private extension DefaultCheckpointWorkflowResolver {
                 additionalCondition: { rule, snapshot in
                     let decision = Self.requirementFallback(rule)
                     if case let .rule(id) = decision {
-                        return try await evaluateFallbackTarget(id, source: rule, snapshot: snapshot)
+                        return try await evaluateFallbackTarget(id, snapshot: snapshot)
                     }
                     return try await self.evaluateCondition(rule, decision: decision, snapshot: snapshot,
                                                             attempt: attempt)
