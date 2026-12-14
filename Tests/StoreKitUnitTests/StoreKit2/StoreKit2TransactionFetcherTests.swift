@@ -174,7 +174,8 @@ class StoreKit2TransactionFetcherTests: StoreKitConfigTestCase {
     }
 
     func testOriginalTransactionIDForActiveSubscriptionReturnsOriginalIDOfActiveSubscription() async throws {
-        let transaction = try await self.createTransactionInTestSession(productID: Self.product1, finished: true)
+        let transaction = try await self.createTransactionInTestSession(productID: Self.product1, finished: false)
+        try await self.waitUntilCurrentEntitlementsContain([transaction])
 
         let result = await self.fetcher.originalTransactionIDForActiveSubscription(inGroup: Self.product1GroupID)
         expect(result) == transaction.originalID
@@ -182,7 +183,7 @@ class StoreKit2TransactionFetcherTests: StoreKitConfigTestCase {
 
     func testOriginalTransactionIDForActiveSubscriptionReturnsOriginalIDAfterRenewal() async throws {
         let originalTransaction = try await self.createTransactionInTestSession(productID: Self.product1,
-                                                                                finished: true)
+                                                                                finished: false)
 
         // Make sure the renewal transaction has a later purchase date than the original one.
         try await Task.sleep(nanoseconds: 1_000_000_000)
@@ -201,7 +202,8 @@ class StoreKit2TransactionFetcherTests: StoreKitConfigTestCase {
     }
 
     func testOriginalTransactionIDForActiveSubscriptionIsNilForSubscriptionInADifferentGroup() async throws {
-        _ = try await self.createTransactionInTestSession(productID: Self.product2, finished: true)
+        let transaction = try await self.createTransactionInTestSession(productID: Self.product2, finished: false)
+        try await self.waitUntilCurrentEntitlementsContain([transaction])
 
         let result = await self.fetcher.originalTransactionIDForActiveSubscription(inGroup: Self.product1GroupID)
         expect(result).to(beNil())
@@ -209,9 +211,10 @@ class StoreKit2TransactionFetcherTests: StoreKitConfigTestCase {
 
     func testOriginalTransactionIDForActiveSubscriptionReturnsIDForMatchingGroupOnly() async throws {
         let product1Transaction = try await self.createTransactionInTestSession(productID: Self.product1,
-                                                                                finished: true)
+                                                                                finished: false)
         let product2Transaction = try await self.createTransactionInTestSession(productID: Self.product2,
-                                                                                finished: true)
+                                                                                finished: false)
+        try await self.waitUntilCurrentEntitlementsContain([product1Transaction, product2Transaction])
 
         let product1Result = await self.fetcher.originalTransactionIDForActiveSubscription(
             inGroup: Self.product1GroupID
@@ -333,6 +336,19 @@ private extension StoreKit2TransactionFetcherTests {
         #endif
         let transaction = try await self.createTransaction(productID: productID, finished: finished)
         return try XCTUnwrap(transaction.sk2Transaction)
+    }
+
+    /// On iOS 27, `Transaction.currentEntitlements` can lag behind a StoreKitTest purchase.
+    func waitUntilCurrentEntitlementsContain(_ transactions: [StoreKit.Transaction]) async throws {
+        let transactionIDs = Set(transactions.map(\.id))
+
+        try await asyncWait(description: "Fixture transactions did not appear in current entitlements",
+                            timeout: .seconds(10)) {
+            let entitlementIDs = await StoreKit.Transaction.currentEntitlements
+                .extractValues()
+                .map(\.underlyingTransaction.id)
+            return transactionIDs.isSubset(of: entitlementIDs)
+        }
     }
 
     static let product1 = "com.revenuecat.monthly_4.99.1_week_intro"
