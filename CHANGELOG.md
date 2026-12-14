@@ -1,3 +1,54 @@
+## 5.110.0
+
+## Checkpoints public beta
+
+The iOS SDK now supports the public beta of Targeting by Checkpoint. Add a named Checkpoint in your app, such as `onboarding_completed`, then use rules in the RevenueCat dashboard to decide what each audience sees when they reach it. You can show a RevenueCat Flow or paywall, return an Offering for a custom paywall, or let the customer continue. You can update these rules without shipping a new app version.
+
+To opt in from Swift, use `@_spi(Experimental) import RevenueCatUI`. If you used the invite-only beta, replace `@_spi(InviteOnlyCheckpointsApi)` with `@_spi(Experimental)`.
+
+See the [Targeting by Checkpoint documentation](https://www.revenuecat.com/docs/tools/targeting/checkpoints) to get started.
+
+## RevenueCat SDK
+### ✨ New Features
+* WFL-1108 · iOS flexible fallback attribution ([`bea3eb1`](https://github.com/RevenueCat/purchases-ios/commit/bea3eb13c9a379ecf9c4e325d2fb21f8690bd9cf)) via Alex Tello Vidal (@alexindris) ([RevenueCat/purchases-ios_internal#413](https://github.com/RevenueCat/purchases-ios_internal/pull/413))
+* Resolve Checkpoint fallback map entries ([`805c3cf`](https://github.com/RevenueCat/purchases-ios/commit/805c3cf2eb6cdd38f1963f69d027a7e395e3595c)) via Alex Tello Vidal (@alexindris) ([RevenueCat/purchases-ios_internal#412](https://github.com/RevenueCat/purchases-ios_internal/pull/412))
+* Support ignoring unsupported Checkpoint features ([`37b4ec8`](https://github.com/RevenueCat/purchases-ios/commit/37b4ec8b695bd8d7ea9468b3a6301ba4e6a77053)) via Alex Tello Vidal (@alexindris) ([RevenueCat/purchases-ios_internal#408](https://github.com/RevenueCat/purchases-ios_internal/pull/408))
+* Stop on unsupported checkpoint requirements ([`71c9a89`](https://github.com/RevenueCat/purchases-ios/commit/71c9a89309d32a269a895a8178f8fa3d054f3a66)) via Alex Tello Vidal (@alexindris) ([RevenueCat/purchases-ios_internal#397](https://github.com/RevenueCat/purchases-ios_internal/pull/397))
+* Skip unsupported checkpoint features ([`506e58b`](https://github.com/RevenueCat/purchases-ios/commit/506e58b1b10e1e9496b610d7e7d2fc59b698980e)) via Alex Tello Vidal (@alexindris) ([RevenueCat/purchases-ios_internal#396](https://github.com/RevenueCat/purchases-ios_internal/pull/396))
+### 📦 Dependency Updates
+* \[RENOVATE\] Update dependency fastlane-plugin-revenuecat_internal to v0.8.0 ([`ea71a21`](https://github.com/RevenueCat/purchases-ios/commit/ea71a21f2b3626df6d5915c48bf504ad2f985ae1)) via RevenueCat Git Bot (@RCGitBot) ([RevenueCat/purchases-ios_internal#422](https://github.com/RevenueCat/purchases-ios_internal/pull/422))
+* \[RENOVATE\] Update dependency revenuecat to v6.7.0 ([`c4dc518`](https://github.com/RevenueCat/purchases-ios/commit/c4dc5183887b0aaa24eb16c2024b86bbfeda3e8c)) via RevenueCat Git Bot (@RCGitBot) ([RevenueCat/purchases-ios_internal#420](https://github.com/RevenueCat/purchases-ios_internal/pull/420))
+* \[RENOVATE\] Update dependency fastlane-plugin-revenuecat_internal to v0.7.0 ([`a4aa0b1`](https://github.com/RevenueCat/purchases-ios/commit/a4aa0b1d8b4204fe2edee1dc48cdcfe75ae9338b)) via RevenueCat Git Bot (@RCGitBot) ([RevenueCat/purchases-ios_internal#417](https://github.com/RevenueCat/purchases-ios_internal/pull/417))
+* \[RENOVATE\] Update dependency revenuecat to v6.6.0 ([`c410698`](https://github.com/RevenueCat/purchases-ios/commit/c410698ce4d48f0ff02f9ea748411efa78dcf921)) via RevenueCat Git Bot (@RCGitBot) ([RevenueCat/purchases-ios_internal#303](https://github.com/RevenueCat/purchases-ios_internal/pull/303))
+* \[RENOVATE\] Update ruby-dependencies to v0.7.10 ([`f556df6`](https://github.com/RevenueCat/purchases-ios/commit/f556df65f42ffaf83f5e67ba98af36aa4aa017a3)) via RevenueCat Git Bot (@RCGitBot) ([RevenueCat/purchases-ios_internal#415](https://github.com/RevenueCat/purchases-ios_internal/pull/415))
+### Storekit 2
+#### ✨ New Features
+* feat(storekit): present multiseat invitation sheet with SwiftUI APIs ([`d4aa5b6`](https://github.com/RevenueCat/purchases-ios/commit/d4aa5b6153aee636e90da48d8a8741727a48c135)) via Will Taylor (@fire-at-will) ([RevenueCat/purchases-ios_internal#398](https://github.com/RevenueCat/purchases-ios_internal/pull/398))
+* feat(storekit): merchandise StoreProduct.supportsMultiSeatPurchase ([`2ae35e7`](https://github.com/RevenueCat/purchases-ios/commit/2ae35e73e4c11a0c93facf539af8fccccd6169d4)) via Will Taylor (@fire-at-will) ([RevenueCat/purchases-ios_internal#401](https://github.com/RevenueCat/purchases-ios_internal/pull/401))
+
+## RevenueCatUI SDK
+### ✨ New Features
+* feat(checkpoints): adopt the Experimental SPI ([`dee641c`](https://github.com/RevenueCat/purchases-ios/commit/dee641c07a9f6f889ce90fb2138c6770294e0ecf)) via Cesar de la Vega (@vegaro) ([RevenueCat/purchases-ios_internal#371](https://github.com/RevenueCat/purchases-ios_internal/pull/371))
+
+### 🔄 Other Changes
+* Decode checkpoint rule fallbacks ([`33f1a36`](https://github.com/RevenueCat/purchases-ios/commit/33f1a36602a64ff42b841ce02389840658e04ff0)) via Alex Tello Vidal (@alexindris) ([RevenueCat/purchases-ios_internal#410](https://github.com/RevenueCat/purchases-ios_internal/pull/410))
+* Decode Checkpoint required features ([`3906b07`](https://github.com/RevenueCat/purchases-ios/commit/3906b07698d2e933e61b5e9fb8e26bcedd361077)) via Alex Tello Vidal (@alexindris) ([RevenueCat/purchases-ios_internal#395](https://github.com/RevenueCat/purchases-ios_internal/pull/395))
+* other(test): fix iOS 27 flake in new StoreKit2TransactionFetcher tests ([`d14cecf`](https://github.com/RevenueCat/purchases-ios/commit/d14cecfc066cb0004c09b1a82467f629e19d095a)) via Will Taylor (@fire-at-will) ([RevenueCat/purchases-ios_internal#364](https://github.com/RevenueCat/purchases-ios_internal/pull/364))
+* fix(ci): preserve snapshot override boolean encoding ([`0b9cee7`](https://github.com/RevenueCat/purchases-ios/commit/0b9cee7d78b0b09fd2df3b902bd26df74a61faa4)) via Rick (@rickvdl) ([RevenueCat/purchases-ios_internal#421](https://github.com/RevenueCat/purchases-ios_internal/pull/421))
+* ci: link public commits and internal PRs in release notes ([`4d47e46`](https://github.com/RevenueCat/purchases-ios/commit/4d47e4683e0d5768a290f48a774c0b7c775d3032)) via Antonio Pallares (@ajpallares) ([RevenueCat/purchases-ios_internal#384](https://github.com/RevenueCat/purchases-ios_internal/pull/384))
+* ci: prelaunch pinned simulators for installation tests ([`9e4dc8b`](https://github.com/RevenueCat/purchases-ios/commit/9e4dc8bfee4c91c2a7be49a2c4fb6ed60e49b697)) via Rick (@rickvdl) ([RevenueCat/purchases-ios_internal#418](https://github.com/RevenueCat/purchases-ios_internal/pull/418))
+* ci: allow overriding snapshot count guard ([`f70396f`](https://github.com/RevenueCat/purchases-ios/commit/f70396f5de2d499ad035dbf7185ae8acd6a99f41)) via Rick (@rickvdl) ([RevenueCat/purchases-ios_internal#419](https://github.com/RevenueCat/purchases-ios_internal/pull/419))
+* refactor(snapshots): share Sentry snapshot upload logic ([`4f4571c`](https://github.com/RevenueCat/purchases-ios/commit/4f4571c6684042c24c71f89a221bed963e792771)) via Rick (@rickvdl) ([RevenueCat/purchases-ios_internal#407](https://github.com/RevenueCat/purchases-ios_internal/pull/407))
+* chore(ci): remove Emerge snapshot infrastructure ([`4f30272`](https://github.com/RevenueCat/purchases-ios/commit/4f3027220b045a3c35e7df372f47756a78f11fe0)) via Rick (@rickvdl) ([RevenueCat/purchases-ios_internal#391](https://github.com/RevenueCat/purchases-ios_internal/pull/391))
+* ci(paywalls): upload SwiftUI preview snapshots to Sentry ([`237be4b`](https://github.com/RevenueCat/purchases-ios/commit/237be4b229d063b3d0c68559eb895f20366933d0)) via Rick (@rickvdl) ([RevenueCat/purchases-ios_internal#387](https://github.com/RevenueCat/purchases-ios_internal/pull/387))
+* ci(paywalls): upload V1 snapshots to Sentry ([`6a7cc3d`](https://github.com/RevenueCat/purchases-ios/commit/6a7cc3daa093006f8a8ea8aa0b6bf103c4f9d1ac)) via Rick (@rickvdl) ([RevenueCat/purchases-ios_internal#376](https://github.com/RevenueCat/purchases-ios_internal/pull/376))
+* ci(paywalls): upload V2 snapshots to Sentry ([`562e96d`](https://github.com/RevenueCat/purchases-ios/commit/562e96dfd8a2651a08a3ed8905cebf0dcf4d99ad)) via Rick (@rickvdl) ([RevenueCat/purchases-ios_internal#346](https://github.com/RevenueCat/purchases-ios_internal/pull/346))
+* ci: remove Emerge size analysis ([`19e1cfd`](https://github.com/RevenueCat/purchases-ios/commit/19e1cfd5412dc70cf33b0b0ed9035e9f11a16274)) via Rick (@rickvdl) ([RevenueCat/purchases-ios_internal#340](https://github.com/RevenueCat/purchases-ios_internal/pull/340))
+* Allow on-demand Ads tests, regenerate fastlane README, tidy SwiftLint ([`db46825`](https://github.com/RevenueCat/purchases-ios/commit/db46825919b1483710f01d17d29ab45d5d794021)) via Antonio Pallares (@ajpallares) ([RevenueCat/purchases-ios_internal#414](https://github.com/RevenueCat/purchases-ios_internal/pull/414))
+* ci: merge release PRs without waiting on TestFlight uploads ([`d2560cd`](https://github.com/RevenueCat/purchases-ios/commit/d2560cdc717ef7f388373bae10137de66808dcea)) via Antonio Pallares (@ajpallares) ([RevenueCat/purchases-ios_internal#409](https://github.com/RevenueCat/purchases-ios_internal/pull/409))
+* fix(tests): decode paywall components directly in PaywallPreviewResourcesLoader ([`d6d65dc`](https://github.com/RevenueCat/purchases-ios/commit/d6d65dcd08d6858edbae33aead99eb80b7b6184b)) via Jacob Rakidzich (@JZDesign) ([RevenueCat/purchases-ios_internal#399](https://github.com/RevenueCat/purchases-ios_internal/pull/399))
+* Move RevenueCatUI tests that need a host app into their own target ([`c5bfdd0`](https://github.com/RevenueCat/purchases-ios/commit/c5bfdd06ecc32e689f17f4b66d64e048e1ccbfa5)) via Antonio Pallares (@ajpallares) ([RevenueCat/purchases-ios_internal#96](https://github.com/RevenueCat/purchases-ios_internal/pull/96))
+
 ## 5.109.0
 ## RevenueCat SDK
 ### 🐞 Bugfixes
