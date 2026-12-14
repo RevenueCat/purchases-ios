@@ -58,7 +58,7 @@ struct ShadowModifier: ViewModifier {
                                             rect: rect)
                             #if os(macOS) && DEBUG
                             // On macOS, CALayer shadows are not rendered properly using the
-                            // default emerge rendering techniques
+                            // SnapshotPreviews' default rendering techniques.
                             .emergeRenderingMode(.window)
                             #endif
                             .frame(maxWidth: .infinity, maxHeight: .infinity)

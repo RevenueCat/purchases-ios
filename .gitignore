@@ -47,7 +47,7 @@ Tests/paywall-preview-resources
 Tests/paywall-rendering-validation
 
 
-# Recorded V1 template snapshots (uploaded to Emerge, not stored in git)
+# Recorded V1 template snapshots (uploaded to Sentry, not stored in git)
 Tests/RevenueCatUITests/Templates/__Snapshots__
 
 # SPM

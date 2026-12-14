@@ -130,14 +130,6 @@ Records Paywall template screenshots and pushes them to the repository at target
 
 Records screenshots for paywalls
 
-### ios build_paywalls_tester_for_emerge
-
-```sh
-[bundle exec] fastlane ios build_paywalls_tester_for_emerge
-```
-
-Build the Paywalls Test app for Emerge Snapshots
-
 ### ios test_ios
 
 ```sh

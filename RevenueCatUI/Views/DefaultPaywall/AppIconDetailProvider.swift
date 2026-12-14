@@ -35,7 +35,7 @@ final class AppIconDetailProvider: ObservableObject {
     }
 
     #if DEBUG
-    // For emerge snapshot tests to render correctly, we need scan the image on the main thread
+    // Snapshot tests need to scan the image on the main thread to render correctly.
     // so there is no delay between initial render and the found colors being applied to the view
     @MainActor
     init(

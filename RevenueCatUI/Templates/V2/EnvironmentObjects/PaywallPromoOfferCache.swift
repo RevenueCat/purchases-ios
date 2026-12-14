@@ -62,7 +62,7 @@ internal final class PaywallPromoOfferCache: ObservableObject {
 
     /// Builds a cache that fabricates dummy signed promo offers for matching packages, for paywall
     /// previews/mocks. No network or real subscription required. Seeding happens during the view's
-    /// eligibility `.task`, so it does not run in Xcode Previews / Emerge snapshots (where that task
+    /// eligibility `.task`, so it does not run in Xcode Previews / preview snapshots (where that task
     /// is skipped); it does run in a normally-launched preview app.
     convenience init(simulateEligible: Bool) {
         self.init(subscriptionHistoryTracker: nil, simulatedEligibility: simulateEligible)

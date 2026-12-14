@@ -97,7 +97,7 @@ final class SheetPresentationPlanTests: TestCase {
     // MARK: - Sheet present from the start
 
     #if canImport(UIKit) && !os(watchOS)
-    /// Previews (and their Emerge snapshots) create the overlay with the sheet already open and capture
+    /// Previews (and their snapshots) create the overlay with the sheet already open and capture
     /// the very first frame. That frame must show the sheet: there is nothing for it to slide in from.
     @MainActor
     func testSheetPresentAtCreationRendersOnTheFirstFrame() throws {

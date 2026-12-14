@@ -8,7 +8,6 @@ gem 'danger', '9.6.2'
 gem 'rest-client', '2.1.0'
 gem 'nokogiri'
 gem 'abbrev'
-gem 'emerge'
 
 eval_gemfile("fastlane/Pluginfile")
 

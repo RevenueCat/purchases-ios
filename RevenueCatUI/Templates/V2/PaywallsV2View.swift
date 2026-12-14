@@ -115,7 +115,7 @@ struct PaywallsV2View: View {
     @State
     private var didFinishIntroEligibilityCheck: Bool = {
         #if DEBUG
-        // In Xcode Previews and Emerge snapshot runs, the async eligibility check never
+        // In Xcode Previews and preview snapshot runs, the async eligibility check never
         // completes, so default to finished to avoid capturing permanently-redacted snapshots.
         return ProcessInfo.isRunningForPreviews
         #else

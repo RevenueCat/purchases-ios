@@ -293,11 +293,11 @@ platform :ios do
     )
   end
 
-  desc "Records Paywall template screenshots once and distributes them to the provided target_repository_path and/or both Emerge and Sentry"
+  desc "Records Paywall template screenshots once and distributes them to the provided target_repository_path and/or Sentry"
   lane :record_and_upload_v2_snapshots do |options|
     provided_target_repository_path = options[:target_repository_path].to_s.strip
-    emerge_and_sentry = options[:emerge_and_sentry].to_s == "true"
-    UI.user_error!("At least one of target_repository_path or emerge_and_sentry must be provided.") if provided_target_repository_path.empty? && !emerge_and_sentry
+    upload_to_sentry = options[:upload_to_sentry].to_s == "true"
+    UI.user_error!("At least one of target_repository_path or upload_to_sentry must be provided.") if provided_target_repository_path.empty? && !upload_to_sentry
 
     this_commit_hash = sh("git", "rev-parse", "HEAD").strip
 
@@ -343,26 +343,8 @@ platform :ios do
         )
       end
 
-      if emerge_and_sentry
-        upload_failures = []
-
-        begin
-          upload_paywall_template_screenshots_to_sentry(platform: platform, output_dir: output_dir)
-        rescue StandardError => e
-          UI.error("Sentry snapshot upload failed for #{platform}: #{e.message}")
-          upload_failures << "Sentry: #{e.message}"
-        end
-
-        begin
-          upload_paywall_template_screenshots_to_emerge(platform: platform, output_dir: output_dir)
-        rescue StandardError => e
-          UI.error("Emerge snapshot upload failed for #{platform}: #{e.message}")
-          upload_failures << "Emerge: #{e.message}"
-        end
-
-        unless upload_failures.empty?
-          UI.user_error!("Snapshot uploads failed for #{platform}: #{upload_failures.join('; ')}")
-        end
+      if upload_to_sentry
+        upload_paywall_template_screenshots_to_sentry(platform: platform, output_dir: output_dir)
       end
     end
 
@@ -384,17 +366,6 @@ platform :ios do
         )
       end
     end
-  end
-
-  private_lane :upload_paywall_template_screenshots_to_emerge do |options|
-    platform = options[:platform] || UI.user_error!("No platform provided")
-    output_dir = options[:output_dir] || UI.user_error!("No output_dir provided")
-
-    upload_snapshots_to_emerge(
-      name: "Paywall Rendering Validation (#{platform})",
-      id: "com.revenuecat.paywall-rendering-validation.#{platform}",
-      images_path: "#{output_dir}/images"
-    )
   end
 
   private_lane :upload_paywall_template_screenshots_to_sentry do |options|
@@ -623,7 +594,7 @@ platform :ios do
     output_dir
   end
 
-  desc "Record SwiftUI preview snapshots and upload to Emerge and Sentry"
+  desc "Record SwiftUI preview snapshots and upload to Sentry"
   lane :record_and_upload_swiftui_preview_snapshots do |options|
     platform = options[:platform] || ENV['PLATFORM'] || 'iOS Simulator'
     destination = options[:destination] || ENV['DEVICE'] || "iPhone 17,OS=26.2"
@@ -635,40 +606,12 @@ platform :ios do
       sdk: sdk
     )
 
-    upload_failures = []
-
-    begin
-      upload_swiftui_preview_snapshots_to_sentry(
-        output_dir: output_dir,
-        platform: platform,
-        destination: destination,
-        sdk: sdk
-      )
-    rescue StandardError => e
-      UI.error("Sentry SwiftUI preview snapshot upload failed: #{e.message}")
-      upload_failures << "Sentry: #{e.message}"
-    end
-
-    begin
-      send_to_emerge(app_id_suffix: "")
-    rescue StandardError => e
-      UI.error("Emerge SwiftUI preview snapshot upload failed: #{e.message}")
-      upload_failures << "Emerge: #{e.message}"
-    end
-
-    unless upload_failures.empty?
-      UI.user_error!("SwiftUI preview snapshot uploads failed: #{upload_failures.join('; ')}")
-    end
-
-    # November 2025: Emerge snapshots for these platforms are flaky, disabling for now.
-    # build_paywalls_tester_for_emerge_mac(platform: "mac-catalyst-scaled-to-match-ipad")
-    # build_paywalls_tester_for_emerge_mac(platform: "mac-native")
-    # build_paywalls_tester_for_emerge_mac(platform: "mac-catalyst-optimized-for-mac")
-
-
-    # As of July 2025, Emerge Tools does not support iOS apps on Mac yet.
-    # build_paywalls_tester_for_emerge_mac(platform: "ipad-app-on-mac")
-    # build_paywalls_tester_for_emerge_mac(platform: "iphone-app-on-mac")
+    upload_swiftui_preview_snapshots_to_sentry(
+      output_dir: output_dir,
+      platform: platform,
+      destination: destination,
+      sdk: sdk
+    )
   end
 
   private_lane :record_swiftui_preview_snapshots do |options|
@@ -682,6 +625,7 @@ platform :ios do
     FileUtils.rm_rf(output_dir)
     FileUtils.mkdir_p(output_dir)
 
+    # SnapshotPreviews reads EMERGE_IS_RUNNING_FOR_SNAPSHOTS in the test runner.
     previous_snapshot_environment = ENV['TEST_RUNNER_EMERGE_IS_RUNNING_FOR_SNAPSHOTS']
     ENV['TEST_RUNNER_EMERGE_IS_RUNNING_FOR_SNAPSHOTS'] = '1'
     begin
@@ -760,7 +704,7 @@ platform :ios do
     )
   end
 
-  desc "Record V1 template snapshots and upload to Emerge and Sentry"
+  desc "Record V1 template snapshots and upload to Sentry"
   lane :record_and_upload_v1_snapshots do
     platform = ENV['PLATFORM'] || 'iOS Simulator'
     destination = ENV['DEVICE'] || "iPhone 17,OS=26.2"
@@ -783,28 +727,10 @@ platform :ios do
       if pngs.empty?
         UI.user_error!("Tests failed and no snapshots were recorded — this is likely a build or runtime error, not a snapshot recording failure: #{e.message}")
       end
-      UI.important("V1 snapshot tests failed but #{pngs.count} snapshots were recorded — this is probably expected because recording mode causes assertion failures, please verify the diffs in Emerge and Sentry: #{e.message}")
+      UI.important("V1 snapshot tests failed but #{pngs.count} snapshots were recorded — this is probably expected because recording mode causes assertion failures, please verify the diffs in Sentry: #{e.message}")
     end
 
-    upload_failures = []
-
-    begin
-      upload_v1_snapshots_to_sentry(platform: platform, destination: destination, sdk: sdk)
-    rescue StandardError => e
-      UI.error("Sentry V1 snapshot upload failed: #{e.message}")
-      upload_failures << "Sentry: #{e.message}"
-    end
-
-    begin
-      upload_v1_snapshots_to_emerge
-    rescue StandardError => e
-      UI.error("Emerge V1 snapshot upload failed: #{e.message}")
-      upload_failures << "Emerge: #{e.message}"
-    end
-
-    unless upload_failures.empty?
-      UI.user_error!("V1 snapshot uploads failed: #{upload_failures.join('; ')}")
-    end
+    upload_v1_snapshots_to_sentry(platform: platform, destination: destination, sdk: sdk)
   end
 
   private_lane :upload_v1_snapshots_to_sentry do |options|
@@ -852,46 +778,6 @@ platform :ios do
     )
   end
 
-  desc "Upload V1 template snapshots to Emerge using BYOS"
-  lane :upload_v1_snapshots_to_emerge do
-    snapshots_path = File.expand_path("../Tests/RevenueCatUITests/Templates/__Snapshots__")
-    pngs = Dir.glob("#{snapshots_path}/**/*.png")
-    UI.user_error!("No snapshot PNGs found in #{snapshots_path}. Recording may have failed.") if pngs.empty?
-    UI.message("Found #{pngs.count} snapshot images to upload")
-
-    upload_snapshots_to_emerge(
-      name: "PaywallsTester V1 swift-snapshot-testing",
-      id: "com.revenuecat.PaywallsTester.v1-snapshots",
-      client_library: "swift-snapshot-testing",
-      project_root: File.expand_path("../Tests/RevenueCatUITests/Templates")
-    )
-  end
-
-  # Uploads snapshots to Emerge. Requires EMERGE_API_TOKEN to be available in the environment.
-  #
-  # Pass `client_library` + `project_root` to let Emerge discover snapshots from a supported
-  # library (e.g. swift-snapshot-testing), or pass `images_path` to upload an arbitrary directory
-  # of images.
-  private_lane :upload_snapshots_to_emerge do |options|
-    name = options[:name] || UI.user_error!("No name provided for the Emerge upload")
-    id = options[:id] || UI.user_error!("No id provided for the Emerge upload")
-
-    pr_number = detect_pr_number
-
-    args = [
-      "bundle", "exec", "emerge", "upload", "snapshots",
-      "--name", name,
-      "--id", id,
-      "--repo-name", CURRENT_REPOSITORY
-    ]
-    args.push("--client-library", options[:client_library]) if options[:client_library]
-    args.push("--project-root", options[:project_root]) if options[:project_root]
-    args.push("--pr-number", pr_number) if pr_number
-    args.push(options[:images_path]) if options[:images_path]
-
-    sh(*args)
-  end
-
   private_lane :stage_and_upload_snapshots_to_sentry do |options|
     snapshots = options[:snapshots] || UI.user_error!("No snapshots provided for Sentry upload")
     app_id = options[:app_id] || UI.user_error!("No app ID provided for Sentry upload")
@@ -927,151 +813,6 @@ platform :ios do
     end
   end
 
-  private_lane :build_paywalls_tester_for_emerge_mac do |options|
-    platform = options[:platform]
-
-    # As of July 2025, Emerge Tools has explicitly enabled Catalyst support for apps with the bundle identifiers com.revenuecat.PaywallsTester-<platform> for these 4 platform values.
-    # If you change one of these values, you will need to verify that Catalyst support has been enabled for all bundle identifiers, or tell them the new bundle identiifer.
-    case platform
-    when "mac-catalyst-scaled-to-match-ipad"
-      build_mac_catalyst_version(platform: platform, device_families: "1,2,3,4,5,7")
-    when "mac-catalyst-optimized-for-mac"
-      build_mac_catalyst_version(platform: platform, device_families: "1,2,3,4,5,6,7")
-    when "ipad-app-on-mac"
-      build_ios_app_on_mac_version(platform: platform, include_ipad: true)
-    when "iphone-app-on-mac"
-      build_ios_app_on_mac_version(platform: platform, include_ipad: false)
-    when "mac-native"
-      build_mac_native_version(platform: platform)
-    else
-      UI.user_error!("Invalid platform: #{platform}. Must be one of: mac-catalyst-scaled-to-match-ipad, mac-catalyst-optimized-for-mac, ipad-app-on-mac, iphone-app-on-mac")
-    end
-  end
-
-  private_lane :build_mac_catalyst_version do |options|
-    platform = options[:platform]
-    device_families = options[:device_families]
-    xcargs = "CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO"
-    xcargs << " TARGETED_DEVICE_FAMILY='#{device_families}'"
-
-    # Remove macosx from SUPPORTED_PLATFORMS in project.pbxproj. xcodebuild will fail if macosx is in the list, even
-    # if we override it in xcargs.
-    project_file_path = File.absolute_path("../Tests/TestingApps/PaywallsTester/PaywallsTester.xcodeproj/project.pbxproj")
-    file_content = File.read(project_file_path)
-    modified_content = file_content.gsub(/SUPPORTED_PLATFORMS = "[^"]*";/, 'SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";')
-    File.write(project_file_path, modified_content)
-
-    archive_path = File.absolute_path("build/PaywallsTester-#{platform}.xcarchive")
-
-    gym(
-      workspace: "Tests/TestingApps/PaywallsTester/PaywallsTester.xcworkspace",
-      scheme: "PaywallsTester - Live Config",
-      configuration: "Debug",
-      destination: "platform=macOS,arch=arm64,variant=Mac Catalyst",
-      xcargs: xcargs,
-      skip_codesigning: true,
-      archive_path: archive_path,
-      skip_package_pkg: true,
-      skip_package_ipa: false
-    )
-
-    send_to_emerge(
-        app_id_suffix: platform,
-        archive_path: archive_path
-    )
-  ensure
-    # Reset project file changes
-    sh("git checkout -- ../Tests/TestingApps/PaywallsTester/PaywallsTester.xcodeproj/project.pbxproj")
-  end
-
-  private_lane :build_mac_native_version do |options|
-    platform = options[:platform]
-    xcargs = "CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO"
-
-    archive_path = File.absolute_path("build/PaywallsTester-#{platform}.xcarchive")
-
-    gym(
-      workspace: "Tests/TestingApps/PaywallsTester/PaywallsTester.xcworkspace",
-      scheme: "PaywallsTester - Live Config",
-      configuration: "Debug",
-      destination: "platform=macOS,arch=arm64",
-      xcargs: xcargs,
-      skip_codesigning: true,
-      archive_path: archive_path,
-      skip_package_pkg: true,
-      skip_package_ipa: false
-    )
-
-    send_to_emerge(
-        app_id_suffix: platform,
-        archive_path: archive_path
-    )
-  end
-
-  private_lane :build_ios_app_on_mac_version do |options|
-    platform = options[:platform]
-    include_ipad = options[:include_ipad]
-
-    # Build iOS version first with appropriate device family targeting
-    device_families = include_ipad ? "1,2" : "1"
-    xcargs = "CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO"
-    xcargs << " TARGETED_DEVICE_FAMILY='#{device_families}'"
-
-    ios_archive_path = File.absolute_path("build/PaywallsTester-#{platform}-ios.xcarchive")
-
-    # Build the iOS version
-    gym(
-      workspace: "Tests/TestingApps/PaywallsTester/PaywallsTester.xcworkspace",
-      scheme: "PaywallsTester - Live Config",
-      configuration: "Debug",
-      destination: "generic/platform=iOS",
-      xcargs: xcargs,
-      archive_path: ios_archive_path,
-      skip_codesigning: true,
-      skip_package_pkg: true,
-      skip_package_ipa: true
-    )
-
-    # Extract the .app file from the archive
-    ios_app_path = "#{ios_archive_path}/Products/Applications/PaywallsTester.app"
-
-    unless File.exist?(ios_app_path)
-      UI.user_error!("Could not find iOS .app at expected path: #{ios_app_path}")
-    end
-
-    # Create the Mac app wrapper structure
-    mac_app_path = File.absolute_path("build/PaywallsTester-#{platform}.app")
-    wrapper_dir = "#{mac_app_path}/Wrapper"
-    wrapped_app_path = "#{wrapper_dir}/PaywallsTester.app"
-    symlink_path = "#{mac_app_path}/WrappedBundle"
-
-    # Clean up any existing structure
-    FileUtils.rm_rf(mac_app_path) if File.exist?(mac_app_path)
-
-    # Create the directory structure
-    FileUtils.mkdir_p(wrapper_dir)
-
-    # Copy the iOS .app to the Wrapper directory
-    UI.message("Copying iOS .app from #{ios_app_path} to #{wrapped_app_path}")
-    FileUtils.cp_r(ios_app_path, wrapped_app_path)
-
-    # Create the symlink
-    UI.message("Creating symlink from #{symlink_path} to Wrapper/PaywallsTester.app")
-    File.symlink("Wrapper/PaywallsTester.app", symlink_path)
-
-    # Verify the structure was created correctly
-    unless File.exist?(wrapped_app_path) && File.symlink?(symlink_path)
-      UI.user_error!("Failed to create proper Mac app structure")
-    end
-
-    UI.success("Successfully created Mac app structure at #{mac_app_path}")
-
-    send_to_emerge(
-        app_id_suffix: platform,
-        file_path: mac_app_path
-    )
-  end
-
   private_lane :detect_pr_number do
     pr_url = ENV["CIRCLE_PULL_REQUEST"]
     branch_name = sh("git rev-parse --abbrev-ref HEAD").strip
@@ -1103,33 +844,6 @@ platform :ios do
       )
       (response[:json]["labels"] || []).map { |label| label["name"] }
     end
-  end
-
-  private_lane :send_to_emerge do |options|
-    pr_number = detect_pr_number
-
-    emerge_args = {repo_name: CURRENT_REPOSITORY}
-    emerge_args[:pr_number] = pr_number if pr_number
-    emerge_args[:app_id_suffix] = options[:app_id_suffix]
-
-    # Add emerge_config.yaml to .xcarchive files
-    if options[:archive_path] && options[:archive_path].end_with?('.xcarchive')
-      emerge_config_source = File.absolute_path("../emerge/emerge_config.yaml")
-      emerge_config_dest = "#{options[:archive_path]}/emerge_config.yaml"
-
-      if File.exist?(emerge_config_source)
-        FileUtils.cp(emerge_config_source, emerge_config_dest)
-        UI.message("Added emerge_config.yaml to #{File.basename(options[:archive_path])}")
-      else
-        UI.important("emerge_config.yaml not found at #{emerge_config_source}")
-      end
-
-      emerge_args[:file_path] = options[:archive_path]
-    elsif options[:archive_path] || options[:file_path]
-      emerge_args[:file_path] = options[:archive_path] || options[:file_path]
-    end
-
-    emerge(emerge_args)
   end
 
   desc "Runs all the iOS tests"

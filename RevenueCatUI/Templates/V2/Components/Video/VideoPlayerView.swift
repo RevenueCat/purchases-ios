@@ -215,7 +215,7 @@ extension EnvironmentValues {
     }
 }
 
-// Removed macOS because Emerge was having issues ignoring UIKit for some reason
+// Removed macOS because SnapshotPreviews was not reliably ignoring UIKit.
 #if os(iOS) || os(watchOS)
 @available(iOS 18.0, watchOS 8.0, *)
 struct VideoViewPreviews: PreviewProvider {

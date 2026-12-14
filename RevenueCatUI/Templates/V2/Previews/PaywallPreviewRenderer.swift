@@ -218,7 +218,7 @@ struct PaywallPreviewFromJSON: View {
     var serverDescription: String = "JSON paywall preview"
     var packages: [Package]?
     var colorScheme: ColorScheme = .light
-    var expandForEmerge: Bool = true
+    var expandForSnapshots: Bool = true
 
     var body: some View {
         Group {
@@ -242,7 +242,7 @@ struct PaywallPreviewFromJSON: View {
                     colorScheme: colorScheme
                 )
                 .previewRequiredPaywallsV2Properties()
-                .emergeExpansion(expandForEmerge)
+                .emergeExpansion(expandForSnapshots)
 
             case .failure(let error):
                 Text("Unable to load JSON paywall preview:\n\(error.localizedDescription)")

@@ -17,7 +17,7 @@ import SwiftUI
 #if DEBUG && !os(tvOS) && !os(watchOS) && !os(macOS)
 #if swift(>=5.9)
 
-/// Bounded root and child scroll regressions captured automatically by Emerge.
+/// Bounded root and child scroll regressions captured automatically by snapshot tests.
 @available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, *)
 private enum RootViewScrollLayoutPreview {
 

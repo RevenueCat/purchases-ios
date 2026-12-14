@@ -120,7 +120,7 @@ enum AppStyleExtractor {
     }
 
     #if DEBUG
-    // exposes the private function to avoid dispatching to background thread (for emerge snapshot tests)
+    // Exposes the private function to avoid dispatching to a background thread during snapshot tests.
     static func extractProminentColorsForPreview(image: CGImage?) -> [Color] {
         return extractProminentColors(count: 2, image: image)
     }

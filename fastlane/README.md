@@ -144,7 +144,7 @@ Updates paywall-preview-resources-commit to point to latest commit on main and c
 [bundle exec] fastlane ios record_and_upload_v2_snapshots
 ```
 
-Records Paywall template screenshots once and distributes them to the provided target_repository_path and/or both Emerge and Sentry
+Records Paywall template screenshots once and distributes them to the provided target_repository_path and/or Sentry
 
 ### ios record_paywall_screenshots
 
@@ -160,7 +160,7 @@ Records screenshots for paywalls
 [bundle exec] fastlane ios record_and_upload_swiftui_preview_snapshots
 ```
 
-Record SwiftUI preview snapshots and upload to Emerge and Sentry
+Record SwiftUI preview snapshots and upload to Sentry
 
 ### ios record_and_upload_v1_snapshots
 
@@ -168,15 +168,7 @@ Record SwiftUI preview snapshots and upload to Emerge and Sentry
 [bundle exec] fastlane ios record_and_upload_v1_snapshots
 ```
 
-Record V1 template snapshots and upload to Emerge and Sentry
-
-### ios upload_v1_snapshots_to_emerge
-
-```sh
-[bundle exec] fastlane ios upload_v1_snapshots_to_emerge
-```
-
-Upload V1 template snapshots to Emerge using BYOS
+Record V1 template snapshots and upload to Sentry
 
 ### ios test_ios
 

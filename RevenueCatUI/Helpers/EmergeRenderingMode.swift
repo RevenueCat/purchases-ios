@@ -4,6 +4,8 @@ import SwiftUI
 #if DEBUG
 // Extracted from Emerge SnapshotPreferences since importing that library
 // requires iOS 15 as deployment target
+// SnapshotPreviews discovers the Emerge-prefixed types below through reflection, so their names
+// must remain unchanged while that library powers the local Sentry snapshot recording flow.
 
 // swiftlint:disable missing_docs
 public enum EmergeRenderingMode: Int {

@@ -376,7 +376,7 @@ struct ImageComponentView_Previews: PreviewProvider {
                    "width: **\(width)** height: **\(height)**"))
     }
 
-    // For the Emerge snapshot pipeline, we have to have the image available on first pass
+    // For the snapshot pipeline, we have to have the image available on the first pass.
     // This is for prepopulating the size of the view so the snapshot test can be taken
     // locally, the estimated size will be overwritten and the preview will render the
     // actual computed size.

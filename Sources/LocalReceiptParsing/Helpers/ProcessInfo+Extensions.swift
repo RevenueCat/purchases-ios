@@ -68,11 +68,12 @@ extension ProcessInfo {
 
     /// `true` when previews are being rendered as snapshots.
     @_spi(Internal) public static var isRunningForSnapshots: Bool {
+        // SnapshotPreviews uses Emerge's environment variable even when recording locally.
         return self[.emergeIsRunningForSnapshots] == "1"
             || self[.testRunnerEmergeIsRunningForSnapshots] == "1"
     }
 
-    /// `true` when running as part of an Xcode Preview (either in Xcode or on Emerge Tool's servers)
+    /// `true` when running as part of an Xcode Preview or a preview snapshot run.
     @_spi(Internal) public static var isRunningForPreviews: Bool {
         return self[.xcodeRunningForPreviews] == "1" || self.isRunningForSnapshots
     }

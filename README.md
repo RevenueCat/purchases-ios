@@ -125,7 +125,7 @@ This repository is published from the `main` branch and release tags of RevenueC
 
 See the [contributing guide](https://github.com/RevenueCat/purchases-ios/blob/main/Contributing/CONTRIBUTING.md).
 
-For iOS paywalls and workflows, use unit tests for SDK logic, PaywallFixtures for offline interaction tests, and Emerge snapshots for visual changes. Maestro checks complete app flows. PerformanceTests measures peak memory. The workflow runner measures main-thread CPU during presentation and navigation. See the [iOS test guide](https://github.com/RevenueCat/purchases-ios/blob/main/Contributing/TESTING.md) for local commands and PR checks.
+For iOS paywalls and workflows, use unit tests for SDK logic, PaywallFixtures for offline interaction tests, and Sentry snapshots for visual changes. Maestro checks complete app flows. PerformanceTests measures peak memory. The workflow runner measures main-thread CPU during presentation and navigation. See the [iOS test guide](https://github.com/RevenueCat/purchases-ios/blob/main/Contributing/TESTING.md) for local commands and PR checks.
 
 ## License
 
