@@ -223,6 +223,274 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         }
     }
 
+    func testFallbackLookupUsesOnlyTheMap() async throws {
+        let cases: [(lookup: String, sibling: String, fallback: String, matches: Bool)] = [
+            ("target", #", {"id":"target","audience_id":"audience","workflow_id":"target"}"#, "", false),
+            ("target", #", {"id":"target","audience_id":"audience","workflow_id":"normal"}"#,
+             #", "fallback_rules":{"target":{"id":"source","audience_id":"audience","workflow_id":"alternative"}}"#,
+             true),
+            ("source", "",
+             #", "fallback_rules":{"source":{"id":"source","audience_id":"audience","workflow_id":"alternative"}}"#,
+             true),
+            ("lookup", #", {"id":"lookup","workflow_id":"malformed"}"#,
+             #", "fallback_rules":{"lookup":{"id":"source","audience_id":"audience","workflow_id":"alternative"}}"#,
+             true)
+        ]
+        self.workflowsProvider.stubbedGetWorkflowResult["target"] = Self.workflowDataResult(id: "target")
+        self.workflowsProvider.stubbedGetWorkflowResult["alternative"] = Self.workflowDataResult(id: "alternative")
+        for item in cases {
+            let payload = """
+            {"rules":[{"id":"source","audience_id":"audience","workflow_id":"source",
+              "required_features":{"f":{"type":"rule","rule_id":"\(item.lookup)"}}}\(item.sibling)]\(item.fallback)}
+            """
+            self.checkpointsProvider.result = .success(
+                try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+            )
+            let result = try await self.resolveCheckpoint()
+            if item.matches {
+                XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, "alternative", payload)
+                XCTAssertEqual(result.checkpointRuleID, "source", payload)
+            } else {
+                XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable, payload)
+            }
+        }
+    }
+
+    func testInvalidFallbackMetadataStopsWhenAudienceIsFalse() async throws {
+        let invalidFields = [
+            #""required_features":null"#,
+            #""required_features":{"future":{"type":"rule","rule_id":"next"}}"#,
+            #""required_features":{"a":{"type":"rule","rule_id":"next"},"b":{"type":"rule","rule_id":"other"}}"#
+        ]
+        self.audiencesProvider.rulesByAudienceID["miss"] = "false"
+        self.workflowsProvider.stubbedGetWorkflowResult["next"] = Self.workflowDataResult(id: "next")
+        for field in invalidFields {
+            let payload = """
+            {"rules":[
+              {"id":"source","audience_id":"audience","workflow_id":"source",
+               "required_features":{"future":{"type":"rule","rule_id":"lookup"}}},
+              {"id":"next","audience_id":"audience","workflow_id":"next"}
+            ],"fallback_rules":{"lookup":{"id":"source","audience_id":"miss","workflow_id":"target",\(field)}}}
+            """
+            self.checkpointsProvider.result = .success(
+                try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+            )
+            let result = try await self.resolveCheckpoint()
+            XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable, field)
+        }
+    }
+
+    func testMalformedFallbackPredicateIsCheckedOnlyWhenReached() async throws {
+        let predicates = ["null", "false", "{}", #"{"a":1,"b":2}"#]
+        let cases: [(String, String, String, String?)] = [
+            ("miss", "", "", "next"),
+            ("audience", #", "schedule":{"start":"9999-01-01T00:00:00Z"}"#, "", "next"),
+            ("audience", "", #", "required_features":{"f":{"type":"skip"}}"#, "next"),
+            ("audience", "", "", nil)
+        ]
+        self.audiencesProvider.rulesByAudienceID["miss"] = "false"
+        self.workflowsProvider.stubbedGetWorkflowResult["next"] = Self.workflowDataResult(id: "next")
+        for predicate in predicates {
+            for (audience, schedule, requirements, expected) in cases {
+                let payload = """
+                {"rules":[{"id":"source","audience_id":"audience","workflow_id":"source",
+                  "required_features":{"f":{"type":"rule","rule_id":"lookup"}}},
+                  {"id":"next","audience_id":"audience","workflow_id":"next"}],
+                 "fallback_rules":{"lookup":{"id":"source","audience_id":"\(audience)","workflow_id":"target",
+                  "timing_frequency_predicate":\(predicate)\(schedule)\(requirements)}}}
+                """
+                self.checkpointsProvider.result = .success(
+                    try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+                )
+                let result = try await self.resolveCheckpoint()
+                XCTAssertEqual(result.checkpointRuleID, expected, payload)
+                if expected == nil {
+                    XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable, payload)
+                }
+            }
+        }
+    }
+
+    func testFallbackOnlyValidationAndTraversal() async throws {
+        let cases: [(String, String, String, String?)] = [
+            (#""id":"source","#, #""id":"source","#,
+             #", "schedule":{"start":"9999-01-01T00:00:00Z"}"#, "next"),
+            (#""id":"source","#, #""id":"source","#, #", "timing_frequency_predicate":false"#, nil),
+            (#""id":"source","#, #""id":"source","#,
+             #", "required_features":{"f":{"type":"rule","rule_id":"other"}}"#, nil),
+            (#""id":"source","#, "", "", nil),
+            (#""id":"source","#, #""id":"different","#, "", nil),
+            ("", #""id":"source","#, "", nil),
+            (#""id":"","#, #""id":"","#, "", nil)
+        ]
+        self.workflowsProvider.stubbedGetWorkflowResult["target"] = Self.workflowDataResult(id: "target")
+        self.workflowsProvider.stubbedGetWorkflowResult["next"] = Self.workflowDataResult(id: "next")
+        self.workflowsProvider.stubbedGetWorkflowResult["other"] = Self.workflowDataResult(id: "other")
+        for (sourceID, targetID, extra, expected) in cases {
+            let payload = """
+            {"rules":[{\(sourceID)"audience_id":"audience","workflow_id":"source",
+              "required_features":{"f":{"type":"rule","rule_id":"lookup"}}},
+              {"id":"next","audience_id":"audience","workflow_id":"next"}],
+             "fallback_rules":{"lookup":{\(targetID)"audience_id":"audience","workflow_id":"target"\(extra)},
+               "other":{"id":"source","audience_id":"audience","workflow_id":"other"}}}
+            """
+            self.checkpointsProvider.result = .success(
+                try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+            )
+            let result = try await self.resolveCheckpoint()
+            XCTAssertEqual(result.checkpointRuleID, expected, payload)
+            if expected == nil {
+                XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable, payload)
+            }
+        }
+    }
+
+    func testFallbackOnlyPrecedenceAndTargetFailures() async throws {
+        let cases: [(String, String, String?, Bool)] = [
+            (#"{"a":{"type":"rule","rule_id":"lookup"},"b":{"type":"ignore"}}"#, "", "source", false),
+            (#"{"a":{"type":"rule","rule_id":"lookup"},"b":{"type":"skip"}}"#, "", "next", false),
+            (#"{"a":{"type":"rule","rule_id":"lookup"},"b":{"type":"stop"}}"#, "", nil, true),
+            (#"{"a":{"type":"rule","rule_id":"lookup"},"b":{"type":"rule","rule_id":"other"}}"#, "", nil, true),
+            (#"{"a":{"type":"rule","rule_id":"lookup"}}"#,
+             #", "required_features":{"f":{"type":"skip"}}"#, "next", false),
+            (#"{"a":{"type":"rule","rule_id":"lookup"}}"#, #", "required_features":{"f":{"type":"stop"}}"#, nil, true),
+            (#"{"a":{"type":"rule","rule_id":"lookup"}}"#,
+             #", "required_features":{"f":{"type":"ignore"}}"#, "source", false),
+            (#"{"a":{"type":"rule","rule_id":"lookup"}}"#, #", "required_features":null"#, nil, true)
+        ]
+        self.workflowsProvider.stubbedGetWorkflowResult["target"] = Self.workflowDataResult(id: "target")
+        self.workflowsProvider.stubbedGetWorkflowResult["next"] = Self.workflowDataResult(id: "next")
+        for (requirements, extra, expected, unavailable) in cases {
+            let payload = """
+            {"rules":[{"id":"source","audience_id":"audience","workflow_id":"source",
+              "required_features":\(requirements)}, {"id":"next","audience_id":"audience","workflow_id":"next"}],
+             "fallback_rules":{"lookup":{"id":"source","audience_id":"audience","workflow_id":"target"\(extra)}}}
+            """
+            self.checkpointsProvider.result = .success(
+                try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+            )
+            let result = try await self.resolveCheckpoint()
+            XCTAssertEqual(result.checkpointRuleID, expected, payload)
+            if unavailable {
+                XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable, payload)
+            }
+        }
+    }
+
+    func testFallbackOnlyAudienceNonmatchAndMissingAudience() async throws {
+        let collections = Atomic<Int>(0)
+        let evaluator = LocalRulesEvaluator(
+            dimensionProviders: [CallbackDimensionProvider { collections.modify { $0 += 1 } }],
+            currentAppUserIDProvider: { "user" }
+        )
+        let targetChecks = Atomic<Int>(0)
+        let resolver = self.makeResolver(eventCountSourceAt: { _ in { _, _ in
+            targetChecks.modify { $0 += 1 }
+            return 1
+        } }, localRulesEvaluator: evaluator)
+        for (audience, expected) in [("audience", "next"), ("miss", "next"), ("missing", nil as String?)] {
+            let payload = """
+            {"rules":[{"id":"source","audience_id":"audience","workflow_id":"source",
+              "required_features":{"f":{"type":"rule","rule_id":"lookup"}}},
+              {"id":"next","audience_id":"audience","workflow_id":"next"}],
+             "fallback_rules":{"lookup":{"id":"source","audience_id":"\(audience)","workflow_id":"target",
+               "timing_frequency_predicate":{"===":[{"rc.eventCount":["rule_delivered","source","ever"]},0]}}}}
+            """
+            self.checkpointsProvider.result = .success(
+                try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+            )
+            self.audiencesProvider.rulesByAudienceID["miss"] = "false"
+            self.workflowsProvider.stubbedGetWorkflowResult["next"] = Self.workflowDataResult(id: "next")
+            collections.value = 0
+            targetChecks.value = 0
+            let result = try await resolver.resolve(identifier: self.checkpointIdentifier,
+                                                    params: self.params, traceID: self.traceID)
+            XCTAssertEqual(result.checkpointRuleID, expected)
+            XCTAssertEqual(collections.value, 1)
+            XCTAssertEqual(targetChecks.value, audience == "audience" ? 1 : 0)
+            if expected == nil { XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable) }
+        }
+    }
+
+    func testMalformedNormalSiblingDoesNotPreventFallback() async throws {
+        let payload = #"""
+        {"rules":[{"id":"source","audience_id":"audience","workflow_id":"source",
+          "required_features":{"f":{"type":"rule","rule_id":"lookup"}}},
+          {"id":"bad","workflow_id":"malformed"}],
+         "fallback_rules":{"lookup":{"id":"source","audience_id":"audience","workflow_id":"target"}}}
+        """#
+        self.checkpointsProvider.result = .success(
+            try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+        )
+        self.workflowsProvider.stubbedGetWorkflowResult["target"] = Self.workflowDataResult(id: "target")
+        let result = try await self.resolveCheckpoint()
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, "target")
+        XCTAssertEqual(result.checkpointRuleID, "source")
+    }
+
+    func testUnreferencedFallbackOnlyNeverRuns() async throws {
+        let payload = #"""
+        {"rules":[{"id":"next","audience_id":"audience","workflow_id":"next"}],
+         "fallback_rules":{"lookup":{"id":"next","audience_id":"audience","workflow_id":"target"}}}
+        """#
+        self.checkpointsProvider.result = .success(
+            try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+        )
+        self.workflowsProvider.stubbedGetWorkflowResult["next"] = Self.workflowDataResult(id: "next")
+        let result = try await self.resolveCheckpoint()
+        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, "next")
+    }
+
+    #if !ENABLE_CUSTOM_ENTITLEMENT_COMPUTATION
+    func testFallbackOnlySharesConfirmedDeliveryHistoryInBothDirections() async throws {
+        for fallbackFirst in [true, false] {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let cache = DeviceCache(systemInfo: MockSystemInfo(finishTransactions: false),
+                                    userDefaults: MockUserDefaults())
+            cache.cache(appUserID: "user")
+            let history = CheckpointDeliveryHistory(apiKey: "fixture", persistenceDirectory: directory,
+                                                    deviceCache: cache)
+            let resolver = self.makeResolver(deliveryHistory: history)
+            self.stubOfferingWorkflow(offeringID: self.offeringID)
+            self.workflowsProvider.stubbedGetWorkflowResult["next"] = Self.workflowDataResult(id: "next")
+            func configure(fallback: Bool) throws {
+                let requirements = fallback
+                    ? #", "required_features":{"future":{"type":"rule","rule_id":"lookup"}}"# : ""
+                let payload = """
+                {"rules":[{"id":"source","audience_id":"audience","workflow_id":"wf1234"\(requirements),
+                  "timing_frequency_predicate":{"===":[{"rc.eventCount":["rule_delivered","source","ever"]},0]}},
+                  {"id":"next","audience_id":"audience","workflow_id":"next"}],
+                 "fallback_rules":{"lookup":{"id":"source","audience_id":"audience","workflow_id":"wf1234",
+                  "timing_frequency_predicate":{"===":[{"rc.eventCount":["rule_delivered","source","ever"]},0]}}}}
+                """
+                self.checkpointsProvider.result = .success(
+                    try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+                )
+            }
+            func hit() async throws -> ResolvedCheckpoint {
+                try await resolver.resolve(identifier: self.checkpointIdentifier,
+                                           params: self.params, traceID: self.traceID)
+            }
+            try configure(fallback: fallbackFirst)
+            let abandoned = try await hit()
+            XCTAssertEqual(abandoned.checkpointRuleID, "source")
+            let selected = try await hit()
+            XCTAssertEqual(selected.checkpointRuleID, "source")
+            let event = CheckpointEvent.Data(identifier: self.checkpointIdentifier, date: Date(), resolved: selected)
+            XCTAssertEqual(event.checkpointRuleID, "source")
+            guard case let .matchedOffering(_, _, onPresented?) = selected.resolution else {
+                return XCTFail("Expected offering presentation callback")
+            }
+            onPresented()
+            try configure(fallback: !fallbackFirst)
+            let next = try await hit()
+            XCTAssertEqual(next.checkpointRuleID, "next")
+        }
+    }
+
+    #endif
+
     func testUnsupportedSkipSelectsNextRule() async throws {
         self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
             Self.rule(workflowID: "first", requiredFeatures: .valid(["future_v1": .skip])),

@@ -75,7 +75,7 @@ final class LocalRulesEvaluator: Sendable {
         entryCheckpointIdentifier: String?,
         evaluationDate: Date? = nil,
         logPrefix: String = "",
-        additionalCondition: (Rule, DimensionSnapshot) async throws -> Bool = { _, _ in true },
+        additionalCondition: (Rule, DimensionSnapshot) async throws -> Rule? = { rule, _ in rule },
         predicate resolvePredicate: (Rule) async throws -> String
     ) async throws -> Rule? {
         guard !rules.isEmpty else {
@@ -97,6 +97,20 @@ final class LocalRulesEvaluator: Sendable {
             throw error
         }
 
+        return try await self.match(
+            in: rules, snapshot: snapshot, logPrefix: logPrefix,
+            additionalCondition: additionalCondition, predicate: resolvePredicate
+        )
+    }
+
+    /// Evaluate another ordered set against the same captured dimensions.
+    func match<Rule: Sendable>(
+        in rules: [Rule],
+        snapshot: DimensionSnapshot,
+        logPrefix: String = "",
+        additionalCondition: (Rule, DimensionSnapshot) async throws -> Rule?,
+        predicate resolvePredicate: (Rule) async throws -> String
+    ) async throws -> Rule? {
         Logger.verbose(Strings.localRules.evaluatingRules(
             logPrefix: logPrefix,
             ruleCount: rules.count
@@ -112,9 +126,13 @@ final class LocalRulesEvaluator: Sendable {
                 predicate: predicate,
                 variables: snapshot.values
             )
-            if case .success(true) = result, try await !additionalCondition(rule, snapshot) {
-                Logger.verbose(Strings.localRules.ruleDidNotMatch(logPrefix: logPrefix, ruleIndex: index + 1))
-                continue
+            var selectedRule: Rule?
+            if case .success(true) = result {
+                selectedRule = try await additionalCondition(rule, snapshot)
+                guard selectedRule != nil else {
+                    Logger.verbose(Strings.localRules.ruleDidNotMatch(logPrefix: logPrefix, ruleIndex: index + 1))
+                    continue
+                }
             }
             let outcome = self.logEvaluationResult(
                 result,
@@ -122,7 +140,7 @@ final class LocalRulesEvaluator: Sendable {
                 ruleIndex: index + 1
             )
             if outcome.matched {
-                return rule
+                return selectedRule
             }
             if let error = outcome.error, firstEvaluationError == nil {
                 firstEvaluationError = .predicateEvaluation(ruleIndex: index, error: error)
