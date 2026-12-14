@@ -7,6 +7,8 @@
 
 #if canImport(SwiftUI)
 
+import Foundation
+@_spi(Internal) import RevenueCat
 import SwiftUI
 
 enum UserInterfaceIdiom {
@@ -61,7 +63,7 @@ private struct UserInterfaceIdiomEnvironmentKey: EnvironmentKey {
 #if DEBUG
 private struct RunningSnapshotsEnvironmentKey: EnvironmentKey {
 
-    static var defaultValue: Bool = false
+    static var defaultValue: Bool = ProcessInfo.isRunningForSnapshots
 
 }
 #endif

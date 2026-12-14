@@ -11,7 +11,8 @@
 //
 //  Created by Nacho Soto on 7/29/23.
 
-import RevenueCat
+import Foundation
+@_spi(Internal) import RevenueCat
 import SwiftUI
 
 #if DEBUG
@@ -22,9 +23,14 @@ import SwiftUI
 @MainActor
 enum PreviewHelpers {
 
-    static let introEligibilityChecker: TrialOrIntroEligibilityChecker =
-        .producing(eligibility: Bool.random() ? .eligible : .ineligible)
-        .with(delay: 0.5)
+    static let introEligibilityChecker: TrialOrIntroEligibilityChecker = {
+        if ProcessInfo.isRunningForSnapshots {
+            return .producing(eligibility: .eligible)
+        } else {
+            return .producing(eligibility: Bool.random() ? .eligible : .ineligible)
+                .with(delay: 0.5)
+        }
+    }()
     static let purchaseHandler: PurchaseHandler =
         .mock()
         .with(delay: 0.5)

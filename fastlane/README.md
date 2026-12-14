@@ -154,13 +154,13 @@ Records Paywall template screenshots once and distributes them to the provided t
 
 Records screenshots for paywalls
 
-### ios build_paywalls_tester_for_emerge
+### ios record_and_upload_swiftui_preview_snapshots
 
 ```sh
-[bundle exec] fastlane ios build_paywalls_tester_for_emerge
+[bundle exec] fastlane ios record_and_upload_swiftui_preview_snapshots
 ```
 
-Build the Paywalls Test app for Emerge Snapshots
+Record SwiftUI preview snapshots and upload to Emerge and Sentry
 
 ### ios record_and_upload_v1_snapshots
 
@@ -177,14 +177,6 @@ Record V1 template snapshots and upload to Emerge and Sentry
 ```
 
 Upload V1 template snapshots to Emerge using BYOS
-
-### ios build_paywalls_tester_for_emerge_ios
-
-```sh
-[bundle exec] fastlane ios build_paywalls_tester_for_emerge_ios
-```
-
-
 
 ### ios test_ios
 
