@@ -293,11 +293,11 @@ platform :ios do
     )
   end
 
-  desc "Records Paywall template screenshots once and distributes them to the provided target_repository_path and/or Emerge"
+  desc "Records Paywall template screenshots once and distributes them to the provided target_repository_path and/or both Emerge and Sentry"
   lane :record_and_upload_v2_snapshots do |options|
     provided_target_repository_path = options[:target_repository_path].to_s.strip
-    upload_to_emerge = options[:upload_to_emerge].to_s == "true"
-    UI.user_error!("At least one of target_repository_path or upload_to_emerge must be provided.") if provided_target_repository_path.empty? && !upload_to_emerge
+    emerge_and_sentry = options[:emerge_and_sentry].to_s == "true"
+    UI.user_error!("At least one of target_repository_path or emerge_and_sentry must be provided.") if provided_target_repository_path.empty? && !emerge_and_sentry
 
     this_commit_hash = sh("git", "rev-parse", "HEAD").strip
 
@@ -343,7 +343,27 @@ platform :ios do
         )
       end
 
-      upload_paywall_template_screenshots_to_emerge(platform: platform, output_dir: output_dir) if upload_to_emerge
+      if emerge_and_sentry
+        upload_failures = []
+
+        begin
+          upload_paywall_template_screenshots_to_sentry(platform: platform, output_dir: output_dir)
+        rescue StandardError => e
+          UI.error("Sentry snapshot upload failed for #{platform}: #{e.message}")
+          upload_failures << "Sentry: #{e.message}"
+        end
+
+        begin
+          upload_paywall_template_screenshots_to_emerge(platform: platform, output_dir: output_dir)
+        rescue StandardError => e
+          UI.error("Emerge snapshot upload failed for #{platform}: #{e.message}")
+          upload_failures << "Emerge: #{e.message}"
+        end
+
+        unless upload_failures.empty?
+          UI.user_error!("Snapshot uploads failed for #{platform}: #{upload_failures.join('; ')}")
+        end
+      end
     end
 
     if target_repository_path
@@ -375,6 +395,50 @@ platform :ios do
       id: "com.revenuecat.paywall-rendering-validation.#{platform}",
       images_path: "#{output_dir}/images"
     )
+  end
+
+  private_lane :upload_paywall_template_screenshots_to_sentry do |options|
+    platform = options[:platform] || UI.user_error!("No platform provided")
+    output_dir = options[:output_dir] || UI.user_error!("No output_dir provided")
+    images_path = File.join(output_dir, "images")
+    pngs = Dir.glob(File.join(images_path, "*.png")).sort
+    UI.user_error!("No snapshot PNGs found in #{images_path}") if pngs.empty?
+    UI.message("Found #{pngs.count} #{platform} paywall rendering images to upload to Sentry")
+
+    Dir.mktmpdir("sentry-paywall-snapshots") do |snapshot_dir|
+      pngs.each do |png|
+        filename = File.basename(png)
+        offering_id = File.basename(png, File.extname(png))
+        FileUtils.cp(png, File.join(snapshot_dir, filename))
+        File.write(
+          File.join(snapshot_dir, "#{offering_id}.json"),
+          JSON.pretty_generate(
+            display_name: offering_id,
+            group: "Paywall Rendering Validation",
+            tags: {
+              offering_id: offering_id,
+              platform: platform
+            },
+            context: {
+              paywall: {
+                offering_id: offering_id,
+                platform: platform
+              }
+            }
+          )
+        )
+      end
+
+      sentry_upload_snapshots(
+        sentry_ci_metadata(
+          org_slug: SENTRY_ORG_SLUG,
+          project_slug: SENTRY_PROJECT_SLUG
+        ).merge(
+          path: snapshot_dir,
+          app_id: "com.revenuecat.paywall-rendering-validation.#{platform}"
+        )
+      )
+    end
   end
 
   # Apple platforms we render Paywalls V2 template screenshots for.
@@ -553,10 +617,15 @@ platform :ios do
 
     image_output_dir = "#{output_dir}/images"
     FileUtils.mkdir_p(image_output_dir)
+
     extract_xcresult_images(
       xcresult_path: result_bundle_path,
       output_dir: image_output_dir
     )
+
+    pngs = Dir.glob(File.join(image_output_dir, "*.png"))
+    UI.user_error!("No V2 snapshot PNGs found in #{image_output_dir}") if pngs.empty?
+    UI.message("Found #{pngs.count} V2 snapshot images")
 
     output_dir
   end
