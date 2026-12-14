@@ -20,7 +20,7 @@ import UIKit
 ///
 /// App-owned paywall presenters receive the resolved mode in ``PaywallPresentationParams/presentationMode`` and
 /// are responsible for applying it to their own UI.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 public struct FlowPresentationMode: Hashable, CustomStringConvertible, Sendable {
 

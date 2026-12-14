@@ -4,7 +4,7 @@ import XCTest
 import GoogleMobileAds
 @_spi(Internal) import RevenueCat
 @_spi(CheckpointsInternal) @testable import RevenueCatAdMob
-@_spi(InviteOnlyCheckpointsApi) @_spi(Internal) import RevenueCatUI
+@_spi(Experimental) @_spi(Internal) import RevenueCatUI
 
 @available(iOS 15.0, *)
 @MainActor

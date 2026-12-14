@@ -13,7 +13,7 @@
 //
 
 @_spi(Internal) @testable import RevenueCat
-@_spi(InviteOnlyCheckpointsApi) @_spi(Internal) @testable import RevenueCatUI
+@_spi(Experimental) @_spi(Internal) @testable import RevenueCatUI
 import XCTest
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)

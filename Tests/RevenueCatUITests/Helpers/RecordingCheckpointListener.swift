@@ -8,7 +8,7 @@
 //      https://opensource.org/licenses/MIT
 //
 
-@_spi(InviteOnlyCheckpointsApi) @_spi(Internal) @testable import RevenueCatUI
+@_spi(Experimental) @_spi(Internal) @testable import RevenueCatUI
 
 @MainActor
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)

@@ -14,6 +14,7 @@
 		63A199B03AEC4AA637A4BE8B /* MultiSeatPriceTierAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD09AF289AB28856D82E3412 /* MultiSeatPriceTierAPI.swift */; };
 		1EBC7EC351B900DD10452DAC /* MultiSeatTieredPricingAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB5C92B526BB617B3F0AD5B1 /* MultiSeatTieredPricingAPI.swift */; };
 		C4E7A0022F3B4C5D006E7F81 /* CheckpointAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E7A0012F3B4C5D006E7F81 /* CheckpointAPI.swift */; };
+		C4E7A0042F3B4C5D006E7F81 /* CheckpointInternalAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E7A0032F3B4C5D006E7F81 /* CheckpointInternalAPI.swift */; };
 		1E8A60812CDCF29D0034ACF3 /* RedeemWebPurchasesAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E8A60802CDCF29D0034ACF3 /* RedeemWebPurchasesAPI.swift */; };
 		1EB697C22CD26218003000FC /* WebPurchaseRedemptionResultAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB697C12CD26218003000FC /* WebPurchaseRedemptionResultAPI.swift */; };
 		2D4C60E12C5AD1BC00A29FD2 /* AllAPITests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2D4C60D82C5AD1BC00A29FD2 /* AllAPITests.framework */; };
@@ -241,6 +242,7 @@
 		FD09AF289AB28856D82E3412 /* MultiSeatPriceTierAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSeatPriceTierAPI.swift; sourceTree = "<group>"; };
 		EB5C92B526BB617B3F0AD5B1 /* MultiSeatTieredPricingAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSeatTieredPricingAPI.swift; sourceTree = "<group>"; };
 		C4E7A0012F3B4C5D006E7F81 /* CheckpointAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckpointAPI.swift; sourceTree = "<group>"; };
+		C4E7A0032F3B4C5D006E7F81 /* CheckpointInternalAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckpointInternalAPI.swift; sourceTree = "<group>"; };
 		1E8A60802CDCF29D0034ACF3 /* RedeemWebPurchasesAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RedeemWebPurchasesAPI.swift; sourceTree = "<group>"; };
 		1EB697C12CD26218003000FC /* WebPurchaseRedemptionResultAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPurchaseRedemptionResultAPI.swift; sourceTree = "<group>"; };
 		2D4C60D82C5AD1BC00A29FD2 /* AllAPITests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = AllAPITests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -601,7 +603,6 @@
 		2D4C61B42C5AD61800A29FD2 /* SwiftAPITester */ = {
 			isa = PBXGroup;
 			children = (
-				C4E7A0012F3B4C5D006E7F81 /* CheckpointAPI.swift */,
 				5780280A2E8FD3ED00E75FED /* ProductPaidPriceAPI.swift */,
 				3502630D2CF61E9A00894270 /* SubscriptionInfoAPI.swift */,
 				2D4C61D32C5AD62900A29FD2 /* AttributionNetworkAPI.swift */,
@@ -660,6 +661,8 @@
 		2D4C62222C5ADA2400A29FD2 /* RevenueCatUISwiftAPITester */ = {
 			isa = PBXGroup;
 			children = (
+				C4E7A0012F3B4C5D006E7F81 /* CheckpointAPI.swift */,
+				C4E7A0032F3B4C5D006E7F81 /* CheckpointInternalAPI.swift */,
 				FD33CD722D035876000D13A4 /* CustomerCenterViewControllerAPI.swift */,
 				2D4C622D2C5ADA6700A29FD2 /* PaywallViewAPI.swift */,
 				1E8A60802CDCF29D0034ACF3 /* RedeemWebPurchasesAPI.swift */,
@@ -1079,7 +1082,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C4E7A0022F3B4C5D006E7F81 /* CheckpointAPI.swift in Sources */,
 				2D4C61F42C5AD62A00A29FD2 /* ErrorCodesAPI.swift in Sources */,
 				2D4C61E12C5AD62A00A29FD2 /* StoreKitVersionAPI.swift in Sources */,
 				2D4C61F72C5AD62A00A29FD2 /* OfferingsAPI.swift in Sources */,
@@ -1136,6 +1138,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C4E7A0022F3B4C5D006E7F81 /* CheckpointAPI.swift in Sources */,
+				C4E7A0042F3B4C5D006E7F81 /* CheckpointInternalAPI.swift in Sources */,
 				FD33CD732D03587E000D13A4 /* CustomerCenterViewControllerAPI.swift in Sources */,
 				2D4C622F2C5ADA6700A29FD2 /* main.swift in Sources */,
 				FDCC983A2D0A0FD500F5854B /* CustomerCenterViewAPI.swift in Sources */,

@@ -21,7 +21,7 @@ import Foundation
 #else
 import RevenueCat
 #endif
-@_spi(InviteOnlyCheckpointsApi) import RevenueCatUI
+@_spi(Experimental) import RevenueCatUI
 import SwiftUI
 import UIKit
 

@@ -9,7 +9,7 @@
 #if DEBUG && !os(tvOS)
 
 @_spi(Internal) @testable import RevenueCat
-@_spi(Internal) @_spi(InviteOnlyCheckpointsApi) @testable import RevenueCatUI
+@_spi(Internal) @_spi(Experimental) @testable import RevenueCatUI
 import SwiftUI
 
 /// A workflow synced through remote config, listed by id so workflows that claim no offering can be opened too.

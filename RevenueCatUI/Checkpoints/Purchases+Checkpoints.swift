@@ -18,7 +18,7 @@ import Foundation
 #if os(iOS) && !targetEnvironment(macCatalyst)
 import UIKit
 
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, *)
 public extension Purchases {
 
@@ -255,7 +255,7 @@ private extension Purchases {
 
 }
 
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, *)
 public extension Purchases {
 

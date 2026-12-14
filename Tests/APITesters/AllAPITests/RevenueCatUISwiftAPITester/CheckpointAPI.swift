@@ -13,7 +13,7 @@
 //
 
 import RevenueCat
-@_spi(InviteOnlyCheckpointsApi) @_spi(Internal) import RevenueCatUI
+@_spi(Experimental) import RevenueCatUI
 #if os(iOS) && !targetEnvironment(macCatalyst)
 import UIKit
 #endif
@@ -68,6 +68,31 @@ private func checkCheckpointListenerAPI(_ purchases: Purchases, windowScene: UIW
 
 private final class CheckpointAPIListener: CheckpointListener {
 
+    func onCheckpointHit(_ event: CheckpointListenerEvent.CheckpointHit) {
+        let _: CheckpointContext = event.checkpoint
+    }
+
+    func onCheckpointResolved(_ event: CheckpointListenerEvent.CheckpointResolved) {
+        let _: CheckpointContext = event.checkpoint
+        let _: String = event.outcome.rawValue
+        let _: CheckpointListenerEvent.CheckpointResolved.Outcome = .matchedFlow
+        let _: CheckpointListenerEvent.CheckpointResolved.Outcome = .matchedOffering
+        let _: CheckpointListenerEvent.CheckpointResolved.Outcome = .matchedAd
+        let _: CheckpointListenerEvent.CheckpointResolved.Outcome = .noMatch
+        let _: CheckpointListenerEvent.CheckpointResolved.Outcome = .unknownCheckpoint
+    }
+
+    func onCheckpointCompleted(_ event: CheckpointListenerEvent.CheckpointCompleted) {
+        let _: CheckpointContext = event.checkpoint
+        let _: CheckpointResult = event.result
+    }
+
+    func onCheckpointError(_ event: CheckpointListenerEvent.CheckpointError) {
+        let _: CheckpointContext = event.checkpoint
+        let _: any Error = event.error
+        let _: CheckpointFailureKind = event.failureKind
+    }
+
     func onFlowEvent(_ event: CheckpointListenerEvent.FlowEvent) {
         let context: CheckpointContext = event.checkpoint
         let _: String = context.traceID
@@ -76,7 +101,9 @@ private final class CheckpointAPIListener: CheckpointListener {
         let _: String? = event.flowIdentifier
         let _: String? = event.stepIdentifier
         let _: String? = event.stepType
-        let _: String? = event.property(for: FlowEvent.Keys.paywallId)
+        let _: String = event.type.rawValue
+        let _: CheckpointListenerEvent.FlowEvent.EventType = .flowStepStarted
+        let _: CheckpointListenerEvent.FlowEvent.EventType = .flowStepCompleted
         let _: CheckpointListenerEvent.FlowEvent.EventType = .flowClosed
         let _: CheckpointListenerEvent.FlowEvent.Scope? = event.scope
         let _: CheckpointListenerEvent.FlowEvent.Scope = .flow
@@ -153,21 +180,6 @@ private func checkErrorPresentationAPI(_ purchases: Purchases) {
     let _: CheckpointFailureKind = .flowResultSyncFailed
     let _: ErrorPresentationHandler = presenter
     purchases.checkpoint("test_checkpoint", errorPresenter: presenter) { _ in }
-}
-
-@MainActor
-private func checkErrorDialogFactoryAPI(_ purchases: Purchases) {
-    let dialog = CheckpointErrorDialog(message: "Something went wrong.", dismissButtonTitle: "OK")
-    let _: String = dialog.dismissButtonTitle
-    let factory: ErrorDialogFactory = { _, completion in
-        let _: ErrorDialogFactoryOutcome = .show(dialog)
-        let _: ErrorDialogFactoryOutcome = .useDefault
-        let _: ErrorDialogFactoryOutcome = .suppress
-        completion.complete(with: .show(dialog))
-    }
-
-    purchases.checkpoint("test_checkpoint", errorDialogFactory: factory) { _ in }
-    purchases.checkpoint("test_checkpoint", errorDialogFactory: nil) { _ in }
 }
 
 @MainActor

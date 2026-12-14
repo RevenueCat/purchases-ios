@@ -9,7 +9,7 @@ import Foundation
 #if os(iOS) && canImport(GoogleMobileAds)
 import GoogleMobileAds
 @_spi(Internal) import RevenueCat
-@_spi(InviteOnlyCheckpointsApi) import RevenueCatUI
+@_spi(Experimental) import RevenueCatUI
 import UIKit
 
 /// Presents an AdMob rewarded interstitial ad when a checkpoint resolves to an ad step, and completes the

@@ -1,6 +1,6 @@
 import RevenueCat
-// The checkpoints API is invite-only and experimental, so it needs this SPI import.
-@_spi(InviteOnlyCheckpointsApi) import RevenueCatUI
+// The checkpoints API is experimental, so it needs this SPI import.
+@_spi(Experimental) import RevenueCatUI
 import SwiftUI
 
 /*

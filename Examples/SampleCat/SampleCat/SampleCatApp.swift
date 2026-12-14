@@ -1,5 +1,5 @@
 import RevenueCat
-@_spi(InviteOnlyCheckpointsApi) import RevenueCatUI
+@_spi(Experimental) import RevenueCatUI
 import SwiftUI
 
 #if canImport(GoogleMobileAds)

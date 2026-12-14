@@ -12,7 +12,7 @@
 //  Created by Rick van der Linden.
 //
 
-@_spi(InviteOnlyCheckpointsApi) @testable import RevenueCatUI
+@_spi(Experimental) @testable import RevenueCatUI
 import XCTest
 
 @MainActor

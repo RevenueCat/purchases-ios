@@ -16,7 +16,7 @@ import Foundation
 @_spi(Internal) import RevenueCat
 
 /// Receives events from checkpoint invocations on the main actor.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @MainActor
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 public protocol CheckpointListener: AnyObject {
@@ -35,7 +35,7 @@ public protocol CheckpointListener: AnyObject {
 }
 
 /// By default, each callback does nothing. Implement the callbacks you need.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 public extension CheckpointListener {
 
@@ -51,7 +51,7 @@ public extension CheckpointListener {
 }
 
 /// The original invocation details shared by every event from a checkpoint.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 public struct CheckpointContext: Sendable {
 
@@ -65,7 +65,7 @@ public struct CheckpointContext: Sendable {
 }
 
 /// Event payloads delivered to a checkpoint listener.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 public struct CheckpointListenerEvent {
 

@@ -18,7 +18,7 @@ import Foundation
 ///
 /// The kind lets the presenter tailor its message to the customer. The SDK determines what happens after error
 /// presentation finishes based on the error and the state of the Flow.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 public struct CheckpointFailureKind: Hashable, Sendable {
 

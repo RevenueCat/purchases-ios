@@ -12,7 +12,7 @@ public class PlainInits {
     @_spi(Experimental) public init(g: Int) {} // violation
     @_spi(Experimental)
     public init(h: Int) {} // violation
-    @_spi(InviteOnlyCheckpointsApi) public init(i: Int) {} // violation
+    @_spi(OtherFeature) public init(i: Int) {} // violation
     // A line comment mentioning public init(j:) is not flagged.
     let text = "public init(k:)"
 }

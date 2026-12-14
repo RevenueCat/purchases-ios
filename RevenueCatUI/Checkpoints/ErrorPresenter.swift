@@ -22,7 +22,7 @@ import UIKit
 ///
 /// The presenter owns its UI, while the SDK decides how the Flow proceeds afterwards. Set one globally through
 /// ``Purchases/errorPresenter`` or for an individual checkpoint call. When neither is set, the SDK presents errors.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 @MainActor
 public protocol ErrorPresenter: AnyObject {
@@ -35,7 +35,7 @@ public protocol ErrorPresenter: AnyObject {
 /// Presents a checkpoint error using a closure.
 ///
 /// This is the closure form of an ``ErrorPresenter`` implementation.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 public typealias ErrorPresentationHandler = @MainActor (
     ErrorPresentationParams,
@@ -43,7 +43,7 @@ public typealias ErrorPresentationHandler = @MainActor (
 ) -> Void
 
 /// Context for a checkpoint error presentation.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 @MainActor
 public final class ErrorPresentationParams {
@@ -89,7 +89,7 @@ public final class ErrorPresentationParams {
 ///
 /// Call ``complete()`` exactly once after handling the error. Later calls on the same completion are ignored.
 /// Completing error presentation does not choose the checkpoint outcome or indicate that the checkpoint passed.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 @MainActor
 public final class ErrorPresentationCompletion {

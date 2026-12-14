@@ -17,14 +17,14 @@ import UIKit
 #endif
 
 /// Reports the terminal outcome of a custom ad presentation.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 public typealias AdPresentationCompletion = @MainActor (AdPresentationResult) -> Void
 
 /// Presents an ad for an ad step selected by a checkpoint.
 ///
 /// Set an instance on ``Purchases/adPresenter`` to use it for all checkpoint-selected ad steps.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 @MainActor
 public protocol AdPresenter: AnyObject {
@@ -43,7 +43,7 @@ public protocol AdPresenter: AnyObject {
 /// Context for a custom checkpoint ad presentation.
 ///
 /// This separate type keeps the presenter's method signature extensible as presentation context grows.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 @MainActor
 public struct AdPresentationParams {
@@ -107,7 +107,7 @@ public struct AdPresentationParams {
 ///
 /// Whatever a shown ad granted, such as a verified reward, reaches the app through the checkpoint's
 /// ``CheckpointResult`` like the outcome of any other flow.
-@_spi(InviteOnlyCheckpointsApi)
+@_spi(Experimental)
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 public struct AdPresentationResult: Equatable, Sendable {
 

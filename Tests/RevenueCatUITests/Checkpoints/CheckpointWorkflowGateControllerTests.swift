@@ -11,7 +11,7 @@
 //
 
 @_spi(Internal) @testable import RevenueCat
-@_spi(InviteOnlyCheckpointsApi) @_spi(Internal) @testable import RevenueCatUI
+@_spi(Experimental) @_spi(Internal) @testable import RevenueCatUI
 import XCTest
 
 @MainActor
