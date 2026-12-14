@@ -6,10 +6,10 @@ GIT
 
 GIT
   remote: https://github.com/RevenueCat/fastlane-plugin-revenuecat_internal
-  revision: 73480d6926cc3ee507e70adc809d22fe8c259ebe
-  tag: v0.7.0
+  revision: b8e59e1484b70277331b943f55b38b43e9ac6274
+  tag: v0.8.0
   specs:
-    fastlane-plugin-revenuecat_internal (0.7.0)
+    fastlane-plugin-revenuecat_internal (0.8.0)
       nokogiri
       rest-client
 
