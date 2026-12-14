@@ -299,7 +299,7 @@ private extension CustomerCenterViewModel {
         var activeSubscriptionPurchases: [PurchaseInformation] = []
         let subscriptions = customerInfo.activeSubscriptions
             .compactMap({ id in
-                // Do the opposite as CustomerInfo.extractProductIDAndBasePlan for non-apple products
+                // Undo CustomerInfo's "productId:productPlanIdentifier" keying for products with a plan
                 let idWithoutBasePlan = id.split(separator: ":").first.map { id in String(id) } ?? id
                 return customerInfo.subscriptionsByProductIdentifier[idWithoutBasePlan]
                     ?? customerInfo.subscriptionsByProductIdentifier[id] // fallback in case it fails
