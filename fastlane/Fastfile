@@ -3360,7 +3360,8 @@ lane :test_cocoapods_installation do
     scan(
       workspace: File.join(directory, 'CocoapodsInstallation.xcworkspace'),
       scheme: 'GitCocoapodsIntegration',
-      destination: ENV['COCOAPODS_TEST_DESTINATION'],
+      device: ENV['SCAN_DEVICE'],
+      ensure_devices_found: true,
       derived_data_path: File.join(directory, 'build'),
       output_directory: File.join(directory, 'fastlane/test_output'),
       xcargs: 'CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET=15.0'
