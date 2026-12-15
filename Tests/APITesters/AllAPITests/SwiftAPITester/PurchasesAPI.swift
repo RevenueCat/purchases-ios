@@ -426,6 +426,8 @@ private func checkAsyncMethods(purchases: Purchases) async {
             let viewController: UIViewController! = nil
             try await purchases.presentMultiSeatInvitationSheet(for: stp, from: viewController)
             try await purchases.presentMultiSeatInvitationSheet(for: pack, from: viewController)
+            try await purchases.presentMultiSeatDataSharingConsentSheet(for: stp, from: viewController)
+            try await purchases.presentMultiSeatDataSharingConsentSheet(for: pack, from: viewController)
         }
         #endif
 

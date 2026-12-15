@@ -143,5 +143,7 @@ struct FetchProductsView: View {
         }
 
         PresentAppleHostedMultiseatSheetButton(storeProduct: storeProduct)
+
+        PresentAppleHostedMultiseatDataSharingConsentSheetButton(storeProduct: storeProduct)
     }
 }

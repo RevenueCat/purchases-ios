@@ -3242,6 +3242,37 @@ extension Purchases {
     ) async throws {
         try await self.presentMultiSeatInvitationSheet(for: package.storeProduct, from: viewController)
     }
+
+    @available(iOS 27.3, *)
+    @available(macOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    @_spi(Experimental)
+    @objc(presentMultiSeatDataSharingConsentSheetForStoreProduct:fromViewController:completion:)
+    public func presentMultiSeatDataSharingConsentSheet(
+        for storeProduct: StoreProduct,
+        from viewController: UIViewController
+    ) async throws {
+        try await self.multiSeatSheetsHelper.presentMultiSeatDataSharingConsentSheet(
+            for: storeProduct,
+            from: viewController
+        )
+    }
+
+    @available(iOS 27.3, *)
+    @available(macOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    @_spi(Experimental)
+    @objc(presentMultiSeatDataSharingConsentSheetForPackage:fromViewController:completion:)
+    public func presentMultiSeatDataSharingConsentSheet(
+        for package: Package,
+        from viewController: UIViewController
+    ) async throws {
+        try await self.presentMultiSeatDataSharingConsentSheet(for: package.storeProduct, from: viewController)
+    }
     #endif
 
     // AppKit

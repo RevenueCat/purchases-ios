@@ -331,6 +331,257 @@ extension MultiSeatSheetsHelperTests {
 }
 #endif
 
+// MARK: - UIKit Data Sharing Consent Sheet
+
+// Like the eligibility tests, these need Swift 6.4.4 (Xcode 27.3): before it, `validateCanPresentMultiSeatSheet`
+// always throws `unsupportedError`.
+#if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit) && compiler(>=6.4.4)
+@available(iOS 15.0, *)
+extension MultiSeatSheetsHelperTests {
+
+    // --- Presentation
+
+    @MainActor
+    @available(iOS 27.3, *)
+    func testDataSharingConsentSheetIsPresentedWhenEligible() async throws {
+        let helper = self.makeHelper(supportsMultiSeatPurchaseOverride: true)
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+        let controller = UIViewController()
+
+        try await self.presentDataSharingConsentSheet(helper: helper, product: product, controller: controller)
+
+        expect(self.transactionFetcher.invokedOriginalTransactionIDForActiveSubscriptionGroupIDs.value) == [
+            "7096FF06"
+        ]
+        expect(self.eligibilityChecker.invocations) == [Self.originalTransactionID]
+        expect(self.presenter.dataSharingConsentSheetInvocations).to(haveCount(1))
+        expect(self.presenter.dataSharingConsentSheetInvocations.first?.originalTransactionID)
+            == Self.originalTransactionID
+        expect(self.presenter.dataSharingConsentSheetInvocations.first?.controller) === controller
+        expect(self.presenter.invitationSheetInvocations).to(beEmpty())
+    }
+
+    // --- Eligibility
+
+    @MainActor
+    @available(iOS 27.3, *)
+    func testDataSharingConsentSheetThrowsIneligibleErrorForEveryIneligibilityReason() async throws {
+        let reasons: [MultiSeatDataSharingConsentEligibility] = [
+            .alreadyConsented,
+            .noOwnedActiveSubscription,
+            .notAppleManaged
+        ]
+
+        for reason in reasons {
+            self.eligibilityChecker.stubbedResult = .success(reason)
+
+            do {
+                try await self.presentDataSharingConsentSheetForValidMultiSeatProduct()
+                fail("Expected presenting the data sharing consent sheet to throw for \(reason)")
+            } catch {
+                expect(error).to(matchError(ErrorCode.ineligibleError))
+            }
+        }
+
+        expect(self.eligibilityChecker.invocations) == Array(repeating: Self.originalTransactionID, count: 3)
+        expect(self.presenter.dataSharingConsentSheetInvocations).to(beEmpty())
+    }
+
+    // --- Eligibility check errors
+
+    // Error mapping for the eligibility check is covered by the `testDataSharingConsentEligibility...` tests.
+
+    @MainActor
+    @available(iOS 27.3, *)
+    func testDataSharingConsentSheetThrowsEligibilityCheckErrorWithoutPresentingTheSheet() async throws {
+        let error = await self.presentDataSharingConsentSheet(
+            simulatedEligibilityCheckError: StoreKitError.networkError(URLError(.notConnectedToInternet))
+        )
+
+        expect(error).to(matchError(ErrorCode.networkError))
+    }
+
+    @MainActor
+    @available(iOS 27.3, *)
+    func testDataSharingConsentSheetThrowsWhenEligibilityCheckThrowsUserCancelled() async throws {
+        // Only dismissing the sheet counts as a cancellation that isn't an error. The eligibility
+        // check runs before the sheet is shown, so its errors are always surfaced.
+        let error = await self.presentDataSharingConsentSheet(
+            simulatedEligibilityCheckError: StoreKitError.userCancelled
+        )
+
+        expect(error).to(matchError(ErrorCode.purchaseCancelledError))
+    }
+
+    // --- Validation and original transaction ID lookup
+
+    @MainActor
+    @available(iOS 27.3, *)
+    func testDataSharingConsentSheetDoesNotCheckEligibilityWhenValidationFails() async throws {
+        let helper = self.makeHelper(storeKitVersion: .storeKit1)
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+
+        do {
+            try await self.presentDataSharingConsentSheet(helper: helper, product: product)
+            fail("Expected presenting the data sharing consent sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.featureNotSupportedWithStoreKit1))
+        }
+
+        expect(self.transactionFetcher.invokedOriginalTransactionIDForActiveSubscriptionGroupIDs.value).to(beEmpty())
+        expect(self.eligibilityChecker.invocations).to(beEmpty())
+        expect(self.presenter.dataSharingConsentSheetInvocations).to(beEmpty())
+    }
+
+    // --- Error mapping
+
+    @MainActor
+    @available(iOS 27.3, *)
+    func testDataSharingConsentSheetDoesNotThrowWhenUserCancels() async throws {
+        try await self.presentDataSharingConsentSheet(simulatedPresenterError: StoreKitError.userCancelled)
+
+        expect(self.presenter.dataSharingConsentSheetInvocations).to(haveCount(1))
+    }
+
+    @MainActor
+    @available(iOS 27.3, *)
+    func testDataSharingConsentSheetMapsNetworkStoreKitErrorToNetworkError() async throws {
+        do {
+            try await self.presentDataSharingConsentSheet(
+                simulatedPresenterError: StoreKitError.networkError(URLError(.notConnectedToInternet))
+            )
+            fail("Expected presenting the data sharing consent sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.networkError))
+        }
+
+        expect(self.presenter.dataSharingConsentSheetInvocations).to(haveCount(1))
+    }
+
+    @MainActor
+    @available(iOS 27.3, *)
+    func testDataSharingConsentSheetMapsSystemStoreKitErrorToStoreProblemError() async throws {
+        do {
+            try await self.presentDataSharingConsentSheet(
+                simulatedPresenterError: StoreKitError.systemError(NSError(domain: "test", code: 1))
+            )
+            fail("Expected presenting the data sharing consent sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.storeProblemError))
+        }
+
+        expect(self.presenter.dataSharingConsentSheetInvocations).to(haveCount(1))
+    }
+
+    @MainActor
+    @available(iOS 27.3, *)
+    func testDataSharingConsentSheetMapsInvalidPresentationContextStoreKitErrorToStoreProblemError() async throws {
+        do {
+            try await self.presentDataSharingConsentSheet(
+                simulatedPresenterError: StoreKitError.invalidPresentationContext
+            )
+            fail("Expected presenting the data sharing consent sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.storeProblemError))
+        }
+
+        expect(self.presenter.dataSharingConsentSheetInvocations).to(haveCount(1))
+    }
+
+    @MainActor
+    @available(iOS 27.3, *)
+    func testDataSharingConsentSheetMapsNonStoreKitErrorToUnknownError() async throws {
+        do {
+            try await self.presentDataSharingConsentSheet(
+                simulatedPresenterError: NSError(domain: "test", code: 1)
+            )
+            fail("Expected presenting the data sharing consent sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.unknownError))
+        }
+
+        expect(self.presenter.dataSharingConsentSheetInvocations).to(haveCount(1))
+    }
+
+    @MainActor
+    @available(iOS 27.3, *)
+    func testDataSharingConsentSheetThrowsWhenTaskIsCancelled() async throws {
+        // A cancelled task must not be treated like the user dismissing the sheet.
+        do {
+            try await self.presentDataSharingConsentSheet(simulatedPresenterError: CancellationError())
+            fail("Expected presenting the data sharing consent sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.unknownError))
+        }
+
+        expect(self.presenter.dataSharingConsentSheetInvocations).to(haveCount(1))
+    }
+}
+
+@available(iOS 15.0, *)
+private extension MultiSeatSheetsHelperTests {
+
+    /// Presents the data sharing consent sheet, rethrowing any error thrown by the helper.
+    @available(iOS 27.3, *)
+    @MainActor
+    func presentDataSharingConsentSheet(
+        helper: MultiSeatSheetsHelper,
+        product: StoreProduct,
+        controller: UIViewController? = nil
+    ) async throws {
+        try await helper.presentMultiSeatDataSharingConsentSheet(
+            for: product,
+            from: controller ?? UIViewController()
+        )
+    }
+
+    /// Presents the data sharing consent sheet for a valid multi-seat product while the presenter
+    /// throws `simulatedPresenterError`, rethrowing the error thrown by the helper.
+    @available(iOS 27.3, *)
+    @MainActor
+    func presentDataSharingConsentSheet(simulatedPresenterError: Error) async throws {
+        self.presenter.stubbedDataSharingConsentSheetError = simulatedPresenterError
+        try await self.presentDataSharingConsentSheetForValidMultiSeatProduct()
+    }
+
+    /// Presents the data sharing consent sheet for a valid multi-seat product while the eligibility check
+    /// throws `simulatedEligibilityCheckError`, and returns the error thrown by the helper.
+    ///
+    /// Also checks that the eligibility check ran once with the original transaction ID, and that the sheet
+    /// was not presented.
+    @available(iOS 27.3, *)
+    @MainActor
+    func presentDataSharingConsentSheet(simulatedEligibilityCheckError: Error) async -> Error? {
+        self.eligibilityChecker.stubbedResult = .failure(simulatedEligibilityCheckError)
+
+        var thrownError: Error?
+        do {
+            try await self.presentDataSharingConsentSheetForValidMultiSeatProduct()
+            fail("Expected presenting the data sharing consent sheet to throw")
+        } catch {
+            thrownError = error
+        }
+
+        expect(thrownError).to(beAKindOf(PurchasesError.self))
+        expect(self.eligibilityChecker.invocations) == [Self.originalTransactionID]
+        expect(self.presenter.dataSharingConsentSheetInvocations).to(beEmpty())
+
+        return thrownError
+    }
+
+    /// Presents the data sharing consent sheet for a product that passes every validation check,
+    /// rethrowing any error thrown by the helper.
+    @available(iOS 27.3, *)
+    @MainActor
+    func presentDataSharingConsentSheetForValidMultiSeatProduct() async throws {
+        let helper = self.makeHelper(supportsMultiSeatPurchaseOverride: true)
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+
+        try await self.presentDataSharingConsentSheet(helper: helper, product: product)
+    }
+}
+#endif
+
 // MARK: - Helpers
 
 @available(iOS 15.0, macOS 12.0, *)

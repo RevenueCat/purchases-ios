@@ -14,7 +14,7 @@
 import Foundation
 import StoreKit
 
-// swiftlint:disable identifier_name
+// swiftlint:disable identifier_name file_length
 enum StoreKitStrings {
 
     case sk_receipt_request_started
@@ -147,6 +147,10 @@ enum StoreKitStrings {
     case sk2_received_multi_seat_data_sharing_consent_eligibility(originalTransactionID: UInt64, eligibility: String)
 
     case sk2_multi_seat_data_sharing_consent_eligibility_requires_xcode_27_3
+
+    case sk2_multi_seat_data_sharing_consent_sheet_requires_xcode_27_3
+
+    case sk2_ineligible_for_multi_seat_data_sharing_consent_sheet(originalTransactionID: UInt64, eligibility: String)
 
     case sk2_multi_seat_requires_xcode_27_3
 
@@ -386,6 +390,14 @@ extension StoreKitStrings: LogMessage {
         case .sk2_multi_seat_data_sharing_consent_eligibility_requires_xcode_27_3:
             return "Could not check multiseat data sharing consent eligibility because the app was not " +
             "built with Xcode 27.3 or later."
+
+        case .sk2_multi_seat_data_sharing_consent_sheet_requires_xcode_27_3:
+            return "Presenting the multiseat data sharing consent sheet requires that your app be built " +
+            "with Xcode 27.3 or later."
+
+        case let .sk2_ineligible_for_multi_seat_data_sharing_consent_sheet(originalTransactionID, eligibility):
+            return "Not presenting the multiseat data sharing consent sheet for original transaction ID " +
+            "\(originalTransactionID) because the customer is ineligible: \(eligibility)."
 
         case .sk2_multi_seat_requires_xcode_27_3:
             return "Multiseat subscription APIs require that your app be built with Xcode 27.3 or later."

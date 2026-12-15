@@ -298,6 +298,12 @@ NSURL *url;
         [p presentMultiSeatInvitationSheetForPackage:pack
                                   fromViewController:viewController
                                           completion:^(NSError * _Nullable error) { }];
+        [p presentMultiSeatDataSharingConsentSheetForStoreProduct:storeProduct
+                                               fromViewController:viewController
+                                                       completion:^(NSError * _Nullable error) { }];
+        [p presentMultiSeatDataSharingConsentSheetForPackage:pack
+                                          fromViewController:viewController
+                                                  completion:^(NSError * _Nullable error) { }];
     }
 #endif
 

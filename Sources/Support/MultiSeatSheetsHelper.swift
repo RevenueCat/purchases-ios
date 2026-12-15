@@ -32,6 +32,16 @@ internal protocol MultiSeatSheetsHelperType {
         for product: StoreProduct,
         from controller: UIViewController
     ) async throws
+
+    @available(iOS 27.3, *)
+    @available(macOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    func presentMultiSeatDataSharingConsentSheet(
+        for product: StoreProduct,
+        from controller: UIViewController
+    ) async throws
     #endif
 
     #if os(macOS) && canImport(AppKit)
@@ -93,9 +103,27 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
         for product: StoreProduct,
         from controller: UIViewController
     ) async throws {
-        try await self.presentMultiSeatSheet(for: product) { originalTransactionID in
+        try await self.runInvitationSheetFlow(for: product) { originalTransactionID in
             // The presenter is `@MainActor`, so this call hops to the main actor.
             try await self.multiSeatSheetPresenter.presentMultiSeatInvitationSheet(
+                from: controller,
+                originalTransactionID: originalTransactionID
+            )
+        }
+    }
+
+    @available(iOS 27.3, *)
+    @available(macOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    func presentMultiSeatDataSharingConsentSheet(
+        for product: StoreProduct,
+        from controller: UIViewController
+    ) async throws {
+        try await self.runDataSharingConsentSheetFlow(for: product) { originalTransactionID in
+            // The presenter is `@MainActor`, so this call hops to the main actor.
+            try await self.multiSeatSheetPresenter.presentMultiSeatDataSharingConsentSheet(
                 from: controller,
                 originalTransactionID: originalTransactionID
             )
@@ -113,7 +141,7 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
         for product: StoreProduct,
         from window: NSWindow
     ) async throws {
-        try await self.presentMultiSeatSheet(for: product) { originalTransactionID in
+        try await self.runInvitationSheetFlow(for: product) { originalTransactionID in
             // The presenter is `@MainActor`, so this call hops to the main actor.
             try await self.multiSeatSheetPresenter.presentMultiSeatInvitationSheet(
                 from: window,
@@ -123,11 +151,11 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     }
     #endif
 
-    /// Shared flow for the imperative (UIKit/AppKit) multiseat sheet presentations:
+    /// Shared flow for the imperative (UIKit/AppKit) multiseat invitation sheet presentations:
     /// looks up the original transaction ID with ``originalTransactionIDForMultiSeatSheet(for:)``, calls
     /// `presentSheet` with it, and maps any error thrown by `presentSheet` with ``mapMultiSeatSheetError(_:)``.
     @available(iOS 27.3, macOS 27.3, tvOS 27.3, visionOS 27.3, watchOS 27.3, *)
-    private func presentMultiSeatSheet(
+    private func runInvitationSheetFlow(
         for product: StoreProduct,
         presentSheet: (_ originalTransactionID: UInt64) async throws -> Void
     ) async throws {
@@ -143,6 +171,53 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     }
 
     #if os(iOS) || os(macOS)
+    /// Shared flow for the imperative (UIKit/AppKit) multiseat data sharing consent sheet presentations:
+    /// looks up the original transaction ID with ``originalTransactionIDForMultiSeatSheet(for:)``, checks that
+    /// the customer is eligible for data sharing consent (throwing ``ErrorCode/ineligibleError`` if not), calls
+    /// `presentSheet` with it, and maps any error thrown by `presentSheet` with ``mapMultiSeatSheetError(_:)``.
+    @available(iOS 27.3, macOS 27.3, *)
+    @available(tvOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(visionOS, unavailable)
+    private func runDataSharingConsentSheetFlow(
+        for product: StoreProduct,
+        presentSheet: (_ originalTransactionID: UInt64) async throws -> Void
+    ) async throws {
+        let originalTransactionID = try await self.originalTransactionIDForMultiSeatSheet(for: product)
+
+        try await self.validateEligibleForMultiSeatDataSharingConsent(originalTransactionID: originalTransactionID)
+
+        do {
+            try await presentSheet(originalTransactionID)
+        } catch {
+            if let mappedError = Self.mapMultiSeatSheetError(error) {
+                throw mappedError
+            }
+        }
+    }
+
+    /// Checks with StoreKit that the customer is eligible to give multiseat data sharing consent for
+    /// `originalTransactionID`.
+    /// - Throws: ``ErrorCode/ineligibleError`` if the customer is ineligible, or a `PurchasesError` mapped from
+    /// the error thrown by StoreKit if the eligibility check fails.
+    @available(iOS 27.3, macOS 27.3, *)
+    @available(tvOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(visionOS, unavailable)
+    private func validateEligibleForMultiSeatDataSharingConsent(originalTransactionID: UInt64) async throws {
+        let consentEligibility = try await self.multiSeatDataSharingConsentEligibility(
+            originalTransactionID: originalTransactionID
+        )
+
+        guard consentEligibility.isEligible else {
+            Logger.warn(Strings.storeKit.sk2_ineligible_for_multi_seat_data_sharing_consent_sheet(
+                originalTransactionID: originalTransactionID,
+                eligibility: consentEligibility.rawValue
+            ))
+            throw ErrorUtils.ineligibleError()
+        }
+    }
+
     /// Looks up the original transaction ID of the customer's active subscription in `product`'s subscription
     /// group, and checks with StoreKit whether the customer can be asked for multiseat data sharing consent.
     ///

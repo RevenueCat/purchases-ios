@@ -59,6 +59,38 @@ final class MockMultiSeatSheetPresenter: MultiSeatSheetPresenterType {
         }
     }
 
+    struct DataSharingConsentSheetInvocation {
+        let controller: UIViewController
+        let originalTransactionID: UInt64
+    }
+
+    private let _stubbedDataSharingConsentSheetError: Atomic<Error?> = .init(nil)
+    private let _dataSharingConsentSheetInvocations: Atomic<[DataSharingConsentSheetInvocation]> = .init([])
+
+    /// The error thrown by ``presentMultiSeatDataSharingConsentSheet(from:originalTransactionID:)``, if any.
+    var stubbedDataSharingConsentSheetError: Error? {
+        get { self._stubbedDataSharingConsentSheetError.value }
+        set { self._stubbedDataSharingConsentSheetError.value = newValue }
+    }
+
+    var dataSharingConsentSheetInvocations: [DataSharingConsentSheetInvocation] {
+        return self._dataSharingConsentSheetInvocations.value
+    }
+
+    @MainActor
+    func presentMultiSeatDataSharingConsentSheet(
+        from controller: UIViewController,
+        originalTransactionID: UInt64
+    ) async throws {
+        self._dataSharingConsentSheetInvocations.modify {
+            $0.append(.init(controller: controller, originalTransactionID: originalTransactionID))
+        }
+
+        if let error = self.stubbedDataSharingConsentSheetError {
+            throw error
+        }
+    }
+
     #endif
 
     // MARK: - AppKit
