@@ -2,6 +2,10 @@
 
 This file provides guidance to AI coding agents when working with code in this repository.
 
+## Where to make changes
+
+RevenueCat employees should make SDK changes in [`RevenueCat/purchases`](https://github.com/RevenueCat/purchases). External contributors should open pull requests in [`RevenueCat/purchases-ios`](https://github.com/RevenueCat/purchases-ios).
+
 **Before changing or reviewing Swift code, read [Contributing/SwiftStyleGuide.swift](Contributing/SwiftStyleGuide.swift).** Check new or modified code against its guidelines. During reviews, report actionable violations alongside correctness and API compatibility issues, even when builds and tests pass.
 
 ## Project Overview
