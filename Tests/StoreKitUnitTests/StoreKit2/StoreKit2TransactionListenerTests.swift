@@ -392,7 +392,9 @@ class StoreKit2TransactionListenerDiagnosticsTests: StoreKit2TransactionListener
         expect(params.environment) == "xcode"
 
         #if compiler(>=6.0)
-        expect(params.price) == 39.99
+        if #available(iOS 17.2, macOS 14.2, tvOS 17.2, watchOS 10.2, visionOS 1.1, *) {
+            expect(params.price) == 39.99
+        }
         if #available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, visionOS 1.0, *) {
             expect(params.storefront) == "USA"
             expect(params.reason) == "PURCHASE"
@@ -415,7 +417,9 @@ class StoreKit2TransactionListenerDiagnosticsTests: StoreKit2TransactionListener
         expect(params.environment) == "xcode"
 
         #if compiler(>=6.0)
-        expect(params.price) == 39.99
+        if #available(iOS 17.2, macOS 14.2, tvOS 17.2, watchOS 10.2, visionOS 1.1, *) {
+            expect(params.price) == 39.99
+        }
 
         if #available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, visionOS 1.0, *) {
             expect(params.storefront) == "USA"
@@ -446,7 +450,9 @@ class StoreKit2TransactionListenerDiagnosticsTests: StoreKit2TransactionListener
         expect(expirationDate.timeIntervalSince(params.purchaseDate)) == 2 // see setShortestTestSessionTimeRate()
 
         #if compiler(>=6.0)
-        expect(params.price) == 4.99
+        if #available(iOS 17.2, macOS 14.2, tvOS 17.2, watchOS 10.2, visionOS 1.1, *) {
+            expect(params.price) == 4.99
+        }
 
         if #available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, visionOS 1.0, *) {
             expect(params.storefront) == "USA"
