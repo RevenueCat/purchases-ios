@@ -9,5 +9,7 @@ gem 'rest-client', '2.1.0'
 gem 'nokogiri'
 gem 'abbrev'
 
-eval_gemfile("fastlane/Pluginfile")
+gem 'fastlane-plugin-create_xcframework', git: "https://github.com/RevenueCat/fastlane-plugin-create_xcframework"
+gem "fastlane-plugin-revenuecat_internal", git: "https://github.com/RevenueCat/fastlane-plugin-revenuecat_internal", tag: "v0.8.0"
+gem 'fastlane-plugin-sentry'
 
