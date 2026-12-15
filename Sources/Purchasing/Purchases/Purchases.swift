@@ -3184,6 +3184,32 @@ extension Purchases {
 // MARK: - Multiseat Sheet Presentations
 extension Purchases {
 
+    #if os(iOS) || os(macOS)
+    @available(iOS 27.3, macOS 27.3, *)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    @_spi(Experimental)
+    @objc(multiSeatDataSharingConsentEligibilityForStoreProduct:completion:)
+    public func multiSeatDataSharingConsentEligibility(
+        for storeProduct: StoreProduct
+    ) async throws -> MultiSeatDataSharingConsentEligibility {
+        return try await self.multiSeatSheetsHelper.multiSeatDataSharingConsentEligibility(for: storeProduct)
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    @_spi(Experimental)
+    @objc(multiSeatDataSharingConsentEligibilityForPackage:completion:)
+    public func multiSeatDataSharingConsentEligibility(
+        for package: Package
+    ) async throws -> MultiSeatDataSharingConsentEligibility {
+        return try await self.multiSeatDataSharingConsentEligibility(for: package.storeProduct)
+    }
+    #endif
+
     // UIKit
     #if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
     @available(iOS 27.3, *)

@@ -141,6 +141,16 @@ enum StoreKitStrings {
         subscriptionGroupID: String,
         ownershipTypes: [PurchaseOwnershipType]
     )
+
+    case sk2_checking_multi_seat_data_sharing_consent_eligibility(originalTransactionID: UInt64)
+
+    case sk2_received_multi_seat_data_sharing_consent_eligibility(originalTransactionID: UInt64, eligibility: String)
+
+    case sk2_multi_seat_data_sharing_consent_eligibility_requires_xcode_27_3
+
+    case sk2_multi_seat_requires_xcode_27_3
+
+    case sk2_unknown_multi_seat_data_sharing_consent_eligibility(eligibility: String)
 }
 
 extension StoreKitStrings: LogMessage {
@@ -364,6 +374,24 @@ extension StoreKitStrings: LogMessage {
             return "The customer has access to an active subscription in subscription group " +
             "'\(subscriptionGroupID)' (ownership type: \(ownershipTypes)), but did not purchase it. " +
             "Only the customer who purchased a subscription can manage it."
+
+        case let .sk2_checking_multi_seat_data_sharing_consent_eligibility(originalTransactionID):
+            return "Checking multiseat data sharing consent eligibility for original transaction ID " +
+            "\(originalTransactionID)."
+
+        case let .sk2_received_multi_seat_data_sharing_consent_eligibility(originalTransactionID, eligibility):
+            return "Obtained multiseat data sharing consent eligibility for original transaction ID " +
+            "\(originalTransactionID): \(eligibility)"
+
+        case .sk2_multi_seat_data_sharing_consent_eligibility_requires_xcode_27_3:
+            return "Could not check multiseat data sharing consent eligibility because the app was not " +
+            "built with Xcode 27.3 or later."
+
+        case .sk2_multi_seat_requires_xcode_27_3:
+            return "Multiseat subscription APIs require that your app be built with Xcode 27.3 or later."
+
+        case let .sk2_unknown_multi_seat_data_sharing_consent_eligibility(eligibility):
+            return "Unknown multiseat data sharing consent eligibility received from StoreKit: \(eligibility)."
         }
     }
 

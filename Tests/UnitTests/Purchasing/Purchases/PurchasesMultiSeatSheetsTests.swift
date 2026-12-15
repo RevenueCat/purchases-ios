@@ -73,6 +73,66 @@ class PurchasesMultiSeatSheetsTests: BasePurchasesTests {
         expect(self.mockMultiSeatSheetsHelper.originalTransactionIDInvocations).to(haveCount(1))
     }
 
+    // MARK: - Data sharing consent eligibility
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityForStoreProductForwardsToHelperAndReturnsItsResult() async throws {
+        let product = Self.product
+        self.mockMultiSeatSheetsHelper.stubbedDataSharingConsentEligibilityResult = .success(.alreadyConsented)
+
+        let eligibility = try await self.purchases.multiSeatDataSharingConsentEligibility(for: product)
+
+        expect(eligibility) == .alreadyConsented
+        let invocations = self.mockMultiSeatSheetsHelper.dataSharingConsentEligibilityInvocations
+        expect(invocations).to(haveCount(1))
+        expect(invocations.first) === product
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityForStoreProductPropagatesHelperError() async throws {
+        self.mockMultiSeatSheetsHelper.stubbedDataSharingConsentEligibilityResult = .failure(
+            ErrorUtils.storeProblemError()
+        )
+
+        do {
+            _ = try await self.purchases.multiSeatDataSharingConsentEligibility(for: Self.product)
+            fail("Expected checking data sharing consent eligibility to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.storeProblemError))
+        }
+
+        expect(self.mockMultiSeatSheetsHelper.dataSharingConsentEligibilityInvocations).to(haveCount(1))
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityForPackageForwardsPackageProductToHelper() async throws {
+        let package = Self.package
+        self.mockMultiSeatSheetsHelper.stubbedDataSharingConsentEligibilityResult = .success(.notAppleManaged)
+
+        let eligibility = try await self.purchases.multiSeatDataSharingConsentEligibility(for: package)
+
+        expect(eligibility) == .notAppleManaged
+        let invocations = self.mockMultiSeatSheetsHelper.dataSharingConsentEligibilityInvocations
+        expect(invocations).to(haveCount(1))
+        expect(invocations.first) === package.storeProduct
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityForPackagePropagatesHelperError() async throws {
+        self.mockMultiSeatSheetsHelper.stubbedDataSharingConsentEligibilityResult = .failure(
+            ErrorUtils.storeProblemError()
+        )
+
+        do {
+            _ = try await self.purchases.multiSeatDataSharingConsentEligibility(for: Self.package)
+            fail("Expected checking data sharing consent eligibility to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.storeProblemError))
+        }
+
+        expect(self.mockMultiSeatSheetsHelper.dataSharingConsentEligibilityInvocations).to(haveCount(1))
+    }
+
     #if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
     // MARK: - StoreProduct
 

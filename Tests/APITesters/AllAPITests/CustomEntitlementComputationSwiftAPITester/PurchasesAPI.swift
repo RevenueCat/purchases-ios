@@ -271,6 +271,15 @@ private func checkAsyncMethods(purchases: Purchases) async {
 #endif
         }
 
+        #if os(iOS) || os(macOS)
+        if #available(iOS 27.3, macOS 27.3, *) {
+            let _: MultiSeatDataSharingConsentEligibility = try await purchases
+                .multiSeatDataSharingConsentEligibility(for: stp)
+            let _: MultiSeatDataSharingConsentEligibility = try await purchases
+                .multiSeatDataSharingConsentEligibility(for: pack)
+        }
+        #endif
+
         #if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
         if #available(iOS 27.3, *) {
             let viewController: UIViewController! = nil

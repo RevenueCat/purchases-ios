@@ -46,6 +46,14 @@ internal protocol MultiSeatSheetsHelperType {
     ) async throws
     #endif
 
+    #if os(iOS) || os(macOS)
+    /// See ``MultiSeatSheetsHelper/multiSeatDataSharingConsentEligibility(for:)``.
+    @available(iOS 27.3, macOS 27.3, *)
+    func multiSeatDataSharingConsentEligibility(
+        for product: StoreProduct
+    ) async throws -> MultiSeatDataSharingConsentEligibility
+    #endif
+
     /// See ``MultiSeatSheetsHelper/originalTransactionIDForMultiSeatSheet(for:)``.
     @available(iOS 27.3, macOS 27.3, tvOS 27.3, visionOS 27.3, watchOS 27.3, *)
     func originalTransactionIDForMultiSeatSheet(for product: StoreProduct) async throws -> UInt64
@@ -57,17 +65,21 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     private let systemInfo: SystemInfo
     private let transactionFetcher: StoreKit2TransactionFetcherType
     private let multiSeatSheetPresenter: MultiSeatSheetPresenterType
+    private let multiSeatDataSharingConsentEligibilityChecker: MultiSeatDataSharingConsentEligibilityCheckerType
     private let supportsMultiSeatPurchaseCalculator: MultiSeatSheetsHelper.SupportsMultiSeatPurchaseCalculator
 
     init(
         systemInfo: SystemInfo,
         transactionFetcher: StoreKit2TransactionFetcherType,
         multiSeatSheetPresenter: MultiSeatSheetPresenterType = StoreKitMultiSeatSheetPresenter(),
+        multiSeatDataSharingConsentEligibilityChecker: MultiSeatDataSharingConsentEligibilityCheckerType =
+            MultiSeatDataSharingConsentEligibilityChecker(),
         supportsMultiSeatPurchaseCalculator: MultiSeatSheetsHelper.SupportsMultiSeatPurchaseCalculator = .init()
     ) {
         self.systemInfo = systemInfo
         self.transactionFetcher = transactionFetcher
         self.multiSeatSheetPresenter = multiSeatSheetPresenter
+        self.multiSeatDataSharingConsentEligibilityChecker = multiSeatDataSharingConsentEligibilityChecker
         self.supportsMultiSeatPurchaseCalculator = supportsMultiSeatPurchaseCalculator
     }
 
@@ -130,6 +142,45 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
         }
     }
 
+    #if os(iOS) || os(macOS)
+    /// Looks up the original transaction ID of the customer's active subscription in `product`'s subscription
+    /// group, and checks with StoreKit whether the customer can be asked for multiseat data sharing consent.
+    ///
+    /// - Throws: A `PurchasesError` if eligibility can't be checked for `product`, or mapped from the error
+    /// thrown by StoreKit if the eligibility check fails.
+    @available(iOS 27.3, macOS 27.3, *)
+    @available(tvOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(visionOS, unavailable)
+    func multiSeatDataSharingConsentEligibility(
+        for product: StoreProduct
+    ) async throws -> MultiSeatDataSharingConsentEligibility {
+        let subscriptionGroupIdentifier = try self.validateCanPresentMultiSeatSheet(for: product)
+        guard let originalTransactionID = await self.transactionFetcher.originalTransactionIDForActiveSubscription(
+            inGroup: subscriptionGroupIdentifier
+        ) else {
+            return .noOwnedActiveSubscription
+        }
+
+        return try await self.multiSeatDataSharingConsentEligibility(originalTransactionID: originalTransactionID)
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    @available(tvOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(visionOS, unavailable)
+    private func multiSeatDataSharingConsentEligibility(
+        originalTransactionID: UInt64
+    ) async throws -> MultiSeatDataSharingConsentEligibility {
+        do {
+            return try await self.multiSeatDataSharingConsentEligibilityChecker
+                .multiSeatDataSharingConsentEligibility(originalTransactionID: originalTransactionID)
+        } catch {
+            throw ErrorUtils.purchasesError(withStoreKitError: error)
+        }
+    }
+    #endif
+
     /// Validates that a multiseat sheet can be presented for `product`, and looks up the original transaction ID
     /// of the customer's active subscription in the product's subscription group.
     ///
@@ -187,26 +238,27 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
 
         if storeProduct.testStoreProduct != nil {
             throw ErrorUtils.unsupportedError(
-                message: "Cannot present multiseat sheets for Test Store products."
+                message: "Multiseat subscription APIs are not supported for Test Store products."
             )
         }
 
         if storeProduct.installmentsInfo != nil {
             throw ErrorUtils.unsupportedError(
-                message: "Cannot present multiseat sheets for products with installments."
+                message: "Multiseat subscription APIs are not supported for products with installments."
             )
         }
 
         guard let subscriptionGroupIdentifier = storeProduct.subscriptionGroupIdentifier else {
             throw ErrorUtils.unsupportedError(
-                message: "Cannot present multiseat sheet for this product: " +
+                message: "Multiseat subscription APIs are not supported for this product: " +
                 "the subscription group identifier is missing."
             )
         }
 
         guard storeProduct.sk2Product != nil else {
             throw ErrorUtils.unsupportedError(
-                message: "Cannot present multiseat sheets for products that are not StoreKit 2 products."
+                message: "Multiseat subscription APIs are not supported for products " +
+                "that are not StoreKit 2 products."
             )
         }
 
@@ -216,7 +268,7 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
             storeProduct: storeProduct
         ) else {
             throw ErrorUtils.unsupportedError(
-                message: "Cannot present multiseat sheets for StoreKit 2 products " +
+                message: "Multiseat subscription APIs are not supported for StoreKit 2 products " +
                 "that do not support multiseat purchases."
             )
         }
@@ -227,8 +279,7 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     @available(iOS 27.3, macOS 27.3, tvOS 27.3, visionOS 27.3, watchOS 27.3, *)
     private func validateCanPresentMultiSeatSheet(for storeProduct: StoreProduct) throws -> String {
         throw ErrorUtils.unsupportedError(
-            message: "Cannot present Apple multiseat invitation sheet. Please build your app " +
-            "with Xcode 27.3+ to present the sheet."
+            message: Strings.storeKit.sk2_multi_seat_requires_xcode_27_3.description
         )
     }
     #endif

@@ -75,6 +75,7 @@ func main() -> Int {
 
     checkMultiSeatTieredPricingAPI()
     checkMultiSeatPriceTierAPI()
+    checkMultiSeatDataSharingConsentEligibilityAPI()
 
     checkVerificationResultAPI()
 

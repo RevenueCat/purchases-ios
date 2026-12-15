@@ -939,10 +939,62 @@ public protocol PurchasesType: AnyObject {
 
     #endif
 
+    #if os(iOS) || os(macOS)
+
+        /**
+         * Checks whether the subscriber can be asked for consent to share their multiseat group's
+         * information with your app, for the subscription group of the given product.
+         *
+         * Only offer the consent request when ``MultiSeatDataSharingConsentEligibility/isEligible`` is `true`.
+         * Eligibility tells you whether you can ask, not what the group purchaser chose.
+         *
+         * - Parameter storeProduct: A multi-seat subscription ``StoreProduct``. Eligibility is checked for the
+         * product's subscription group.
+         *
+         * - Returns: Whether the subscriber can be asked for consent, and if not, why.
+         *
+         * - throws: An `Error` if eligibility can't be checked.
+         */
+        @available(iOS 27.3, macOS 27.3, *)
+        @available(watchOS, unavailable)
+        @available(tvOS, unavailable)
+        @available(visionOS, unavailable)
+        @_spi(Experimental)
+        @objc(multiSeatDataSharingConsentEligibilityForStoreProduct:completion:)
+        func multiSeatDataSharingConsentEligibility(
+            for storeProduct: StoreProduct
+        ) async throws -> MultiSeatDataSharingConsentEligibility
+
+        /**
+         * Checks whether the subscriber can be asked for consent to share their multiseat group's
+         * information with your app, for the subscription group of the given package's product.
+         *
+         * Only offer the consent request when ``MultiSeatDataSharingConsentEligibility/isEligible`` is `true`.
+         * Eligibility tells you whether you can ask, not what the group purchaser chose.
+         *
+         * - Parameter package: A ``Package`` whose ``Package/storeProduct`` is a multi-seat subscription.
+         * Eligibility is checked for the product's subscription group.
+         *
+         * - Returns: Whether the subscriber can be asked for consent, and if not, why.
+         *
+         * - throws: An `Error` if eligibility can't be checked.
+         */
+        @available(iOS 27.3, macOS 27.3, *)
+        @available(watchOS, unavailable)
+        @available(tvOS, unavailable)
+        @available(visionOS, unavailable)
+        @_spi(Experimental)
+        @objc(multiSeatDataSharingConsentEligibilityForPackage:completion:)
+        func multiSeatDataSharingConsentEligibility(
+            for package: Package
+        ) async throws -> MultiSeatDataSharingConsentEligibility
+
+    #endif
+
     #if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
 
         /**
-         * Presents the App Store's multi-seat invitation sheet for the subscription group of the given product,
+         * Presents the App Store's multiseat invitation sheet for the subscription group of the given product,
          * allowing the subscriber to invite other people to share the seats of their multi-seat subscription.
          *
          * - Parameter storeProduct: A multi-seat subscription ``StoreProduct``. The sheet is presented for the
@@ -967,7 +1019,7 @@ public protocol PurchasesType: AnyObject {
         ) async throws
 
         /**
-         * Presents the App Store's multi-seat invitation sheet for the subscription group of the given package's
+         * Presents the App Store's multiseat invitation sheet for the subscription group of the given package's
          * product, allowing the subscriber to invite other people to share the seats of their multi-seat subscription.
          *
          * - Parameter package: A ``Package`` whose ``Package/storeProduct`` is a multi-seat subscription.

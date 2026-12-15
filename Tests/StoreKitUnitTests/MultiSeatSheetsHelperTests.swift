@@ -13,7 +13,7 @@
 
 import Foundation
 import Nimble
-@testable import RevenueCat
+@testable @_spi(Experimental) import RevenueCat
 import StoreKit
 import XCTest
 
@@ -31,11 +31,13 @@ class MultiSeatSheetsHelperTests: StoreKitConfigTestCase {
 
     private var presenter: MockMultiSeatSheetPresenter!
     private var transactionFetcher: MockStoreKit2TransactionFetcher!
+    private var eligibilityChecker: MockMultiSeatDataSharingConsentEligibilityChecker!
 
     override func setUp() async throws {
         try await super.setUp()
         try AvailabilityChecks.iOS273APIAvailableOrSkipTest()
         self.presenter = MockMultiSeatSheetPresenter()
+        self.eligibilityChecker = MockMultiSeatDataSharingConsentEligibilityChecker()
         self.transactionFetcher = MockStoreKit2TransactionFetcher()
         self.transactionFetcher.stubbedOriginalTransactionIDForActiveSubscription = Self.originalTransactionID
     }
@@ -345,6 +347,7 @@ private extension MultiSeatSheetsHelperTests {
             ),
             transactionFetcher: self.transactionFetcher,
             multiSeatSheetPresenter: self.presenter,
+            multiSeatDataSharingConsentEligibilityChecker: self.eligibilityChecker,
             supportsMultiSeatPurchaseCalculator: .init(overrideValue: supportsMultiSeatPurchaseOverride)
         )
     }
@@ -500,6 +503,213 @@ extension MultiSeatSheetsHelperTests {
         expect(self.presenter.invitationSheetInvocations).to(haveCount(1))
     }
 
+}
+#endif
+
+// MARK: - Data Sharing Consent Eligibility
+
+// Like the AppKit tests above, these need Swift 6.4.4 (Xcode 27.3): before it, `validateCanPresentMultiSeatSheet`
+// always throws `unsupportedError`, and StoreKit's eligibility type doesn't exist.
+#if (os(iOS) || os(macOS)) && compiler(>=6.4.4)
+@available(iOS 15.0, macOS 12.0, *)
+extension MultiSeatSheetsHelperTests {
+
+    // --- Result
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityChecksTheActiveSubscriptionsOriginalTransactionID() async throws {
+        let eligibility = try await self.dataSharingConsentEligibilityForValidMultiSeatProduct()
+
+        expect(eligibility) == .eligible
+        expect(self.transactionFetcher.invokedOriginalTransactionIDForActiveSubscriptionGroupIDs.value) == [
+            "7096FF06"
+        ]
+        expect(self.eligibilityChecker.invocations) == [Self.originalTransactionID]
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityReturnsEveryIneligibilityReasonWithoutThrowing() async throws {
+        let reasons: [MultiSeatDataSharingConsentEligibility] = [
+            .alreadyConsented,
+            .noOwnedActiveSubscription,
+            .notAppleManaged
+        ]
+
+        for reason in reasons {
+            self.eligibilityChecker.stubbedResult = .success(reason)
+
+            let eligibility = try await self.dataSharingConsentEligibilityForValidMultiSeatProduct()
+
+            expect(eligibility) == reason
+            expect(eligibility.isEligible) == false
+        }
+    }
+
+    // --- Eligibility check error mapping
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityPassesThroughPurchasesError() async throws {
+        let error = await self.dataSharingConsentEligibility(
+            simulatedEligibilityCheckError: ErrorUtils.unsupportedError(message: "Requires Xcode 27.3")
+        )
+
+        expect(error).to(matchError(ErrorCode.unsupportedError))
+        expect(error?.localizedDescription).to(contain("Requires Xcode 27.3"))
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityMapsNetworkStoreKitErrorToNetworkError() async throws {
+        let error = await self.dataSharingConsentEligibility(
+            simulatedEligibilityCheckError: StoreKitError.networkError(URLError(.notConnectedToInternet))
+        )
+
+        expect(error).to(matchError(ErrorCode.networkError))
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityMapsSystemStoreKitErrorToStoreProblemError() async throws {
+        let error = await self.dataSharingConsentEligibility(
+            simulatedEligibilityCheckError: StoreKitError.systemError(NSError(domain: "test", code: 1))
+        )
+
+        expect(error).to(matchError(ErrorCode.storeProblemError))
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityMapsNotEntitledStoreKitErrorToStoreProblemError() async throws {
+        let error = await self.dataSharingConsentEligibility(simulatedEligibilityCheckError: StoreKitError.notEntitled)
+
+        expect(error).to(matchError(ErrorCode.storeProblemError))
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityMapsUnknownStoreKitErrorToStoreProblemError() async throws {
+        let error = await self.dataSharingConsentEligibility(simulatedEligibilityCheckError: StoreKitError.unknown)
+
+        expect(error).to(matchError(ErrorCode.storeProblemError))
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityMapsUserCancelledStoreKitErrorToPurchaseCancelledError() async throws {
+        let error = await self.dataSharingConsentEligibility(
+            simulatedEligibilityCheckError: StoreKitError.userCancelled
+        )
+
+        expect(error).to(matchError(ErrorCode.purchaseCancelledError))
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityMapsNonStoreKitErrorToUnknownError() async throws {
+        let error = await self.dataSharingConsentEligibility(
+            simulatedEligibilityCheckError: NSError(domain: "test", code: 1)
+        )
+
+        expect(error).to(matchError(ErrorCode.unknownError))
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityMapsCancellationErrorToUnknownError() async throws {
+        let error = await self.dataSharingConsentEligibility(simulatedEligibilityCheckError: CancellationError())
+
+        expect(error).to(matchError(ErrorCode.unknownError))
+    }
+
+    // --- Validation and original transaction ID lookup
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityDoesNotCheckEligibilityWhenValidationFails() async throws {
+        let helper = self.makeHelper(storeKitVersion: .storeKit1)
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+
+        do {
+            _ = try await helper.multiSeatDataSharingConsentEligibility(for: product)
+            fail("Expected checking data sharing consent eligibility to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.featureNotSupportedWithStoreKit1))
+        }
+
+        expect(self.transactionFetcher.invokedOriginalTransactionIDForActiveSubscriptionGroupIDs.value).to(beEmpty())
+        expect(self.eligibilityChecker.invocations).to(beEmpty())
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityReturnsNoOwnedActiveSubscriptionWithoutAnActiveSubscription()
+    async throws {
+        self.transactionFetcher.stubbedOriginalTransactionIDForActiveSubscription = nil
+
+        let eligibility = try await self.dataSharingConsentEligibilityForValidMultiSeatProduct()
+
+        expect(eligibility) == .noOwnedActiveSubscription
+        expect(self.transactionFetcher.invokedOriginalTransactionIDForActiveSubscriptionGroupIDs.value) == [
+            "7096FF06"
+        ]
+        expect(self.eligibilityChecker.invocations).to(beEmpty())
+    }
+
+    // --- Conversion from StoreKit
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityConvertsEveryKnownStoreKitEligibility() throws {
+        typealias StoreKitEligibility = StoreKit.Product.SubscriptionInfo.MultiSeatDataSharingConsentEligibility
+
+        let expectations: [(StoreKitEligibility, MultiSeatDataSharingConsentEligibility)] = [
+            (.eligible, .eligible),
+            (.ineligible(.alreadyConsented), .alreadyConsented),
+            (.ineligible(.noOwnedActiveSubscription), .noOwnedActiveSubscription),
+            (.ineligible(.notAppleManaged), .notAppleManaged)
+        ]
+
+        for (storeKitEligibility, expected) in expectations {
+            expect(try MultiSeatDataSharingConsentEligibility.from(storeKitEligibility: storeKitEligibility))
+                == expected
+        }
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentEligibilityThrowsForUnknownStoreKitIneligibilityReason() throws {
+        let storeKitEligibility = StoreKit.Product.SubscriptionInfo.MultiSeatDataSharingConsentEligibility.ineligible(
+            .init(rawValue: "someFutureReason")
+        )
+
+        expect { try MultiSeatDataSharingConsentEligibility.from(storeKitEligibility: storeKitEligibility) }
+            .to(throwError(ErrorCode.unsupportedError))
+    }
+}
+
+@available(iOS 15.0, macOS 12.0, *)
+private extension MultiSeatSheetsHelperTests {
+
+    /// Checks data sharing consent eligibility for a product that passes every validation check.
+    @available(iOS 27.3, macOS 27.3, *)
+    func dataSharingConsentEligibilityForValidMultiSeatProduct() async throws
+    -> MultiSeatDataSharingConsentEligibility {
+        let helper = self.makeHelper(supportsMultiSeatPurchaseOverride: true)
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+
+        return try await helper.multiSeatDataSharingConsentEligibility(for: product)
+    }
+
+    /// Checks data sharing consent eligibility for a valid multi-seat product while StoreKit's eligibility check
+    /// throws `simulatedEligibilityCheckError`, and returns the error thrown by the helper.
+    ///
+    /// Also checks that the eligibility check ran once with the original transaction ID.
+    @available(iOS 27.3, macOS 27.3, *)
+    func dataSharingConsentEligibility(simulatedEligibilityCheckError: Error) async -> Error? {
+        self.eligibilityChecker.stubbedResult = .failure(simulatedEligibilityCheckError)
+
+        var thrownError: Error?
+        do {
+            _ = try await self.dataSharingConsentEligibilityForValidMultiSeatProduct()
+            fail("Expected checking data sharing consent eligibility to throw")
+        } catch {
+            thrownError = error
+        }
+
+        expect(thrownError).to(beAKindOf(PurchasesError.self))
+        expect(self.eligibilityChecker.invocations) == [Self.originalTransactionID]
+
+        return thrownError
+    }
 }
 #endif
 

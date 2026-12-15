@@ -30,6 +30,7 @@
 #import "RCStorefrontAPI.h"
 #import "RCMultiSeatTieredPricingAPI.h"
 #import "RCMultiSeatPriceTierAPI.h"
+#import "RCMultiSeatDataSharingConsentEligibilityAPI.h"
 #import "RCStoreProductAPI.h"
 #import "RCStoreProductDiscountAPI.h"
 #import "RCSubscriptionPeriodAPI.h"
@@ -90,6 +91,7 @@ int main(int argc, const char * argv[]) {
 
         [RCMultiSeatTieredPricingAPI checkAPI];
         [RCMultiSeatPriceTierAPI checkAPI];
+        [RCMultiSeatDataSharingConsentEligibilityAPI checkAPI];
 
         [RCStoreProductAPI checkAPI];
 

@@ -12,7 +12,7 @@
 //  Created by Will Taylor on 11/13/26.
 
 import Foundation
-@testable import RevenueCat
+@testable @_spi(Experimental) import RevenueCat
 
 #if canImport(UIKit)
 import UIKit
@@ -99,6 +99,34 @@ final class MockMultiSeatSheetsHelper: MultiSeatSheetsHelperType {
         if let error = self.stubbedInvitationSheetError {
             throw error
         }
+    }
+    #endif
+
+    // MARK: - Data sharing consent eligibility
+    #if os(iOS) || os(macOS)
+
+    private let _stubbedDataSharingConsentEligibilityResult: Atomic<
+        Result<MultiSeatDataSharingConsentEligibility, Error>
+    > = .init(.success(.eligible))
+    private let _dataSharingConsentEligibilityInvocations: Atomic<[StoreProduct]> = .init([])
+
+    /// The result of ``multiSeatDataSharingConsentEligibility(for:)``. Defaults to `.eligible`.
+    var stubbedDataSharingConsentEligibilityResult: Result<MultiSeatDataSharingConsentEligibility, Error> {
+        get { self._stubbedDataSharingConsentEligibilityResult.value }
+        set { self._stubbedDataSharingConsentEligibilityResult.value = newValue }
+    }
+
+    var dataSharingConsentEligibilityInvocations: [StoreProduct] {
+        return self._dataSharingConsentEligibilityInvocations.value
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func multiSeatDataSharingConsentEligibility(
+        for product: StoreProduct
+    ) async throws -> MultiSeatDataSharingConsentEligibility {
+        self._dataSharingConsentEligibilityInvocations.modify { $0.append(product) }
+
+        return try self.stubbedDataSharingConsentEligibilityResult.get()
     }
     #endif
 
