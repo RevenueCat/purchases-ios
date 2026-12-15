@@ -179,6 +179,7 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
     func testPurchaseWhileServerIsDownPostsReceiptAfterServerComesBack() async throws {
         self.logger.clearMessages()
+        self.setLongestTestSessionTimeRate(self.testSession)
 
         // 1. Purchase while server is down
         self.serverDown()
