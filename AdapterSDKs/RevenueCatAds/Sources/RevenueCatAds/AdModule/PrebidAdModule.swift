@@ -112,6 +112,7 @@ final class PrebidInterstitial: NSObject, AdModuleInterstitial {
             return AdsError(code: .loadFailed, message: "The ad failed to load without an error.")
         }
 
+        // Internal from Prebid 3.5.0, which has no public replacement; Package.swift pins 3.4.1 for this.
         let resultCode = (error as NSError).userInfo[PrebidConstants.FETCH_DEMAND_RESULT_KEY] as? Int
         if resultCode == ResultCode.prebidDemandNoBids.rawValue {
             return AdsError(code: .noFill, message: "No ad was available.", underlyingError: error)

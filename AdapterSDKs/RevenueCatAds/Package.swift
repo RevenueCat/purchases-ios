@@ -18,7 +18,9 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "purchases-ios", path: "../.."),
-        .package(url: "https://github.com/prebid/prebid-mobile-ios.git", "3.4.1"..<"4.0.0")
+        // Exact: Prebid 3.5.0 made `PrebidConstants.FETCH_DEMAND_RESULT_KEY` internal in a minor release,
+        // so a range lets a new resolve break the build. Bump deliberately; keep Tuist/Package.swift in sync.
+        .package(url: "https://github.com/prebid/prebid-mobile-ios.git", exact: "3.4.1")
     ],
     targets: [
         .target(

@@ -298,6 +298,7 @@ platform :ios do
   lane :record_and_upload_v2_snapshots do |options|
     provided_target_repository_path = options[:target_repository_path].to_s.strip
     upload_to_sentry = options[:upload_to_sentry].to_s == "true"
+    skip_signing = options[:skip_signing].to_s == "true"
     UI.user_error!("At least one of target_repository_path or upload_to_sentry must be provided.") if provided_target_repository_path.empty? && !upload_to_sentry
 
     this_commit_hash = sh("git", "rev-parse", "HEAD").strip
@@ -332,7 +333,7 @@ platform :ios do
     paywall_template_screenshot_platforms.each do |platform|
       UI.message("Generating screenshots for platform: #{platform}")
 
-      output_dir = record_paywall_screenshots(platform: platform)
+      output_dir = record_paywall_screenshots(platform: platform, skip_signing: skip_signing)
       UI.message("Output directory for #{platform}: #{output_dir}")
 
       if target_repository_path
@@ -564,8 +565,10 @@ platform :ios do
       xcargs += ["TARGETED_DEVICE_FAMILY='#{targeted_device_families[platform]}'"]
     end
 
-    Dir.chdir("../Tests/UnitTestsHostApp/fastlane") do
-      match(type: "development", readonly: true)
+    unless options[:skip_signing]
+      Dir.chdir("../Tests/UnitTestsHostApp/fastlane") do
+        match(type: "development", readonly: true)
+      end
     end
 
     scan_options = {
@@ -595,6 +598,13 @@ platform :ios do
     UI.message("Found #{pngs.count} V2 snapshot images")
 
     output_dir
+  end
+
+  desc "Install signing assets needed to record paywall screenshots"
+  lane :prepare_paywall_screenshot_signing do
+    Dir.chdir("../Tests/UnitTestsHostApp/fastlane") do
+      match(type: "development", readonly: true)
+    end
   end
 
   desc "Record SwiftUI preview snapshots and upload to Sentry"

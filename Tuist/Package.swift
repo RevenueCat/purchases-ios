@@ -80,9 +80,10 @@ let package = Package(
             url: "https://github.com/googleads/swift-package-manager-google-mobile-ads.git",
             "12.0.0"..<"14.0.0"
         ),
+        // Keep in sync with the exact pin in AdapterSDKs/RevenueCatAds/Package.swift.
         .package(
             url: "https://github.com/prebid/prebid-mobile-ios.git",
-            "3.4.1"..<"4.0.0"
+            exact: "3.4.1"
         ),
         .package(
             url: "https://github.com/AliSoftware/OHHTTPStubs",
