@@ -1,21 +1,21 @@
 {
   "WebBundleURLPublishingCPUTests/testCPUTimeAcrossMultipleWorkflows()" : {
-    "cpuTimeSeconds" : 0.3654590555,
+    "cpuTimeSeconds" : 0.326536751,
     "environment" : {
       "architecture" : "arm64",
       "model" : "iPhone18,3",
-      "os" : "Version 27.0 (Build 24A434)",
-      "xcodeBuild" : "27A266a"
+      "os" : "Version 27.3 (Build 24C64)",
+      "xcodeBuild" : "27C47"
     },
     "workloadSHA256" : "596667e911cb6a11f714ef44daa541a2d2c8b715f7bc33feee12372f79583188"
   },
   "WebBundleURLPublishingCPUTests/testCPUTimeAcrossMultipleWorkflowsIncludingAssetPrewarming()" : {
-    "cpuTimeSeconds" : 0.34862945749999996,
+    "cpuTimeSeconds" : 0.347179226,
     "environment" : {
       "architecture" : "arm64",
       "model" : "iPhone18,3",
-      "os" : "Version 27.0 (Build 24A434)",
-      "xcodeBuild" : "27A266a"
+      "os" : "Version 27.3 (Build 24C64)",
+      "xcodeBuild" : "27C47"
     },
     "workloadSHA256" : "596667e911cb6a11f714ef44daa541a2d2c8b715f7bc33feee12372f79583188"
   },
@@ -23,20 +23,20 @@
     "environment" : {
       "architecture" : "arm64",
       "model" : "iPhone18,3",
-      "os" : "Version 27.0 (Build 24A434)",
-      "xcodeBuild" : "27A266a"
+      "os" : "Version 27.3 (Build 24C64)",
+      "xcodeBuild" : "27C47"
     },
-    "peakMemoryMiB" : 45.21541748046875,
+    "peakMemoryMiB" : 46.349853515625,
     "workloadSHA256" : "596667e911cb6a11f714ef44daa541a2d2c8b715f7bc33feee12372f79583188"
   },
   "WorkflowPrewarmingMemoryTests/testPublishWebBundleURLsPeakMemory()" : {
     "environment" : {
       "architecture" : "arm64",
       "model" : "iPhone18,3",
-      "os" : "Version 27.0 (Build 24A434)",
-      "xcodeBuild" : "27A266a"
+      "os" : "Version 27.3 (Build 24C64)",
+      "xcodeBuild" : "27C47"
     },
-    "peakMemoryMiB" : 45.21229248046875,
+    "peakMemoryMiB" : 46.393603515625,
     "workloadSHA256" : "959a1c94069c07a67398bdbdb641bf6b48a18ab7bd956f7b48e982d4bffc6d04"
   }
 }
