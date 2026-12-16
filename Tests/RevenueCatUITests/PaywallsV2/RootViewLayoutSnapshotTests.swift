@@ -150,6 +150,77 @@ final class RootViewLayoutSnapshotTests: BaseSnapshotTest {
         try assertPWENG317ResponsiveHero(layout: .overlay, withHeader: true)
     }
 
+    func testContentScrollsBehindNonHeroHeader() throws {
+        let redURL = try Self.pweng317ImageURL(color: .red, name: "scroll-behind")
+        let text = PaywallComponent.text(.init(
+            text: "overlay", color: .init(light: .hex("#000000")),
+            size: .init(width: .fill, height: .fixed(60)), fontSize: 16
+        ))
+        let image = PaywallComponent.image(.init(
+            source: .init(light: .init(width: 400, height: 240, original: redURL, heic: redURL, heicLowRes: redURL)),
+            size: .init(width: .fill, height: .fixed(240)), fitMode: .fill
+        ))
+        let config = PaywallComponentsData.PaywallComponentsConfig(
+            stack: .init(
+                components: [text] + Array(repeating: image, count: 5),
+                dimension: .vertical(.leading, .start),
+                size: .init(width: .fill, height: .fill), spacing: 0,
+                overflow: .scroll
+            ),
+            header: .init(stack: .init(components: [text])),
+            stickyFooter: nil, background: .color(.init(light: .hex("#FFFFFF")))
+        )
+        let provider = PaywallsV2LayoutFixtures.uiConfigProvider
+        let state = try PaywallsV2View.createPaywallState(
+            componentsConfig: config, componentsLocalizations: ["en_US": ["overlay": .string("Header")]],
+            preferredLocales: [Locale(identifier: "en_US")], defaultLocale: "en_US", uiConfigProvider: provider,
+            offering: PaywallsV2LayoutFixtures.offering, introEligibilityChecker: Self.eligibleChecker,
+            showZeroDecimalPlacePrices: false, colorScheme: .light
+        ).get()
+        let eligibility = IntroOfferEligibilityContext(introEligibilityChecker: Self.eligibleChecker)
+        let view = LoadedPaywallsV2View(
+            introOfferEligibilityContext: eligibility, paywallState: state, uiConfigProvider: provider,
+            selectedPackageContext: .init(package: nil, variableContext: .init(packages: [])),
+            workflowDefaultPackage: nil, onDismiss: {}
+        )
+        .measurePaywallWindowSize()
+        .environmentObject(eligibility)
+        .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
+        .environmentObject(PurchaseHandler.mock())
+        .environment(\.isRunningSnapshots, true)
+        let controller = UIHostingController(rootView: view)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        func waitForRedTop(_ condition: (Int) -> Bool) -> Int? {
+            let deadline = Date().addingTimeInterval(5)
+            var redTop: Int?
+            repeat {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+                redTop = Self.pweng317FirstColoredRow(Self.pweng317Capture(window), green: false)
+            } while Date() < deadline && !(redTop.map(condition) ?? false)
+            return redTop
+        }
+        func scrollView(in view: UIView) -> UIScrollView? {
+            return view as? UIScrollView ?? view.subviews.lazy.compactMap(scrollView(in:)).first
+        }
+
+        // At rest, the content starts below the header.
+        let restingTop = try XCTUnwrap(waitForRedTop { _ in true })
+        let scroll = try XCTUnwrap(scrollView(in: controller.view))
+        XCTAssertGreaterThanOrEqual(restingTop, Int(window.safeAreaInsets.top) + 60 + 60)
+
+        // Once scrolled, it passes behind the transparent header up to the top of the screen.
+        scroll.setContentOffset(CGPoint(x: 0, y: scroll.contentOffset.y + 300), animated: false)
+        let scrolledTop = try XCTUnwrap(waitForRedTop { $0 <= 1 })
+        XCTAssertLessThanOrEqual(scrolledTop, 1)
+    }
+
     private enum HeroLayout {
         case vertical, overlay, nestedCard
     }
