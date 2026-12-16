@@ -1914,6 +1914,35 @@ SWIFT_CLASS("_TtC10RevenueCat12MediatorName")
 + (nonnull instancetype)new SWIFT_UNAVAILABLE_MSG("-init is unavailable");
 @end
 
+/// Whether the subscriber can be asked for consent to share their multiseat group’s information with your app,
+/// and if not, why.
+/// Only display the consent sheet when <code>isEligible</code> is <code>true</code>. Eligibility tells you whether you can ask,
+/// not what the group purchaser chose.
+SWIFT_CLASS_NAMED("MultiSeatDataSharingConsentEligibility")
+@interface RCMultiSeatDataSharingConsentEligibility : NSObject
+/// The subscriber can be asked for consent.
+SWIFT_CLASS_PROPERTY(@property (nonatomic, class, readonly, strong) RCMultiSeatDataSharingConsentEligibility * _Nonnull eligible;)
++ (RCMultiSeatDataSharingConsentEligibility * _Nonnull)eligible SWIFT_WARN_UNUSED_RESULT;
+/// The group purchaser already consented to share their multiseat group’s information. Don’t ask again.
+SWIFT_CLASS_PROPERTY(@property (nonatomic, class, readonly, strong) RCMultiSeatDataSharingConsentEligibility * _Nonnull alreadyConsented;)
++ (RCMultiSeatDataSharingConsentEligibility * _Nonnull)alreadyConsented SWIFT_WARN_UNUSED_RESULT;
+/// The person isn’t the group purchaser of an active multiseat subscription for the original transaction.
+SWIFT_CLASS_PROPERTY(@property (nonatomic, class, readonly, strong) RCMultiSeatDataSharingConsentEligibility * _Nonnull noOwnedActiveSubscription;)
++ (RCMultiSeatDataSharingConsentEligibility * _Nonnull)noOwnedActiveSubscription SWIFT_WARN_UNUSED_RESULT;
+/// The subscription uses developer-hosted invitations, so your own records describe the group.
+SWIFT_CLASS_PROPERTY(@property (nonatomic, class, readonly, strong) RCMultiSeatDataSharingConsentEligibility * _Nonnull notAppleManaged;)
++ (RCMultiSeatDataSharingConsentEligibility * _Nonnull)notAppleManaged SWIFT_WARN_UNUSED_RESULT;
+/// String representation of the eligibility.
+@property (nonatomic, readonly, copy) NSString * _Nonnull rawValue;
+/// Whether the subscriber can be asked for consent.
+@property (nonatomic, readonly) BOOL isEligible;
+- (BOOL)isEqual:(id _Nullable)object SWIFT_WARN_UNUSED_RESULT;
+@property (nonatomic, readonly) NSUInteger hash;
+@property (nonatomic, readonly, copy) NSString * _Nonnull description;
+- (nonnull instancetype)init SWIFT_UNAVAILABLE;
++ (nonnull instancetype)new SWIFT_UNAVAILABLE_MSG("-init is unavailable");
+@end
+
 @class NSNumber;
 @class NSDecimalNumber;
 /// One tier of a multiseat subscription’s tiered-based pricing.
@@ -3236,6 +3265,34 @@ SWIFT_PROTOCOL_NAMED("PurchasesType")
 /// the <code>CustomerInfo</code> will be opened. If <code>CustomerInfo/managementURL</code> is not available,
 /// the App Store’s subscription management section will be opened.
 - (void)showManageSubscriptionsWithCompletionHandler:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(macos,introduced=10.15) SWIFT_AVAILABILITY(ios,introduced=13.0) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable);
+/// Checks whether the subscriber can be asked for consent to share their multiseat group’s
+/// information with your app, for the subscription group of the given product.
+/// Only offer the consent request when <code>MultiSeatDataSharingConsentEligibility/isEligible</code> is <code>true</code>.
+/// Eligibility tells you whether you can ask, not what the group purchaser chose.
+/// \param storeProduct A multi-seat subscription <code>StoreProduct</code>. Eligibility is checked for the
+/// product’s subscription group.
+///
+///
+/// throws:
+/// An <code>Error</code> if eligibility can’t be checked.
+///
+/// returns:
+/// Whether the subscriber can be asked for consent, and if not, why.
+- (void)multiSeatDataSharingConsentEligibilityForStoreProduct:(RCStoreProduct * _Nonnull)storeProduct completion:(void (^ _Nonnull)(RCMultiSeatDataSharingConsentEligibility * _Nullable, NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3) SWIFT_AVAILABILITY(ios,introduced=27.3);
+/// Checks whether the subscriber can be asked for consent to share their multiseat group’s
+/// information with your app, for the subscription group of the given package’s product.
+/// Only offer the consent request when <code>MultiSeatDataSharingConsentEligibility/isEligible</code> is <code>true</code>.
+/// Eligibility tells you whether you can ask, not what the group purchaser chose.
+/// \param package A <code>Package</code> whose <code>Package/storeProduct</code> is a multi-seat subscription.
+/// Eligibility is checked for the product’s subscription group.
+///
+///
+/// throws:
+/// An <code>Error</code> if eligibility can’t be checked.
+///
+/// returns:
+/// Whether the subscriber can be asked for consent, and if not, why.
+- (void)multiSeatDataSharingConsentEligibilityForPackage:(RCPackage * _Nonnull)package completion:(void (^ _Nonnull)(RCMultiSeatDataSharingConsentEligibility * _Nullable, NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3) SWIFT_AVAILABILITY(ios,introduced=27.3);
 /// Presents the App Store’s multi-seat invitation sheet for the subscription group of the given product,
 /// allowing the subscriber to invite other people to share the seats of their multi-seat subscription.
 /// note:
@@ -3570,11 +3627,6 @@ SWIFT_PROTOCOL("_TtP10RevenueCat29PurchasesOrchestratorDelegate_")
 @end
 
 @interface RCPurchases (SWIFT_EXTENSION(RevenueCat))
-- (void)presentMultiSeatInvitationSheetForStoreProduct:(RCStoreProduct * _Nonnull)storeProduct fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
-- (void)presentMultiSeatInvitationSheetForPackage:(RCPackage * _Nonnull)package fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
-@end
-
-@interface RCPurchases (SWIFT_EXTENSION(RevenueCat))
 SWIFT_CLASS_PROPERTY(@property (nonatomic, class, strong) RCPlatformInfo * _Nullable platformInfo;)
 + (RCPlatformInfo * _Nullable)platformInfo SWIFT_WARN_UNUSED_RESULT;
 + (void)setPlatformInfo:(RCPlatformInfo * _Nullable)value;
@@ -3609,6 +3661,13 @@ SWIFT_AVAILABILITY(visionos,introduced=2.0) SWIFT_AVAILABILITY(watchos,introduce
 /// offers for the provided product.
 ///
 - (void)eligibleWinBackOffersForPackage:(RCPackage * _Nonnull)package completion:(void (^ _Nonnull)(NSArray<RCWinBackOffer *> * _Nullable, NSError * _Nullable))completion SWIFT_AVAILABILITY(visionos,introduced=2.0) SWIFT_AVAILABILITY(watchos,introduced=11.0) SWIFT_AVAILABILITY(tvos,introduced=18.0) SWIFT_AVAILABILITY(macos,introduced=15.0) SWIFT_AVAILABILITY(ios,introduced=18.0);
+@end
+
+@interface RCPurchases (SWIFT_EXTENSION(RevenueCat))
+- (void)multiSeatDataSharingConsentEligibilityForStoreProduct:(RCStoreProduct * _Nonnull)storeProduct completion:(void (^ _Nonnull)(RCMultiSeatDataSharingConsentEligibility * _Nullable, NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3) SWIFT_AVAILABILITY(ios,introduced=27.3);
+- (void)multiSeatDataSharingConsentEligibilityForPackage:(RCPackage * _Nonnull)package completion:(void (^ _Nonnull)(RCMultiSeatDataSharingConsentEligibility * _Nullable, NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3) SWIFT_AVAILABILITY(ios,introduced=27.3);
+- (void)presentMultiSeatInvitationSheetForStoreProduct:(RCStoreProduct * _Nonnull)storeProduct fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
+- (void)presentMultiSeatInvitationSheetForPackage:(RCPackage * _Nonnull)package fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
 @end
 
 @interface RCPurchases (SWIFT_EXTENSION(RevenueCat))
@@ -3708,13 +3767,6 @@ SWIFT_AVAILABILITY(visionos,introduced=2.0) SWIFT_AVAILABILITY(watchos,introduce
 @end
 
 @interface RCPurchases (SWIFT_EXTENSION(RevenueCat))
-- (void)getVirtualCurrenciesWithCompletion:(void (^ _Nonnull)(RCVirtualCurrencies * _Nullable, NSError * _Nullable))completion;
-@property (nonatomic, readonly, strong) RCVirtualCurrencies * _Nullable cachedVirtualCurrencies;
-- (void)invalidateVirtualCurrenciesCache;
-- (void)spendVirtualCurrenciesWithAmounts:(NSDictionary<NSString *, NSNumber *> * _Nonnull)amounts reference:(NSString * _Nullable)reference completion:(void (^ _Nonnull)(RCVirtualCurrencies * _Nullable, NSError * _Nullable))completion;
-@end
-
-@interface RCPurchases (SWIFT_EXTENSION(RevenueCat))
 /// Enable debug logging. Useful for debugging issues with the lovely team @RevenueCat.
 SWIFT_CLASS_PROPERTY(@property (nonatomic, class) BOOL debugLogsEnabled SWIFT_DEPRECATED_MSG("use Purchases.logLevel instead");)
 + (BOOL)debugLogsEnabled SWIFT_WARN_UNUSED_RESULT;
@@ -3740,6 +3792,13 @@ SWIFT_CLASS_PROPERTY(@property (nonatomic, class) BOOL debugLogsEnabled SWIFT_DE
 /// \param networkUserId User Id that should be sent to the network. Default is the current App User Id.
 ///
 + (void)addAttributionData:(NSDictionary<NSString *, id> * _Nonnull)data fromNetwork:(enum RCAttributionNetwork)network forNetworkUserId:(NSString * _Nullable)networkUserId SWIFT_DEPRECATED_MSG("Use the set<NetworkId> functions instead");
+@end
+
+@interface RCPurchases (SWIFT_EXTENSION(RevenueCat))
+- (void)getVirtualCurrenciesWithCompletion:(void (^ _Nonnull)(RCVirtualCurrencies * _Nullable, NSError * _Nullable))completion;
+@property (nonatomic, readonly, strong) RCVirtualCurrencies * _Nullable cachedVirtualCurrencies;
+- (void)invalidateVirtualCurrenciesCache;
+- (void)spendVirtualCurrenciesWithAmounts:(NSDictionary<NSString *, NSNumber *> * _Nonnull)amounts reference:(NSString * _Nullable)reference completion:(void (^ _Nonnull)(RCVirtualCurrencies * _Nullable, NSError * _Nullable))completion;
 @end
 
 @interface RCPurchases (SWIFT_EXTENSION(RevenueCat))
@@ -4765,12 +4824,12 @@ typedef SWIFT_ENUM_NAMED(NSInteger, RCSubscriptionPeriodUnit, "Unit", open) {
 };
 
 @interface RCSubscriptionPeriod (SWIFT_EXTENSION(RevenueCat))
-@property (nonatomic, readonly, copy) NSString * _Nonnull debugDescription;
+/// The number of units per subscription period
+@property (nonatomic, readonly) NSInteger numberOfUnits SWIFT_AVAILABILITY(macos,unavailable,message="'numberOfUnits' has been renamed to 'value'") SWIFT_AVAILABILITY(watchos,unavailable,message="'numberOfUnits' has been renamed to 'value'") SWIFT_AVAILABILITY(tvos,unavailable,message="'numberOfUnits' has been renamed to 'value'") SWIFT_AVAILABILITY(ios,unavailable,message="'numberOfUnits' has been renamed to 'value'");
 @end
 
 @interface RCSubscriptionPeriod (SWIFT_EXTENSION(RevenueCat))
-/// The number of units per subscription period
-@property (nonatomic, readonly) NSInteger numberOfUnits SWIFT_AVAILABILITY(macos,unavailable,message="'numberOfUnits' has been renamed to 'value'") SWIFT_AVAILABILITY(watchos,unavailable,message="'numberOfUnits' has been renamed to 'value'") SWIFT_AVAILABILITY(tvos,unavailable,message="'numberOfUnits' has been renamed to 'value'") SWIFT_AVAILABILITY(ios,unavailable,message="'numberOfUnits' has been renamed to 'value'");
+@property (nonatomic, readonly, copy) NSString * _Nonnull debugDescription;
 @end
 
 SWIFT_CLASS("_TtC10RevenueCat19TokenLogInOperation")
