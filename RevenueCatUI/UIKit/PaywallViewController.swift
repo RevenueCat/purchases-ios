@@ -155,7 +155,7 @@ public class PaywallViewController: UIViewController {
         self.configuration.workflowPresentationErrorHandler?(error, behavior)
     }
 
-    private weak var checkpointPresenterViewHiddenFromAccessibility: UIView?
+    private let checkpointPresenterViewsHiddenFromAccessibility = NSHashTable<UIView>.weakObjects()
 
     func presentForCheckpoint(from presenter: UIViewController, mode: FlowPresentationMode) {
         self.modalPresentationStyle = mode.modalPresentationStyle
@@ -173,12 +173,18 @@ public class PaywallViewController: UIViewController {
         }
         presenter.present(self, animated: true)
 
-        // Over-full-screen presentation keeps the presenting view in the accessibility tree.
-        if self.modalPresentationStyle == .overFullScreen,
-           let presenterView = self.presentingViewController?.viewIfLoaded,
-           !presenterView.accessibilityElementsHidden {
-            presenterView.accessibilityElementsHidden = true
-            self.checkpointPresenterViewHiddenFromAccessibility = presenterView
+        guard self.modalPresentationStyle == .overFullScreen else { return }
+
+        // A sheet and the screen behind it can both remain in the accessibility tree.
+        var coveredController = self.presentingViewController
+        while let controller = coveredController {
+            if let presenterView = controller.viewIfLoaded,
+               !presenterView.accessibilityElementsHidden,
+               !self.view.isDescendant(of: presenterView) {
+                presenterView.accessibilityElementsHidden = true
+                self.checkpointPresenterViewsHiddenFromAccessibility.add(presenterView)
+            }
+            coveredController = controller.presentingViewController
         }
     }
 
@@ -596,8 +602,10 @@ public class PaywallViewController: UIViewController {
 
     public override func viewDidDisappear(_ animated: Bool) {
         if self.isBeingDismissed {
-            self.checkpointPresenterViewHiddenFromAccessibility?.accessibilityElementsHidden = false
-            self.checkpointPresenterViewHiddenFromAccessibility = nil
+            for presenterView in self.checkpointPresenterViewsHiddenFromAccessibility.allObjects {
+                presenterView.accessibilityElementsHidden = false
+            }
+            self.checkpointPresenterViewsHiddenFromAccessibility.removeAllObjects()
         }
 
         if self.isBeingDismissed && !self.isDismissingForExitOffer {

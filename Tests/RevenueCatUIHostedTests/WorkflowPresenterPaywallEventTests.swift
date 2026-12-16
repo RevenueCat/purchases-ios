@@ -71,12 +71,30 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         )
     }
 
+    func testFullscreenCheckpointFlowHidesTheScreenBehindAnExistingSheet() async throws {
+        try await self.assertCheckpointPaywallEvents(
+            usesFlow: true,
+            presentationMode: .modalFullScreen,
+            presentsOverSheet: true
+        )
+    }
+
+    func testFullscreenCheckpointDefaultPaywallPreservesHiddenAccessibilityBehindASheet() async throws {
+        try await self.assertCheckpointPaywallEvents(
+            usesFlow: false,
+            presentationMode: .modalFullScreen,
+            presenterAccessibilityInitiallyHidden: true,
+            presentsOverSheet: true
+        )
+    }
+
     private func assertCheckpointPaywallEvents(
         usesFlow: Bool,
         presentationMode: FlowPresentationMode = .modalSheet,
         presenterAccessibilityInitiallyHidden: Bool = false,
         windowColor: UIColor? = nil,
-        expectedBackdrop: UIColor = .black
+        expectedBackdrop: UIColor = .black,
+        presentsOverSheet: Bool = false
     ) async throws {
         try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -130,6 +148,16 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         let listener = CheckpointFlowRecorder()
         purchases.addCheckpointListener(listener)
 
+        let sheet = presentsOverSheet ? UIViewController() : nil
+        if let sheet {
+            sheet.modalPresentationStyle = .pageSheet
+            sheet.sheetPresentationController?.detents = [.medium()]
+            await withCheckedContinuation { continuation in
+                host.present(sheet, animated: false) { continuation.resume() }
+            }
+        }
+        let checkpointPresenter = sheet ?? host
+
         purchases.checkpoint(
             "Onboarding",
             customVariables: ["source": "test"],
@@ -137,14 +165,19 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
             errorDialogFactory: nil,
             onInvocationEnd: {
                 XCTAssertEqual(host.view.accessibilityElementsHidden, presenterAccessibilityInitiallyHidden)
+                if let sheet {
+                    XCTAssertFalse(sheet.view.accessibilityElementsHidden)
+                    XCTAssertTrue(host.presentedViewController === sheet)
+                }
                 listener.events.append("end")
                 ended.fulfill()
             },
             { _ in listener.events.append("passed") }
         )
-        await expect((host.presentedViewController as? PaywallViewController)?.displayedOffering?.identifier)
-            .toEventually(equal(offering.identifier), timeout: .seconds(3))
-        let presentedPaywall = try XCTUnwrap(host.presentedViewController as? PaywallViewController)
+        await expect(
+            (checkpointPresenter.presentedViewController as? PaywallViewController)?.displayedOffering?.identifier
+        ).toEventually(equal(offering.identifier), timeout: .seconds(3))
+        let presentedPaywall = try XCTUnwrap(checkpointPresenter.presentedViewController as? PaywallViewController)
         let isFullScreen = presentationMode == .modalFullScreen
         XCTAssertEqual(presentedPaywall.modalPresentationStyle, isFullScreen ? .overFullScreen : .pageSheet)
         XCTAssertEqual(presentedPaywall.modalPresentationCapturesStatusBarAppearance, isFullScreen)
@@ -154,6 +187,10 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
                            isFullScreen ? expectedBackdrop.resolvedColor(with: traits) : nil)
         }
         XCTAssertEqual(host.view.accessibilityElementsHidden, isFullScreen || presenterAccessibilityInitiallyHidden)
+        if let sheet {
+            XCTAssertEqual(sheet.view.accessibilityElementsHidden, isFullScreen)
+            XCTAssertFalse(presentedPaywall.view.accessibilityElementsHidden)
+        }
         if isFullScreen {
             XCTAssertTrue(host.view.window === window)
         }
