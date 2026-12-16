@@ -132,7 +132,7 @@ class SystemInfo {
     }
 
     static var frameworkVersion: String {
-        return "5.111.0"
+        return "5.112.0-SNAPSHOT"
     }
 
     static var installationMethod: String {
