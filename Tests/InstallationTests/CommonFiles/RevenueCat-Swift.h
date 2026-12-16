@@ -3321,6 +3321,39 @@ SWIFT_PROTOCOL_NAMED("PurchasesType")
 /// throws:
 /// An <code>Error</code> if the sheet can’t be presented.
 - (void)presentMultiSeatInvitationSheetForPackage:(RCPackage * _Nonnull)package fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
+/// Presents the App Store’s multiseat data sharing consent sheet for the subscription group of the given
+/// product, asking the subscriber for consent to share their multiseat group’s information with your app.
+/// Before presenting the sheet, this checks that the subscriber is eligible to be asked.
+/// note:
+/// If the user dismisses the sheet, this method returns normally without throwing.
+/// In Objective-C, the completion handler is called with a <code>nil</code> error.
+/// \param storeProduct A multi-seat subscription <code>StoreProduct</code>.
+/// The sheet is presented for the product’s subscription group.
+///
+/// \param window The <code>NSWindow</code> to present the sheet from.
+///
+///
+/// throws:
+/// <code>ErrorCode/ineligibleError</code> if the subscriber isn’t eligible to be asked for consent,
+/// or another <code>Error</code> if the sheet can’t be presented.
+- (void)presentMultiSeatDataSharingConsentSheetForStoreProduct:(RCStoreProduct * _Nonnull)storeProduct fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
+/// Presents the App Store’s multiseat data sharing consent sheet for the subscription group of the given
+/// package’s product, asking the subscriber for consent to share their multiseat group’s information with
+/// your app.
+/// Before presenting the sheet, this checks that the subscriber is eligible to be asked.
+/// note:
+/// If the user dismisses the sheet, this method returns normally without throwing.
+/// In Objective-C, the completion handler is called with a <code>nil</code> error.
+/// \param package A <code>Package</code> whose <code>Package/storeProduct</code> is a multi-seat subscription.
+/// The sheet is presented for the product’s subscription group.
+///
+/// \param window The <code>NSWindow</code> to present the sheet from.
+///
+///
+/// throws:
+/// <code>ErrorCode/ineligibleError</code> if the subscriber isn’t eligible to be asked for consent,
+/// or another <code>Error</code> if the sheet can’t be presented.
+- (void)presentMultiSeatDataSharingConsentSheetForPackage:(RCPackage * _Nonnull)package fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
 /// <code>Attribution</code> object that is responsible for all explicit attribution APIs
 /// as well as subscriber attributes that RevenueCat offers.
 /// <h4>Example:</h4>
@@ -3668,6 +3701,8 @@ SWIFT_AVAILABILITY(visionos,introduced=2.0) SWIFT_AVAILABILITY(watchos,introduce
 - (void)multiSeatDataSharingConsentEligibilityForPackage:(RCPackage * _Nonnull)package completion:(void (^ _Nonnull)(RCMultiSeatDataSharingConsentEligibility * _Nullable, NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3) SWIFT_AVAILABILITY(ios,introduced=27.3);
 - (void)presentMultiSeatInvitationSheetForStoreProduct:(RCStoreProduct * _Nonnull)storeProduct fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
 - (void)presentMultiSeatInvitationSheetForPackage:(RCPackage * _Nonnull)package fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
+- (void)presentMultiSeatDataSharingConsentSheetForStoreProduct:(RCStoreProduct * _Nonnull)storeProduct fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
+- (void)presentMultiSeatDataSharingConsentSheetForPackage:(RCPackage * _Nonnull)package fromWindow:(NSWindow * _Nonnull)window completion:(void (^ _Nonnull)(NSError * _Nullable))completionHandler SWIFT_AVAILABILITY(visionos,unavailable) SWIFT_AVAILABILITY(tvos,unavailable) SWIFT_AVAILABILITY(watchos,unavailable) SWIFT_AVAILABILITY(ios,unavailable) SWIFT_AVAILABILITY(macos,introduced=27.3);
 @end
 
 @interface RCPurchases (SWIFT_EXTENSION(RevenueCat))
