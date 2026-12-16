@@ -1,17 +1,19 @@
 ## RevenueCat SDK
 ### ✨ New Features
-* feat(storekit): support the multiseat data consent sheet with UIKit ([`6cfbf3f`](https://github.com/RevenueCat/purchases-ios/commit/6cfbf3f9198927ab3acdd5282e764b7ff3408cbe)) via Will Taylor (@fire-at-will) ([RevenueCat/purchases#172](https://github.com/RevenueCat/purchases/pull/172))
-* feat(storekit): check multiseat data sharing consent eligibility ([`c4b9cd3`](https://github.com/RevenueCat/purchases-ios/commit/c4b9cd35e442c666507712a92311eb91b10b9018)) via Will Taylor (@fire-at-will) ([RevenueCat/purchases#171](https://github.com/RevenueCat/purchases/pull/171))
+* feat(storekit): support the multiseat data consent sheet with AppKit ([`6a9afc7`](https://github.com/RevenueCat/purchases-ios/commit/6a9afc790655b62fa334c2b8647286ff5831c4f4)) via Will Taylor (@fire-at-will) ([RevenueCat/purchases#188](https://github.com/RevenueCat/purchases/pull/188))
 ### 🐞 Bugfixes
-* Fix a duplicate key crash when decoding CustomerInfo ([`da7c3b3`](https://github.com/RevenueCat/purchases-ios/commit/da7c3b344cdc13b829ee2cdc61874a5109ae8e8a)) via Dave DeLong (@davedelong) ([RevenueCat/purchases-ios_internal#342](https://github.com/RevenueCat/purchases-ios_internal/pull/342))
-### 📦 Dependency Updates
-* \[RENOVATE\] Update dependency fastlane to v2.243.0 ([`9ca4855`](https://github.com/RevenueCat/purchases-ios/commit/9ca4855a3819606ee3809a4d4195eb528173a010)) via RevenueCat Git Bot (@RCGitBot) ([RevenueCat/purchases-ios_internal#433](https://github.com/RevenueCat/purchases-ios_internal/pull/433))
+* fix(ios): resolve Checkpoint requirements before rule eligibility ([`493e2d2`](https://github.com/RevenueCat/purchases-ios/commit/493e2d2d64d118ce0b8cbed71d6b6fd5baf361ac)) via Alex Tello Vidal (@alexindris) ([RevenueCat/purchases#223](https://github.com/RevenueCat/purchases/pull/223))
+* fix(ios): pin PrebidMobile to 3.4.1 for RevenueCatAds ([`99af001`](https://github.com/RevenueCat/purchases-ios/commit/99af00169aa5b2e8397b40c2a3aff599588d3345)) via claude\[bot\] (@claude\[bot\]) ([RevenueCat/purchases#194](https://github.com/RevenueCat/purchases/pull/194))
+
+## RevenueCatUI SDK
+### 🐞 Bugfixes
+* fix(checkpoints): hide accessibility behind presented sheets ([`b6a5d89`](https://github.com/RevenueCat/purchases-ios/commit/b6a5d895cc7336a5d220179c824ddf1424785f99)) via Takeichi Kanzaki Cabrera (@tkanzakic) ([RevenueCat/purchases#153](https://github.com/RevenueCat/purchases/pull/153))
+* fix(checkpoints): preserve app state during fullscreen presentation ([`5b08829`](https://github.com/RevenueCat/purchases-ios/commit/5b088294a27d6b92d423fbebc667959e09adbb2e)) via Takeichi Kanzaki Cabrera (@tkanzakic) ([RevenueCat/purchases#152](https://github.com/RevenueCat/purchases/pull/152))
+* fix(paywalls): deliver close events before exit offer handoff ([`943a60a`](https://github.com/RevenueCat/purchases-ios/commit/943a60a5fb435017d29019fdd318e10010626fbb)) via Takeichi Kanzaki Cabrera (@tkanzakic) ([RevenueCat/purchases#151](https://github.com/RevenueCat/purchases/pull/151))
 
 ### 🔄 Other Changes
-* ci(ios): test iOS 15 and 16 runtimes on Xcode 16 ([`89a26b0`](https://github.com/RevenueCat/purchases-ios/commit/89a26b055896c9e8c9595e021297406e52cb25eb)) via Rick (@rickvdl) ([RevenueCat/purchases#162](https://github.com/RevenueCat/purchases/pull/162))
-* ci: retry Tuist dependency installation ([`08d18f2`](https://github.com/RevenueCat/purchases-ios/commit/08d18f2232945cb580bb5b7cc7480ddc98a69481)) via Rick
-* ci: run Renovate on every SDK folder via Álvaro Brey
-* ci: declare fastlane plugins in each SDK's Gemfile via Álvaro Brey
-* ci(ios): develop, export and release ios from the monorepo via Álvaro Brey
-* fix(tests): stabilize OfflineStoreKit1IntegrationTests ([`c9081f5`](https://github.com/RevenueCat/purchases-ios/commit/c9081f5c65616840ef94fadf6d98a0e6157a6026)) via Rick (@rickvdl) ([RevenueCat/purchases-ios_internal#434](https://github.com/RevenueCat/purchases-ios_internal/pull/434))
-* ci: support more parallel test job runs for debugging ([`57c5132`](https://github.com/RevenueCat/purchases-ios/commit/57c5132509404ce93a77884d99d11da9e44f9d24)) via Rick (@rickvdl) ([RevenueCat/purchases-ios_internal#416](https://github.com/RevenueCat/purchases-ios_internal/pull/416))
+* ci: give every SDK's CircleCI schedules unique names ([`a165986`](https://github.com/RevenueCat/purchases-ios/commit/a165986cbacd7846cf974ee8a5c62880fbbeb348)) via Antonio Pallares (@ajpallares) ([RevenueCat/purchases#228](https://github.com/RevenueCat/purchases/pull/228))
+* ci: run Xcode 27 jobs on Xcode 27.3 ([`375a36c`](https://github.com/RevenueCat/purchases-ios/commit/375a36ce95f518d863e9bf98c04b23556d96ecff)) via Antonio Pallares (@ajpallares) ([RevenueCat/purchases#205](https://github.com/RevenueCat/purchases/pull/205))
+* ci: replace deprecated pipeline.trigger_source with pipeline.trigger.type ([`1963956`](https://github.com/RevenueCat/purchases-ios/commit/1963956ddfa165efc00bfcc9caba14246ff90183)) via Toni Rico (@tonidero) ([RevenueCat/purchases#221](https://github.com/RevenueCat/purchases/pull/221))
+* ci: run performance tests on Xcode 27.3 ([`d10abc4`](https://github.com/RevenueCat/purchases-ios/commit/d10abc470d0185e2ad2365ddc47cf66a16dcf892)) via Antonio Pallares (@ajpallares) ([RevenueCat/purchases#209](https://github.com/RevenueCat/purchases/pull/209))
+* docs: clarify where to make SDK changes ([`9c277d7`](https://github.com/RevenueCat/purchases-ios/commit/9c277d76f0ed8bac4ff84326914a5f024e6dfc74)) via Antonio Pallares (@ajpallares) ([RevenueCat/purchases#182](https://github.com/RevenueCat/purchases/pull/182))
