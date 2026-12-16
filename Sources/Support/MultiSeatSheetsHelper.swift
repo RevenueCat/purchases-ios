@@ -20,6 +20,7 @@ import UIKit
 import AppKit
 #endif
 
+// swiftlint:disable file_length
 internal protocol MultiSeatSheetsHelperType {
 
     #if (os(iOS) || targetEnvironment(macCatalyst)) && canImport(UIKit)
@@ -51,6 +52,16 @@ internal protocol MultiSeatSheetsHelperType {
     @available(tvOS, unavailable)
     @available(visionOS, unavailable)
     func presentMultiSeatInvitationSheet(
+        for product: StoreProduct,
+        from window: NSWindow
+    ) async throws
+
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    func presentMultiSeatDataSharingConsentSheet(
         for product: StoreProduct,
         from window: NSWindow
     ) async throws
@@ -144,6 +155,24 @@ internal struct MultiSeatSheetsHelper: MultiSeatSheetsHelperType {
         try await self.runInvitationSheetFlow(for: product) { originalTransactionID in
             // The presenter is `@MainActor`, so this call hops to the main actor.
             try await self.multiSeatSheetPresenter.presentMultiSeatInvitationSheet(
+                from: window,
+                originalTransactionID: originalTransactionID
+            )
+        }
+    }
+
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    func presentMultiSeatDataSharingConsentSheet(
+        for product: StoreProduct,
+        from window: NSWindow
+    ) async throws {
+        try await self.runDataSharingConsentSheetFlow(for: product) { originalTransactionID in
+            // The presenter is `@MainActor`, so this call hops to the main actor.
+            try await self.multiSeatSheetPresenter.presentMultiSeatDataSharingConsentSheet(
                 from: window,
                 originalTransactionID: originalTransactionID
             )

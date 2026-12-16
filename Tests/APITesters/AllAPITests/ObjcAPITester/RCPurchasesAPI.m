@@ -316,6 +316,12 @@ NSURL *url;
         [p presentMultiSeatInvitationSheetForPackage:pack
                                           fromWindow:window
                                           completion:^(NSError * _Nullable error) { }];
+        [p presentMultiSeatDataSharingConsentSheetForStoreProduct:storeProduct
+                                                       fromWindow:window
+                                                       completion:^(NSError * _Nullable error) { }];
+        [p presentMultiSeatDataSharingConsentSheetForPackage:pack
+                                                  fromWindow:window
+                                                  completion:^(NSError * _Nullable error) { }];
     }
 #endif
 

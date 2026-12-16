@@ -436,6 +436,8 @@ private func checkAsyncMethods(purchases: Purchases) async {
             let window: NSWindow! = nil
             try await purchases.presentMultiSeatInvitationSheet(for: stp, from: window)
             try await purchases.presentMultiSeatInvitationSheet(for: pack, from: window)
+            try await purchases.presentMultiSeatDataSharingConsentSheet(for: stp, from: window)
+            try await purchases.presentMultiSeatDataSharingConsentSheet(for: pack, from: window)
         }
         #endif
 

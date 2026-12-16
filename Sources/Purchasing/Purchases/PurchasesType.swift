@@ -1154,6 +1154,63 @@ public protocol PurchasesType: AnyObject {
             from window: NSWindow
         ) async throws
 
+        /**
+         * Presents the App Store's multiseat data sharing consent sheet for the subscription group of the given
+         * product, asking the subscriber for consent to share their multiseat group's information with your app.
+         *
+         * Before presenting the sheet, this checks that the subscriber is eligible to be asked.
+         *
+         * - Parameter storeProduct: A multi-seat subscription ``StoreProduct``.
+         * The sheet is presented for the product's subscription group.
+         * - Parameter window: The `NSWindow` to present the sheet from.
+         *
+         * - throws: ``ErrorCode/ineligibleError`` if the subscriber isn't eligible to be asked for consent,
+         * or another `Error` if the sheet can't be presented.
+         *
+         * - Note: If the user dismisses the sheet, this method returns normally without throwing.
+         * In Objective-C, the completion handler is called with a `nil` error.
+         */
+        @available(macOS 27.3, *)
+        @available(iOS, unavailable)
+        @available(watchOS, unavailable)
+        @available(tvOS, unavailable)
+        @available(visionOS, unavailable)
+        @_spi(Experimental)
+        @objc(presentMultiSeatDataSharingConsentSheetForStoreProduct:fromWindow:completion:)
+        func presentMultiSeatDataSharingConsentSheet(
+            for storeProduct: StoreProduct,
+            from window: NSWindow
+        ) async throws
+
+        /**
+         * Presents the App Store's multiseat data sharing consent sheet for the subscription group of the given
+         * package's product, asking the subscriber for consent to share their multiseat group's information with
+         * your app.
+         *
+         * Before presenting the sheet, this checks that the subscriber is eligible to be asked.
+         *
+         * - Parameter package: A ``Package`` whose ``Package/storeProduct`` is a multi-seat subscription.
+         * The sheet is presented for the product's subscription group.
+         * - Parameter window: The `NSWindow` to present the sheet from.
+         *
+         * - throws: ``ErrorCode/ineligibleError`` if the subscriber isn't eligible to be asked for consent,
+         * or another `Error` if the sheet can't be presented.
+         *
+         * - Note: If the user dismisses the sheet, this method returns normally without throwing.
+         * In Objective-C, the completion handler is called with a `nil` error.
+         */
+        @available(macOS 27.3, *)
+        @available(iOS, unavailable)
+        @available(watchOS, unavailable)
+        @available(tvOS, unavailable)
+        @available(visionOS, unavailable)
+        @_spi(Experimental)
+        @objc(presentMultiSeatDataSharingConsentSheetForPackage:fromWindow:completion:)
+        func presentMultiSeatDataSharingConsentSheet(
+            for package: Package,
+            from window: NSWindow
+        ) async throws
+
     #endif
 
     #if !ENABLE_CUSTOM_ENTITLEMENT_COMPUTATION

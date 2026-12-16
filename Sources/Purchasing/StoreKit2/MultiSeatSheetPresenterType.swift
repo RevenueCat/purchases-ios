@@ -58,6 +58,17 @@ internal protocol MultiSeatSheetPresenterType: Sendable {
         from window: NSWindow,
         originalTransactionID: UInt64
     ) async throws
+
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    @MainActor
+    func presentMultiSeatDataSharingConsentSheet(
+        from window: NSWindow,
+        originalTransactionID: UInt64
+    ) async throws
     #endif
 
 }
@@ -132,6 +143,28 @@ internal struct StoreKitMultiSeatSheetPresenter: MultiSeatSheetPresenterType {
         throw ErrorUtils.unsupportedError(
             message: "Cannot present Apple multiseat invitation sheet. Please build your app " +
             "with Xcode 27.3+ to present the sheet."
+        )
+        #endif
+    }
+
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    @MainActor
+    func presentMultiSeatDataSharingConsentSheet(
+        from window: NSWindow,
+        originalTransactionID: UInt64
+    ) async throws {
+        #if compiler(>=6.4.4)
+        try await StoreKit.AppStore.presentMultiSeatDataSharingConsentSheet(
+            from: window,
+            originalTransactionID: originalTransactionID
+        )
+        #else
+        throw ErrorUtils.unsupportedError(
+            message: Strings.storeKit.sk2_multi_seat_data_sharing_consent_sheet_requires_xcode_27_3.description
         )
         #endif
     }

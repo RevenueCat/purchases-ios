@@ -3307,6 +3307,37 @@ extension Purchases {
     ) async throws {
         try await self.presentMultiSeatInvitationSheet(for: package.storeProduct, from: window)
     }
+
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    @_spi(Experimental)
+    @objc(presentMultiSeatDataSharingConsentSheetForStoreProduct:fromWindow:completion:)
+    public func presentMultiSeatDataSharingConsentSheet(
+        for storeProduct: StoreProduct,
+        from window: NSWindow
+    ) async throws {
+        try await self.multiSeatSheetsHelper.presentMultiSeatDataSharingConsentSheet(
+            for: storeProduct,
+            from: window
+        )
+    }
+
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    @_spi(Experimental)
+    @objc(presentMultiSeatDataSharingConsentSheetForPackage:fromWindow:completion:)
+    public func presentMultiSeatDataSharingConsentSheet(
+        for package: Package,
+        from window: NSWindow
+    ) async throws {
+        try await self.presentMultiSeatDataSharingConsentSheet(for: package.storeProduct, from: window)
+    }
     #endif
 
     /// Used by the SwiftUI multiseat sheet modifiers, which need the original transaction ID before

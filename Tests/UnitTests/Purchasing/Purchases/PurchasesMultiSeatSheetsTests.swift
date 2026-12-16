@@ -350,6 +350,70 @@ extension PurchasesMultiSeatSheetsTests {
         expect(self.mockMultiSeatSheetsHelper.invitationSheetInvocations).to(haveCount(1))
     }
 
+    // MARK: - Data sharing consent sheet: StoreProduct
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitPresentDataSharingConsentSheetForStoreProductForwardsToHelper() async throws {
+        let product = Self.product
+        let window = NSWindow()
+
+        try await self.purchases.presentMultiSeatDataSharingConsentSheet(for: product, from: window)
+
+        let invocations = self.mockMultiSeatSheetsHelper.dataSharingConsentSheetInvocations
+        expect(invocations).to(haveCount(1))
+        expect(invocations.first?.product) === product
+        expect(invocations.first?.window) === window
+        expect(self.mockMultiSeatSheetsHelper.invitationSheetInvocations).to(beEmpty())
+    }
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitPresentDataSharingConsentSheetForStoreProductPropagatesHelperError() async throws {
+        self.mockMultiSeatSheetsHelper.stubbedDataSharingConsentSheetError = ErrorUtils.ineligibleError()
+
+        do {
+            try await self.purchases.presentMultiSeatDataSharingConsentSheet(for: Self.product, from: NSWindow())
+            fail("Expected presenting the data sharing consent sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.ineligibleError))
+        }
+
+        expect(self.mockMultiSeatSheetsHelper.dataSharingConsentSheetInvocations).to(haveCount(1))
+    }
+
+    // MARK: - Data sharing consent sheet: Package
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitPresentDataSharingConsentSheetForPackageForwardsPackageProductToHelper() async throws {
+        let package = Self.package
+        let window = NSWindow()
+
+        try await self.purchases.presentMultiSeatDataSharingConsentSheet(for: package, from: window)
+
+        let invocations = self.mockMultiSeatSheetsHelper.dataSharingConsentSheetInvocations
+        expect(invocations).to(haveCount(1))
+        expect(invocations.first?.product) === package.storeProduct
+        expect(invocations.first?.window) === window
+        expect(self.mockMultiSeatSheetsHelper.invitationSheetInvocations).to(beEmpty())
+    }
+
+    @MainActor
+    @available(macOS 27.3, *)
+    func testAppKitPresentDataSharingConsentSheetForPackagePropagatesHelperError() async throws {
+        self.mockMultiSeatSheetsHelper.stubbedDataSharingConsentSheetError = ErrorUtils.ineligibleError()
+
+        do {
+            try await self.purchases.presentMultiSeatDataSharingConsentSheet(for: Self.package, from: NSWindow())
+            fail("Expected presenting the data sharing consent sheet to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.ineligibleError))
+        }
+
+        expect(self.mockMultiSeatSheetsHelper.dataSharingConsentSheetInvocations).to(haveCount(1))
+    }
+
 }
 #endif
 

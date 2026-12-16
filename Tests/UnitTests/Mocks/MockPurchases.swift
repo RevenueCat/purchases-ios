@@ -469,6 +469,30 @@ extension MockPurchases: PurchasesType {
         self.unimplemented()
     }
 
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    func presentMultiSeatDataSharingConsentSheet(
+        for storeProduct: StoreProduct,
+        from window: NSWindow
+    ) async throws {
+        self.unimplemented()
+    }
+
+    @available(macOS 27.3, *)
+    @available(iOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(tvOS, unavailable)
+    @available(visionOS, unavailable)
+    func presentMultiSeatDataSharingConsentSheet(
+        for package: Package,
+        from window: NSWindow
+    ) async throws {
+        self.unimplemented()
+    }
+
     #endif
 
     var attribution: Attribution {
