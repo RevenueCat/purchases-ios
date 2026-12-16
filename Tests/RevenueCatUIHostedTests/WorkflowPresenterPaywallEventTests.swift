@@ -33,7 +33,51 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         try await self.assertCheckpointPaywallEvents(usesFlow: false)
     }
 
-    private func assertCheckpointPaywallEvents(usesFlow: Bool) async throws {
+    func testFullscreenCheckpointFlowPreservesPresenter() async throws {
+        try await self.assertCheckpointPaywallEvents(usesFlow: true, presentationMode: .modalFullScreen)
+    }
+
+    func testFullscreenCheckpointDefaultPaywallPreservesPresenter() async throws {
+        try await self.assertCheckpointPaywallEvents(usesFlow: false, presentationMode: .modalFullScreen)
+    }
+
+    func testFullscreenCheckpointPreservesInitiallyHiddenAccessibility() async throws {
+        try await self.assertCheckpointPaywallEvents(
+            usesFlow: true,
+            presentationMode: .modalFullScreen,
+            presenterAccessibilityInitiallyHidden: true
+        )
+    }
+
+    func testFullscreenBackdropUsesOnlyOpaqueWindowColors() async throws {
+        for color in [UIColor.green, .clear, .red.withAlphaComponent(0.5)] {
+            try await self.assertCheckpointPaywallEvents(
+                usesFlow: true,
+                presentationMode: .modalFullScreen,
+                windowColor: color,
+                expectedBackdrop: color == .green ? .green : .black
+            )
+        }
+    }
+
+    func testFullscreenBackdropReevaluatesDynamicWindowOpacity() async throws {
+        let color = UIColor { $0.userInterfaceStyle == .dark ? .clear : .blue }
+        let expected = UIColor { $0.userInterfaceStyle == .dark ? .black : .blue }
+        try await self.assertCheckpointPaywallEvents(
+            usesFlow: false,
+            presentationMode: .modalFullScreen,
+            windowColor: color,
+            expectedBackdrop: expected
+        )
+    }
+
+    private func assertCheckpointPaywallEvents(
+        usesFlow: Bool,
+        presentationMode: FlowPresentationMode = .modalSheet,
+        presenterAccessibilityInitiallyHidden: Bool = false,
+        windowColor: UIColor? = nil,
+        expectedBackdrop: UIColor = .black
+    ) async throws {
         try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let suiteName = UUID().uuidString
@@ -42,8 +86,10 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         let previousWindow = scene.windows.first(where: \.isKeyWindow)
         let host = UIViewController()
         let window = UIWindow(windowScene: scene)
+        window.backgroundColor = windowColor
         window.rootViewController = host
         window.makeKeyAndVisible()
+        host.view.accessibilityElementsHidden = presenterAccessibilityInitiallyHidden
         Purchases.clearSingleton()
         Purchases.proxyURL = try XCTUnwrap(URL(string: "http://127.0.0.1:1"))
         defer {
@@ -87,8 +133,10 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         purchases.checkpoint(
             "Onboarding",
             customVariables: ["source": "test"],
+            presentationMode: presentationMode,
             errorDialogFactory: nil,
             onInvocationEnd: {
+                XCTAssertEqual(host.view.accessibilityElementsHidden, presenterAccessibilityInitiallyHidden)
                 listener.events.append("end")
                 ended.fulfill()
             },
@@ -96,10 +144,22 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         )
         await expect((host.presentedViewController as? PaywallViewController)?.displayedOffering?.identifier)
             .toEventually(equal(offering.identifier), timeout: .seconds(3))
-        let controller = try XCTUnwrap(host.presentedViewController as? PaywallViewController)
-        controller.dismiss(animated: false)
+        let presentedPaywall = try XCTUnwrap(host.presentedViewController as? PaywallViewController)
+        let isFullScreen = presentationMode == .modalFullScreen
+        XCTAssertEqual(presentedPaywall.modalPresentationStyle, isFullScreen ? .overFullScreen : .pageSheet)
+        XCTAssertEqual(presentedPaywall.modalPresentationCapturesStatusBarAppearance, isFullScreen)
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            XCTAssertEqual(presentedPaywall.view.backgroundColor?.resolvedColor(with: traits),
+                           isFullScreen ? expectedBackdrop.resolvedColor(with: traits) : nil)
+        }
+        XCTAssertEqual(host.view.accessibilityElementsHidden, isFullScreen || presenterAccessibilityInitiallyHidden)
+        if isFullScreen {
+            XCTAssertTrue(host.view.window === window)
+        }
+        presentedPaywall.dismiss(animated: false)
         await self.fulfillment(of: [ended], timeout: 3)
-        await expect(controller.displayedOffering).toEventually(beNil())
+        await expect(presentedPaywall.displayedOffering).toEventually(beNil())
 
         let sourceTypes = listener.flowEvents.compactMap { $0.property(for: FlowEvent.Keys.eventType) }
         XCTAssertFalse(sourceTypes.contains(FlowEvent.EventTypes.paywallImpression))

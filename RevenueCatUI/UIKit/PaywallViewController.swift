@@ -155,6 +155,33 @@ public class PaywallViewController: UIViewController {
         self.configuration.workflowPresentationErrorHandler?(error, behavior)
     }
 
+    private weak var checkpointPresenterViewHiddenFromAccessibility: UIView?
+
+    func presentForCheckpoint(from presenter: UIViewController, mode: FlowPresentationMode) {
+        self.modalPresentationStyle = mode.modalPresentationStyle
+        if self.modalPresentationStyle == .overFullScreen {
+            // Match the window visible through a transparent .fullScreen paywall.
+            // Keep the backdrop opaque so the presenting view cannot show through.
+            let windowColor = presenter.viewIfLoaded?.window?.backgroundColor
+            self.view.backgroundColor = UIColor { traits in
+                guard let color = windowColor?.resolvedColor(with: traits), color.cgColor.alpha == 1 else {
+                    return .black
+                }
+                return color
+            }
+            self.modalPresentationCapturesStatusBarAppearance = true
+        }
+        presenter.present(self, animated: true)
+
+        // Over-full-screen presentation keeps the presenting view in the accessibility tree.
+        if self.modalPresentationStyle == .overFullScreen,
+           let presenterView = self.presentingViewController?.viewIfLoaded,
+           !presenterView.accessibilityElementsHidden {
+            presenterView.accessibilityElementsHidden = true
+            self.checkpointPresenterViewHiddenFromAccessibility = presenterView
+        }
+    }
+
     func continueAfterCheckpointError() {
         self.dismiss(animated: true)
     }
@@ -568,6 +595,11 @@ public class PaywallViewController: UIViewController {
     }
 
     public override func viewDidDisappear(_ animated: Bool) {
+        if self.isBeingDismissed {
+            self.checkpointPresenterViewHiddenFromAccessibility?.accessibilityElementsHidden = false
+            self.checkpointPresenterViewHiddenFromAccessibility = nil
+        }
+
         if self.isBeingDismissed && !self.isDismissingForExitOffer {
             self.configuration.presentationBridge.trackWorkflowDismissal()
             _ = self.purchaseHandler.trackPaywallClose()

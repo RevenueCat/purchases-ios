@@ -477,8 +477,7 @@ private extension WorkflowPresenter {
         }
         let viewController = try self.makePaywallViewController(for: presentation, gateController: gateController)
         viewController.delegate = self
-        viewController.modalPresentationStyle = presentation.presentationMode.modalPresentationStyle
-        presentationViewController.present(viewController, animated: true)
+        viewController.presentForCheckpoint(from: presentationViewController, mode: presentation.presentationMode)
         guard viewController.presentingViewController != nil else {
             throw CheckpointError.presentationContextUnavailable
         }

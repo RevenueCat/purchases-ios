@@ -588,8 +588,7 @@ extension DefaultPaywallPresenter {
             presentedViewController: controller
         )
         controller.delegate = self
-        controller.modalPresentationStyle = params.presentationMode.modalPresentationStyle
-        presentationViewController.present(controller, animated: true)
+        controller.presentForCheckpoint(from: presentationViewController, mode: params.presentationMode)
         if controller.presentingViewController == nil, let session = self.takeSession() {
             Self.presentStartupError(
                 .presentationFailed,

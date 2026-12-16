@@ -52,7 +52,7 @@ extension FlowPresentationMode {
 
     var modalPresentationStyle: UIModalPresentationStyle {
         switch self {
-        case .modalFullScreen: return .fullScreen
+        case .modalFullScreen: return .overFullScreen
         case .default, .modalSheet: return .pageSheet
         default: return .pageSheet
         }
