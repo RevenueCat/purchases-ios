@@ -17,6 +17,7 @@ import XCTest
 
 class SubscriberAttributesManagerTests: TestCase {
 
+    private let dispatcher = MockOperationDispatcher()
     var mockBackend: MockBackend!
     var mockDeviceCache: MockDeviceCache!
     var mockAttributionFetcher: MockAttributionFetcher!
@@ -40,7 +41,7 @@ class SubscriberAttributesManagerTests: TestCase {
         self.subscriberAttributesManager = SubscriberAttributesManager(
             backend: mockBackend,
             deviceCache: mockDeviceCache,
-            operationDispatcher: MockOperationDispatcher(),
+            operationDispatcher: self.dispatcher,
             attributionFetcher: mockAttributionFetcher,
             attributionDataMigrator: mockAttributionDataMigrator,
             deviceIdentifierCollectionMode: .automatic
@@ -2760,6 +2761,23 @@ class SubscriberAttributesManagerTests: TestCase {
     // endregion
 
     // MARK: - setATTConsentStatus
+
+    func testSyncDefersATTReadAndAttributeLookupUntilWorkerRuns() {
+        self.dispatcher.shouldHoldDispatchOnWorkerThreadBlocks = true
+        self.mockDeviceCache.stubbedUnsyncedAttributesForAllUsersResult = [:]
+        self.mockAttributionFetcher.stubbedAuthorizationStatus = .denied
+
+        self.subscriberAttributesManager.syncAttributesForAllUsers(currentAppUserID: "kratos")
+
+        expect(self.mockDeviceCache.invokedStoreCount) == 0
+        expect(self.mockDeviceCache.invokedUnsyncedAttributesForAllUsersCount) == 0
+
+        self.mockAttributionFetcher.stubbedAuthorizationStatus = .authorized
+        self.dispatcher.performHeldWorkerThreadBlocks()
+
+        expect(self.mockDeviceCache.invokedStoreParameters?.attribute.value) == "authorized"
+        expect(self.mockDeviceCache.invokedUnsyncedAttributesForAllUsersCount) == 1
+    }
 
     func testSetATTConsentStatusStoresValueAsConsentStatus() {
         self.mockAttributionFetcher.stubbedAuthorizationStatus = .authorized

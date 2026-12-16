@@ -431,15 +431,13 @@ class MockSubscriberAttributesManager: SubscriberAttributesManager {
         currentAppUserID: String,
         syncedAttribute: (@Sendable (PurchasesError?) -> Void)? = nil,
         completion: (@Sendable () -> Void)? = nil
-    ) -> Int {
+    ) {
         invokedSyncAttributesForAllUsers = true
         invokedSyncAttributesForAllUsersCount += 1
         invokedSyncAttributesForAllUsersParameters = (currentAppUserID, ())
         invokedSyncAttributesForAllUsersParametersList.append((currentAppUserID, ()))
         syncedAttribute?(stubbedSyncAttributesForAllUsersError)
         completion?()
-
-        return -1
     }
 
     var invokedCollectDeviceIdentifiers = false

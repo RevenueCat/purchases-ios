@@ -650,15 +650,13 @@ extension Attribution {
 
     /// - Parameter syncedAttribute: will be called for every attribute that is updated
     /// - Parameter completion: will be called once all attributes have completed syncing
-    /// - Returns: the number of attributes that will be synced
-    @discardableResult
     func syncSubscriberAttributes(
         syncedAttribute: (@Sendable (PurchasesError?) -> Void)? = nil,
         completion: (@Sendable () -> Void)? = nil
-    ) -> Int {
-        return self.subscriberAttributesManager.syncAttributesForAllUsers(currentAppUserID: self.appUserID,
-                                                                          syncedAttribute: syncedAttribute,
-                                                                          completion: completion)
+    ) {
+        self.subscriberAttributesManager.syncAttributesForAllUsers(currentAppUserID: self.appUserID,
+                                                                   syncedAttribute: syncedAttribute,
+                                                                   completion: completion)
     }
 
     /// Caches the current ATT consent status as a subscriber attribute.
@@ -691,10 +689,9 @@ extension Attribution {
         }
     }
 
-    @discardableResult
     func syncAttributesForAllUsers(currentAppUserID: String,
                                    syncedAttribute: (@Sendable (PurchasesError?) -> Void)? = nil,
-                                   completion: (@Sendable () -> Void)? = nil) -> Int {
+                                   completion: (@Sendable () -> Void)? = nil) {
         self.subscriberAttributesManager.syncAttributesForAllUsers(currentAppUserID: currentAppUserID,
                                                                    syncedAttribute: syncedAttribute,
                                                                    completion: completion)

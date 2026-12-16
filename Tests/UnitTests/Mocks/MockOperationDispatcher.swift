@@ -101,6 +101,12 @@ class MockOperationDispatcher: OperationDispatcher {
         }
     }
 
+    func performHeldWorkerThreadBlocks() {
+        let blocks = self.heldWorkerThreadBlocks
+        self.heldWorkerThreadBlocks.removeAll()
+        blocks.forEach { $0() }
+    }
+
     var invokedDispatchAsyncOnWorkerThread = false
     var invokedDispatchAsyncOnWorkerThreadCount = 0
     var invokedDispatchAsyncOnWorkerThreadDelayParam: JitterableDelay?

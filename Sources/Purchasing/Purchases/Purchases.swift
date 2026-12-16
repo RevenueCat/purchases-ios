@@ -3388,13 +3388,11 @@ internal extension Purchases {
 
     /// - Parameter syncedAttribute: will be called for every attribute that is updated
     /// - Parameter completion: will be called once all attributes have completed syncing
-    /// - Returns: the number of attributes that will be synced
-    @discardableResult
     func syncSubscriberAttributes(
         syncedAttribute: (@Sendable (PublicError?) -> Void)? = nil,
         completion: (@Sendable () -> Void)? = nil
-    ) -> Int {
-        return self.attribution.syncAttributesForAllUsers(
+    ) {
+        self.attribution.syncAttributesForAllUsers(
             currentAppUserID: self.appUserID,
             syncedAttribute: { @Sendable in syncedAttribute?($0?.asPublicError) },
             completion: completion
