@@ -197,10 +197,10 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 
         // Reuse the same date for schedule eligibility and local rule evaluation.
         let evaluationDate = self.localRulesEvaluator.currentDate
-        let eligibleRules = rulesSnapshot.ruleSet.rules.filter { $0.schedule?.contains(evaluationDate) ?? true }
+        let eligible = Self.eligibleRules(in: rulesSnapshot.ruleSet, at: evaluationDate)
         guard self.checkpointsConfigProvider.isCurrent(rulesSnapshot) else { return nil }
-        guard !eligibleRules.isEmpty else {
-            return .init(noAction: .noMatch, traceID: traceID)
+        guard !eligible.rules.isEmpty else {
+            return .init(noAction: eligible.ifUnmatched, traceID: traceID)
         }
 
         let audienceConfiguration: AudienceConfigurationSnapshot
@@ -227,7 +227,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
 
         let ruleEvaluation = try await self.evaluateRules(
             for: identifier,
-            eligible: (eligibleRules, evaluationDate, rulesSnapshot.ruleSet),
+            eligible: (eligible.rules, evaluationDate),
             params: params,
             audienceConfiguration: audienceConfiguration,
             attempt: attempt
@@ -252,7 +252,7 @@ final class DefaultCheckpointWorkflowResolver: CheckpointWorkflowResolver {
         }
 
         // The offering mapping is resolved per branch now, since only a UI workflow needs it.
-        guard let rule else { return .init(noAction: .noMatch, traceID: traceID) }
+        guard let rule else { return .init(noAction: eligible.ifUnmatched, traceID: traceID) }
 
         let (resolution, stepEvents) = try await self.resolve(
             rule,
@@ -384,7 +384,6 @@ private struct AudienceUnavailableError: Error, CustomStringConvertible {
         return "audience '\(self.audienceID)' could not be read"
     }
 }
-private struct UnsupportedRequirementStop: Error {}
 
 private enum RequirementDecision {
     case invalid, stop, skip, rule(String)
@@ -400,36 +399,40 @@ private extension DefaultCheckpointWorkflowResolver {
     static let frequencyCapFeature = "frequency_cap_v1"
     static let supportedFeatures: Set<String> = [frequencyCapFeature]
 
+    // A stop prevents later rules from running, but an earlier rule can still match.
+    static func eligibleRules(
+        in ruleSet: CheckpointRuleSet,
+        at date: Date
+    ) -> (rules: [CheckpointRule], ifUnmatched: CheckpointResolutionReason) {
+        var eligible: [CheckpointRule] = []
+        for var rule in ruleSet.rules {
+            var decision = Self.requirementFallback(rule)
+            if case let .rule(id) = decision {
+                guard case let .valid(fallbackRules) = ruleSet.fallbackRules,
+                      case let .valid(target) = fallbackRules[id],
+                      let targetID = target.id, !targetID.isEmpty else {
+                    return (eligible, .configurationUnavailable)
+                }
+                rule = target
+                decision = Self.requirementFallback(target)
+            }
+            switch decision {
+            case .skip: continue
+            case .invalid, .stop, .rule: return (eligible, .configurationUnavailable)
+            case nil:
+                if rule.schedule?.contains(date) ?? true { eligible.append(rule) }
+            }
+        }
+        return (eligible, .noMatch)
+    }
+
     func evaluateRules(
         for identifier: String,
-        eligible: (rules: [CheckpointRule], date: Date, ruleSet: CheckpointRuleSet),
+        eligible: (rules: [CheckpointRule], date: Date),
         params: CheckpointParams,
         audienceConfiguration: AudienceConfigurationSnapshot,
         attempt: CheckpointDeliveryAttempt
     ) async throws -> AudienceRuleEvaluation {
-        func evaluateFallbackTarget(_ id: String, snapshot: DimensionSnapshot)
-            async throws -> CheckpointRule? {
-            guard case let .valid(fallbackRules) = eligible.ruleSet.fallbackRules,
-                  case let .valid(target) = fallbackRules[id],
-                  let targetID = target.id, !targetID.isEmpty else {
-                throw UnsupportedRequirementStop()
-            }
-            let decision = Self.requirementFallback(target)
-            switch decision {
-            case .invalid, .rule: throw UnsupportedRequirementStop()
-            case .stop, .skip, nil: break
-            }
-            guard target.schedule?.contains(snapshot.evaluationDate) ?? true else { return nil }
-            return try await self.localRulesEvaluator.match(
-                in: [target], snapshot: snapshot,
-                additionalCondition: { target, snapshot in
-                    try await self.evaluateCondition(target, decision: decision, snapshot: snapshot, attempt: attempt)
-                }, predicate: { target in
-                    try Self.audiencePredicate(for: target, in: audienceConfiguration)
-                }
-            )
-        }
-
         do {
             let rule = try await self.localRulesEvaluator.match(
                 in: eligible.rules,
@@ -439,12 +442,8 @@ private extension DefaultCheckpointWorkflowResolver {
                 evaluationDate: eligible.date,
                 logPrefix: "[Checkpoint '\(identifier)'] ",
                 additionalCondition: { rule, snapshot in
-                    let decision = Self.requirementFallback(rule)
-                    if case let .rule(id) = decision {
-                        return try await evaluateFallbackTarget(id, snapshot: snapshot)
-                    }
-                    return try await self.evaluateCondition(rule, decision: decision, snapshot: snapshot,
-                                                            attempt: attempt)
+                    try await self.matchesTimingFrequencyPredicate(rule, snapshot: snapshot, attempt: attempt)
+                        ? rule : nil
                 },
                 predicate: { rule in
                     try Self.audiencePredicate(for: rule, in: audienceConfiguration)
@@ -456,20 +455,6 @@ private extension DefaultCheckpointWorkflowResolver {
         } catch {
             return .unavailable(error)
         }
-    }
-
-    private func evaluateCondition(
-        _ rule: CheckpointRule,
-        decision: RequirementDecision?,
-        snapshot: DimensionSnapshot,
-        attempt: CheckpointDeliveryAttempt
-    ) async throws -> CheckpointRule? {
-        switch decision {
-        case .invalid, .stop, .rule: throw UnsupportedRequirementStop()
-        case .skip: return nil
-        case nil: break
-        }
-        return try await self.matchesTimingFrequencyPredicate(rule, snapshot: snapshot, attempt: attempt) ? rule : nil
     }
 
     private static func audiencePredicate(

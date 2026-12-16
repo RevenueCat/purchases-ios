@@ -280,9 +280,10 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         }
     }
 
-    func testFallbackOnlyCanUseIndependentIdentity() async throws {
+    func testFallbackUsesItsOwnIdentityAndBypassesSourceConditions() async throws {
         let payload = #"""
-        {"rules":[{"id":"source","audience_id":"audience","workflow_id":"source",
+        {"rules":[{"id":"source","audience_id":"missing","workflow_id":"source",
+          "schedule":{"start":"9999-01-01T00:00:00Z"},"timing_frequency_predicate":null,
           "required_features":{"f":{"type":"rule","rule_id":"lookup"}}},
           {"id":"lookup","audience_id":"audience","workflow_id":"normal"}],
          "fallback_rules":{"lookup":{"id":"independent","audience_id":"audience","workflow_id":"target"}}}
@@ -302,6 +303,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             ("miss", "", "", "next"),
             ("audience", #", "schedule":{"start":"9999-01-01T00:00:00Z"}"#, "", "next"),
             ("audience", "", #", "required_features":{"f":{"type":"skip"}}"#, "next"),
+            ("missing", "", #", "required_features":{"f":{"type":"skip"}}"#, "next"),
             ("audience", "", "", nil)
         ]
         self.audiencesProvider.rulesByAudienceID["miss"] = "false"
@@ -392,6 +394,29 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
                 XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable, payload)
             }
         }
+    }
+
+    func testUnsupportedFallbackAudienceOperatorFailsOnlyWhenNoLaterRuleMatches() async throws {
+        self.audiencesProvider.rulesByAudienceID["fallback"] = #"{"future_operator":[]}"#
+        self.audiencesProvider.rulesByAudienceID["later"] = "true"
+        let payload = #"""
+        {"rules":[
+          {"id":"source","audience_id":"missing","workflow_id":"source",
+           "required_features":{"future":{"type":"rule","rule_id":"lookup"}}},
+          {"id":"next","audience_id":"later","workflow_id":"wf1234"}],
+         "fallback_rules":{"lookup":{"id":"target","audience_id":"fallback","workflow_id":"target"}}}
+        """#
+        self.checkpointsProvider.result = .success(
+            try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+        )
+
+        let matched = try await self.resolveCheckpoint()
+        XCTAssertEqual(matched.checkpointRuleID, "next")
+        XCTAssertEqual(Self.resolvedWorkflow(matched.resolution)?.workflow.id, self.workflowID)
+
+        self.audiencesProvider.rulesByAudienceID["later"] = "false"
+        let missed = try await self.resolveCheckpoint()
+        XCTAssertEqual(Self.noActionReason(missed.resolution), .configurationUnavailable)
     }
 
     func testFallbackOnlyAudienceNonmatchAndMissingAudience() async throws {
@@ -547,9 +572,9 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
     #endif
 
-    func testUnsupportedSkipSelectsNextRule() async throws {
+    func testUnsupportedSkipBypassesMissingAudienceAndSelectsNextRule() async throws {
         self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
-            Self.rule(workflowID: "first", requiredFeatures: .valid(["future_v1": .skip])),
+            Self.rule(workflowID: "first", audienceID: "missing", requiredFeatures: .valid(["future_v1": .skip])),
             Self.rule(workflowID: self.workflowID)
         ]))
         self.workflowsProvider.stubbedGetWorkflowResult["first"] = Self.workflowDataResult(id: "first")
@@ -558,6 +583,35 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
         XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
         XCTAssertEqual(result.checkpointRuleID, "rule_\(self.workflowID)")
+    }
+
+    func testOnlySkippedRulesReturnNoMatchWithoutLoadingAudiences() async throws {
+        self.audiencesProvider.configurationUnavailable = true
+        self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
+            Self.rule(workflowID: "first", requiredFeatures: .valid(["future_v1": .skip]))
+        ]))
+
+        let resolution = try await self.resolve()
+
+        XCTAssertEqual(Self.noActionReason(resolution), .noMatch)
+        XCTAssertEqual(self.audiencesProvider.configurationRequestCount, 0)
+    }
+
+    func testSkipDoesNotEvaluateUnsupportedAudienceOrHideItFromAnotherRule() async throws {
+        self.audiencesProvider.rulesByAudienceID["shared"] = #"{"and":[true,{"or":[{"future_operator":[]},true]}]}"#
+        self.audiencesProvider.rulesByAudienceID["miss"] = "false"
+        let skipped = Self.rule(workflowID: "first", audienceID: "shared", requiredFeatures: .valid(["future": .skip]))
+        self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
+            skipped, Self.rule(workflowID: "second", audienceID: "miss")
+        ]))
+        let missed = try await self.resolve()
+        XCTAssertEqual(Self.noActionReason(missed), .noMatch)
+
+        self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
+            skipped, Self.rule(workflowID: "second", audienceID: "shared")
+        ]))
+        let unavailable = try await self.resolve()
+        XCTAssertEqual(Self.noActionReason(unavailable), .configurationUnavailable)
     }
 
     func testUnsupportedOrInvalidRequirementsStopBeforeNextRule() async throws {
@@ -589,21 +643,44 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
             XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable, requirement)
             XCTAssertNil(result.checkpointRuleID, requirement)
+            XCTAssertEqual(self.audiencesProvider.configurationRequestCount, 0, requirement)
         }
     }
 
-    func testNonmatchingAudienceFallsThroughWithUnsupportedStop() async throws {
-        self.audiencesProvider.rulesByAudienceID["nonmatching"] = "false"
+    func testStopAppliesBeforeScheduleAndAudienceOnNormalAndFallbackRules() async throws {
+        let stop = #"""
+        {"id":"stop","audience_id":"miss","workflow_id":"first","schedule":{"start":"9999-01-01T00:00:00Z"},
+         "required_features":{"future":{"type":"stop"}}}
+        """#
+        let redirect = #"""
+        {"audience_id":"audience","workflow_id":"source","required_features":{"f":{"type":"rule","rule_id":"lookup"}}}
+        """#
+        self.audiencesProvider.rulesByAudienceID["miss"] = "false"
+        for first in [stop, redirect] {
+            let payload = """
+            {"rules":[\(first),{"audience_id":"audience","workflow_id":"wf1234"}],"fallback_rules":{"lookup":\(stop)}}
+            """
+            self.checkpointsProvider.result = .success(
+                try JSONDecoder.default.decode(CheckpointRuleSet.self, from: Data(payload.utf8))
+            )
+            let result = try await self.resolve()
+            XCTAssertEqual(Self.noActionReason(result), .configurationUnavailable)
+            XCTAssertEqual(self.audiencesProvider.configurationRequestCount, 0)
+        }
+    }
+
+    func testStopAppliesOnlyIfEarlierRulesMiss() async throws {
         self.checkpointsProvider.result = .success(CheckpointRuleSet(rules: [
-            Self.rule(workflowID: "first", audienceID: "nonmatching",
-                      requiredFeatures: .valid(["future_v1": .stop])),
-            Self.rule(workflowID: self.workflowID)
+            Self.rule(workflowID: self.workflowID),
+            Self.rule(workflowID: "second", requiredFeatures: .valid(["future": .stop]))
         ]))
 
-        let result = try await self.resolveCheckpoint()
+        let result = try await self.resolve()
+        XCTAssertEqual(Self.resolvedWorkflow(result)?.workflow.id, self.workflowID)
 
-        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
-        XCTAssertEqual(result.checkpointRuleID, "rule_\(self.workflowID)")
+        self.audiencesProvider.defaultRules = "false"
+        let missed = try await self.resolve()
+        XCTAssertEqual(Self.noActionReason(missed), .configurationUnavailable)
     }
 
     func testSupportedStopKeepsFirstMatchingRule() async throws {
@@ -619,7 +696,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         XCTAssertEqual(result.checkpointRuleID, "rule_first")
     }
 
-    func testNonmatchingAudienceFallsThroughWithMalformedRequirements() async throws {
+    func testMalformedRequirementsStopBeforeAudienceLookup() async throws {
         self.audiencesProvider.rulesByAudienceID["nonmatching"] = "false"
         let payload = """
         {"rules":[
@@ -633,7 +710,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
 
         let result = try await self.resolveCheckpoint()
 
-        XCTAssertEqual(Self.resolvedWorkflow(result.resolution)?.workflow.id, self.workflowID)
+        XCTAssertEqual(Self.noActionReason(result.resolution), .configurationUnavailable)
+        XCTAssertEqual(self.audiencesProvider.configurationRequestCount, 0)
     }
 
     func testSupportedFeatureKeepsFirstMatchingRule() async throws {
