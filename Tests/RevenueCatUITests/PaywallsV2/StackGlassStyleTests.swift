@@ -137,6 +137,25 @@ final class StackGlassStyleTests: TestCase {
         expect(radii.bottomRight) == .infinity
     }
 
+    func testTintFollowsLightAndDarkMode() throws {
+        let tint = PaywallComponent.ColorScheme(light: .hex("#FF000066"), dark: .hex("#0000FF66"))
+        let glass = try XCTUnwrap(Self.style(glassEffect: .init(style: .regular, tint: tint),
+                                             shape: nil, isGlassAvailable: true).glass)
+        let resolvedTint = try XCTUnwrap(glass.tint)
+
+        expect(resolvedTint.toDynamicColor(with: .light)) == Color(red: 1, green: 0, blue: 0, opacity: 0x66 / 255)
+        expect(resolvedTint.toDynamicColor(with: .dark)) == Color(red: 0, green: 0, blue: 1, opacity: 0x66 / 255)
+    }
+
+    func testLightOnlyTintIsUsedInDarkMode() throws {
+        let tint = PaywallComponent.ColorScheme(light: .hex("#FF000066"))
+        let glass = try XCTUnwrap(Self.style(glassEffect: .init(style: .clear, tint: tint),
+                                             shape: nil, isGlassAvailable: true).glass)
+        let resolvedTint = try XCTUnwrap(glass.tint)
+
+        expect(resolvedTint.toDynamicColor(with: .dark)) == resolvedTint.toDynamicColor(with: .light)
+    }
+
     func testGlassWrapperIsRemovedWithPromotedNativeButtonsOnlyWithoutGlassSupport() throws {
         expect(try Self.wrapper(glassEffect: nil).nativeButtonContainerIdentifiers).toNot(beNil())
         let glassWrapper = try Self.wrapper(glassEffect: Self.glass)

@@ -33,6 +33,10 @@ private struct PaywallGlassInteractiveKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct PaywallGlassAvailableKey: EnvironmentKey {
+    static let defaultValue = GlassSupport.isAvailable
+}
+
 extension EnvironmentValues {
 
     /// `true` only for the root stack of a button, purchase button or package, so its glass reacts to touches.
@@ -40,6 +44,11 @@ extension EnvironmentValues {
     var paywallGlassInteractive: Bool {
         get { self[PaywallGlassInteractiveKey.self] }
         set { self[PaywallGlassInteractiveKey.self] = newValue }
+    }
+
+    var paywallGlassAvailable: Bool {
+        get { self[PaywallGlassAvailableKey.self] }
+        set { self[PaywallGlassAvailableKey.self] = newValue }
     }
 
 }
@@ -65,7 +74,11 @@ struct GlassEffectModifier: ViewModifier {
         if #available(iOS 26.0, *),
            let glass = self.glass,
            let shape = self.shape.glassEffectShape {
-            content.glassEffect(self.makeGlass(glass), in: shape)
+            content
+                .glassEffect(self.makeGlass(glass), in: shape)
+                // Glass replaces the fill, which made the whole stack react to taps.
+                // On iOS 26 glass doesn't, so only the text of a glass card or button did.
+                .contentShape(shape)
         } else {
             content
         }

@@ -61,6 +61,10 @@ enum PaywallFixture: String, CaseIterable {
     /// Root, active tabs, and a sheet each declare a different default package.
     case competingSheetDefaults = "competing_sheet_defaults"
     case manualRootSelectionVisibility = "manual_root_selection_visibility"
+    /// Glass package cards with badges, and a glass button that opens a sheet with glass inside.
+    case glassSheetAndCards = "glass_sheet_and_cards"
+    /// Regular and Clear glass cards over a striped image.
+    case glassOverImage = "glass_over_image"
 
     var title: String {
         switch self {
@@ -100,6 +104,10 @@ enum PaywallFixture: String, CaseIterable {
             return "Competing sheet defaults"
         case .manualRootSelectionVisibility:
             return "Manual root selection visibility"
+        case .glassSheetAndCards:
+            return "Glass sheet and cards"
+        case .glassOverImage:
+            return "Glass over an image"
         }
     }
 
@@ -146,6 +154,10 @@ enum PaywallFixture: String, CaseIterable {
             return Self.competingSheetDefaultsComponentsData()
         case .manualRootSelectionVisibility:
             return Self.competingSheetDefaultsComponentsData(hideRootOnWide: true)
+        case .glassSheetAndCards:
+            return Self.glassSheetAndCardsComponentsData()
+        case .glassOverImage:
+            return Self.glassOverImageComponentsData()
         }
     }
 
@@ -185,7 +197,7 @@ enum PaywallFixture: String, CaseIterable {
                              price: 199.99, priceString: "$199.99", period: .init(value: 1, unit: .year),
                              offeringIdentifier: self.rawValue)
             ]
-        case .tabsAndSharedSheets:
+        case .tabsAndSharedSheets, .glassSheetAndCards, .glassOverImage:
             return [
                 Self.monthlyPackage(offeringIdentifier: self.rawValue),
                 Self.annualPackage(offeringIdentifier: self.rawValue)

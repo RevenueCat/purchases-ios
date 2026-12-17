@@ -206,6 +206,7 @@ class StackComponentViewModel: OfferEligibilityVisibilityDependency {
         windowSize: CGSize? = nil,
         isSplitFooter: Bool = false,
         colorScheme: ColorScheme,
+        isGlassAvailable: Bool = GlassSupport.isAvailable,
         @ViewBuilder apply: @escaping (StackComponentStyle) -> some View
     ) -> some View {
         let style = styles(
@@ -219,7 +220,8 @@ class StackComponentViewModel: OfferEligibilityVisibilityDependency {
             stateDefaults: stateDefaults,
             windowSize: windowSize,
             isSplitFooter: isSplitFooter,
-            colorScheme: colorScheme
+            colorScheme: colorScheme,
+            isGlassAvailable: isGlassAvailable
         )
         apply(style)
     }

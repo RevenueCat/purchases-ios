@@ -36,6 +36,9 @@ struct StackComponentView: View {
     @Environment(\.paywallGlassInteractive)
     private var paywallGlassInteractive
 
+    @Environment(\.paywallGlassAvailable)
+    private var paywallGlassAvailable
+
     @Environment(\.screenCondition)
     private var screenCondition
 
@@ -152,7 +155,8 @@ struct StackComponentView: View {
             stateDefaults: self.paywallStateDefaults,
             windowSize: self.paywallWindowSize,
             isSplitFooter: self.isSplitFooter,
-            colorScheme: colorScheme
+            colorScheme: colorScheme,
+            isGlassAvailable: self.paywallGlassAvailable
         ) { style in
             if style.visible {
                 if self.registrationOnly {
@@ -1112,6 +1116,127 @@ struct StackComponentViewFixedPillOverflow_Previews: PreviewProvider {
     }
 
 }
+
+#if os(iOS)
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+struct StackComponentViewGlass_Previews: PreviewProvider {
+
+    static var previews: some View {
+        Group {
+            stylesGrid
+                .emergeRenderingMode(.window)
+                .environment(\.colorScheme, .light)
+                .previewDisplayName("Glass - Light")
+
+            stylesGrid
+                .emergeRenderingMode(.window)
+                .environment(\.colorScheme, .dark)
+                .previewDisplayName("Glass - Dark")
+
+            stylesGrid
+                .environment(\.paywallGlassAvailable, false)
+                .environment(\.colorScheme, .light)
+                .previewDisplayName("Glass fallback - Light")
+
+            stylesGrid
+                .environment(\.paywallGlassAvailable, false)
+                .environment(\.colorScheme, .dark)
+                .previewDisplayName("Glass fallback - Dark")
+
+            stack(.init(style: .regular), text: "Regular", badge: edgeToEdgeBadge)
+                .padding(24)
+                .frame(width: 200, height: 180)
+                .environment(\.paywallGlassAvailable, false)
+                .previewRequiredPaywallsV2Properties()
+                .previewLayout(.sizeThatFits)
+                .previewDisplayName("Glass fallback - Edge to edge badge")
+        }
+    }
+
+    private static var stylesGrid: some View {
+        let tint = PaywallComponent.ColorScheme(light: .hex("#FF000066"), dark: .hex("#0000FF66"))
+        let row = HStack(spacing: 16) {
+            stack(.init(style: .regular), text: "Regular")
+            stack(.init(style: .clear, tint: tint), text: "Clear")
+        }
+        return VStack(spacing: 0) {
+            row
+                .padding(.vertical, 24)
+                .frame(maxWidth: .infinity)
+                .background(stripes)
+            row
+                .padding(.vertical, 24)
+                .frame(maxWidth: .infinity)
+                .background(Color(red: 0.2, green: 0.6, blue: 0.4))
+        }
+        .frame(width: 360)
+        .previewRequiredPaywallsV2Properties()
+        .previewLayout(.sizeThatFits)
+    }
+
+    private static var stripes: some View {
+        ZStack {
+            HStack(spacing: 0) {
+                ForEach([Color.red, .orange, .yellow, .green, .blue, .purple], id: \.self) { color in
+                    color
+                }
+            }
+            HStack(spacing: 20) {
+                ForEach(0..<8) { index in
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 24, height: 24)
+                        .offset(y: CGFloat(index % 3 - 1) * 36)
+                }
+            }
+        }
+    }
+
+    private static let edgeToEdgeBadge = PaywallComponent.Badge(
+        style: .edgeToEdge,
+        alignment: .top,
+        stack: .init(
+            components: [.text(.init(text: "badge", color: .init(light: .hex("#000000"))))],
+            backgroundColor: .init(light: .hex("#FFB800")),
+            padding: .init(top: 4, bottom: 4, leading: 8, trailing: 8)
+        )
+    )
+
+    private static func stack(
+        _ glass: PaywallComponent.GlassEffect,
+        text: String,
+        badge: PaywallComponent.Badge? = nil
+    ) -> some View {
+        StackComponentView(
+            // swiftlint:disable:next force_try
+            viewModel: try! .init(
+                component: .init(
+                    components: [
+                        .text(.init(text: "text", color: .init(light: .hex("#000000"), dark: .hex("#FFFFFF"))))
+                    ],
+                    size: .init(width: .fixed(140), height: .fixed(90)),
+                    backgroundColor: .init(light: .hex("#FFFFFF"), dark: .hex("#222222")),
+                    padding: .init(top: 8, bottom: 8, leading: 8, trailing: 8),
+                    shape: .rectangle(.init(topLeading: 16, topTrailing: 16, bottomLeading: 16, bottomTrailing: 16)),
+                    border: .init(color: .init(light: .hex("#0074F3")), width: 2),
+                    shadow: .init(color: .init(light: .hex("#00000080")), radius: 4, x: 0, y: 4),
+                    badge: badge,
+                    glassEffect: glass
+                ),
+                localizationProvider: .init(
+                    locale: Locale(identifier: "en_US"),
+                    localizedStrings: ["text": .string(text), "badge": .string("Best value")]
+                ),
+                colorScheme: .light
+            ),
+            onDismiss: {}
+        )
+    }
+
+}
+
+#endif
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 // swiftlint:disable:next type_body_length

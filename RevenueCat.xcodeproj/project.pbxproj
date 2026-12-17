@@ -3654,6 +3654,8 @@
 		5C7E1A2B3D4F5061728394A5 /* StackPartialCombineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackPartialCombineTests.swift; sourceTree = "<group>"; };
 		C1A55E0A2F00000000000003 /* StackGlassOverrideTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackGlassOverrideTests.swift; sourceTree = "<group>"; };
 		C1A55E0A2F00000000000004 /* StackGlassStyleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackGlassStyleTests.swift; sourceTree = "<group>"; };
+		C1A55E0A2F00000000000005 /* StackGlassBadgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackGlassBadgeTests.swift; sourceTree = "<group>"; };
+		C1A55E0A2F00000000000006 /* StackGlassSheetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackGlassSheetTests.swift; sourceTree = "<group>"; };
 		FACD00042F61A1230073D2DE /* StackBadgeOverrideTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackBadgeOverrideTests.swift; sourceTree = "<group>"; };
 		FACD00072F61A1230073D2DE /* PackageComponentViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackageComponentViewTests.swift; sourceTree = "<group>"; };
 		FACD00092F61A1230073D2DE /* PackageValidatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackageValidatorTests.swift; sourceTree = "<group>"; };
@@ -3964,6 +3966,8 @@
 				5C7E1A2B3D4F5061728394A5 /* StackPartialCombineTests.swift */,
 				C1A55E0A2F00000000000003 /* StackGlassOverrideTests.swift */,
 				C1A55E0A2F00000000000004 /* StackGlassStyleTests.swift */,
+				C1A55E0A2F00000000000005 /* StackGlassBadgeTests.swift */,
+				C1A55E0A2F00000000000006 /* StackGlassSheetTests.swift */,
 				FB5A72012F65F5B9005C64A1 /* ViewModelFactoryTests.swift */,
 				F6FD5EFAD5E34697972DF77C /* PaywallHeroLayoutTests.swift */,
 				FACD00072F61A1230073D2DE /* PackageComponentViewTests.swift */,

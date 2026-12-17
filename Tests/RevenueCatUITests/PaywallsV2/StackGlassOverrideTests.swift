@@ -76,6 +76,56 @@ final class StackGlassOverrideTests: TestCase {
         expect(Self.viewModel(base: .init(style: .clear), overrides: [nil]).hasGlassEffect) == GlassSupport.isAvailable
     }
 
+    // MARK: - Overrides on some states only
+
+    func testIntroOfferOverrideChangesGlassOnlyWhenEligible() {
+        let viewModel = Self.viewModel(base: .init(style: .regular), conditions: [.introOffer],
+                                       properties: .init(glassEffect: .init(style: .clear, tint: Self.red)))
+
+        expect(Self.style(viewModel, introOffer: false).glass) == .init(style: .regular, tint: nil)
+        expect(Self.style(viewModel, introOffer: true).glass) == .init(style: .clear, tint: Self.displayable(Self.red))
+    }
+
+    func testSelectedOverrideCannotBringBackFillBorderOrShadow() {
+        let viewModel = Self.viewModel(base: .init(style: .regular), conditions: [.selected], properties: .init(
+            backgroundColor: Self.red,
+            border: .init(color: Self.blue, width: 2),
+            shadow: .init(color: Self.blue, radius: 4, x: 0, y: 4)
+        ))
+
+        let selected = Self.style(viewModel, selected: true)
+        expect(selected.glass).toNot(beNil())
+        expect(selected.backgroundStyle).to(beNil())
+        expect(selected.border).to(beNil())
+        expect(selected.shadow).to(beNil())
+    }
+
+    func testSelectedOverrideShapeChangesGlassShapeOnlyWhenSelected() {
+        let corners = PaywallComponent.CornerRadiuses(topLeading: 12, topTrailing: 12,
+                                                      bottomLeading: 12, bottomTrailing: 12)
+        let viewModel = Self.viewModel(base: .init(style: .regular), conditions: [.selected],
+                                       properties: .init(shape: .rectangle(corners)))
+
+        expect(Self.style(viewModel, selected: false).shape) == .pill
+        expect(Self.style(viewModel, selected: true).shape)
+            == .rectangle(.init(topLeft: 12, topRight: 12, bottomLeft: 12, bottomRight: 12))
+    }
+
+    /// Glass only in an override: the stack keeps its fill, border and shadow in every state.
+    func testGlassOnlyInOverrideKeepsFillBorderAndShadowWhenSelected() {
+        let viewModel = Self.viewModel(base: nil, conditions: [.selected],
+                                       properties: .init(glassEffect: .init(style: .clear)),
+                                       decorated: true)
+
+        for selected in [false, true] {
+            let style = Self.style(viewModel, selected: selected)
+            expect(style.glass).to(beNil())
+            expect(style.backgroundStyle).toNot(beNil())
+            expect(style.border).toNot(beNil())
+            expect(style.shadow).toNot(beNil())
+        }
+    }
+
     // MARK: - Helpers
 
     private static func displayable(_ color: PaywallComponent.ColorScheme) -> DisplayableColorScheme {
@@ -104,20 +154,50 @@ final class StackGlassOverrideTests: TestCase {
         )
     }
 
+    /// One override with `conditions`. A `decorated` stack has a fill, border and shadow.
+    private static func viewModel(
+        base: PaywallComponent.GlassEffect?,
+        conditions: [PaywallComponent.Condition],
+        properties: PaywallComponent.PartialStackComponent,
+        decorated: Bool = false
+    ) -> StackComponentViewModel {
+        return StackComponentViewModel(
+            component: .init(
+                components: [],
+                backgroundColor: decorated ? Self.red : nil,
+                border: decorated ? .init(color: Self.blue, width: 2) : nil,
+                shadow: decorated ? .init(color: Self.blue, radius: 4, x: 0, y: 4) : nil,
+                glassEffect: base,
+                overrides: [.init(conditions: conditions, properties: properties)]
+            ),
+            viewModels: [],
+            badgeViewModels: [],
+            uiConfigProvider: Self.uiConfigProvider
+        )
+    }
+
     private static func glass(
         _ viewModel: StackComponentViewModel,
         selected: Bool
     ) -> GlassEffectModifier.GlassInfo? {
+        Self.style(viewModel, selected: selected).glass
+    }
+
+    private static func style(
+        _ viewModel: StackComponentViewModel,
+        selected: Bool = false,
+        introOffer: Bool = false
+    ) -> StackComponentStyle {
         viewModel.styles(
             state: selected ? .selected : .default,
             condition: .compact,
-            isEligibleForIntroOffer: false,
+            isEligibleForIntroOffer: introOffer,
             isEligibleForPromoOffer: false,
             selectedPackageId: nil,
             customVariables: [:],
             colorScheme: .light,
             isGlassAvailable: true
-        ).glass
+        )
     }
 
 }
