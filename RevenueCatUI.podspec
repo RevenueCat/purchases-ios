@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = "RevenueCatUI"
-  s.version          = "5.112.0"
+  s.version          = "5.113.0"
   s.summary          = "UI library for RevenueCat paywalls."
 
   s.description      = <<-DESC
