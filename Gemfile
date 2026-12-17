@@ -10,6 +10,6 @@ gem 'nokogiri'
 gem 'abbrev'
 
 gem 'fastlane-plugin-create_xcframework', git: "https://github.com/RevenueCat/fastlane-plugin-create_xcframework"
-gem "fastlane-plugin-revenuecat_internal", git: "https://github.com/RevenueCat/fastlane-plugin-revenuecat_internal", tag: "v0.8.0"
+gem "fastlane-plugin-revenuecat_internal", git: "https://github.com/RevenueCat/fastlane-plugin-revenuecat_internal", tag: "v0.9.1"
 gem 'fastlane-plugin-sentry'
 
