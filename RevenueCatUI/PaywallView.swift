@@ -902,7 +902,7 @@ struct PaywallView_Previews: PreviewProvider {
                         offering: offering,
                         mode: mode,
                         introEligibility: PreviewHelpers.introEligibilityChecker,
-                        purchaseHandler: PreviewHelpers.purchaseHandler
+                        purchaseHandler: PreviewHelpers.makePurchaseHandler()
                     )
                 )
                 .previewLayout(mode.layout)

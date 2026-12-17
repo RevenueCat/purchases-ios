@@ -216,7 +216,7 @@ struct PurchaseButton_Previews: PreviewProvider {
         var mode: PaywallViewMode
 
         @StateObject
-        private var purchaseHandler = PreviewHelpers.purchaseHandler
+        private var purchaseHandler = PreviewHelpers.makePurchaseHandler()
 
         @StateObject
         private var eligibility = IntroEligibilityViewModel(

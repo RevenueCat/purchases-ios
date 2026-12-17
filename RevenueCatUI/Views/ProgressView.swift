@@ -20,7 +20,8 @@ struct ProgressView: View {
     var body: some View {
         #if DEBUG
         if self.isRunningSnapshots {
-            SwiftUI.ProgressView(value: 0.5)
+            // The indeterminate SwiftUI spinner advances while it is captured, producing unstable snapshot pixels.
+            StaticProgressView()
         } else {
             SwiftUI.ProgressView()
         }
@@ -30,3 +31,23 @@ struct ProgressView: View {
     }
 
 }
+
+#if DEBUG
+/// Deterministic snapshot-only stand-in for SwiftUI's indeterminate progress view.
+///
+/// It inherits environment tints, but cannot observe colors stored inside an opaque `ProgressViewStyle`, such as
+/// `CircularProgressViewStyle(tint:)`. Those snapshots therefore use the inherited tint instead.
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+private struct StaticProgressView: View {
+
+    var body: some View {
+        Circle()
+            .trim(from: 0, to: 0.75)
+            .stroke(style: .init(lineWidth: 3, lineCap: .round))
+            .foregroundStyle(.tint)
+            .rotationEffect(.degrees(-90))
+            .frame(width: 20, height: 20)
+    }
+
+}
+#endif

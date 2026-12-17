@@ -31,9 +31,10 @@ enum PreviewHelpers {
                 .with(delay: 0.5)
         }
     }()
-    static let purchaseHandler: PurchaseHandler =
-        .mock()
-        .with(delay: 0.5)
+    static func makePurchaseHandler() -> PurchaseHandler {
+        let purchaseHandler = PurchaseHandler.mock()
+        return ProcessInfo.isRunningForSnapshots ? purchaseHandler : purchaseHandler.with(delay: 0.5)
+    }
 
 }
 
@@ -64,6 +65,9 @@ struct PreviewableTemplate<T: TemplateViewType>: View {
     private var introEligibilityViewModel = IntroEligibilityViewModel(
         introEligibilityChecker: PreviewHelpers.introEligibilityChecker
     )
+
+    @StateObject
+    private var purchaseHandler = PreviewHelpers.makePurchaseHandler()
 
     init(
         offering: Offering,
@@ -105,9 +109,9 @@ struct PreviewableTemplate<T: TemplateViewType>: View {
         case let .success((template, configuration)):
             self.creator(configuration)
                 .environmentObject(self.introEligibilityViewModel)
-                .environmentObject(PreviewHelpers.purchaseHandler)
+                .environmentObject(self.purchaseHandler)
                 .adaptTemplateView(with: configuration)
-                .disabled(PreviewHelpers.purchaseHandler.actionInProgress)
+                .disabled(self.purchaseHandler.actionInProgress)
                 .task {
                     await self.introEligibilityViewModel.computeEligibility(
                         for: configuration.packages

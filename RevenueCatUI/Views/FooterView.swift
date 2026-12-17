@@ -489,7 +489,7 @@ struct Footer_Previews: PreviewProvider {
             fonts: DefaultPaywallFontProvider(),
             color: TestData.colors.text1Color,
             bold: bold,
-            purchaseHandler: PreviewHelpers.purchaseHandler,
+            purchaseHandler: PreviewHelpers.makePurchaseHandler(),
             displayingAllPlans: .constant(false)
         )
     }
