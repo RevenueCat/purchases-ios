@@ -140,7 +140,10 @@ private extension ASN1ContainerBuilder {
             let totalLengthBytes = firstByteValue
             bytesUsedForLength += totalLengthBytes
             let lengthBytes = data.dropFirst().prefix(totalLengthBytes)
-            lengthValue = lengthBytes.toInt()
+            guard let longLength = lengthBytes.toInt() else {
+                throw PurchasesReceiptParser.Error.asn1ParsingError(description: "length value is too large")
+            }
+            lengthValue = longLength
         }
 
         var innerContainers: [ASN1Container] = []
