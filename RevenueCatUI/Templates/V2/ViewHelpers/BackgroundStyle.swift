@@ -25,11 +25,28 @@ enum BackgroundStyle: Hashable {
 
 }
 
+private struct PaywallBackgroundSafeAreaEdgesKey: EnvironmentKey {
+    static let defaultValue: Edge.Set = .all
+}
+
+extension EnvironmentValues {
+
+    /// The safe area edges that component backgrounds extend into.
+    var paywallBackgroundSafeAreaEdges: Edge.Set {
+        get { self[PaywallBackgroundSafeAreaEdgesKey.self] }
+        set { self[PaywallBackgroundSafeAreaEdgesKey.self] = newValue }
+    }
+
+}
+
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 struct BackgroundStyleModifier: ViewModifier {
 
     @Environment(\.colorScheme)
     var colorScheme
+
+    @Environment(\.paywallBackgroundSafeAreaEdges)
+    private var safeAreaEdges
 
     var backgroundStyle: BackgroundStyle?
     var alignment: Alignment
@@ -40,7 +57,8 @@ struct BackgroundStyleModifier: ViewModifier {
                 .apply(
                     backgroundStyle: backgroundStyle,
                     colorScheme: colorScheme,
-                    alignment: alignment
+                    alignment: alignment,
+                    safeAreaEdges: safeAreaEdges
                 )
         } else {
             content
@@ -56,14 +74,15 @@ fileprivate extension View {
     func apply(
         backgroundStyle: BackgroundStyle,
         colorScheme: ColorScheme,
-        alignment: Alignment
+        alignment: Alignment,
+        safeAreaEdges: Edge.Set
     ) -> some View {
         switch backgroundStyle {
         case .color(let color):
             self.background(
                 color
                     .toView(colorScheme: colorScheme)
-                    .ignoresSafeArea()
+                    .ignoresSafeArea(edges: safeAreaEdges)
             )
         case let .image(imageInfo, fitMode, colorOverlay):
             self.background(alignment: alignment) {
@@ -92,7 +111,7 @@ fileprivate extension View {
                             .toView(colorScheme: colorScheme)
                     }
                 }
-                .ignoresSafeArea()
+                .ignoresSafeArea(edges: safeAreaEdges)
                 // Clipping affects drawing only, so a "fill" image overflowing its container would
                 // still swallow taps on the components it overlaps.
                 .allowsHitTesting(false)
@@ -119,7 +138,7 @@ fileprivate extension View {
                             .toView(colorScheme: colorScheme)
                     }
                 }
-                .ignoresSafeArea()
+                .ignoresSafeArea(edges: safeAreaEdges)
                 // Same reason as the image background above.
                 .allowsHitTesting(false)
             }
