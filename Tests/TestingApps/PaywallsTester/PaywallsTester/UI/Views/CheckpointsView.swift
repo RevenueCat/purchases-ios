@@ -33,6 +33,11 @@ struct CheckpointsView: View {
     @State private var configuredIdentifiers: [String] = []
     @State private var variables = [CheckpointVariable()]
     @State private var result: CheckpointDisplayResult?
+    @State private var checkpointCompleted = false
+    // The SDK can ignore a retry while an earlier call is still presenting.
+    // Keep that earlier call eligible to complete the test until reset or completion.
+    @State private var testID = UUID()
+    @State private var latestRequestID = UUID()
     @State private var isSubscriberAttributeEditorPresented = false
     @State private var windowScene: UIWindowScene?
 
@@ -58,6 +63,7 @@ struct CheckpointsView: View {
         NavigationView {
             Form {
                 self.checkpointSection
+                self.protectedContentSection
                 self.resultSection
                 self.recentSection
                 #if DEBUG
@@ -133,11 +139,34 @@ struct CheckpointsView: View {
                 .focused(self.$isIdentifierFocused)
                 .onSubmit { self.triggerCheckpoint(self.trimmedIdentifier) }
 
-            Button("Hit checkpoint") { self.triggerCheckpoint(self.trimmedIdentifier) }
+            Button("Open protected content") { self.triggerCheckpoint(self.trimmedIdentifier) }
                 .contextMenu { self.presentationModeMenu(for: self.trimmedIdentifier) }
                 .disabled(self.trimmedIdentifier.isEmpty)
         } footer: {
             Text("Runs the checkpoint with the custom variables below.")
+        }
+    }
+
+    private var protectedContentSection: some View {
+        Section("Protected content") {
+            Label(
+                self.checkpointCompleted ? "Checkpoint completed" : "Locked · Not completed",
+                systemImage: self.checkpointCompleted ? "lock.open.fill" : "lock.fill"
+            )
+            .font(.headline)
+            .foregroundStyle(self.checkpointCompleted ? .green : .secondary)
+
+            if self.checkpointCompleted {
+                Text("Your premium library")
+                    .font(.headline)
+                Text("A soft checkpoint can open this content without a purchase.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Closing an unmet hard gate keeps this content locked.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Button("Reset test", action: self.resetTest)
         }
     }
 
@@ -189,9 +218,6 @@ struct CheckpointsView: View {
                 HStack {
                     Text("Outcome")
                     Spacer()
-                    if result.isWaiting {
-                        ProgressView()
-                    }
                     Text(result.outcome)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.trailing)
@@ -202,7 +228,7 @@ struct CheckpointsView: View {
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Text("Hit a checkpoint to see its result here.")
+                Text("Open protected content to see the checkpoint result here.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -225,6 +251,10 @@ struct CheckpointsView: View {
 
         self.isIdentifierFocused = false
         self.recordRecentIdentifier(identifier)
+        let currentTestID = self.testID
+        let requestID = UUID()
+        self.latestRequestID = requestID
+        self.checkpointCompleted = false
         self.result = .waiting(identifier: identifier)
 
         Purchases.shared.checkpoint(
@@ -233,16 +263,28 @@ struct CheckpointsView: View {
             customVariables: self.customVariables,
             presentationMode: presentationMode,
             errorPresenter: { params, completion in
-                self.result = .failed(
-                    identifier: params.checkpointIdentifier,
-                    error: params.error
-                )
+                if currentTestID == self.testID, requestID == self.latestRequestID {
+                    self.result = .failed(
+                        identifier: params.checkpointIdentifier,
+                        error: params.error
+                    )
+                }
                 completion.complete()
             },
             { checkpointResult in
+                guard currentTestID == self.testID else { return }
+                self.testID = UUID()
+                self.checkpointCompleted = true
                 self.result = .completed(identifier: identifier, result: checkpointResult)
             }
         )
+    }
+
+    @MainActor
+    private func resetTest() {
+        self.testID = UUID()
+        self.checkpointCompleted = false
+        self.result = nil
     }
 
     private func recordRecentIdentifier(_ identifier: String) {
@@ -334,14 +376,12 @@ private struct CheckpointDisplayResult {
     let identifier: String
     let outcome: String
     let details: String?
-    var isWaiting = false
 
     static func waiting(identifier: String) -> Self {
         return Self(
             identifier: identifier,
-            outcome: "Waiting…",
-            details: "Backing out of a paywall never reports a result. Hit the checkpoint again.",
-            isWaiting: true
+            outcome: "No completion callback yet",
+            details: "Content stays locked until the callback runs. You can retry or reset the test."
         )
     }
 
