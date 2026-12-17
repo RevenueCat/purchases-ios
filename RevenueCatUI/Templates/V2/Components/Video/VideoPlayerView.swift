@@ -34,12 +34,34 @@ struct VideoPlayerView: View {
 
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
+    #if DEBUG
+    @Environment(\.isRunningSnapshots)
+    private var isRunningSnapshots
+    #endif
+
     var body: some View {
+        #if DEBUG
+        self.videoPlayer(
+            shouldAutoPlay: self.shouldAutoPlay && !self.reduceMotion && !self.isRunningSnapshots
+        )
+            .overlay {
+                if self.isRunningSnapshots {
+                    // Keep the real player in the layout, but hide frames that vary with loading and playback timing.
+                    StaticVideoPoster()
+                }
+            }
+        #else
+        self.videoPlayer(shouldAutoPlay: self.shouldAutoPlay && !self.reduceMotion)
+        #endif
+    }
+
+    @ViewBuilder
+    private func videoPlayer(shouldAutoPlay: Bool) -> some View {
 #if os(macOS)
         if showControls {
             ViewWithControls(
                 url: videoURL,
-                shouldAutoPlay: shouldAutoPlay && !reduceMotion,
+                shouldAutoPlay: shouldAutoPlay,
                 contentMode: contentMode,
                 loopVideo: loopVideo,
                 muteAudio: muteAudio
@@ -49,7 +71,7 @@ struct VideoPlayerView: View {
             // WIP: Need to create a macOS version of the view with controls and a clear background.
             VideoPlayerNSView(
                 videoURL: videoURL,
-                shouldAutoPlay: shouldAutoPlay && !reduceMotion,
+                shouldAutoPlay: shouldAutoPlay,
                 contentMode: contentMode,
                 loopVideo: loopVideo,
                 muteAudio: muteAudio
@@ -61,7 +83,7 @@ struct VideoPlayerView: View {
         // Additionally, setting the action at end to .none will prevent them from displaying before looping.
         ViewWithControls(
             url: videoURL,
-            shouldAutoPlay: shouldAutoPlay && !reduceMotion,
+            shouldAutoPlay: shouldAutoPlay,
             contentMode: contentMode,
             loopVideo: loopVideo,
             muteAudio: muteAudio,
@@ -73,7 +95,7 @@ struct VideoPlayerView: View {
             // Controls require AVPlayerViewController for the playback UI.
             VideoPlayerUIView(
                 videoURL: videoURL,
-                shouldAutoPlay: shouldAutoPlay && !reduceMotion,
+                shouldAutoPlay: shouldAutoPlay,
                 contentMode: contentMode,
                 loopVideo: loopVideo,
                 muteAudio: muteAudio
@@ -84,7 +106,7 @@ struct VideoPlayerView: View {
             // AVPlayerController, whose KVO observers crash when fed an AVPlayerLooper-driven queue player.
             VideoPlayerLayerView(
                 videoURL: videoURL,
-                shouldAutoPlay: shouldAutoPlay && !reduceMotion,
+                shouldAutoPlay: shouldAutoPlay,
                 contentMode: contentMode,
                 loopVideo: loopVideo,
                 muteAudio: muteAudio
@@ -203,6 +225,23 @@ struct VideoPlayerView: View {
     #endif
 
 }
+
+#if DEBUG
+/// Deterministic snapshot-only stand-in for remote video playback.
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+private struct StaticVideoPoster: View {
+
+    var body: some View {
+        ZStack {
+            Color.gray
+            Image(systemName: "play.fill")
+                .font(.largeTitle)
+                .foregroundStyle(.white)
+        }
+    }
+
+}
+#endif
 
 private struct PaywallPageActiveKey: EnvironmentKey {
     static let defaultValue = true
