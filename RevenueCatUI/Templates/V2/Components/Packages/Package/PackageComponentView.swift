@@ -77,6 +77,7 @@ struct PackageComponentView: View {
                 viewModel: self.viewModel.stackViewModel,
                 onDismiss: self.onDismiss
             )
+            .environment(\.paywallGlassInteractive, true)
             .redactedWhileOfferEligibilityLoads(
                 self.viewModel,
                 isEligibleForIntroOffer: isEligibleForIntroOffer,
@@ -104,6 +105,7 @@ struct PackageComponentView: View {
                 hasPurchaseButton: self.viewModel.hasPurchaseButton,
                 hapticFeedbackEnabled: self.viewModel.hapticFeedbackEnabled
             )
+            .glassButtonStyle(if: self.viewModel.stackViewModel.hasGlassEffect && !self.viewModel.hasPurchaseButton)
         }
     }
 

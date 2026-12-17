@@ -33,6 +33,9 @@ struct StackComponentView: View {
     @Environment(\.componentViewState)
     private var componentViewState
 
+    @Environment(\.paywallGlassInteractive)
+    private var paywallGlassInteractive
+
     @Environment(\.screenCondition)
     private var screenCondition
 
@@ -222,9 +225,11 @@ struct StackComponentView: View {
             style: style,
             uiConfigProvider: self.viewModel.uiConfigProvider,
             isStickyFooter: self.isStickyFooter,
+            glassInteractive: self.paywallGlassInteractive,
             onDismiss: self.onDismiss
         ))
         .padding(self.suppressNativeHeaderLayout ? EdgeInsets() : style.margin)
+        .environment(\.paywallGlassInteractive, false)
         .environment(\.nativePaywallLayoutButtons, self.layoutButtonIdentifiers)
         .background {
             if self.nativeCoordinator != nil && !self.registrationHandled {
@@ -240,6 +245,7 @@ struct StackComponentView: View {
         .transformPreference(NativePaywallHeaderContentKey.self) { content in
             // Header chrome belongs to its controls; descendant decoration is independent content.
             let hasDecoration = style.backgroundStyle != nil || style.border != nil || style.shadow != nil
+                || style.glass != nil
             content.hasVisibleContent = content.hasVisibleContent || style.badge != nil
                 || (!self.isHeaderContainer && hasDecoration)
         }
@@ -295,24 +301,28 @@ private struct StackDecorationModifier: ViewModifier {
     let style: StackComponentStyle
     let uiConfigProvider: UIConfigProvider
     let isStickyFooter: Bool
+    let glassInteractive: Bool
     let onDismiss: () -> Void
 
     func body(content: Content) -> some View {
-        if self.isStickyFooter {
+        if self.isStickyFooter && self.style.glass == nil {
             content.applyStickyFooterDecoration(
                 style: self.style,
                 uiConfigProvider: self.uiConfigProvider,
                 onDismiss: self.onDismiss
             )
         } else {
+            // Order matters: clip to the shape, then glass outside the clip so the clip can't cut the press effect,
+            // then the badge on top of the glass.
             content.shape(border: nil,
                           shape: self.style.shape,
                           background: self.style.backgroundStyle,
                           uiConfigProvider: self.uiConfigProvider)
+                .paywallGlass(self.style.glass, shape: self.style.shape ?? .pill, interactive: self.glassInteractive)
                 .apply(badge: self.style.badge,
                        border: self.style.border,
                        shadow: self.style.shadow,
-                       shape: self.style.shape,
+                       shape: self.style.glass == nil ? self.style.shape : nil,
                        onDismiss: self.onDismiss)
         }
     }

@@ -86,7 +86,9 @@ struct PurchaseButtonComponentView: View {
                 onDismiss: {},
                 showActivityIndicatorOverContent: self.showActivityIndicatorOverContent
             )
+            .environment(\.paywallGlassInteractive, true)
         }
+        .glassButtonStyle(if: self.viewModel.stackViewModel.hasGlassEffect)
         .disabled(self.shouldBeDisabled)
         .opacity(self.shouldBeDisabled ? 0.35 : 1.0)
         .purchaseUnavailableAlert(isPresented: self.$showingPurchaseUnavailableAlert,

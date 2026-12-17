@@ -46,6 +46,7 @@ class StackComponentViewModel: OfferEligibilityVisibilityDependency {
         guard !self.viewModels.isEmpty,
               self.component.background == nil, self.component.backgroundColor == nil,
               self.component.border == nil, self.component.shadow == nil, self.component.badge == nil,
+              !self.hasGlassEffect,
               self.component.overrides == nil else { return nil }
         var identifiers: Set<ObjectIdentifier> = []
         for item in self.viewModels {
@@ -117,6 +118,11 @@ class StackComponentViewModel: OfferEligibilityVisibilityDependency {
         self.dependsOnOfferEligibility = presentedOverrides?.contains(where: \.dependsOnOfferEligibility) ?? false
     }
 
+    /// Overrides only change glass, they never add or remove it, so the base stack decides if there is glass.
+    var hasGlassEffect: Bool {
+        return GlassSupport.isAvailable && self.component.glassEffect != nil
+    }
+
     func copy(withViewModels newViewModels: [PaywallComponentViewModel]) -> StackComponentViewModel {
         return StackComponentViewModel(
             component: self.component,
@@ -139,7 +145,8 @@ class StackComponentViewModel: OfferEligibilityVisibilityDependency {
         stateDefaults: [String: PaywallComponent.ConditionValue] = [:],
         windowSize: CGSize? = nil,
         isSplitFooter: Bool = false,
-        colorScheme: ColorScheme
+        colorScheme: ColorScheme,
+        isGlassAvailable: Bool = GlassSupport.isAvailable
     ) -> StackComponentStyle {
         let conditionContext = self.uiConfigProvider.conditionContext(
             selectedPackageId: selectedPackageId,
@@ -179,6 +186,8 @@ class StackComponentViewModel: OfferEligibilityVisibilityDependency {
             badge: presentedBadge,
             overflow: partial?.overflow ?? self.component.overflow,
             isSplitFooter: isSplitFooter,
+            glassEffect: self.component.glassEffect?.restyled(with: partial?.glassEffect),
+            isGlassAvailable: isGlassAvailable,
             colorScheme: colorScheme
         )
     }
@@ -255,8 +264,8 @@ extension PresentedStackPartial: PresentedPartial {
         let border = other?.border ?? base?.border
         let shadow = other?.shadow ?? base?.shadow
         let overflow = other?.overflow ?? base?.overflow
-        let glassEffect = other?.glassEffect ?? base?.glassEffect
         let badge = other?.badge ?? base?.badge
+        let glassEffect = base?.glassEffect?.restyled(with: other?.glassEffect) ?? other?.glassEffect
 
         return .init(
             name: name,
@@ -279,6 +288,17 @@ extension PresentedStackPartial: PresentedPartial {
 
 }
 
+private extension PaywallComponent.GlassEffect {
+
+    func restyled(with override: PaywallComponent.GlassEffect?) -> PaywallComponent.GlassEffect {
+        guard let override else {
+            return self
+        }
+        return .init(style: override.style, tint: override.tint ?? self.tint)
+    }
+
+}
+
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 struct StackComponentStyle {
 
@@ -297,6 +317,7 @@ struct StackComponentStyle {
     let border: ShapeModifier.BorderInfo?
     let shadow: ShadowModifier.ShadowInfo?
     let badge: BadgeModifier.BadgeInfo?
+    let glass: GlassEffectModifier.GlassInfo?
     let scrollable: Bool?
     let scrollAxis: Axis?
 
@@ -317,21 +338,39 @@ struct StackComponentStyle {
         badge: PaywallComponent.Badge?,
         overflow: PaywallComponent.StackComponent.Overflow?,
         isSplitFooter: Bool,
+        glassEffect: PaywallComponent.GlassEffect?,
+        isGlassAvailable: Bool,
         colorScheme: ColorScheme
     ) {
+        let glass = isGlassAvailable ? glassEffect.map { glassEffect in
+            GlassEffectModifier.GlassInfo(
+                style: glassEffect.style,
+                tint: glassEffect.tint?.asDisplayable(uiConfigProvider: uiConfigProvider)
+            )
+        } : nil
+        let usesGlassInsteadOfFill = glass != nil
+
+        self.glass = glass
         self.visible = visible
         self.dimension = dimension
         // Fill the column with the footer's background and border even when its content is short.
         self.size = isSplitFooter ? .init(width: size.width, height: .fill) : size
         self.spacing = spacing
-        self.backgroundStyle = background?.asDisplayable(uiConfigProvider: uiConfigProvider) ??
-            backgroundColor?.asDisplayable(uiConfigProvider: uiConfigProvider).backgroundStyle
+        self.backgroundStyle = usesGlassInsteadOfFill
+            ? nil
+            : (background?.asDisplayable(uiConfigProvider: uiConfigProvider) ??
+                backgroundColor?.asDisplayable(uiConfigProvider: uiConfigProvider).backgroundStyle)
         self.padding = padding.edgeInsets
         self.margin = margin.edgeInsets
-        self.shape = shape?.shape
-        self.border = border?.border(uiConfigProvider: uiConfigProvider)
-        self.shadow = shadow?.shadow(uiConfigProvider: uiConfigProvider, colorScheme: colorScheme)
+        self.shape = usesGlassInsteadOfFill
+            ? ShapeModifier.Shape.glassShape(for: shape?.shape).squaringCorners(nextTo: badge)
+            : shape?.shape
+        self.border = usesGlassInsteadOfFill ? nil : border?.border(uiConfigProvider: uiConfigProvider)
+        self.shadow = usesGlassInsteadOfFill
+            ? nil
+            : shadow?.shadow(uiConfigProvider: uiConfigProvider, colorScheme: colorScheme)
         self.badge = badge?.badge(stackShape: self.shape,
+                                  stackUsesGlassInsteadOfFill: usesGlassInsteadOfFill,
                                   stackBorder: badge?.stack.border?.border(uiConfigProvider: uiConfigProvider),
                                   badgeViewModels: badgeViewModels,
                                   uiConfigProvider: uiConfigProvider)

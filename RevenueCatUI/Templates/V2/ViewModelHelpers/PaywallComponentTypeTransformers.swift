@@ -418,6 +418,7 @@ extension PaywallComponent.Shadow {
 extension PaywallComponent.Badge {
 
     func badge(stackShape: ShapeModifier.Shape?,
+               stackUsesGlassInsteadOfFill: Bool,
                stackBorder: ShapeModifier.BorderInfo?,
                badgeViewModels: [PaywallComponentViewModel],
                uiConfigProvider: UIConfigProvider) -> BadgeModifier.BadgeInfo? {
@@ -427,6 +428,7 @@ extension PaywallComponent.Badge {
             stack: self.stack,
             badgeViewModels: badgeViewModels,
             stackShape: stackShape,
+            stackUsesGlassInsteadOfFill: stackUsesGlassInsteadOfFill,
             stackBorder: stackBorder,
             uiConfigProvider: uiConfigProvider
         )

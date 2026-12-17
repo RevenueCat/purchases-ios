@@ -177,6 +177,7 @@ struct ButtonComponentView: View {
                 onDismiss: self.onDismiss,
                 showActivityIndicatorOverContent: self.showActivityIndicatorOverContent
             )
+            .environment(\.paywallGlassInteractive, true)
             .redactedWhileOfferEligibilityLoads(
                 self.viewModel,
                 isEligibleForIntroOffer: isEligibleForIntroOffer,
@@ -193,6 +194,7 @@ struct ButtonComponentView: View {
                 )
             }
         }
+        .glassButtonStyle(if: self.viewModel.stackViewModel.hasGlassEffect)
         .applyIfLet(self.derivedAccessibilityLabel, apply: { view, label in
             view.accessibilityLabel(label)
         })

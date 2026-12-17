@@ -33,6 +33,7 @@ struct BadgeModifier: ViewModifier {
         let stack: PaywallComponent.StackComponent
         let badgeViewModels: [PaywallComponentViewModel]
         let stackShape: ShapeModifier.Shape?
+        let stackUsesGlassInsteadOfFill: Bool
         let stackBorder: ShapeModifier.BorderInfo?
         let uiConfigProvider: UIConfigProvider
 
@@ -104,10 +105,9 @@ fileprivate extension View {
                     .padding(effectiveMargin(badge: badge).edgeInsets)
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: badge.alignment.stackAlignment)
+                    .clipToStackShape(of: badge, if: badge.stackUsesGlassInsteadOfFill)
             )
-            .applyIfLet(badge.stackShape?.toInsettableShape()) { view, shape in
-                view.clipShape(shape)
-            }
+            .clipToStackShape(of: badge, if: !badge.stackUsesGlassInsteadOfFill)
         @unknown default:
             self
         }
@@ -136,10 +136,9 @@ fileprivate extension View {
                     .fixedSize()
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: badge.alignment.stackAlignment)
+                    .clipToStackShape(of: badge, if: badge.stackUsesGlassInsteadOfFill)
             )
-            .applyIfLet(badge.stackShape?.toInsettableShape()) { view, shape in
-                view.clipShape(shape)
-            }
+            .clipToStackShape(of: badge, if: !badge.stackUsesGlassInsteadOfFill)
         default:
             self
         }
@@ -311,12 +310,30 @@ private func radiusInfo(shape: ShapeModifier.Shape?, pillRadius: Double? = 0) ->
     }
 }
 
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+private func edgeToEdgeStripShape(badge: BadgeModifier.BadgeInfo) -> ShapeModifier.Shape? {
+    guard case let .rectangle(corners) = badge.stack.shape else {
+        return nil
+    }
+    switch badge.alignment {
+    case .top:
+        return .rectangle(.init(topLeft: corners?.topLeading, topRight: corners?.topTrailing,
+                                bottomLeft: 0, bottomRight: 0))
+    case .bottom:
+        return .rectangle(.init(topLeft: 0, topRight: 0,
+                                bottomLeft: corners?.bottomLeading, bottomRight: corners?.bottomTrailing))
+    default:
+        return nil
+    }
+}
+
 // This modifier is used exclusively for edge-to-edge badges in top and bottom positions.
 // In case the stack has pill shape, we can calculate its radius by using the stack's size.
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 struct EdgeToEdgeTopBottomModifier: ViewModifier {
 
     @State private var stackSize: CGSize = .zero
+    @State private var badgeSize: CGSize = .zero
     var badge: BadgeModifier.BadgeInfo
     var shadow: ShadowModifier.ShadowInfo?
     let onDismiss: () -> Void
@@ -325,7 +342,13 @@ struct EdgeToEdgeTopBottomModifier: ViewModifier {
         VStack {
             ComponentsView(componentViewModels: badge.badgeViewModels, onDismiss: onDismiss)
                 .padding(badge.stack.padding.edgeInsets)
-        }.zIndex(-1)
+        }
+        .zIndex(-1)
+        .applyIf(badge.stackUsesGlassInsteadOfFill) { view in
+            view.onSizeChange { size in
+                badgeSize = size
+            }
+        }
     }
 
     func body(content: Content) -> some View {
@@ -342,16 +365,54 @@ struct EdgeToEdgeTopBottomModifier: ViewModifier {
             }
         }
         .background {
+            if badge.stackUsesGlassInsteadOfFill {
+                stripBackground
+            } else {
+                VStack {}
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .backgroundStyle(badge.backgroundStyle)
+                    .shape(border: badge.stackBorder,
+                           shape: effectiveShape(badge: badge,
+                                                 pillStackRadius: min(stackSize.width, stackSize.height)/2))
+                    .shadow(shadow: shadow,
+                            shape: effectiveShape(badge: badge,
+                                                  pillStackRadius: min(stackSize.width, stackSize.height)/2)?
+                        .toInsettableShape())
+            }
+        }
+    }
+
+    /// A background behind the whole card would show through the glass, so it covers only the badge strip.
+    private var stripBackground: some View {
+        let shape = edgeToEdgeStripShape(badge: badge)
+        return VStack(spacing: 0) {
+            if badge.alignment == .bottom {
+                Spacer(minLength: 0)
+            }
             VStack {}
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity)
+                .frame(height: badgeSize.height)
                 .backgroundStyle(badge.backgroundStyle)
-                .shape(border: badge.stackBorder,
-                       shape: effectiveShape(badge: badge,
-                                             pillStackRadius: min(stackSize.width, stackSize.height)/2))
-                .shadow(shadow: shadow,
-                        shape: effectiveShape(badge: badge,
-                                              pillStackRadius: min(stackSize.width, stackSize.height)/2)?
-                    .toInsettableShape())
+                .shape(border: badge.stackBorder, shape: shape)
+                .shadow(shadow: shadow, shape: shape?.toInsettableShape())
+            if badge.alignment == .top {
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+}
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+private extension View {
+
+    /// Keeps a badge inside the stack's shape. Without glass, the whole stack is clipped.
+    /// With glass, only the badge is clipped, so the glass can still grow when it's pressed.
+    func clipToStackShape(of badge: BadgeModifier.BadgeInfo, if condition: Bool) -> some View {
+        self.applyIf(condition) { view in
+            view.applyIfLet(badge.stackShape?.toInsettableShape()) { view, shape in
+                view.clipShape(shape)
+            }
         }
     }
 
