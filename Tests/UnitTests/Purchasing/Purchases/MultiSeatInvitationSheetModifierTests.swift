@@ -34,15 +34,16 @@ class MultiSeatInvitationSheetCoordinatorTests: TestCase {
 
     @MainActor
     @available(iOS 27.3, macOS 27.3, *)
-    func testStartPresentsSheetWithLookedUpOriginalTransactionID() {
+    func testStartSetsLookedUpOriginalTransactionIDWithoutPresentingSheet() {
         let lookup = Lookup(result: .success(1001))
         let coordinator = MultiSeatInvitationSheetCoordinator(lookUpOriginalTransactionID: lookup.lookUp)
         let completions = Completions()
 
         coordinator.start(for: productA, completion: completions.record)
 
-        expect(coordinator.isSheetPresented).toEventually(beTrue())
-        expect(coordinator.originalTransactionID) == 1001
+        // The sheet is only presented once the view attaches StoreKit's modifier with the ID.
+        expect(coordinator.originalTransactionID).toEventually(equal(1001))
+        expect(coordinator.isSheetPresented) == false
         expect(lookup.products).to(haveCount(1))
         expect(lookup.products.first) === productA
         expect(completions.errorCodes).to(beEmpty())
@@ -61,7 +62,8 @@ class MultiSeatInvitationSheetCoordinatorTests: TestCase {
         coordinator.start(for: productB, completion: completions.record)
         lookup.release()
 
-        expect(coordinator.isSheetPresented).toEventually(beTrue())
+        expect(coordinator.originalTransactionID).toEventually(equal(1001))
+        coordinator.presentSheet(for: 1001)
         expect(lookup.products).to(haveCount(1))
         expect(lookup.products.first) === productA
 
@@ -78,7 +80,8 @@ class MultiSeatInvitationSheetCoordinatorTests: TestCase {
         let completions = Completions()
 
         coordinator.start(for: productA, completion: completions.record)
-        expect(coordinator.isSheetPresented).toEventually(beTrue())
+        expect(coordinator.originalTransactionID).toEventually(equal(1001))
+        coordinator.presentSheet(for: 1001)
 
         coordinator.start(for: productB, completion: completions.record)
 
@@ -155,13 +158,15 @@ class MultiSeatInvitationSheetCoordinatorTests: TestCase {
         let completions = Completions()
 
         coordinator.start(for: productA, completion: completions.record)
-        expect(coordinator.isSheetPresented).toEventually(beTrue())
+        expect(coordinator.originalTransactionID).toEventually(equal(1001))
+        coordinator.presentSheet(for: 1001)
         coordinator.sheetCompleted(.success(()))
 
         lookup.result = .success(2002)
         coordinator.start(for: productB, completion: completions.record)
 
         expect(coordinator.originalTransactionID).toEventually(equal(2002))
+        coordinator.presentSheet(for: 2002)
         expect(coordinator.isSheetPresented) == true
         expect(lookup.products).to(haveCount(2))
         expect(lookup.products.last) === productB
@@ -189,6 +194,74 @@ class MultiSeatInvitationSheetCoordinatorTests: TestCase {
 
     @MainActor
     @available(iOS 27.3, macOS 27.3, *)
+    func testPresentSheetBeforeLookupFinishesDoesNothing() {
+        let lookup = Lookup(result: .success(1001), holdsLookups: true)
+        let coordinator = MultiSeatInvitationSheetCoordinator(lookUpOriginalTransactionID: lookup.lookUp)
+        let completions = Completions()
+
+        coordinator.start(for: productA, completion: completions.record)
+        expect(lookup.isWaiting).toEventually(beTrue())
+
+        coordinator.presentSheet(for: 1001)
+        expect(coordinator.isSheetPresented) == false
+
+        lookup.release()
+        expect(coordinator.originalTransactionID).toEventually(equal(1001))
+        expect(coordinator.isSheetPresented) == false
+    }
+
+    @MainActor
+    @available(iOS 27.3, macOS 27.3, *)
+    func testPresentSheetWithoutRequestDoesNothing() {
+        let lookup = Lookup(result: .success(1001))
+        let coordinator = MultiSeatInvitationSheetCoordinator(lookUpOriginalTransactionID: lookup.lookUp)
+
+        coordinator.presentSheet(for: 1001)
+
+        expect(coordinator.isSheetPresented) == false
+    }
+
+    @MainActor
+    @available(iOS 27.3, macOS 27.3, *)
+    func testPresentSheetForAnotherRequestsOriginalTransactionIDDoesNothing() {
+        let lookup = Lookup(result: .success(2002))
+        let coordinator = MultiSeatInvitationSheetCoordinator(lookUpOriginalTransactionID: lookup.lookUp)
+        let completions = Completions()
+
+        coordinator.start(for: productA, completion: completions.record)
+        expect(coordinator.originalTransactionID).toEventually(equal(2002))
+
+        // A late presentation scheduled for an earlier request's ID must not present this request's sheet
+        // before StoreKit's modifier is attached with its ID.
+        coordinator.presentSheet(for: 1001)
+        expect(coordinator.isSheetPresented) == false
+
+        coordinator.presentSheet(for: 2002)
+        expect(coordinator.isSheetPresented) == true
+    }
+
+    @MainActor
+    @available(iOS 27.3, macOS 27.3, *)
+    func testCancelLookupAfterLookupFinishesButBeforeSheetIsPresentedEndsRequestWithFailure() {
+        let lookup = Lookup(result: .success(1001))
+        let coordinator = MultiSeatInvitationSheetCoordinator(lookUpOriginalTransactionID: lookup.lookUp)
+        let completions = Completions()
+
+        coordinator.start(for: productA, completion: completions.record)
+        expect(coordinator.originalTransactionID).toEventually(equal(1001))
+
+        coordinator.cancelLookup()
+
+        expect(completions.errorCodes) == [.unknownError]
+        expect(coordinator.originalTransactionID).to(beNil())
+
+        // The view that would have presented the sheet is gone, so a late `presentSheet(for:)` does nothing.
+        coordinator.presentSheet(for: 1001)
+        expect(coordinator.isSheetPresented) == false
+    }
+
+    @MainActor
+    @available(iOS 27.3, macOS 27.3, *)
     func testCancelLookupAfterSheetIsPresentedDoesNothing() {
         let coordinator = self.presentedCoordinator()
 
@@ -205,7 +278,7 @@ class MultiSeatInvitationSheetCoordinatorTests: TestCase {
 
 private extension MultiSeatInvitationSheetCoordinatorTests {
 
-    /// A coordinator whose request for `productA` has presented the sheet.
+    /// A coordinator whose request for `productA` has looked up its original transaction ID and presented the sheet.
     @MainActor
     @available(iOS 27.3, macOS 27.3, *)
     func presentedCoordinator() -> (coordinator: MultiSeatInvitationSheetCoordinator, completions: Completions) {
@@ -214,7 +287,9 @@ private extension MultiSeatInvitationSheetCoordinatorTests {
         let completions = Completions()
 
         coordinator.start(for: productA, completion: completions.record)
-        expect(coordinator.isSheetPresented).toEventually(beTrue())
+        expect(coordinator.originalTransactionID).toEventually(equal(1001))
+        coordinator.presentSheet(for: 1001)
+        expect(coordinator.isSheetPresented) == true
 
         return (coordinator, completions)
     }

@@ -95,6 +95,10 @@ struct MultiSeatSheetsViews: View {
             .multiSeatInvitationSheet(storeProduct: self.$storeProduct) { (_: Result<Void, PublicError>) in }
             .multiSeatInvitationSheet(package: self.$package)
             .multiSeatInvitationSheet(package: self.$package) { (_: Result<Void, PublicError>) in }
+            .multiSeatDataSharingConsentSheet(storeProduct: self.$storeProduct)
+            .multiSeatDataSharingConsentSheet(storeProduct: self.$storeProduct) { (_: Result<Void, PublicError>) in }
+            .multiSeatDataSharingConsentSheet(package: self.$package)
+            .multiSeatDataSharingConsentSheet(package: self.$package) { (_: Result<Void, PublicError>) in }
     }
 
 }

@@ -1094,6 +1094,66 @@ extension MultiSeatSheetsHelperTests {
         expect { try MultiSeatDataSharingConsentEligibility.from(storeKitEligibility: storeKitEligibility) }
             .to(throwError(ErrorCode.unsupportedError))
     }
+
+    // --- Original transaction ID for the data sharing consent sheet
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentSheetOriginalTransactionIDIsTheIDWhoseEligibilityWasChecked() async throws {
+        let helper = self.makeHelper(supportsMultiSeatPurchaseOverride: true)
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+
+        let originalTransactionID = try await helper.originalTransactionIDForMultiSeatDataSharingConsentSheet(
+            for: product
+        )
+
+        expect(originalTransactionID) == Self.originalTransactionID
+        // One lookup, so StoreKit's sheet gets the same ID whose eligibility was checked.
+        expect(self.transactionFetcher.invokedOriginalTransactionIDForActiveSubscriptionGroupIDs.value) == [
+            "7096FF06"
+        ]
+        expect(self.eligibilityChecker.invocations) == [Self.originalTransactionID]
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentSheetOriginalTransactionIDThrowsIneligibleErrorForEveryIneligibilityReason()
+    async throws {
+        let helper = self.makeHelper(supportsMultiSeatPurchaseOverride: true)
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+        let reasons: [MultiSeatDataSharingConsentEligibility] = [
+            .alreadyConsented,
+            .noOwnedActiveSubscription,
+            .notAppleManaged
+        ]
+
+        for reason in reasons {
+            self.eligibilityChecker.stubbedResult = .success(reason)
+
+            do {
+                _ = try await helper.originalTransactionIDForMultiSeatDataSharingConsentSheet(for: product)
+                fail("Expected looking up the original transaction ID to throw for \(reason)")
+            } catch {
+                expect(error).to(matchError(ErrorCode.ineligibleError))
+            }
+        }
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func testDataSharingConsentSheetOriginalTransactionIDThrowsItemNotPurchasedWithoutAnActiveSubscription()
+    async throws {
+        self.transactionFetcher.stubbedOriginalTransactionIDForActiveSubscription = nil
+        let helper = self.makeHelper(supportsMultiSeatPurchaseOverride: true)
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+
+        do {
+            _ = try await helper.originalTransactionIDForMultiSeatDataSharingConsentSheet(for: product)
+            fail("Expected looking up the original transaction ID to throw")
+        } catch {
+            expect(error).to(matchError(ErrorCode.itemNotPurchasedError))
+        }
+
+        expect(self.eligibilityChecker.invocations).to(beEmpty())
+    }
+
 }
 
 @available(iOS 15.0, macOS 12.0, *)

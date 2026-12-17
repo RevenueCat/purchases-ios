@@ -3347,6 +3347,23 @@ extension Purchases {
         return try await self.multiSeatSheetsHelper.originalTransactionIDForMultiSeatSheet(for: storeProduct)
     }
 
+    #if os(iOS) || os(macOS)
+    /// Used by the SwiftUI multiseat data sharing consent sheet modifier: looks up the original transaction ID
+    /// and checks that the customer is eligible to be asked for consent for that same ID, as StoreKit requires
+    /// before presenting the sheet.
+    @available(iOS 27.3, macOS 27.3, *)
+    @available(tvOS, unavailable)
+    @available(watchOS, unavailable)
+    @available(visionOS, unavailable)
+    internal func originalTransactionIDForMultiSeatDataSharingConsentSheet(
+        for storeProduct: StoreProduct
+    ) async throws -> UInt64 {
+        return try await self.multiSeatSheetsHelper.originalTransactionIDForMultiSeatDataSharingConsentSheet(
+            for: storeProduct
+        )
+    }
+    #endif
+
 }
 
 internal extension Purchases {

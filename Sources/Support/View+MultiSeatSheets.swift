@@ -143,8 +143,10 @@ extension View {
 /// Runs one multiseat invitation sheet request at a time: looks up the original transaction ID, presents
 /// StoreKit's sheet with it, and reports the result once.
 ///
-/// A request starts with ``start(for:completion:)`` and ends when the lookup fails or StoreKit reports the
-/// sheet's completion. Calls to ``start(for:completion:)`` while a request is in progress are ignored.
+/// A request starts with ``start(for:completion:)``. Once the lookup finishes, ``originalTransactionID`` is set and
+/// the view attaches StoreKit's sheet modifier with it, then calls ``presentSheet(for:)``. The request ends when the
+/// lookup fails, the view goes away before the sheet is presented, or StoreKit reports the sheet's completion.
+/// Calls to ``start(for:completion:)`` while a request is in progress are ignored.
 @available(iOS 27.3, macOS 27.3, *)
 @available(tvOS, unavailable)
 @available(watchOS, unavailable)
@@ -159,6 +161,7 @@ internal final class MultiSeatInvitationSheetCoordinator: ObservableObject {
     @Published var isSheetPresented = false
 
     /// The original transaction ID for StoreKit's sheet, once the lookup for the current request finishes.
+    /// StoreKit's sheet modifier is only attached while it's set.
     @Published private(set) var originalTransactionID: UInt64?
 
     private let lookUpOriginalTransactionID: OriginalTransactionIDLookup
@@ -187,7 +190,6 @@ internal final class MultiSeatInvitationSheetCoordinator: ObservableObject {
 
                 self.lookupTask = nil
                 self.originalTransactionID = originalTransactionID
-                self.isSheetPresented = true
             } catch {
                 guard !Task.isCancelled else { return }
 
@@ -196,12 +198,23 @@ internal final class MultiSeatInvitationSheetCoordinator: ObservableObject {
         }
     }
 
-    /// Ends the current request with a failure if its lookup hasn't finished yet, since the sheet can no longer
-    /// be presented once the view is gone. Does nothing once the sheet is presented.
-    func cancelLookup() {
-        guard let lookupTask = self.lookupTask else { return }
+    /// Presents StoreKit's sheet, once StoreKit's sheet modifier is attached with `originalTransactionID`.
+    /// Does nothing if the current request's lookup hasn't finished, if `originalTransactionID` isn't the
+    /// current request's ID, or if the sheet is already presented.
+    func presentSheet(for originalTransactionID: UInt64) {
+        guard self.completion != nil,
+              self.originalTransactionID == originalTransactionID,
+              !self.isSheetPresented else { return }
 
-        lookupTask.cancel()
+        self.isSheetPresented = true
+    }
+
+    /// Ends the current request with a failure if the sheet hasn't been presented yet, since it can no longer be
+    /// presented once the view is gone. Does nothing once the sheet is presented.
+    func cancelLookup() {
+        guard self.completion != nil, !self.isSheetPresented else { return }
+
+        self.lookupTask?.cancel()
         self.finish(with: .failure(ErrorUtils.purchasesError(withUntypedError: CancellationError()).asPublicError))
     }
 
@@ -270,11 +283,34 @@ private struct MultiSeatInvitationSheetModifier: ViewModifier {
             .onDisappear {
                 self.coordinator.cancelLookup()
             }
-            .storeKitMultiSeatInvitationSheet(
-                isPresented: self.$coordinator.isSheetPresented,
-                originalTransactionID: self.coordinator.originalTransactionID,
-                onCompletion: self.coordinator.sheetCompleted
-            )
+            .background {
+                // StoreKit's modifier is only attached once the lookup finishes, so it's never given a placeholder
+                // ID: StoreKit's data sharing consent sheet uses the ID its modifier was first attached with, not
+                // the one it has when presented. It's attached in a background view so `content` keeps its
+                // identity. StoreKit ignores `isPresented` if it's already `true` when the modifier is first
+                // attached, so the sheet is presented after this view appears.
+                if let originalTransactionID = self.coordinator.originalTransactionID {
+                    Color.clear
+                        .accessibilityHidden(true)
+                        .storeKitMultiSeatInvitationSheet(
+                            isPresented: self.$coordinator.isSheetPresented,
+                            originalTransactionID: originalTransactionID,
+                            onCompletion: self.coordinator.sheetCompleted
+                        )
+                        .onAppear {
+                            // StoreKit's modifier is attached in the same update that runs this `onAppear`, so
+                            // setting `isPresented` here can land before StoreKit has read its initial `false`.
+                            // StoreKit would then take `true` as the initial value and never present the sheet,
+                            // leaving the request pending forever. Presenting on the next main actor turn, after
+                            // this update finishes, makes StoreKit see `isPresented` change to `true`.
+                            let coordinator = self.coordinator
+                            Task { @MainActor in
+                                coordinator.presentSheet(for: originalTransactionID)
+                            }
+                        }
+                        .id(originalTransactionID)
+                }
+            }
     }
 
 }
@@ -307,17 +343,13 @@ private extension View {
     @ViewBuilder
     func storeKitMultiSeatInvitationSheet(
         isPresented: Binding<Bool>,
-        originalTransactionID: UInt64?,
+        originalTransactionID: UInt64,
         onCompletion: @escaping @MainActor (Result<Void, Error>) -> Void
     ) -> some View {
         #if compiler(>=6.4.4)
-        // StoreKit's modifier only presents when `isPresented` changes to `true` while it's attached: it
-        // ignores `isPresented` if it's already `true` when the modifier is first applied. So it's always
-        // attached, and needs an ID before the lookup finishes. `isPresented` is only `true` while
-        // `originalTransactionID` is set, so StoreKit never presents the sheet with the placeholder `0`.
         self.multiSeatInvitationSheet(
             isPresented: isPresented,
-            originalTransactionID: originalTransactionID ?? 0,
+            originalTransactionID: originalTransactionID,
             onCompletion: onCompletion
         )
         #else

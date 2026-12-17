@@ -200,6 +200,28 @@ final class MockMultiSeatSheetsHelper: MultiSeatSheetsHelperType {
 
         return try self.stubbedDataSharingConsentEligibilityResult.get()
     }
+
+    private let _stubbedDataSharingConsentOriginalTransactionIDHandler: Atomic<OriginalTransactionIDHandler> =
+        .init({ _ in 1 })
+    private let _dataSharingConsentOriginalTransactionIDInvocations: Atomic<[StoreProduct]> = .init([])
+
+    /// Produces the result of ``originalTransactionIDForMultiSeatDataSharingConsentSheet(for:)``. Tests can
+    /// replace it to return a different result per product, or to suspend the lookup.
+    var stubbedDataSharingConsentOriginalTransactionIDHandler: OriginalTransactionIDHandler {
+        get { self._stubbedDataSharingConsentOriginalTransactionIDHandler.value }
+        set { self._stubbedDataSharingConsentOriginalTransactionIDHandler.value = newValue }
+    }
+
+    var dataSharingConsentOriginalTransactionIDInvocations: [StoreProduct] {
+        return self._dataSharingConsentOriginalTransactionIDInvocations.value
+    }
+
+    @available(iOS 27.3, macOS 27.3, *)
+    func originalTransactionIDForMultiSeatDataSharingConsentSheet(for product: StoreProduct) async throws -> UInt64 {
+        self._dataSharingConsentOriginalTransactionIDInvocations.modify { $0.append(product) }
+
+        return try await self.stubbedDataSharingConsentOriginalTransactionIDHandler(product)
+    }
     #endif
 
     // MARK: - Original transaction ID

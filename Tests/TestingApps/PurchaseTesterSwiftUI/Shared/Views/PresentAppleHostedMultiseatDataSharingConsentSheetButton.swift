@@ -18,6 +18,9 @@ import AppKit
 /// Presents the Apple-hosted multiseat data sharing consent sheet for `storeProduct`'s subscription group,
 /// showing an alert if presenting it fails.
 ///
+/// Tapping the button shows a menu to choose between the imperative (UIKit/AppKit) presentation API and the
+/// SwiftUI `multiSeatDataSharingConsentSheet(storeProduct:onCompletion:)` modifier.
+///
 /// When the sheet isn't supported in the current build or OS, the button is disabled and the reason is
 /// shown underneath it.
 struct PresentAppleHostedMultiseatDataSharingConsentSheetButton: View {
@@ -26,15 +29,14 @@ struct PresentAppleHostedMultiseatDataSharingConsentSheetButton: View {
 
     @State private var errorMessage: String?
 
+    /// The product the SwiftUI modifier presents the sheet for. The modifier sets it back to `nil` when the sheet
+    /// is dismissed or can't be presented.
+    @State private var swiftUISheetProduct: StoreProduct?
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Button {
-                self.presentMultiSeatDataSharingConsentSheetIfSupported()
-            } label: {
-                Text(Self.title)
-                    .multilineTextAlignment(.leading)
-            }
-            .disabled(Self.unsupportedReason != nil)
+            self.presentationMenu
+                .disabled(Self.unsupportedReason != nil)
 
             if let unsupportedReason = Self.unsupportedReason {
                 Text(unsupportedReason)
@@ -54,6 +56,42 @@ struct PresentAppleHostedMultiseatDataSharingConsentSheetButton: View {
         } message: { message in
             Text(message)
         }
+        .modifier(SwiftUIMultiSeatDataSharingConsentSheet(
+            storeProduct: self.$swiftUISheetProduct,
+            errorMessage: self.$errorMessage
+        ))
+    }
+
+    @ViewBuilder
+    private var presentationMenu: some View {
+        #if os(iOS) || os(macOS)
+        Menu {
+            Button(Self.imperativeOptionTitle) {
+                self.presentMultiSeatDataSharingConsentSheetIfSupported()
+            }
+            Button("SwiftUI") {
+                self.swiftUISheetProduct = self.storeProduct
+            }
+        } label: {
+            Text(Self.title)
+                .multilineTextAlignment(.leading)
+        }
+        #else
+        // The sheet isn't available on these platforms, so the button is always disabled. `Menu` also requires
+        // tvOS 17, which is above PurchaseTester's deployment target.
+        Button {} label: {
+            Text(Self.title)
+                .multilineTextAlignment(.leading)
+        }
+        #endif
+    }
+
+    private static var imperativeOptionTitle: String {
+        #if os(macOS) && canImport(AppKit)
+        return "Imperative (AppKit)"
+        #else
+        return "Imperative (UIKit)"
+        #endif
     }
 
     private static let title = "Show Apple-hosted Multiseat Data Sharing Consent Sheet"
@@ -143,5 +181,31 @@ struct PresentAppleHostedMultiseatDataSharingConsentSheetButton: View {
         }
     }
     #endif
+
+}
+
+/// Applies RevenueCat's SwiftUI `multiSeatDataSharingConsentSheet(storeProduct:onCompletion:)` modifier where it's
+/// available, showing an alert if presenting the sheet fails.
+private struct SwiftUIMultiSeatDataSharingConsentSheet: ViewModifier {
+
+    @Binding var storeProduct: StoreProduct?
+    @Binding var errorMessage: String?
+
+    func body(content: Content) -> some View {
+        #if os(iOS) || os(macOS)
+        if #available(iOS 27.3, macOS 27.3, *) {
+            content
+                .multiSeatDataSharingConsentSheet(storeProduct: self.$storeProduct) { result in
+                    if case let .failure(error) = result {
+                        self.errorMessage = error.localizedDescription
+                    }
+                }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
 
 }
