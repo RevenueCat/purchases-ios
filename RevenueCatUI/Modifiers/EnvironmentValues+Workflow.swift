@@ -23,6 +23,21 @@ enum WorkflowDismissalReason: Equatable {
     case navigatedBack
 }
 
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+extension EnvironmentValues {
+
+    /// Let the page own the animation while it slides. Independent image fades and delayed
+    /// component transitions can otherwise flash or appear late inside the moving page.
+    var shouldSuppressChildTransitions: Bool {
+        #if os(tvOS)
+        return false
+        #else
+        return self.workflowRenderingContext.pageTransition.isTransitioning
+        #endif
+    }
+
+}
+
 #if !os(tvOS)
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)

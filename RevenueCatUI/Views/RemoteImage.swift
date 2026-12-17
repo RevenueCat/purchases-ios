@@ -123,6 +123,8 @@ struct RemoteImage<Content: View>: View {
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 private struct ColorSchemeRemoteImage<Content: View>: View {
 
+    @Environment(\.shouldSuppressChildTransitions) private var shouldSuppressChildTransitions
+
     private var colorScheme: ColorScheme
 
     let url: URL
@@ -156,6 +158,10 @@ private struct ColorSchemeRemoteImage<Content: View>: View {
     }
 
     private var transition: AnyTransition {
+        if self.shouldSuppressChildTransitions {
+            return .identity
+        }
+
         #if DEBUG
         if ProcessInfo.isRunningRevenueCatTests && self.url.isFileURL {
             // No transition for the load of the local image
@@ -164,13 +170,10 @@ private struct ColorSchemeRemoteImage<Content: View>: View {
         }
         #endif
 
-        let loadedFromCache = highResFileLoader.wasLoadedFromCache || lowResFileLoader.wasLoadedFromCache
-        if loadedFromCache {
-            // No transition if image is fully loaded from cache
+        if self.highResFileLoader.wasLoadedFromCache || self.lowResFileLoader.wasLoadedFromCache {
             return .identity
-        } else {
-            return .opacity.animation(Constants.defaultAnimation)
         }
+        return .opacity.animation(Constants.defaultAnimation)
     }
 
     var localImage: (Image, CGSize)? {

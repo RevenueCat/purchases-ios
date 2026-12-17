@@ -18,16 +18,13 @@ import SwiftUI
 struct TransitionModifier: ViewModifier {
     let transition: PaywallComponent.Transition
 
-    #if !os(tvOS)
-    @Environment(\.workflowRenderingContext)
-    private var workflowRenderingContext
-    #endif
+    @Environment(\.shouldSuppressChildTransitions) private var shouldSuppressChildTransitions
 
     @State var isPresented: Bool = false
 
     func body(content: Content) -> some View {
         ZStack {
-            if self.shouldRenderContentImmediately {
+            if self.shouldSuppressChildTransitions {
                 content
             } else if isPresented {
                 content
@@ -49,8 +46,8 @@ struct TransitionModifier: ViewModifier {
                 .transition(transition.toTransition)
             }
         }
-        .task(id: self.shouldRenderContentImmediately) {
-            guard !self.shouldRenderContentImmediately else {
+        .task(id: self.shouldSuppressChildTransitions) {
+            guard !self.shouldSuppressChildTransitions else {
                 self.isPresented = true
                 return
             }
@@ -64,18 +61,6 @@ struct TransitionModifier: ViewModifier {
                 isPresented = true
             }
         }
-    }
-
-    private var shouldRenderContentImmediately: Bool {
-        #if !os(tvOS)
-        // Workflow page transitions animate whole page snapshots. If child components
-        // also run their configured delayed transitions while the page is sliding, they
-        // can flash or appear late inside the preserved outgoing/incoming page trees.
-        // Render them immediately and let WorkflowPaywallView own the page-level motion.
-        return self.workflowRenderingContext.pageTransition.isTransitioning
-        #else
-        return false
-        #endif
     }
 }
 

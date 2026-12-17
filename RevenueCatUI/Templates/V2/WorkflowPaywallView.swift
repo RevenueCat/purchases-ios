@@ -88,17 +88,20 @@ struct WorkflowPageTransitionState<Page> {
         self.progress = 1
     }
 
-    func offset(for role: PageRole, width: CGFloat) -> CGFloat {
-        guard self.isTransitioning else {
-            return 0
-        }
-
-        switch role {
-        case .current:
-            return self.direction.incomingOffset(width: width) * (1 - self.progress)
-        case .outgoing:
-            return self.direction.outgoingOffset(width: width) * self.progress
-        }
+    @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+    func translation(
+        for role: PageRole,
+        geometry: WorkflowTransitionGeometry,
+        isHidden: Bool = false
+    ) -> WorkflowPageTranslation {
+        let width = self.isTransitioning && !isHidden ? geometry.screenWidth : 0
+        let distance = self.direction == .forward ? -width : width
+        return WorkflowPageTranslation(
+            startOffset: role == .current ? -distance : 0,
+            distance: distance,
+            progress: isHidden ? 1 : self.progress,
+            displayScale: geometry.displayScale
+        )
     }
 
     func zIndex(for role: PageRole) -> Double {
@@ -186,28 +189,6 @@ struct WorkflowHeaderTransition {
 
 }
 
-private extension WorkflowPageTransitionState.Direction {
-
-    func incomingOffset(width: CGFloat) -> CGFloat {
-        switch self {
-        case .forward:
-            return width
-        case .back:
-            return -width
-        }
-    }
-
-    func outgoingOffset(width: CGFloat) -> CGFloat {
-        switch self {
-        case .forward:
-            return -width
-        case .back:
-            return width
-        }
-    }
-
-}
-
 /// Screen bounds for workflow page transitions. The `GeometryReader` behind them sits inside the
 /// safe area, so the clip mask and the slide distance both come from `screenWidth`. They have to
 /// match: a wider mask shows the off-screen page, a narrower one cuts the page off early.
@@ -216,6 +197,7 @@ struct WorkflowTransitionGeometry {
 
     let size: CGSize
     let safeAreaInsets: EdgeInsets
+    let displayScale: CGFloat
 
     /// The whole screen. `size.width` is only the safe-area box the pages lay out in.
     var screenWidth: CGFloat {
@@ -231,6 +213,32 @@ struct WorkflowTransitionGeometry {
             bottom: -self.safeAreaInsets.bottom,
             trailing: -self.safeAreaInsets.trailing
         )
+    }
+
+}
+
+/// Both pages animate the same progress. Snap the shared movement before adding the starting
+/// position so floating-point rounding cannot pull the two masks a pixel apart.
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+struct WorkflowPageTranslation: GeometryEffect {
+
+    let startOffset: CGFloat
+    let distance: CGFloat
+    var progress: CGFloat
+    let displayScale: CGFloat
+
+    var animatableData: CGFloat {
+        get { self.progress }
+        set { self.progress = newValue }
+    }
+
+    var offset: CGFloat {
+        let movement = (self.distance * self.progress * self.displayScale).rounded() / self.displayScale
+        return self.startOffset + movement
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        return ProjectionTransform(CGAffineTransform(translationX: self.offset, y: 0))
     }
 
 }
@@ -286,6 +294,7 @@ enum WorkflowPresentationState {
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 struct WorkflowPaywallView: View {
 
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -528,7 +537,8 @@ struct WorkflowPaywallView: View {
         return GeometryReader { proxy in
             let geometry = WorkflowTransitionGeometry(
                 size: proxy.size,
-                safeAreaInsets: proxy.safeAreaInsets
+                safeAreaInsets: proxy.safeAreaInsets,
+                displayScale: self.displayScale
             )
             ZStack {
                 // Render every seen page keyed by its stable per-step snapshot ID so SwiftUI
@@ -712,11 +722,10 @@ struct WorkflowPaywallView: View {
         let isHidden = !isCurrent && !isOutgoing
         let transitionRole: WorkflowPageTransitionState<RenderedPage>.PageRole =
             isOutgoing ? .outgoing : .current
-        let pageOffset = Self.pageOffset(
-            isHidden: isHidden,
-            role: transitionRole,
-            transitionState: self.transitionState,
-            geometry: geometry
+        let translation = self.transitionState.translation(
+            for: transitionRole,
+            geometry: geometry,
+            isHidden: isHidden
         )
 
         self.pageView(for: page, isActive: isCurrent, pageActions: pageActions)
@@ -725,7 +734,7 @@ struct WorkflowPaywallView: View {
                 \.workflowRenderingContext,
                 WorkflowRenderingContext(
                     pageTransition: .init(
-                        pageOffset: pageOffset,
+                        pageOffset: translation.offset,
                         headerButtonOpacity: isHidden
                             ? 0
                             : self.transitionState.headerButtonOpacity(
@@ -740,10 +749,7 @@ struct WorkflowPaywallView: View {
                     canNavigateBack: self.navigator.canNavigateBack
                 )
             )
-            .frame(width: geometry.size.width, height: geometry.size.height)
-            .transitionClipMask(geometry: geometry)
-            .opacity(isHidden ? 0 : 1)
-            .offset(x: pageOffset)
+            .workflowPageSlide(geometry: geometry, translation: translation, isHidden: isHidden)
             .zIndex(isHidden ? -1 : self.transitionState.zIndex(for: transitionRole))
             .allowsHitTesting(!isHidden)
             .accessibilityHidden(isHidden)
@@ -1013,20 +1019,6 @@ struct WorkflowPaywallView: View {
         hasUnresolvedGate: Bool = false
     ) -> Bool {
         return !hasUnresolvedGate && (hasPurchasedInSession || hasCompletedWorkflowInSession)
-    }
-
-    /// How far a page moves sideways during a transition. Pages kept off-screen never move.
-    static func pageOffset<Page>(
-        isHidden: Bool,
-        role: WorkflowPageTransitionState<Page>.PageRole,
-        transitionState: WorkflowPageTransitionState<Page>,
-        geometry: WorkflowTransitionGeometry
-    ) -> CGFloat {
-        guard !isHidden else {
-            return 0
-        }
-
-        return transitionState.offset(for: role, width: geometry.screenWidth)
     }
 
     static func dismissalAction(
@@ -1723,6 +1715,23 @@ private struct WorkflowHeaderOverlayPageView: View {
 struct RenderedPagePackageInput {
     let packageContext: PackageContext
     let effectiveWorkflowPackageContext: WorkflowPackageContext?
+}
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+extension View {
+
+    func workflowPageSlide(
+        geometry: WorkflowTransitionGeometry,
+        translation: WorkflowPageTranslation,
+        isHidden: Bool
+    ) -> some View {
+        self.frame(width: geometry.size.width, height: geometry.size.height)
+            .transitionClipMask(geometry: geometry)
+            .opacity(isHidden ? 0 : 1)
+            // Sliding off screen must not change the page's safe area.
+            .modifier(translation.ignoredByLayout())
+    }
+
 }
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)

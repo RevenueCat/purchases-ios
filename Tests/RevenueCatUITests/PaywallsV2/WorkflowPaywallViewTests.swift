@@ -361,6 +361,14 @@ final class WorkflowPaywallViewTests: TestCase, WorkflowPaywallTestFixtures {
         )) == false
     }
 
+    private static func transitionGeometry(width: CGFloat, scale: CGFloat) -> WorkflowTransitionGeometry {
+        return WorkflowTransitionGeometry(
+            size: CGSize(width: width, height: 640),
+            safeAreaInsets: .init(),
+            displayScale: scale
+        )
+    }
+
     func testTransitionStateStartsWithoutOutgoingPage() {
         let state = WorkflowPageTransitionState(currentPage: "step_1")
 
@@ -373,13 +381,14 @@ final class WorkflowPaywallViewTests: TestCase, WorkflowPaywallTestFixtures {
     func testForwardTransitionKeepsOutgoingPageOnTopWhileItSlidesLeft() {
         var state = WorkflowPageTransitionState(currentPage: "step_1")
 
+        let geometry = Self.transitionGeometry(width: 320, scale: 2)
         state.beginTransition(to: "step_2", direction: .forward)
 
         expect(state.currentPage) == "step_2"
         expect(state.outgoingPage) == "step_1"
         expect(state.progress) == 0
-        expect(state.offset(for: .current, width: 320)) == 320
-        expect(state.offset(for: .outgoing, width: 320)) == 0
+        expect(state.translation(for: .current, geometry: geometry).offset) == 320
+        expect(state.translation(for: .outgoing, geometry: geometry).offset) == 0
         expect(state.zIndex(for: .current)) == 0
         expect(state.zIndex(for: .outgoing)) == 1
         expect(state.headerButtonOpacity(for: .current)) == 0
@@ -387,8 +396,8 @@ final class WorkflowPaywallViewTests: TestCase, WorkflowPaywallTestFixtures {
 
         state.advanceAnimation()
 
-        expect(state.offset(for: .current, width: 320)) == 0
-        expect(state.offset(for: .outgoing, width: 320)) == -320
+        expect(state.translation(for: .current, geometry: geometry).offset) == 0
+        expect(state.translation(for: .outgoing, geometry: geometry).offset) == -320
         expect(state.headerButtonOpacity(for: .current)) == 1
         expect(state.headerButtonOpacity(for: .outgoing)) == 0
     }
@@ -396,12 +405,13 @@ final class WorkflowPaywallViewTests: TestCase, WorkflowPaywallTestFixtures {
     func testBackTransitionKeepsOutgoingPageOnTopWhileItSlidesRight() {
         var state = WorkflowPageTransitionState(currentPage: "step_2")
 
+        let geometry = Self.transitionGeometry(width: 320, scale: 2)
         state.beginTransition(to: "step_1", direction: .back)
 
         expect(state.currentPage) == "step_1"
         expect(state.outgoingPage) == "step_2"
-        expect(state.offset(for: .current, width: 320)) == -320
-        expect(state.offset(for: .outgoing, width: 320)) == 0
+        expect(state.translation(for: .current, geometry: geometry).offset) == -320
+        expect(state.translation(for: .outgoing, geometry: geometry).offset) == 0
         expect(state.zIndex(for: .current)) == 0
         expect(state.zIndex(for: .outgoing)) == 1
         expect(state.headerButtonOpacity(for: .current)) == 0
@@ -409,10 +419,52 @@ final class WorkflowPaywallViewTests: TestCase, WorkflowPaywallTestFixtures {
 
         state.advanceAnimation()
 
-        expect(state.offset(for: .current, width: 320)) == 0
-        expect(state.offset(for: .outgoing, width: 320)) == 320
+        expect(state.translation(for: .current, geometry: geometry).offset) == 0
+        expect(state.translation(for: .outgoing, geometry: geometry).offset) == 320
         expect(state.headerButtonOpacity(for: .current)) == 1
         expect(state.headerButtonOpacity(for: .outgoing)) == 0
+    }
+
+    func testSlidingPagesMeetOnTheSamePixelAtFractionalOffsets() {
+        let screens: [(width: CGFloat, scale: CGFloat)] = [(393, 1), (375, 2), (375, 3), (393, 3), (402, 3), (466, 3)]
+        let directions: [WorkflowPageTransitionState<String>.Direction] = [.forward, .back]
+
+        for (width, scale) in screens {
+            let geometry = Self.transitionGeometry(width: width, scale: scale)
+            for direction in directions {
+                var state = WorkflowPageTransitionState(currentPage: "step_1")
+                state.beginTransition(to: "step_2", direction: direction)
+                let spacing = direction == .forward ? width : -width
+                var incoming = state.translation(for: .current, geometry: geometry)
+                var outgoing = state.translation(for: .outgoing, geometry: geometry)
+
+                // The two offsets used to round to different pixels at 7%, 14% and 7/12.
+                for progress: CGFloat in [0, 0.07, 0.14, 0.25, 0.5, 7.0 / 12.0, 0.75, 1] {
+                    incoming.animatableData = progress
+                    outgoing.animatableData = progress
+                    let currentX = incoming.effectValue(size: geometry.size).m31
+                    let outgoingX = outgoing.effectValue(size: geometry.size).m31
+                    let context = "\(direction) at \(progress), width \(width), scale \(scale)"
+
+                    XCTAssertEqual(currentX - outgoingX, spacing, accuracy: 0.0001, context)
+                    XCTAssertEqual(outgoingX, -spacing * progress, accuracy: 0.5 / scale + 0.0001, context)
+                    XCTAssertEqual(outgoingX * scale, (outgoingX * scale).rounded(), accuracy: 0.0001, context)
+                }
+            }
+        }
+    }
+
+    func testChildTransitionsAreSuppressedOnlyDuringPageTransitions() {
+        var environment = EnvironmentValues()
+        XCTAssertFalse(environment.shouldSuppressChildTransitions)
+
+        environment.workflowRenderingContext = WorkflowRenderingContext(
+            pageTransition: .init(pageOffset: 0, headerButtonOpacity: 1, isTransitioning: true)
+        )
+        XCTAssertTrue(environment.shouldSuppressChildTransitions)
+
+        environment.workflowRenderingContext = .identity
+        XCTAssertFalse(environment.shouldSuppressChildTransitions)
     }
 
     func testCompletingTransitionDropsOutgoingPage() {
@@ -3042,18 +3094,8 @@ final class WorkflowLandscapeSafeAreaTests: TestCase {
                 outgoing.advanceAnimation()
 
                 let offsets = [
-                    ("current", WorkflowPaywallView.pageOffset(
-                        isHidden: false,
-                        role: .current,
-                        transitionState: incoming,
-                        geometry: geometry
-                    )),
-                    ("outgoing", WorkflowPaywallView.pageOffset(
-                        isHidden: false,
-                        role: .outgoing,
-                        transitionState: outgoing,
-                        geometry: geometry
-                    ))
+                    ("current", incoming.translation(for: .current, geometry: geometry).offset),
+                    ("outgoing", outgoing.translation(for: .outgoing, geometry: geometry).offset)
                 ]
 
                 for (role, offset) in offsets {
@@ -3074,19 +3116,52 @@ final class WorkflowLandscapeSafeAreaTests: TestCase {
         }
     }
 
-    func testParkedPageIsNotSlidOffScreen() {
+    func testParkedPageDoesNotAnimateDuringASlide() {
         let geometry = Self.geometry(safeArea: Landscape.symmetricSafeArea)
         var transitionState = WorkflowPageTransitionState<String>(currentPage: "step_a")
         transitionState.beginTransition(to: "step_b", direction: .forward)
 
-        let offset = WorkflowPaywallView.pageOffset(
-            isHidden: true,
-            role: .current,
-            transitionState: transitionState,
-            geometry: geometry
-        )
+        let start = transitionState.translation(for: .current, geometry: geometry, isHidden: true)
+        transitionState.advanceAnimation()
+        let end = transitionState.translation(for: .current, geometry: geometry, isHidden: true)
 
-        expect(offset) == 0
+        XCTAssertEqual(start.offset, 0)
+        XCTAssertEqual(end.offset, 0)
+        XCTAssertEqual(start.animatableData, end.animatableData)
+    }
+
+    @MainActor
+    func testSlidingPagesMeetHalfwayWithAsymmetricSafeArea() throws {
+        let safeArea = Landscape.asymmetricSafeArea
+        let geometry = Self.geometry(safeArea: safeArea)
+        var state = WorkflowPageTransitionState(currentPage: "step_a")
+        state.beginTransition(to: "step_b", direction: .forward)
+        var outgoing = state.translation(for: .outgoing, geometry: geometry)
+        var incoming = state.translation(for: .current, geometry: geometry)
+        outgoing.animatableData = 0.5
+        incoming.animatableData = 0.5
+
+        // The incoming background must still extend into its leading safe area halfway across
+        // the screen. Otherwise the white window shows through between the two pages.
+        let pages = ZStack {
+            Color.clear
+                .background(Color(red: 34.0 / 255, green: 0, blue: 0).ignoresSafeArea())
+                .workflowPageSlide(geometry: geometry, translation: incoming, isHidden: false)
+            Color.clear
+                .background(Color(red: 0, green: 0, blue: 1).ignoresSafeArea())
+                .workflowPageSlide(geometry: geometry, translation: outgoing, isHidden: false)
+        }
+        let image = try Self.renderInLandscape(pages, safeArea: safeArea)
+        let pixels = try PixelSampler(image: image)
+        let blue = PixelColor(red: 0, green: 0, blue: 255)
+        for column in 0..<pixels.width {
+            let expected = column < pixels.width / 2 ? blue : Self.backgroundColor
+            let actual = try pixels.color(column: column, row: pixels.height / 2)
+            guard actual == expected else {
+                XCTFail("Column \(column) was \(actual), expected \(expected)")
+                return
+            }
+        }
     }
 
     @MainActor
@@ -3323,7 +3398,8 @@ private extension WorkflowLandscapeSafeAreaTests {
                 leading: safeArea.left,
                 bottom: safeArea.bottom,
                 trailing: safeArea.right
-            )
+            ),
+            displayScale: 3
         )
     }
 
