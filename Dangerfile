@@ -1,4 +1,4 @@
-danger.import_dangerfile(github: 'RevenueCat/Dangerfile')
+danger.import_dangerfile(path: '../scripts/shared_dangerfile.rb')
 
 # Danger lists every changed file in the repository, so the rules below keep only this SDK's.
 def sdk_files(files)
