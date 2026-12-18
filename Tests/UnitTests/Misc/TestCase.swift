@@ -107,21 +107,13 @@ extension ForceServerErrorStrategy {
 
     /// Forces server error in all requests except those made to the fallback API hosts.
     static let failExceptFallbackUrls: ForceServerErrorStrategy = .init { (request: HTTPClient.Request) in
-        return request.isRequestToFallbackUrl ? .performRequest : .defaultServerError
+        return request.targetsFallbackHost ? .performRequest : .defaultServerError
     }
 
     /// Forces server error by pointing all requests to an unreachable address.
     static let noNetwork: ForceServerErrorStrategy = .init { _ in
         // swiftlint:disable:next force_unwrapping
         return .serverErrorURL(URL(string: "http://localhost:100/unreachable-address")!)
-    }
-
-}
-
-extension HTTPClient.Request {
-
-    var isRequestToFallbackUrl: Bool {
-        return self.fallbackUrlIndex != nil
     }
 
 }

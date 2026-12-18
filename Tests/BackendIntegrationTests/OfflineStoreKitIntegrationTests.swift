@@ -12,7 +12,7 @@
 //  Created by Nacho Soto on 5/17/23.
 
 import Nimble
-@testable import RevenueCat
+@_spi(Internal) @testable import RevenueCat
 import StoreKit
 import StoreKitTest
 import XCTest
@@ -695,15 +695,181 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
 
 // swiftlint:disable type_name
 
+/// Verifies offline Customer Info fails when the backend is unavailable and no entitlement mapping was cached.
 class OfflineWithNoMappingStoreKitIntegrationTests: BaseOfflineStoreKitIntegrationTests {
 
+    override class var responseVerificationMode: Signing.ResponseVerificationMode { .disabled }
+
     override func setUp() async throws {
-        self.serverDown()
+        self.forceServerErrorStrategy = try .remoteConfigWithoutProductEntitlementMapping()
         try await super.setUp()
     }
 
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
     func testOfflineCustomerInfoFailsIfNoEntitlementMapping() async throws {
+        try await self.expectCustomerInfoToFailWithoutEntitlementMapping()
+    }
+
+}
+
+/// Verifies a fresh mapping from Remote Config enables offline entitlements while all other backend requests fail.
+class OfflineWithOnlyRemoteConfigStoreKitIntegrationTests: BaseOfflineStoreKitIntegrationTests {
+
+    override func setUp() async throws {
+        let remoteConfigPathNames: Set<String> = [
+            HTTPRequest.Path.remoteConfig(domain: "app").name,
+            HTTPRequest.Path.remoteConfigFallback(domain: "app").name
+        ]
+        self.forceServerErrorStrategy = .init { request in
+            return remoteConfigPathNames.contains(request.httpRequest.path.name)
+                ? .performRequest
+                : .defaultServerError
+        }
+
+        try await super.setUp()
+    }
+
+    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
+    func testOfflineCustomerInfoUsesMappingFetchedFromRemoteConfig() async throws {
+        try await self.ensureEntitlementMappingIsAvailable()
+
+        try self.testSession.buyProduct(productIdentifier: Self.monthlyNoIntroProductID)
+        try await self.waitForUnfinishedTransaction(productIdentifier: Self.monthlyNoIntroProductID)
+
+        try self.purchases.invalidateCustomerInfoCache()
+        let info = try await self.purchases.customerInfo(fetchPolicy: .fetchCurrent)
+
+        let entitlement = try XCTUnwrap(info.entitlements[Self.entitlementIdentifier])
+        expect(entitlement.isActive) == true
+        expect(entitlement.productIdentifier) == Self.monthlyNoIntroProductID
+        self.verifyCustomerInfoWasComputedOffline(customerInfo: info)
+    }
+
+}
+
+/// Verifies offline Customer Info fails when Remote Config succeeds but omits the product entitlement mapping.
+class OfflineWhenRemoteConfigOmitsProductEntitlementMappingStoreKitIntegrationTests:
+    BaseOfflineStoreKitIntegrationTests {
+
+    override class var responseVerificationMode: Signing.ResponseVerificationMode { .disabled }
+
+    override func setUp() async throws {
+        self.forceServerErrorStrategy = try .remoteConfigWithoutProductEntitlementMapping()
+        try await super.setUp()
+    }
+
+    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
+    func testOfflineCustomerInfoWithPurchaseFailsIfRemoteConfigHasNoMapping() async throws {
+        let purchases = try self.purchases
+        let task = purchases.updateProductEntitlementMappingCache(isAppBackgrounded: false)
+        await task?.value
+        self.logger.verifyMessageWasLogged(
+            Strings.remoteConfig.persistedConfiguration(
+                domain: "app",
+                activeTopicCount: 0,
+                referencedBlobCount: 0
+            ),
+            level: .debug
+        )
+        expect(purchases.cachedProductEntitlementMapping).to(beNil())
+
+        try self.testSession.buyProduct(productIdentifier: Self.monthlyNoIntroProductID)
+        try await self.waitForUnfinishedTransaction(productIdentifier: Self.monthlyNoIntroProductID)
+
+        self.logger.clearMessages()
+        try await self.expectCustomerInfoToFailWithoutEntitlementMapping()
+    }
+
+}
+
+// swiftlint:enable type_name
+
+// MARK: -
+
+private extension ForceServerErrorStrategy {
+
+    static func remoteConfigWithoutProductEntitlementMapping() throws -> Self {
+        let remoteConfigPath = HTTPRequest.Path.remoteConfig(domain: "app")
+        let remoteConfigURL = try XCTUnwrap(remoteConfigPath.url(preferIAMPath: false))
+        let remoteConfigResponse = try XCTUnwrap(
+            HTTPURLResponse(
+                url: remoteConfigURL,
+                statusCode: 200,
+                httpVersion: nil,
+                headerFields: nil
+            )
+        )
+        let configuration = Data(
+            #"{"domain":"app","manifest":"v1.test","active_topics":[],"topics":{}}"#.utf8
+        )
+        let container = Self.remoteConfigContainer(configuration: configuration)
+        let serverErrorResponse = try XCTUnwrap(
+            HTTPURLResponse(
+                url: ForceServerErrorStrategy.defaultServerErrorURL,
+                statusCode: 503,
+                httpVersion: nil,
+                headerFields: nil
+            )
+        )
+
+        return .init { request in
+            if request.httpRequest.path.name == remoteConfigPath.name {
+                return .fakeResponse(remoteConfigResponse, container)
+            }
+            return .fakeResponse(serverErrorResponse, Data())
+        }
+    }
+
+    static func remoteConfigContainer(configuration: Data) -> Data {
+        var result = Data([UInt8(ascii: "R"), UInt8(ascii: "C"), 1, 0, 0, 0, 0, 0])
+        result.append(configuration.sha256.prefix(24))
+
+        let size = UInt32(configuration.count)
+        result.append(contentsOf: [
+            UInt8(size & 0xff),
+            UInt8((size >> 8) & 0xff),
+            UInt8((size >> 16) & 0xff),
+            UInt8((size >> 24) & 0xff)
+        ])
+        result.append(contentsOf: [0, 0, 0, 0])
+        result.append(configuration)
+        result.append(Data(repeating: 0, count: (8 - configuration.count % 8) % 8))
+
+        return result
+    }
+
+}
+
+private extension BaseOfflineStoreKitIntegrationTests {
+
+    func waitForPendingCustomerInfoRequests() async {
+        _ = try? await self.purchases.customerInfo()
+    }
+
+    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
+    func ensureEntitlementMappingIsAvailable() async throws {
+        let purchases = try self.purchases
+        let task = purchases.updateProductEntitlementMappingCache(isAppBackgrounded: false)
+        await task?.value
+        let mapping = try XCTUnwrap(purchases.cachedProductEntitlementMapping)
+        expect(mapping[Self.monthlyNoIntroProductID]) == [Self.entitlementIdentifier]
+    }
+
+    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
+    func waitForUnfinishedTransaction(productIdentifier: String) async throws {
+        try await self.waitUntilUnfinishedTransactions(
+            matching: { transactions in
+                transactions.contains {
+                    guard case let .verified(transaction) = $0 else { return false }
+                    return transaction.productID == productIdentifier
+                }
+            },
+            description: "Purchased transaction did not appear in StoreKit's unfinished queue"
+        )
+    }
+
+    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
+    func expectCustomerInfoToFailWithoutEntitlementMapping() async throws {
         try self.purchases.invalidateCustomerInfoCache()
 
         do {
@@ -718,23 +884,6 @@ class OfflineWithNoMappingStoreKitIntegrationTests: BaseOfflineStoreKitIntegrati
         self.logger.verifyMessageWasLogged(
             Strings.offlineEntitlements.computing_offline_customer_info_with_no_entitlement_mapping
         )
-    }
-
-}
-
-// swiftlint:enable type_name
-
-// MARK: -
-
-private extension BaseOfflineStoreKitIntegrationTests {
-
-    func waitForPendingCustomerInfoRequests() async {
-        _ = try? await self.purchases.customerInfo()
-    }
-
-    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    func ensureEntitlementMappingIsAvailable() async throws {
-        _ = try await self.purchases.productEntitlementMapping()
     }
 
 }

@@ -452,6 +452,17 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
         // HTTPClients and the blob downloader.
         let requestTimeoutManager = HTTPRequestTimeoutManager(networkTimeout: networkTimeout)
 
+        let offlineEntitlementsManager = OfflineEntitlementsManager(
+            deviceCache: deviceCache,
+            systemInfo: systemInfo
+        )
+        let offlineCustomerInfoCreator = OfflineCustomerInfoCreator.createIfAvailable(
+            with: purchasedProductsFetcher,
+            productEntitlementMappingFetcher: offlineEntitlementsManager,
+            tracker: diagnosticsTracker,
+            observerMode: observerMode,
+            customEntitlementComputation: systemInfo.dangerousSettings.customEntitlementComputation
+        )
         let backend = Backend(
             systemInfo: systemInfo,
             httpClientTimeout: networkTimeout,
@@ -459,13 +470,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
             tokenManager: tokenManager,
             operationDispatcher: operationDispatcher,
             attributionFetcher: attributionFetcher,
-            offlineCustomerInfoCreator: .createIfAvailable(
-                with: purchasedProductsFetcher,
-                productEntitlementMappingFetcher: deviceCache,
-                tracker: diagnosticsTracker,
-                observerMode: observerMode,
-                customEntitlementComputation: systemInfo.dangerousSettings.customEntitlementComputation
-            ),
+            offlineCustomerInfoCreator: offlineCustomerInfoCreator,
             diagnosticsTracker: diagnosticsTracker,
             apiSourceProvider: apiSourceProvider,
             timeoutManager: requestTimeoutManager,
@@ -510,11 +515,6 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
             operationDispatcher: operationDispatcher,
             localTransactionMetadataStore: localTransactionMetadataStore
         )
-
-        let offlineEntitlementsManager = OfflineEntitlementsManager(deviceCache: deviceCache,
-                                                                    operationDispatcher: operationDispatcher,
-                                                                    api: backend.offlineEntitlements,
-                                                                    systemInfo: systemInfo)
 
         let customerInfoManager: CustomerInfoManager
         if #available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *) {
@@ -1062,6 +1062,11 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
         self._authentication.internalDelegate = self
 
         self.identityManager.remoteConfigManager = self.remoteConfigManager
+        if self.systemInfo.remoteConfigEnabled {
+            self.offlineEntitlementsManager.setProductEntitlementMappingTopicProvider(
+                ProductEntitlementMappingTopicProvider(manager: self.remoteConfigManager)
+            )
+        }
 
         Logger.verbose(Strings.configure.purchases_init(self, paymentQueueWrapper))
 
@@ -1125,6 +1130,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
         self.paymentQueueWrapper.sk1Wrapper?.delegate = nil
         self.paymentQueueWrapper.sk2Wrapper?.delegate = nil
         self.purchasesOrchestrator.checkpointResolver.close()
+        self.offlineEntitlementsManager.close()
         self.remoteConfigManager.close()
         self.customerInfoObservationDisposable?()
         self.privateDelegate = nil
@@ -3102,6 +3108,15 @@ extension Purchases: InternalPurchasesType {
     }
     #endif
 
+    @discardableResult
+    internal func updateProductEntitlementMappingCache(
+        isAppBackgrounded: Bool
+    ) -> Task<Void, Never>? {
+        return self.offlineEntitlementsManager.updateProductsEntitlementsCache(
+            isAppBackgrounded: isAppBackgrounded
+        )
+    }
+
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
     func productEntitlementMapping() async throws -> ProductEntitlementMapping {
         let response = try await Async.call { completion in
@@ -3673,24 +3688,23 @@ private extension Purchases {
             return
         }
 
+        self.remoteConfigManager.refreshRemoteConfigIfStale(
+            fetchContext: fetchContext,
+            isAppBackgrounded: isAppBackgrounded
+        )
+
         if !self.systemInfo.dangerousSettings.customEntitlementComputation {
+            self.updateProductEntitlementMappingCache(
+                isAppBackgrounded: isAppBackgrounded
+            )
             self.customerInfoManager.fetchAndCacheCustomerInfoIfStale(appUserID: self.appUserID,
                                                                       isAppBackgrounded: isAppBackgrounded,
                                                                       completion: customerInfoCompletion)
-            self.offlineEntitlementsManager.updateProductsEntitlementsCacheIfStale(
-                isAppBackgrounded: isAppBackgrounded,
-                completion: nil
-            )
         }
 
         if self.deviceCache.isOfferingsCacheStale(isAppBackgrounded: isAppBackgrounded) {
             self.updateOfferingsCache(isAppBackgrounded: isAppBackgrounded)
         }
-
-        self.remoteConfigManager.refreshRemoteConfigIfStale(
-            fetchContext: fetchContext,
-            isAppBackgrounded: isAppBackgrounded
-        )
     }
 
     func updateAllCaches(
@@ -3713,6 +3727,11 @@ private extension Purchases {
     ) {
         Logger.verbose(Strings.purchase.updating_all_caches)
 
+        self.remoteConfigManager.refreshRemoteConfig(
+            fetchContext: fetchContext,
+            isAppBackgrounded: isAppBackgrounded
+        )
+
         if self.systemInfo.dangerousSettings.customEntitlementComputation ||
             self.systemInfo.dangerousSettings.uiPreviewMode {
             if let completion = completion {
@@ -3720,22 +3739,16 @@ private extension Purchases {
                 completion(.failure(error.asPublicError))
             }
         } else {
+            self.updateProductEntitlementMappingCache(
+                isAppBackgrounded: isAppBackgrounded
+            )
             self.customerInfoManager.fetchAndCacheCustomerInfo(appUserID: self.appUserID,
                                                                isAppBackgrounded: isAppBackgrounded) { @Sendable in
                 completion?($0.mapError { $0.asPublicError })
             }
-
-            self.offlineEntitlementsManager.updateProductsEntitlementsCacheIfStale(
-                isAppBackgrounded: isAppBackgrounded,
-                completion: nil
-            )
         }
 
         self.updateOfferingsCache(isAppBackgrounded: isAppBackgrounded)
-        self.remoteConfigManager.refreshRemoteConfig(
-            fetchContext: fetchContext,
-            isAppBackgrounded: isAppBackgrounded
-        )
     }
 
     // Used when delegate is being set

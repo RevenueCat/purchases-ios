@@ -327,12 +327,6 @@ class MockDeviceCache: DeviceCache {
         invokedCopySubscriberAttributesParametersList.append((oldAppUserID, newAppUserID))
     }
 
-    var stubbedIsProductEntitlementMappingCacheStale = false
-
-    override var isProductEntitlementMappingCacheStale: Bool {
-        return self.stubbedIsProductEntitlementMappingCacheStale
-    }
-
     // MARK: - CachedSyncedSK2TransactionIDs
     private var cachedSyncedSK2TransactionIDs: [UInt64] = []
 

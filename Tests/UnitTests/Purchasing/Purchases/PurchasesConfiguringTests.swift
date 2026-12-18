@@ -190,6 +190,45 @@ class PurchasesConfiguringTests: BasePurchasesTests {
         expect(self.mockRemoteConfigManager.invokedRefreshRemoteConfigCount) == 1
     }
 
+    func testConfigurationStartsRemoteConfigAndOfflineEntitlementsUpdatesBeforeCustomerInfo() async {
+        let callOrder: Atomic<[String]> = .init([])
+        let customerInfoManager = self.installMockCustomerInfoManager()
+        self.mockRemoteConfigManager.refreshRemoteConfigHandler = {
+            callOrder.modify { $0.append("remote_config") }
+        }
+        self.mockOfflineEntitlementsManager.updateProductsEntitlementsCacheHandler = {
+            callOrder.modify { $0.append("offline_entitlements") }
+        }
+        await withCheckedContinuation { continuation in
+            customerInfoManager.fetchAndCacheCustomerInfoHandler = {
+                callOrder.modify { $0.append("customer_info") }
+                continuation.resume()
+            }
+            self.setupPurchases()
+        }
+
+        expect(callOrder.value) == ["remote_config", "offline_entitlements", "customer_info"]
+    }
+
+    func testLifecycleStartsRemoteConfigAndOfflineEntitlementsUpdatesBeforeCustomerInfo() {
+        let callOrder: Atomic<[String]> = .init([])
+        let customerInfoManager = self.installMockCustomerInfoManager()
+        self.initializePurchasesInstance(appUserId: self.identityManager.currentAppUserID)
+        self.mockRemoteConfigManager.refreshRemoteConfigIfStaleHandler = {
+            callOrder.modify { $0.append("remote_config") }
+        }
+        self.mockOfflineEntitlementsManager.updateProductsEntitlementsCacheHandler = {
+            callOrder.modify { $0.append("offline_entitlements") }
+        }
+        customerInfoManager.fetchAndCacheCustomerInfoIfStaleHandler = {
+            callOrder.modify { $0.append("customer_info") }
+        }
+
+        self.notificationCenter.fireNotifications()
+
+        expect(callOrder.value) == ["remote_config", "offline_entitlements", "customer_info"]
+    }
+
     func testRemoteConfigIsNoOpInCustomEntitlementsComputationMode() {
         self.systemInfo = MockSystemInfo(finishTransactions: true, customEntitlementsComputation: true)
         self.systemInfo.stubbedRemoteConfigEnabled = true
@@ -560,7 +599,7 @@ class PurchasesConfiguringTests: BasePurchasesTests {
 
         expect(self.backend.getCustomerInfoCallCount).to(beGreaterThan(0))
         expect(self.mockOfferingsManager.invokedUpdateOfferingsCacheCount).to(beGreaterThan(0))
-        expect(self.mockOfflineEntitlementsManager.invokedUpdateProductsEntitlementsCacheIfStaleCount)
+        expect(self.mockOfflineEntitlementsManager.invokedUpdateProductsEntitlementsCacheCount)
             .to(beGreaterThan(0))
 
         // Verify getCustomerInfo was called before healthReportAvailability
@@ -940,6 +979,21 @@ class PurchasesConfiguringTests: BasePurchasesTests {
             builder = builder.with(userDefaults: userDefaults)
         }
         return builder.build()
+    }
+
+    private func installMockCustomerInfoManager() -> MockCustomerInfoManager {
+        let manager = MockCustomerInfoManager(
+            offlineEntitlementsManager: self.mockOfflineEntitlementsManager,
+            operationDispatcher: self.mockOperationDispatcher,
+            deviceCache: self.deviceCache,
+            backend: self.backend,
+            transactionFetcher: self.mockTransactionFetcher,
+            transactionPoster: MockTransactionPoster(),
+            systemInfo: self.systemInfo
+        )
+        manager.currentUserProvider = self.identityManager
+        self.customerInfoManager = manager
+        return manager
     }
 
 }

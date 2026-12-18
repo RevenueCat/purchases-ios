@@ -86,7 +86,7 @@ class OfflineCustomerInfoCreator {
         do {
             Logger.info(Strings.offlineEntitlements.computing_offline_customer_info)
 
-            guard let mapping = self.productEntitlementMappingFetcher.productEntitlementMapping else {
+            guard let mapping = await self.productEntitlementMappingFetcher.productEntitlementMapping else {
                 Logger.warn(Strings.offlineEntitlements.computing_offline_customer_info_with_no_entitlement_mapping)
                 throw Error.noEntitlementMappingAvailable
             }

@@ -18,24 +18,22 @@ class MockOfflineEntitlementsManager: OfflineEntitlementsManager {
 
     init() {
         super.init(deviceCache: MockDeviceCache(),
-                   operationDispatcher: MockOperationDispatcher(),
-                   api: MockOfflineEntitlementsAPI(),
                    systemInfo: MockSystemInfo(finishTransactions: false))
     }
 
-    var invokedUpdateProductsEntitlementsCacheIfStale = false
-    var invokedUpdateProductsEntitlementsCacheIfStaleCount = 0
-    var invokedUpdateProductsEntitlementsCacheIfStaleParameters: Bool?
-    var invokedUpdateProductsEntitlementsCacheIfStaleParametersList = [Bool]()
+    var invokedUpdateProductsEntitlementsCache = false
+    var invokedUpdateProductsEntitlementsCacheCount = 0
+    var invokedUpdateProductsEntitlementsCacheParameters: Bool?
+    var invokedUpdateProductsEntitlementsCacheParametersList = [Bool]()
+    var updateProductsEntitlementsCacheHandler: (() -> Void)?
 
-    override func updateProductsEntitlementsCacheIfStale(
-        isAppBackgrounded: Bool,
-        completion: (@MainActor @Sendable (Result<(), Error>) -> Void)?
-    ) {
-        self.invokedUpdateProductsEntitlementsCacheIfStale = true
-        self.invokedUpdateProductsEntitlementsCacheIfStaleCount += 1
-        self.invokedUpdateProductsEntitlementsCacheIfStaleParameters = isAppBackgrounded
-        self.invokedUpdateProductsEntitlementsCacheIfStaleParametersList.append(isAppBackgrounded)
+    override func updateProductsEntitlementsCache(isAppBackgrounded: Bool) -> Task<Void, Never>? {
+        self.updateProductsEntitlementsCacheHandler?()
+        self.invokedUpdateProductsEntitlementsCache = true
+        self.invokedUpdateProductsEntitlementsCacheCount += 1
+        self.invokedUpdateProductsEntitlementsCacheParameters = isAppBackgrounded
+        self.invokedUpdateProductsEntitlementsCacheParametersList.append(isAppBackgrounded)
+        return nil
     }
 
     var stubbedShouldComputeOfflineCustomerInfo: Bool = false

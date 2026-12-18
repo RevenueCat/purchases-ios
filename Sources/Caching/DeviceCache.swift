@@ -508,27 +508,12 @@ class DeviceCache {
 
     // MARK: - Products Entitlements
 
-    var isProductEntitlementMappingCacheStale: Bool {
-        return self.userDefaults.read {
-            guard let cacheLastUpdated = Self.productEntitlementMappingLastUpdated($0) else {
-                return true
-            }
-
-            let cacheAge = Date().timeIntervalSince(cacheLastUpdated)
-            return cacheAge > DeviceCache.productEntitlementMappingCacheDuration.seconds
-        }
-    }
-
     func store(productEntitlementMapping: ProductEntitlementMapping) {
         let productEntitlementMappingKey = CacheKeys.productEntitlementMapping.rawValue
         if self.largeItemCache.set(
             codable: productEntitlementMapping,
             forKey: productEntitlementMappingKey
         ) {
-            self.userDefaults.write {
-                $0.set(Date(), forKey: CacheKeys.productEntitlementMappingLastUpdated)
-            }
-
             // Delete old file if it still exists
             self.deleteOldFileIfNeeded(for: productEntitlementMappingKey)
         }
@@ -646,7 +631,6 @@ class DeviceCache {
         case subscriberAttributes = "com.revenuecat.userdefaults.subscriberAttributes"
         case lastStandardCheckpointBackgroundDate = "com.revenuecat.userdefaults.lastStandardCheckpointBackgroundDate"
         case productEntitlementMapping = "com.revenuecat.userdefaults.productEntitlementMapping"
-        case productEntitlementMappingLastUpdated = "com.revenuecat.userdefaults.productEntitlementMappingLastUpdated"
 
     }
 
@@ -891,10 +875,6 @@ private extension DeviceCache {
         userDefaults.set(filteredAttributes, forKey: CacheKeys.subscriberAttributes)
     }
 
-    static func productEntitlementMappingLastUpdated(_ userDefaults: UserDefaults) -> Date? {
-        return userDefaults.date(forKey: CacheKeys.productEntitlementMappingLastUpdated)
-    }
-
     static func virtualCurrenciesLastUpdated(
         _ userDefaults: UserDefaults,
         appUserID: String
@@ -1008,8 +988,6 @@ private extension DeviceCache {
         }
 
     }
-
-    static let productEntitlementMappingCacheDuration: DispatchTimeInterval = .hours(25)
 
     /*
      We were previously storing these cache files in the Documents directory

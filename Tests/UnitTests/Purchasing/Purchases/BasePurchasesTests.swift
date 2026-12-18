@@ -725,17 +725,41 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
         let isAppBackgrounded: Bool
     }
 
+    private let stateLock = Lock()
+    private var isDisabledStorage = false
+    private var isClosed = false
+    private var configGenerationStorage = 0
+
+    var isDisabled: Bool {
+        get {
+            return self.stateLock.perform {
+                self.isDisabledStorage
+            }
+        }
+        set {
+            self.stateLock.perform {
+                guard self.isDisabledStorage != newValue else { return }
+                self.isDisabledStorage = newValue
+                self.configGenerationStorage += 1
+            }
+        }
+    }
+    var onRemoteConfigDisabled: (() -> Void)?
     var onConfigGenerationRead: (() -> Void)?
     var configGeneration: Int {
         get {
-            defer { self.onConfigGenerationRead?() }
-            return self.configGenerationStorage
+            let generation = self.stateLock.perform {
+                self.configGenerationStorage
+            }
+            self.onConfigGenerationRead?()
+            return generation
         }
         set {
-            self.configGenerationStorage = newValue
+            self.stateLock.perform {
+                self.configGenerationStorage = newValue
+            }
         }
     }
-    private var configGenerationStorage = 0
     var stubbedHasCommittedConfig = true
 
     private(set) var invokedRefreshRemoteConfigCount = 0
@@ -746,8 +770,11 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
     private(set) var invokedRefreshRemoteConfigParametersList: [RefreshParameters] = []
     private(set) var invokedRefreshRemoteConfigIfStaleParametersList: [RefreshParameters] = []
     private(set) var invokedClearCacheAppUserIDs: [String] = []
+    var refreshRemoteConfigHandler: (() -> Void)?
+    var refreshRemoteConfigIfStaleHandler: (() -> Void)?
 
     func refreshRemoteConfig(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool) {
+        self.refreshRemoteConfigHandler?()
         self.invokedRefreshRemoteConfigCount += 1
         self.invokedRefreshRemoteConfigParametersList.append(
             .init(fetchContext: fetchContext, isAppBackgrounded: isAppBackgrounded)
@@ -755,6 +782,7 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
     }
 
     func refreshRemoteConfigIfStale(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool) {
+        self.refreshRemoteConfigIfStaleHandler?()
         self.invokedRefreshRemoteConfigIfStaleCount += 1
         self.invokedRefreshRemoteConfigIfStaleParametersList.append(
             .init(fetchContext: fetchContext, isAppBackgrounded: isAppBackgrounded)
@@ -876,7 +904,10 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
     func committedTopicAfterInFlightRefresh(_ topic: RemoteConfigTopic) async
     -> RemoteConfiguration.ConfigTopic? {
         self.invokedCommittedTopicAfterInFlightRefreshCount += 1
-        return self.committedTopicAfterInFlightRefreshHandler?(topic) ?? self.stubbedTopics[topic]
+        if let handler = self.committedTopicAfterInFlightRefreshHandler {
+            return handler(topic)
+        }
+        return self.stubbedTopics[topic]
     }
 
     /// Resumes every waiter held while `shouldStoreTopicCompletion` was `true`, and stops
@@ -896,6 +927,7 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
     private typealias StoredBlobRead = (
         topic: RemoteConfigTopic, itemKey: String, continuation: CheckedContinuation<Data?, Never>
     )
+    let firstBlobReadHeld = MockAsyncGate()
     private let _heldBlobReads: Atomic<HeldReads<StoredBlobRead>> = .init(.init())
 
     func blobData(for topic: RemoteConfigTopic, itemKey: String) async -> Data? {
@@ -907,7 +939,9 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
             // Store before recording, so a poller can't observe readiness with nothing to resume.
             let isHeld = self._heldBlobReads.modify { $0.holdIfNeeded((topic, itemKey, continuation)) }
             self._invokedBlobDataParameters.modify { $0.append((topic, itemKey)) }
-            if !isHeld {
+            if isHeld {
+                self.firstBlobReadHeld.open()
+            } else {
                 continuation.resume(returning: self.stubbedBlobData[topic]?[itemKey])
             }
         }
@@ -960,17 +994,25 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
     }
 
     func clearCache() {
-        self.configGeneration += 1
+        self.stateLock.perform {
+            self.configGenerationStorage += 1
+        }
         self.invokedClearCacheCount += 1
     }
 
     func clearCache(forAppUserID appUserID: String) {
-        self.configGeneration += 1
+        self.stateLock.perform {
+            self.configGenerationStorage += 1
+        }
         self.invokedClearCacheCount += 1
         self.invokedClearCacheAppUserIDs.append(appUserID)
     }
 
     func close() {
+        self.stateLock.perform {
+            self.isClosed = true
+            self.configGenerationStorage += 1
+        }
         self.invokedCloseCount += 1
     }
 

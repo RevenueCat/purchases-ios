@@ -20,10 +20,12 @@ class MockCustomerInfoManager: CustomerInfoManager {
     var invokedFetchAndCacheCustomerInfoParametersList = [(appUserID: String,
                                                            isAppBackgrounded: Bool,
                                                            completion: CustomerInfoCompletion?)]()
+    var fetchAndCacheCustomerInfoHandler: (() -> Void)?
 
     override func fetchAndCacheCustomerInfo(appUserID: String,
                                             isAppBackgrounded: Bool,
                                             completion: CustomerInfoCompletion?) {
+        self.fetchAndCacheCustomerInfoHandler?()
         invokedFetchAndCacheCustomerInfo = true
         invokedFetchAndCacheCustomerInfoCount += 1
         invokedFetchAndCacheCustomerInfoParameters = (appUserID, isAppBackgrounded, completion)
@@ -36,10 +38,12 @@ class MockCustomerInfoManager: CustomerInfoManager {
     var invokedFetchAndCacheCustomerInfoIfStaleParametersList = [(appUserID: String,
                                                                   isAppBackgrounded: Bool,
                                                                   completion: CustomerInfoCompletion?)]()
+    var fetchAndCacheCustomerInfoIfStaleHandler: (() -> Void)?
 
     override func fetchAndCacheCustomerInfoIfStale(appUserID: String,
                                                    isAppBackgrounded: Bool,
                                                    completion: CustomerInfoCompletion?) {
+        self.fetchAndCacheCustomerInfoIfStaleHandler?()
         self.invokedFetchAndCacheCustomerInfoIfStale = true
         self.invokedFetchAndCacheCustomerInfoIfStaleCount += 1
         self.invokedFetchAndCacheCustomerInfoIfStaleParameters = (appUserID, isAppBackgrounded, completion)

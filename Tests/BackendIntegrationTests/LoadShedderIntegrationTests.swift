@@ -191,17 +191,6 @@ class BaseLoadShedderStoreKitIntegrationTests: BaseStoreKitIntegrationTests {
         expect(result.entitlementsByProduct["lifetime"]) == ["premium"]
     }
 
-    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    func testProductEntitlementMappingComesFromLoadShedder() async throws {
-        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
-
-        try await self.logger.verifyMessageIsEventuallyLogged(
-            Strings.network.request_handled_by_load_shedder(HTTPRequest.Path.getProductEntitlementMapping).description,
-            level: .debug,
-            timeout: .seconds(5),
-            pollInterval: .milliseconds(100)
-        )
-    }
 }
 
 /// Header verification (see `HTTPRequest.headerParametersForSignatureHeader`) is enabled by default,

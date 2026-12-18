@@ -13,9 +13,9 @@
 
 import Foundation
 
-/// A type that can synchronously fetch `ProductEntitlementMapping`.
+/// A type that can fetch `ProductEntitlementMapping`.
 protocol ProductEntitlementMappingFetcher {
 
-    var productEntitlementMapping: ProductEntitlementMapping? { get }
+    var productEntitlementMapping: ProductEntitlementMapping? { get async }
 
 }

@@ -125,6 +125,7 @@ class BaseBackendIntegrationTests: TestCase {
         self.mainThreadMonitor = .init()
         self.mainThreadMonitor.run()
 
+        self.clearAppStorage()
         self.createUserDefaults()
 
         self.applicationSupportDirectory = URL
@@ -146,7 +147,7 @@ class BaseBackendIntegrationTests: TestCase {
     }
 
     override func tearDown() {
-        self.clearAppDocumentsAndCaches()
+        self.clearAppStorage()
 
         super.tearDown()
 
@@ -222,10 +223,11 @@ private extension BaseBackendIntegrationTests {
             )
     }
 
-    func clearAppDocumentsAndCaches() {
+    func clearAppStorage() {
         let storageDirectoryURLs = [
             fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first,
-            fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
+            fileManager.urls(for: .documentDirectory, in: .userDomainMask).first,
+            fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         ].compactMap(\.self)
 
         for directoryURL in storageDirectoryURLs {

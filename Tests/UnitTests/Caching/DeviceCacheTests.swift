@@ -700,35 +700,6 @@ class DeviceCacheTests: TestCase {
         expect(self.deviceCache.cachedProductEntitlementMapping) == data
     }
 
-    func testIsProductEntitlementMappingCacheStaleWithNoDate() {
-        expect(self.deviceCache.isProductEntitlementMappingCacheStale) == true
-    }
-
-    func testCacheProductEntitlementMappingUpdatesLastUpdatedDate() throws {
-        self.mockFileCache.stubSaveData(with: .success(.init(data: Data(), url: .mockFileLocation)))
-        self.deviceCache.store(productEntitlementMapping: .init(entitlementsByProduct: [:]))
-
-        let key = DeviceCache.CacheKeys.productEntitlementMappingLastUpdated.rawValue
-        let lastUpdated = try XCTUnwrap(self.mockUserDefaults.mockValues[key] as? Date)
-
-        expect(lastUpdated).to(beCloseToNow())
-    }
-
-    func testIsProductEntitlementMappingCacheStaleWithRecentUpdate() {
-        self.mockUserDefaults.mockValues[DeviceCache.CacheKeys.productEntitlementMappingLastUpdated.rawValue] = Date()
-            .addingTimeInterval(DispatchTimeInterval.days(1).seconds * -1) // 1 day ago
-
-        expect(self.deviceCache.isProductEntitlementMappingCacheStale) == false
-    }
-
-    func testIsProductEntitlementMappingCacheStaleWithStaleDate() {
-        self.mockUserDefaults.mockValues[DeviceCache.CacheKeys.productEntitlementMappingLastUpdated.rawValue] = Date()
-            .addingTimeInterval(DispatchTimeInterval.hours(25).seconds * -1)
-            .addingTimeInterval(-5) // 5 seconds before
-
-        expect(self.deviceCache.isProductEntitlementMappingCacheStale) == true
-    }
-
     // MARK: - Virtual Currencies
     func testClearCachesForAppUserIDAndSaveNewUserIDRemovesCachedVirtualCurrencies() throws {
         let oldUserID =  "oldUserID"

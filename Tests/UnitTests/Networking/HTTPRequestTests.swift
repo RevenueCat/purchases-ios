@@ -250,6 +250,26 @@ class HTTPRequestTests: TestCase {
         expect(path.isFallbackHostPath).to(beTrue())
     }
 
+    func testMainServerDownBlocksPrimaryConfigButAllowsRemoteConfigFallback() {
+        let strategy = ForceServerErrorStrategy.failExceptFallbackUrls
+        func action(for path: HTTPRequest.Path) -> ForceServerErrorStrategy.Action {
+            strategy.action(.init(httpRequest: .init(method: .get, path: path),
+                                  authHeaders: [:],
+                                  defaultHeaders: [:],
+                                  verificationMode: .disabled,
+                                  preferIAMPath: false,
+                                  internalSettings: DangerousSettings.Internal.default,
+                                  completionHandler: { (_: VerifiedHTTPResponse<Data>.Result) in }))
+        }
+
+        guard case .serverErrorURL = action(for: .remoteConfig(domain: "app")) else {
+            return XCTFail("The primary Remote Config endpoint should be unavailable")
+        }
+        guard case .performRequest = action(for: .remoteConfigFallback(domain: "app")) else {
+            return XCTFail("The direct Remote Config fallback should remain reachable")
+        }
+    }
+
     func testMainPathsAreNotFallbackHostPaths() {
         expect(HTTPRequest.Path.remoteConfig(domain: "app").isFallbackHostPath).to(beFalse())
         expect(HTTPRequest.Path.getOfferings(appUserID: "user").isFallbackHostPath).to(beFalse())

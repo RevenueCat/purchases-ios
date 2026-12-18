@@ -25,6 +25,8 @@ class MockOfflineEntitlementsAPI: OfflineEntitlementsAPI {
     var invokedGetProductEntitlementMappingParameter: Bool?
 
     var stubbedGetProductEntitlementMappingResult: Result<ProductEntitlementMappingResponse, BackendError>?
+    var shouldDeferGetProductEntitlementMappingCompletion = false
+    private(set) var pendingGetProductEntitlementMappingCompletion: ProductEntitlementMappingResponseHandler?
 
     override func getProductEntitlementMapping(
         isAppBackgrounded: Bool,
@@ -34,7 +36,11 @@ class MockOfflineEntitlementsAPI: OfflineEntitlementsAPI {
         self.invokedGetProductEntitlementMappingCount += 1
         self.invokedGetProductEntitlementMappingParameter = isAppBackgrounded
 
-        completion(self.stubbedGetProductEntitlementMappingResult ?? .failure(.missingAppUserID()))
+        if self.shouldDeferGetProductEntitlementMappingCompletion {
+            self.pendingGetProductEntitlementMappingCompletion = completion
+        } else {
+            completion(self.stubbedGetProductEntitlementMappingResult ?? .failure(.missingAppUserID()))
+        }
     }
 
 }

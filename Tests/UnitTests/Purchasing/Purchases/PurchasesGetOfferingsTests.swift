@@ -57,7 +57,7 @@ class PurchasesGetOfferingsTests: BasePurchasesTests {
         self.systemInfo.stubbedIsApplicationBackgrounded = false
         self.setupPurchases()
 
-        expect(self.mockOfflineEntitlementsManager.invokedUpdateProductsEntitlementsCacheIfStaleCount)
+        expect(self.mockOfflineEntitlementsManager.invokedUpdateProductsEntitlementsCacheCount)
             .toEventually(equal(1))
     }
 
@@ -66,7 +66,7 @@ class PurchasesGetOfferingsTests: BasePurchasesTests {
         self.setupPurchases()
 
         expect(self.mockOfferingsManager.invokedUpdateOfferingsCache) == false
-        expect(self.mockOfflineEntitlementsManager.invokedUpdateProductsEntitlementsCacheIfStale) == false
+        expect(self.mockOfflineEntitlementsManager.invokedUpdateProductsEntitlementsCache) == false
     }
 
     func testProductDataIsCachedForOfferings() throws {
