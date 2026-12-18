@@ -15,19 +15,7 @@ struct RcMaestroApp: App {
 
     init() {
         #if DEBUG && targetEnvironment(simulator)
-        if UserDefaults.standard.string(forKey: "maestro_store") == "app_store" {
-            do {
-                let session = try SKTestSession(configurationFileNamed: "app787ddb07e6")
-                session.resetToDefaultState()
-                session.clearTransactions()
-                session.disableDialogs = false
-                self.storeKitTestSession = session
-            } catch {
-                fatalError("Unable to initialize Maestro StoreKit configuration: \(error)")
-            }
-        } else {
-            self.storeKitTestSession = nil
-        }
+        self.storeKitTestSession = Self.makeStoreKitTestSession()
         if Self.isStoreKitWarmup {
             return
         }
@@ -51,31 +39,57 @@ struct RcMaestroApp: App {
                             if let response = Self.workflowPreviewResponse(for: request) {
                                 return response
                             }
-                            switch strategy {
-                            case .never:
-                                return .performRequest
-
-                            case .primaryBackendDown:
-                                // Remote config uses a separate request path whose primary URL is already
-                                // the fallback backend, so it does not have a fallbackUrlIndex. It is the only path
-                                // that specifies isFallbackHostPath == true
-                                if request.httpRequest.path.isFallbackHostPath {
-                                    return .performRequest
-                                }
-                                return request.fallbackUrlIndex == nil ? .defaultServerError : .performRequest
-
-                            case .remoteConfigNetworkError:
-                                // No network for /v1/config only; offerings still resolve so a paywall
-                                // is presentable and can degrade to the classic paywall. The unreachable
-                                // host makes the request fail with a transport error.
-                                guard request.path.contains("config/") else { return .performRequest }
-                                return .serverErrorURL(URL(string: "http://127.0.0.1:1")!)
-                            }
+                            return Self.forceServerErrorAction(for: request, strategy: strategy)
                         }
                     )
                 ))
                 .build()
         )
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private static func makeStoreKitTestSession() -> SKTestSession? {
+        guard UserDefaults.standard.string(forKey: "maestro_store") == "app_store" else { return nil }
+        do {
+            let session = try SKTestSession(configurationFileNamed: "app787ddb07e6")
+            if UserDefaults.standard.object(forKey: "maestro_storekit_reset") == nil ||
+                UserDefaults.standard.bool(forKey: "maestro_storekit_reset") {
+                session.resetToDefaultState()
+                session.clearTransactions()
+            }
+            session.disableDialogs = false
+            return session
+        } catch {
+            fatalError("Unable to initialize Maestro StoreKit configuration: \(error)")
+        }
+    }
+    #endif
+
+    private static func forceServerErrorAction(
+        for request: HTTPClient.Request,
+        strategy: Constants.ForceServerErrorStrategy
+    ) -> ForceServerErrorStrategy.Action {
+        switch strategy {
+        case .never:
+            return .performRequest
+
+        case .primaryBackendDown:
+            // Remote config uses a separate request path whose primary URL is already the fallback backend,
+            // so it does not have a fallbackUrlIndex. It is the only path that specifies isFallbackHostPath.
+            if request.httpRequest.path.isFallbackHostPath {
+                return .performRequest
+            }
+            return request.fallbackUrlIndex == nil ? .defaultServerError : .performRequest
+
+        case .remoteConfigNetworkError:
+            // No network for /v1/config only; offerings still resolve so a paywall is presentable.
+            guard request.path.contains("config/") else { return .performRequest }
+            return .serverErrorURL(URL(string: "http://127.0.0.1:1")!)
+
+        case .backendServerError:
+            // The restart must work without either Remote Config endpoint.
+            return .defaultServerError
+        }
     }
 
     private static func workflowPreviewResponse(for request: HTTPClient.Request) -> ForceServerErrorStrategy.Action? {
@@ -177,6 +191,7 @@ enum E2ETestFlow: String {
     case openDefaultPackageVisibility = "open_default_package_visibility"
     case openDeveloperProvidedOffering = "open_developer_provided_offering"
     case checkpointResolution = "checkpoint_resolution"
+    case offlineEntitlements = "offline_entitlements"
 
     @ViewBuilder
     var view: some View {
@@ -199,6 +214,8 @@ enum E2ETestFlow: String {
             E2ETestFlowView.OpenDeveloperProvidedOffering()
         case .checkpointResolution:
             E2ETestFlowView.CheckpointResolution()
+        case .offlineEntitlements:
+            EntitlementView(identifier: "pro", fetchCurrentCustomerInfo: true)
         }
     }
 }

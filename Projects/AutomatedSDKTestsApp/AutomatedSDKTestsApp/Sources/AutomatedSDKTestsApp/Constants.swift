@@ -80,6 +80,7 @@ enum Constants {
 
     enum ForceServerErrorStrategy: String {
         case primaryBackendDown = "primary_backend_down"
+        case backendServerError = "backend_server_error"
         // Simulates no network for /v1/config: the request fails with a transport error (unreachable
         // host), exercising the offline/cache-fallback path.
         case remoteConfigNetworkError = "remote_config_network_error"

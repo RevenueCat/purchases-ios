@@ -6,7 +6,7 @@
 //  Copyright © 2025 RevenueCat, Inc. All rights reserved.
 //
 
-import RevenueCat
+@testable import RevenueCat
 import RevenueCatUI
 import SwiftUI
 
@@ -15,7 +15,7 @@ extension E2ETestFlowView {
 
         enum GetOfferingsState {
             case loading
-            case loaded(Offering)
+            case loaded(Offering, source: String)
             case failed(Error)
         }
 
@@ -30,7 +30,8 @@ extension E2ETestFlowView {
                 switch offeringsState {
                 case .loading:
                     Text("Loading offerings...")
-                case .loaded(let offering):
+                case .loaded(let offering, let source):
+                    Text("offerings source: \(source)")
                     Button("Present Paywall") {
                         presentPaywall = true
                     }
@@ -49,7 +50,7 @@ extension E2ETestFlowView {
                 do {
                     let offerings = try await Purchases.shared.offerings()
                     if let offering = offerings.offering(identifier: "paywall_v1") {
-                        offeringsState = .loaded(offering)
+                        offeringsState = .loaded(offering, source: offerings.contents.originalSource.rawValue)
                     } else {
                         offeringsState = .failed(OfferingError.notFound)
                     }

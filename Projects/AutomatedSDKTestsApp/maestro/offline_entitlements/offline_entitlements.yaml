@@ -1,0 +1,63 @@
+# Purchases with StoreKit while online, then relaunches as an uncached user with the backend unavailable.
+# Both config endpoints fail on relaunch. The local transaction must match the mapping cached before restart.
+
+appId: com.revenuecat.maestro.ios
+name: Purchased entitlement remains active when CustomerInfo is computed offline
+env:
+  MAESTRO_EXPECTED_CUSTOMER_INFO_SOURCE: ${MAESTRO_EXPECTED_CUSTOMER_INFO_SOURCE || 'main'}
+
+---
+- clearState
+- pressKey: home
+- launchApp:
+    arguments:
+      maestro_store: app_store
+      maestro_storekit_warmup: "true"
+      maestro_storekit_reset: "true"
+- extendedWaitUntil:
+    visible: "StoreKit warmup complete"
+    timeout: 30000
+- stopApp
+
+- launchApp:
+    arguments:
+      e2e_test_flow: subscribe_from_v1_paywall
+      maestro_wait_for_cached_mapping: "true"
+      app_user_id: "maestro-online-purchase-${Date.now()}"
+      maestro_store: app_store
+      maestro_storekit_warmup: "false"
+      maestro_storekit_reset: "true"
+- assertVisible: "entitlement (pro): nil"
+- extendedWaitUntil:
+    visible: "Present Paywall"
+    timeout: 15000
+- assertVisible: "offerings source: main"
+- tapOn: "Present Paywall"
+- assertVisible: "Paywall V1"
+- tapOn: "Monthly"
+- tapOn: "Continue"
+- runFlow:
+    file: ../utils/confirm_purchase.yaml
+    env:
+      MAESTRO_STORE: app_store
+      SCREENSHOT_PREFIX: offline_entitlements
+- assertVisible: "entitlement (pro): active"
+- assertVisible: "customer info source: ${MAESTRO_EXPECTED_CUSTOMER_INFO_SOURCE}"
+- extendedWaitUntil:
+    visible: "cached mapping: pro"
+    timeout: 30000
+- stopApp
+
+- launchApp:
+    arguments:
+      e2e_test_flow: offline_entitlements
+      maestro_store: app_store
+      maestro_storekit_reset: "false"
+      app_user_id: maestro_offline_entitlements_user
+      force_server_error_strategy: backend_server_error
+- extendedWaitUntil:
+    visible: "entitlement (pro): active"
+    timeout: 30000
+- assertVisible: "customer info source: offline_entitlements"
+- assertVisible: "cached mapping: pro"
+- takeScreenshot: "offline_entitlements - active from local transaction"

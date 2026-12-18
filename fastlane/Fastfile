@@ -1333,6 +1333,7 @@ platform :ios do
     output_dir = options[:output_dir] || "test_output/maestro"
     # Which subdirectory of Projects/AutomatedSDKTestsApp/maestro to run flows from (e.g. "e2e_tests", "workflows").
     flow_subdir = options[:flow_subdir] || "e2e_tests"
+    run_offline_entitlements = options.fetch(:run_offline_entitlements, false)
     skip_slack_notification = options.fetch(:skip_slack_notification, true)
     base_path = "#{Dir.pwd}/.."
 
@@ -1450,6 +1451,17 @@ platform :ios do
         environment_name: environment_name,
         max_retries: Integer(options.fetch(:max_retries, 5))
       )
+
+      if run_offline_entitlements
+        offline_entitlements_flow_dir = "#{base_path}/Projects/AutomatedSDKTestsApp/maestro/offline_entitlements"
+        UI.message("Using offline entitlements flow directory: #{offline_entitlements_flow_dir}")
+        run_maestro_e2e_tests(
+          flow_dir: offline_entitlements_flow_dir,
+          output_dir: "#{output_dir}/offline_entitlements",
+          environment_name: environment_name,
+          max_retries: Integer(options.fetch(:max_retries, 5))
+        )
+      end
       success = true
     rescue => e
       raise e

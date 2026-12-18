@@ -1,0 +1,61 @@
+# Loads Remote Config and offerings from their fallbacks while the primary backend returns 5xx.
+# The purchase must succeed with CustomerInfo computed locally from StoreKit and the fallback PEM.
+
+appId: com.revenuecat.maestro.ios
+name: Purchase succeeds with offline entitlements while the backend is down
+
+---
+- clearState
+- pressKey: home
+- launchApp:
+    arguments:
+      maestro_store: app_store
+      maestro_storekit_warmup: "true"
+      maestro_storekit_reset: "true"
+- extendedWaitUntil:
+    visible: "StoreKit warmup complete"
+    timeout: 30000
+- stopApp
+
+- launchApp:
+    arguments:
+      e2e_test_flow: subscribe_from_v1_paywall
+      maestro_store: app_store
+      maestro_storekit_warmup: "false"
+      maestro_storekit_reset: "false"
+      app_user_id: maestro_offline_purchase_user
+      force_server_error_strategy: primary_backend_down
+- assertVisible: "entitlement (pro): nil"
+- extendedWaitUntil:
+    visible: "Present Paywall"
+    timeout: 15000
+- assertVisible: "offerings source: fallback_url"
+- tapOn: "Present Paywall"
+- assertVisible: "Paywall V1"
+- tapOn: "Monthly"
+- tapOn: "Continue"
+- runFlow:
+    file: ../utils/confirm_purchase.yaml
+    env:
+      MAESTRO_STORE: app_store
+      SCREENSHOT_PREFIX: offline_purchase
+- extendedWaitUntil:
+    visible: "entitlement (pro): active"
+    timeout: 30000
+- assertVisible: "customer info source: offline_entitlements"
+- takeScreenshot: "offline_purchase - active from offline purchase"
+- stopApp
+
+# Relaunch with the transaction preserved and the primary backend still down.
+- launchApp:
+    arguments:
+      e2e_test_flow: offline_entitlements
+      maestro_store: app_store
+      maestro_storekit_reset: "false"
+      app_user_id: maestro_offline_purchase_user
+      force_server_error_strategy: primary_backend_down
+- extendedWaitUntil:
+    visible: "entitlement (pro): active"
+    timeout: 30000
+- assertVisible: "customer info source: offline_entitlements"
+- takeScreenshot: "offline_purchase - active after relaunch"
