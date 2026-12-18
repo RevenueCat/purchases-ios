@@ -23,6 +23,9 @@ import Foundation
 public final class VirtualCurrency: NSObject, Codable {
 
     /// The customer's current balance of the virtual currency.
+    ///
+    /// The maximum supported balance is 2,000,000,000 (two billion).
+    /// Negative balances are not supported.
     @objc public let balance: Int
 
     /// The virtual currency's name defined in the RevenueCat dashboard.
