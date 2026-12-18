@@ -66,7 +66,7 @@ class HTTPResponseTests: TestCase {
     func testResponseVerificationFailedIfMissingSignature() throws {
         let key = Curve25519.Signing.PrivateKey().publicKey
 
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .getOfferings(appUserID: "test"))
         let response = HTTPResponse<Data?>(
             httpStatusCode: .success,
             responseHeaders: [:],

@@ -44,7 +44,6 @@ class MockBackend: Backend {
         let identity = MockIdentityAPI(backendConfig: backendConfig)
         let offerings = MockOfferingsAPI(backendConfig: backendConfig)
         let webBilling = MockWebBillingAPI(lanes: BackendLanes(configuration: backendConfig))
-        let offlineEntitlements = MockOfflineEntitlementsAPI()
         let customer = CustomerAPI(backendConfig: backendConfig, attributionFetcher: attributionFetcher)
         let internalAPI = InternalAPI(backendConfig: backendConfig)
         let customerCenterConfig = CustomerCenterConfigAPI(backendConfig: backendConfig)
@@ -60,7 +59,6 @@ class MockBackend: Backend {
                   tokenAPI: MockTokenAPI(backendConfig: backendConfig),
                   offeringsAPI: offerings,
                   webBillingAPI: webBilling,
-                  offlineEntitlements: offlineEntitlements,
                   internalAPI: internalAPI,
                   customerCenterConfig: customerCenterConfig,
                   redeemWebPurchaseAPI: redeemWebPurchaseAPI,

@@ -382,13 +382,6 @@ extension HTTPRequest.Path {
                          pathComponent: "subscribers/\(appUserID.trimmedAndEscaped)/health_report_availability")
     }
 
-    static let getProductEntitlementMapping = HTTPRequest.Path(name: "get_product_entitlement_mapping",
-                                                               etagBehavior: .send,
-                                                               supportsSignatureVerification: true,
-                                                               needsNonceForSigning: false,
-                                                               pathComponent: "product_entitlement_mapping",
-                                                               fallbackRelativePath: "/v1/product_entitlement_mapping")
-
     static func getCustomerCenterConfig(appUserID: String) -> Self {
         HTTPRequest.Path(name: "customer_center",
                          etagBehavior: .send,

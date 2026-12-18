@@ -34,7 +34,7 @@ class OfflineEntitlementsManager: ProductEntitlementMappingFetcher {
     }
 
     @discardableResult
-    func updateProductsEntitlementsCache(isAppBackgrounded: Bool) -> Task<Void, Never>? {
+    func updateProductsEntitlementsCache() -> Task<Void, Never>? {
         guard #available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *),
               self.systemInfo.supportsOfflineEntitlements else {
             Logger.debug(Strings.offlineEntitlements.product_entitlement_mapping_unavailable)
@@ -101,7 +101,7 @@ class OfflineEntitlementsManager: ProductEntitlementMappingFetcher {
         self.productEntitlementMappingLock.perform {
             if !self.isClosed, !Task.isCancelled, let snapshot {
                 if provider.isCurrent(snapshot) {
-                    self.handleProductEntitlementMappingBackendResult(with: snapshot.response)
+                    self.cacheProductEntitlementMapping(snapshot.response)
                 } else if canRetry {
                     return false
                 }
@@ -126,14 +126,9 @@ class OfflineEntitlementsManager: ProductEntitlementMappingFetcher {
 @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
 private extension OfflineEntitlementsManager {
 
-    func handleProductEntitlementMappingBackendResult(with response: ProductEntitlementMappingResponse) {
+    func cacheProductEntitlementMapping(_ response: ProductEntitlementMappingResponse) {
         Logger.debug(Strings.offlineEntitlements.product_entitlement_mapping_updated_from_remote_config)
 
         self.deviceCache.store(productEntitlementMapping: response.toMapping())
     }
-
-    func handleProductsEntitlementsUpdateError(_ error: BackendError) {
-        Logger.error(Strings.offlineEntitlements.product_entitlement_mapping_fetching_error(error))
-    }
-
 }

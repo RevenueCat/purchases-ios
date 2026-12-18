@@ -1064,48 +1064,6 @@ class SigningTests: TestCase {
         )) == .verified
     }
 
-    func testVerifySignatureWithFallbackPathForGetProductEntitlementMapping() throws {
-        let message = "Hello World"
-        let requestDate: UInt64 = 1677005916012
-        let intermediateKey = try self.createIntermediatePublicKeyData(expiration: Self.intermediateKeyFutureExpiration)
-        let salt = Self.createSalt()
-        let productEntitlementMappingPath = HTTPRequest.Path.getProductEntitlementMapping
-
-        // Sign with fallback path
-        let signatureWithFallback = try self.sign(
-            parameters: .init(
-                path: productEntitlementMappingPath,
-                iamEnabled: false,
-                message: message.asData,
-                nonce: nil,
-                etag: nil,
-                requestDate: requestDate,
-                useFallbackPath: true
-            ),
-            salt: salt.asData
-        )
-        let fullSignatureWithFallback = Self.fullSignature(
-            intermediateKey: intermediateKey,
-            salt: salt,
-            signature: signatureWithFallback
-        )
-
-        // Verify with fallback path
-        expect(self.signing.verificationResult(
-            for: fullSignatureWithFallback.base64EncodedString(),
-            with: .init(
-                path: productEntitlementMappingPath,
-                iamEnabled: false,
-                message: message.asData,
-                nonce: nil,
-                etag: nil,
-                requestDate: requestDate,
-                useFallbackPath: true
-            ),
-            publicKey: self.publicKey
-        )) == .verified
-    }
-
     func testGetOfferingsSignatureWithFallbackPathDoesNotVerifyWithRegularPath() throws {
         let message = "Hello World"
         let requestDate: UInt64 = 1677005916012

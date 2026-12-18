@@ -1613,9 +1613,6 @@ internal protocol InternalPurchasesType: AnyObject {
 
     func offerings(fetchPolicy: OfferingsManager.FetchPolicy) async throws -> Offerings
 
-    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    func productEntitlementMapping() async throws -> ProductEntitlementMapping
-
     var responseVerificationMode: Signing.ResponseVerificationMode { get }
 
 }

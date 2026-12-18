@@ -30,7 +30,6 @@ class BaseBackendTests: TestCase {
     private(set) var backend: Backend!
     private(set) var offerings: OfferingsAPI!
     private(set) var webBilling: WebBillingAPI!
-    private(set) var offlineEntitlements: OfflineEntitlementsAPI!
     private(set) var identity: IdentityAPI!
     private(set) var token: TokenAPI!
     private(set) var internalAPI: InternalAPI!
@@ -102,7 +101,6 @@ class BaseBackendTests: TestCase {
         self.token = TokenAPI(backendConfig: backendConfig)
         self.offerings = OfferingsAPI(backendConfig: backendConfig)
         self.webBilling = WebBillingAPI(lanes: BackendLanes(configuration: backendConfig))
-        self.offlineEntitlements = OfflineEntitlementsAPI(backendConfig: backendConfig)
         self.internalAPI = InternalAPI(backendConfig: backendConfig)
         self.customerCenterConfig = CustomerCenterConfigAPI(backendConfig: backendConfig)
         self.redeemWebPurchaseAPI = RedeemWebPurchaseAPI(backendConfig: backendConfig)
@@ -117,7 +115,6 @@ class BaseBackendTests: TestCase {
                                tokenAPI: self.token,
                                offeringsAPI: self.offerings,
                                webBillingAPI: self.webBilling,
-                               offlineEntitlements: self.offlineEntitlements,
                                internalAPI: self.internalAPI,
                                customerCenterConfig: self.customerCenterConfig,
                                redeemWebPurchaseAPI: self.redeemWebPurchaseAPI,

@@ -48,10 +48,6 @@ final class MockPurchases {
     var mockedHealthRequestResponse: Result<Void, PublicError> = .success(())
     var mockedHealthRequestWithSignatureVerificationResponse: Result<Void, PublicError> = .success(())
 
-    var mockedProductEntitlementMapping: Result<ProductEntitlementMapping, PublicError> = .failure(
-        ErrorUtils.unknownError().asPublicError
-    )
-
     var mockedResponseVerificationMode: Signing.ResponseVerificationMode = .disabled
 
     var mockedHealthReportRequestResponse: Result<HealthReport, PublicError> = .success(
@@ -76,11 +72,6 @@ extension MockPurchases: InternalPurchasesType {
         } catch {
             return .init(status: .unhealthy(.unknown(error)))
         }
-    }
-
-    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    func productEntitlementMapping() async throws -> ProductEntitlementMapping {
-        return try self.mockedProductEntitlementMapping.get()
     }
 
     var responseVerificationMode: Signing.ResponseVerificationMode {

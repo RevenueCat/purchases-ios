@@ -3109,23 +3109,8 @@ extension Purchases: InternalPurchasesType {
     #endif
 
     @discardableResult
-    internal func updateProductEntitlementMappingCache(
-        isAppBackgrounded: Bool
-    ) -> Task<Void, Never>? {
-        return self.offlineEntitlementsManager.updateProductsEntitlementsCache(
-            isAppBackgrounded: isAppBackgrounded
-        )
-    }
-
-    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    func productEntitlementMapping() async throws -> ProductEntitlementMapping {
-        let response = try await Async.call { completion in
-            self.backend.offlineEntitlements.getProductEntitlementMapping(isAppBackgrounded: false) { result in
-                completion(result.mapError(\.asPublicError))
-            }
-        }
-
-        return response.toMapping()
+    internal func updateProductEntitlementMappingCache() -> Task<Void, Never>? {
+        return self.offlineEntitlementsManager.updateProductsEntitlementsCache()
     }
 
     var responseVerificationMode: Signing.ResponseVerificationMode {
@@ -3694,9 +3679,7 @@ private extension Purchases {
         )
 
         if !self.systemInfo.dangerousSettings.customEntitlementComputation {
-            self.updateProductEntitlementMappingCache(
-                isAppBackgrounded: isAppBackgrounded
-            )
+            self.updateProductEntitlementMappingCache()
             self.customerInfoManager.fetchAndCacheCustomerInfoIfStale(appUserID: self.appUserID,
                                                                       isAppBackgrounded: isAppBackgrounded,
                                                                       completion: customerInfoCompletion)
@@ -3739,9 +3722,7 @@ private extension Purchases {
                 completion(.failure(error.asPublicError))
             }
         } else {
-            self.updateProductEntitlementMappingCache(
-                isAppBackgrounded: isAppBackgrounded
-            )
+            self.updateProductEntitlementMappingCache()
             self.customerInfoManager.fetchAndCacheCustomerInfo(appUserID: self.appUserID,
                                                                isAppBackgrounded: isAppBackgrounded) { @Sendable in
                 completion?($0.mapError { $0.asPublicError })

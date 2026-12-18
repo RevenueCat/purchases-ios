@@ -59,11 +59,4 @@ class FallbackURLSignedBackendStoreKit2IntegrationTests: BaseStoreKitIntegration
         expect(receivedOfferings.contents.originalSource) == .fallbackUrl
     }
 
-    func testCanGetProductEntitlementMappingFromFallbackURL() async throws {
-        let productEntitlementMapping = try await self.purchases.productEntitlementMapping()
-
-        expect(productEntitlementMapping.entitlementsByProduct).toNot(beEmpty())
-        assertSnapshot(of: productEntitlementMapping, as: .formattedJson)
-    }
-
 }

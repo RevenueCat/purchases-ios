@@ -286,21 +286,6 @@ class OtherIntegrationTests: BaseBackendIntegrationTests {
         self.logger.verifyMessageWasNotLogged(Strings.network.request_handled_by_load_shedder(HTTPRequest.Path.health))
     }
 
-    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    func testProductEntitlementMapping() async throws {
-        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
-
-        let result = try await self.purchases.productEntitlementMapping().entitlementsByProduct
-        expect(result).to(haveCount(24))
-        expect(result["com.revenuecat.monthly_4.99.1_week_intro"]) == ["premium"]
-        expect(result["lifetime"]) == ["premium"]
-        expect(result["com.revenuecat.intro_test.monthly.1_week_intro"]).to(beEmpty())
-        expect(result["consumable.10_coins"]).to(beEmpty())
-        expect(result["com.revenuecat.virtual_currency.monthly.no_intro"]) == ["premium"]
-        expect(result["com.revenuecat.sampleapp.monthly.12mocommitment:monthly"]) == ["premium"]
-        expect(result["com.revenuecat.sampleapp.monthly.12mocommitment"]) == ["super_premium"]
-    }
-
     @available(iOS 14.3, macOS 11.1, macCatalyst 14.3, *)
     func testEnableAdServicesAttributionTokenCollection() async throws {
         let purchases = try self.purchases

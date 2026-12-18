@@ -1716,10 +1716,6 @@ SWIFT_CLASS("_TtC10RevenueCat21GetOfferingsOperation")
 @interface GetOfferingsOperation : CacheableNetworkOperation
 @end
 
-SWIFT_CLASS("_TtC10RevenueCat37GetProductEntitlementMappingOperation")
-@interface GetProductEntitlementMappingOperation : CacheableNetworkOperation
-@end
-
 SWIFT_CLASS("_TtC10RevenueCat32GetRemoteConfigFallbackOperation")
 @interface GetRemoteConfigFallbackOperation : CacheableNetworkOperation
 @end

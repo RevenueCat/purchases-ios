@@ -180,17 +180,6 @@ class BaseLoadShedderStoreKitIntegrationTests: BaseStoreKitIntegrationTests {
         expect(purchaseData.customerInfo.originalSource) == .loadShedder
     }
 
-    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    func testProductEntitlementMapping() async throws {
-        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
-
-        let result = try await self.purchases.productEntitlementMapping()
-        expect(result.entitlementsByProduct).to(haveCount(3))
-        expect(result.entitlementsByProduct["com.revenuecat.loadShedder.monthly"]) == ["premium"]
-        expect(result.entitlementsByProduct["consumable.10_coins"]) == []
-        expect(result.entitlementsByProduct["lifetime"]) == ["premium"]
-    }
-
 }
 
 /// Header verification (see `HTTPRequest.headerParametersForSignatureHeader`) is enabled by default,

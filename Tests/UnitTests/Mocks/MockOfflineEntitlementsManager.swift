@@ -23,16 +23,12 @@ class MockOfflineEntitlementsManager: OfflineEntitlementsManager {
 
     var invokedUpdateProductsEntitlementsCache = false
     var invokedUpdateProductsEntitlementsCacheCount = 0
-    var invokedUpdateProductsEntitlementsCacheParameters: Bool?
-    var invokedUpdateProductsEntitlementsCacheParametersList = [Bool]()
     var updateProductsEntitlementsCacheHandler: (() -> Void)?
 
-    override func updateProductsEntitlementsCache(isAppBackgrounded: Bool) -> Task<Void, Never>? {
+    override func updateProductsEntitlementsCache() -> Task<Void, Never>? {
         self.updateProductsEntitlementsCacheHandler?()
         self.invokedUpdateProductsEntitlementsCache = true
         self.invokedUpdateProductsEntitlementsCacheCount += 1
-        self.invokedUpdateProductsEntitlementsCacheParameters = isAppBackgrounded
-        self.invokedUpdateProductsEntitlementsCacheParametersList.append(isAppBackgrounded)
         return nil
     }
 

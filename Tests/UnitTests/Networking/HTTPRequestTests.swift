@@ -36,7 +36,6 @@ class HTTPRequestTests: TestCase {
         .postSubscriberAttributes(appUserID: userID),
         .postRedeemWebPurchase,
         .health,
-        .getProductEntitlementMapping,
         .rewardVerificationStatus(appUserID: userID, clientTransactionID: clientTransactionID, adUnitID: nil),
         .remoteConfig(domain: "app"),
         .postExternalPurchaseToken,
@@ -62,7 +61,6 @@ class HTTPRequestTests: TestCase {
         .getOfferings(appUserID: userID),
         .appHealthReport(appUserID: userID),
         .appHealthReportAvailability(appUserID: userID),
-        .getProductEntitlementMapping,
         .getVirtualCurrencies(appUserID: userID),
         .spendVirtualCurrencies,
         .isPurchaseAllowedByRestoreBehavior(appUserID: userID),
@@ -194,8 +192,7 @@ class HTTPRequestTests: TestCase {
             .filter { !$0.needsNonceForSigning }
 
         expect(staticEndpoints) == [
-            .getOfferings(appUserID: Self.userID),
-            .getProductEntitlementMapping
+            .getOfferings(appUserID: Self.userID)
         ]
     }
 
@@ -216,9 +213,6 @@ class HTTPRequestTests: TestCase {
         for path in Self.paths {
             let fallbackUrlsPaths = path.fallbackUrls.map { $0.absoluteString }
             switch path.name {
-            case "get_product_entitlement_mapping":
-                XCTAssertEqual(fallbackUrlsPaths,
-                               ["https://api-production.8-lives-cat.io/v1/product_entitlement_mapping"])
             case "get_offerings":
                 XCTAssertEqual(fallbackUrlsPaths,
                                ["https://api-production.8-lives-cat.io/v1/offerings"])
@@ -621,7 +615,6 @@ class HTTPRequestTests: TestCase {
         .health: "health",
         .appHealthReport(appUserID: userID): "customer/health_report",
         .appHealthReportAvailability(appUserID: userID): "subscribers/\(userID)/health_report_availability",
-        .getProductEntitlementMapping: "product_entitlement_mapping",
         .getCustomerCenterConfig(appUserID: userID): "customer/customercenter",
         .getVirtualCurrencies(appUserID: userID): "customer/virtual_currencies",
         .postRedeemWebPurchase: "subscribers/redeem_purchase",

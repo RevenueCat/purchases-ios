@@ -72,13 +72,6 @@ final class V4LoadShedderIntegrationTests: XCTestCase {
         XCTAssertEqual(offering.identifier, "default")
     }
 
-    func testGetProductEntitlementMapping() async throws {
-        let productEntitlementMapping = try await Purchases.shared.productEntitlementMapping()
-        XCTAssertFalse(productEntitlementMapping.entitlementsByProduct.isEmpty)
-        XCTAssertEqual(productEntitlementMapping.entitlements(for: self.productIdentifier),
-                       Set([self.entitlementIdentifier]))
-    }
-
     func testPurchasePackage() async throws {
         let offerings = try await Purchases.shared.offerings()
         let offering = try XCTUnwrap(offerings.current)

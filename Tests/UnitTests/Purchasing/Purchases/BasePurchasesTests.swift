@@ -536,7 +536,6 @@ extension BasePurchasesTests {
             let token = TokenAPI(backendConfig: backendConfig)
             let offerings = OfferingsAPI(backendConfig: backendConfig)
             let webBilling = MockWebBillingAPI(lanes: BackendLanes(configuration: backendConfig))
-            let offlineEntitlements = OfflineEntitlementsAPI(backendConfig: backendConfig)
             let internalAPI = InternalAPI(backendConfig: backendConfig)
             let customerCenterConfig = CustomerCenterConfigAPI(backendConfig: backendConfig)
             let redeemWebPurchaseAPI = RedeemWebPurchaseAPI(backendConfig: backendConfig)
@@ -550,7 +549,6 @@ extension BasePurchasesTests {
                       tokenAPI: token,
                       offeringsAPI: offerings,
                       webBillingAPI: webBilling,
-                      offlineEntitlements: offlineEntitlements,
                       internalAPI: internalAPI,
                       customerCenterConfig: customerCenterConfig,
                       redeemWebPurchaseAPI: redeemWebPurchaseAPI,

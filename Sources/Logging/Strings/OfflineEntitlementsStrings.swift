@@ -22,7 +22,6 @@ enum OfflineEntitlementsStrings {
 
     case product_entitlement_mapping_updated_from_remote_config
     case product_entitlement_mapping_unavailable
-    case product_entitlement_mapping_fetching_error(BackendError)
     case product_entitlement_mapping_remote_config_not_found
     case product_entitlement_mapping_remote_config_decoding_error(Error)
     case found_unverified_transactions_in_sk2(transactionID: UInt64, Error)
@@ -54,9 +53,6 @@ extension OfflineEntitlementsStrings: LogMessage {
 
         case .product_entitlement_mapping_unavailable:
             return "Offline entitlements aren't available, won't fetch ProductEntitlementMapping."
-
-        case let .product_entitlement_mapping_fetching_error(error):
-            return "Failed updating ProductEntitlementMapping from network: \(error.localizedDescription)"
 
         case .product_entitlement_mapping_remote_config_not_found:
             return "Product entitlement mapping not found in Remote Config."

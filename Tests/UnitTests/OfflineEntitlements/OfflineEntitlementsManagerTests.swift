@@ -18,11 +18,9 @@ import XCTest
 
 class BaseOfflineEntitlementsManagerTests: TestCase {
 
-    let mockBackend = MockBackend()
     var mockSystemInfo: MockSystemInfo!
 
     var mockDeviceCache: MockDeviceCache!
-    var mockOfflineEntitlements: MockOfflineEntitlementsAPI!
     var mockProductEntitlementMappingTopicProvider: MockEntitlementMappingTopicProvider!
 
     var manager: OfflineEntitlementsManager!
@@ -31,9 +29,6 @@ class BaseOfflineEntitlementsManagerTests: TestCase {
         try super.setUpWithError()
 
         self.mockSystemInfo = MockSystemInfo(finishTransactions: true)
-        self.mockOfflineEntitlements = try XCTUnwrap(
-            self.mockBackend.offlineEntitlements as? MockOfflineEntitlementsAPI
-        )
         self.mockDeviceCache = MockDeviceCache(systemInfo: self.mockSystemInfo)
         self.mockProductEntitlementMappingTopicProvider = MockEntitlementMappingTopicProvider()
         self.manager = self.createManager()
@@ -65,9 +60,8 @@ class OfflineEntitlementsManagerAvailableTests: BaseOfflineEntitlementsManagerTe
         self.mockSystemInfo = MockSystemInfo(finishTransactions: true, customEntitlementsComputation: true)
         self.manager = self.createManager()
 
-        self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false)
+        self.manager.updateProductsEntitlementsCache()
 
-        expect(self.mockOfflineEntitlements.invokedGetProductEntitlementMapping) == false
         expect(self.mockProductEntitlementMappingTopicProvider.invokedGetProductEntitlementMappingCount) == 0
     }
 
@@ -75,9 +69,8 @@ class OfflineEntitlementsManagerAvailableTests: BaseOfflineEntitlementsManagerTe
         self.mockSystemInfo = MockSystemInfo(finishTransactions: false)
         self.manager = self.createManager()
 
-        self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false)
+        self.manager.updateProductsEntitlementsCache()
 
-        expect(self.mockOfflineEntitlements.invokedGetProductEntitlementMapping) == false
         expect(self.mockProductEntitlementMappingTopicProvider.invokedGetProductEntitlementMappingCount) == 0
     }
 
@@ -88,7 +81,7 @@ class OfflineEntitlementsManagerAvailableTests: BaseOfflineEntitlementsManagerTe
         ])
         self.mockProductEntitlementMappingTopicProvider.stubbedProductEntitlementMapping = mapping
 
-        await self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false)?.value
+        await self.manager.updateProductsEntitlementsCache()?.value
 
         expect(self.mockDeviceCache.cachedProductEntitlementMapping) == mapping.toMapping()
     }
@@ -99,11 +92,10 @@ class OfflineEntitlementsManagerAvailableTests: BaseOfflineEntitlementsManagerTe
         ])
         self.mockProductEntitlementMappingTopicProvider.stubbedProductEntitlementMapping = mapping
 
-        let task = try XCTUnwrap(self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false))
+        let task = try XCTUnwrap(self.manager.updateProductsEntitlementsCache())
         await task.value
 
         expect(self.mockDeviceCache.cachedProductEntitlementMapping) == mapping.toMapping()
-        expect(self.mockOfflineEntitlements.invokedGetProductEntitlementMapping) == false
     }
 
     func testJoinedUpdateRetriesMappingInvalidatedBeforeCacheWrite() async throws {
@@ -123,10 +115,10 @@ class OfflineEntitlementsManagerAvailableTests: BaseOfflineEntitlementsManagerTe
             )
         }
 
-        let first = try XCTUnwrap(self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false))
+        let first = try XCTUnwrap(self.manager.updateProductsEntitlementsCache())
         await started.wait()
         provider.configGeneration += 1
-        let joined = try XCTUnwrap(self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false))
+        let joined = try XCTUnwrap(self.manager.updateProductsEntitlementsCache())
         release.open()
         await joined.value
 
@@ -145,16 +137,15 @@ class OfflineEntitlementsManagerAvailableTests: BaseOfflineEntitlementsManagerTe
         }
 
         let task = try XCTUnwrap(
-            self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false)
+            self.manager.updateProductsEntitlementsCache()
         )
         await task.value
 
         expect(self.mockProductEntitlementMappingTopicProvider.invokedGetProductEntitlementMappingCount) == 2
         expect(self.mockDeviceCache.cachedProductEntitlementMapping) == cachedMapping
-        expect(self.mockOfflineEntitlements.invokedGetProductEntitlementMapping) == false
     }
 
-    func testValidEmptyRemoteConfigMappingCachesAndSkipsLegacyEndpoint() async throws {
+    func testValidEmptyRemoteConfigMappingCachesEmptyMapping() async throws {
         let remoteConfigManager = MockRemoteConfigManager()
         remoteConfigManager.stubbedTopics[.productEntitlementMapping] = [:]
         let mapping = ProductEntitlementMappingResponse(products: [:])
@@ -165,15 +156,14 @@ class OfflineEntitlementsManagerAvailableTests: BaseOfflineEntitlementsManagerTe
             ProductEntitlementMappingTopicProvider(manager: remoteConfigManager)
         )
 
-        let task = try XCTUnwrap(self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false))
+        let task = try XCTUnwrap(self.manager.updateProductsEntitlementsCache())
         await task.value
 
         expect(self.mockDeviceCache.cachedProductEntitlementMapping) == .empty
         expect(remoteConfigManager.invokedBlobDataParameters.first?.itemKey) == "default"
-        expect(self.mockOfflineEntitlements.invokedGetProductEntitlementMapping) == false
     }
 
-    func testEmptyRemoteConfigBlobDoesNotCallLegacyEndpoint() async throws {
+    func testEmptyRemoteConfigBlobPreservesCachedMapping() async throws {
         let remoteConfigManager = MockRemoteConfigManager()
         remoteConfigManager.stubbedTopics[.productEntitlementMapping] = [:]
         remoteConfigManager.stubbedBlobData[.productEntitlementMapping] = ["default": Data()]
@@ -183,13 +173,12 @@ class OfflineEntitlementsManagerAvailableTests: BaseOfflineEntitlementsManagerTe
         let cachedMapping = self.cacheExistingProductEntitlementMapping()
 
         let task = try XCTUnwrap(
-            self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false)
+            self.manager.updateProductsEntitlementsCache()
         )
         await task.value
 
         expect(remoteConfigManager.invokedBlobDataParameters.first?.itemKey) == "default"
         expect(self.mockDeviceCache.cachedProductEntitlementMapping) == cachedMapping
-        expect(self.mockOfflineEntitlements.invokedGetProductEntitlementMapping) == false
     }
 
     func testConcurrentUpdatesShareOneRemoteConfigTask() async throws {
@@ -205,11 +194,11 @@ class OfflineEntitlementsManagerAvailableTests: BaseOfflineEntitlementsManagerTe
         }
 
         let firstTask = try XCTUnwrap(
-            self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false)
+            self.manager.updateProductsEntitlementsCache()
         )
         await started.wait()
         let secondTask = try XCTUnwrap(
-            self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false)
+            self.manager.updateProductsEntitlementsCache()
         )
         release.open()
         await secondTask.value
@@ -218,24 +207,23 @@ class OfflineEntitlementsManagerAvailableTests: BaseOfflineEntitlementsManagerTe
         expect(self.mockDeviceCache.cachedProductEntitlementMapping) == mapping.toMapping()
     }
 
-    func testUnavailableRemoteConfigMappingDoesNotCallLegacyEndpoint() async throws {
+    func testUnavailableRemoteConfigMappingPreservesCachedMapping() async throws {
         let cachedMapping = self.cacheExistingProductEntitlementMapping()
 
         let task = try XCTUnwrap(
-            self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false)
+            self.manager.updateProductsEntitlementsCache()
         )
         await task.value
 
         expect(self.mockDeviceCache.cachedProductEntitlementMapping) == cachedMapping
-        expect(self.mockOfflineEntitlements.invokedGetProductEntitlementMapping) == false
     }
 
-    func testDisabledRemoteConfigDoesNotCallLegacyEndpoint() {
+    func testUpdateReturnsNilWhenRemoteConfigIsDisabled() {
         self.manager = self.createManager(setProductEntitlementMappingTopicProvider: false)
 
-        self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false)
+        let task = self.manager.updateProductsEntitlementsCache()
 
-        expect(self.mockOfflineEntitlements.invokedGetProductEntitlementMapping) == false
+        expect(task).to(beNil())
     }
 
     func testCloseCancelsRemoteConfigReadAndDiscardsLateMapping() async throws {
@@ -249,7 +237,7 @@ class OfflineEntitlementsManagerAvailableTests: BaseOfflineEntitlementsManagerTe
         }
 
         let task = try XCTUnwrap(
-            self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false)
+            self.manager.updateProductsEntitlementsCache()
         )
         await started.wait()
         self.manager.close()
@@ -258,7 +246,6 @@ class OfflineEntitlementsManagerAvailableTests: BaseOfflineEntitlementsManagerTe
 
         expect(task.isCancelled) == true
         expect(self.mockDeviceCache.cachedProductEntitlementMapping) == cachedMapping
-        expect(self.mockOfflineEntitlements.invokedGetProductEntitlementMapping) == false
     }
 
     func testShouldComputeOfflineCustomerInfo() {
@@ -512,9 +499,8 @@ class OfflineEntitlementsManagerUnavailableTests: BaseOfflineEntitlementsManager
     }
 
     func testUpdateEntitlementsCacheDoesNothingWhenUnavailable() {
-        self.manager.updateProductsEntitlementsCache(isAppBackgrounded: false)
+        self.manager.updateProductsEntitlementsCache()
 
-        expect(self.mockOfflineEntitlements.invokedGetProductEntitlementMapping) == false
         expect(self.mockProductEntitlementMappingTopicProvider.invokedGetProductEntitlementMappingCount) == 0
     }
 

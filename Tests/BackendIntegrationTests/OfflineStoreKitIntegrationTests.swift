@@ -761,7 +761,7 @@ class OfflineWhenRemoteConfigOmitsProductEntitlementMappingStoreKitIntegrationTe
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
     func testOfflineCustomerInfoWithPurchaseFailsIfRemoteConfigHasNoMapping() async throws {
         let purchases = try self.purchases
-        let task = purchases.updateProductEntitlementMappingCache(isAppBackgrounded: false)
+        let task = purchases.updateProductEntitlementMappingCache()
         await task?.value
         self.logger.verifyMessageWasLogged(
             Strings.remoteConfig.persistedConfiguration(
@@ -849,7 +849,7 @@ private extension BaseOfflineStoreKitIntegrationTests {
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
     func ensureEntitlementMappingIsAvailable() async throws {
         let purchases = try self.purchases
-        let task = purchases.updateProductEntitlementMappingCache(isAppBackgrounded: false)
+        let task = purchases.updateProductEntitlementMappingCache()
         await task?.value
         let mapping = try XCTUnwrap(purchases.cachedProductEntitlementMapping)
         expect(mapping[Self.monthlyNoIntroProductID]) == [Self.entitlementIdentifier]

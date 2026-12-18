@@ -197,14 +197,6 @@ class InformationalSignatureVerificationIntegrationTests: BaseSignatureVerificat
     }
 
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    func testEntitlementMappingWithInvalidSignatureDontThrowError() async throws {
-        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
-
-        self.invalidSignature = true
-        _ = try await self.purchases.productEntitlementMapping()
-    }
-
-    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
     func testPostingReceiptInLieuOfCustomerInfoReturnsVerificationResult() async throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
 
@@ -273,24 +265,6 @@ class EnforcedSignatureVerificationIntegrationTests: BaseSignatureVerificationIn
 
         try self.purchases.invalidateOfferingsCache()
         _ = try await self.purchases.offerings()
-    }
-
-    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    func testEntitlementMappingWithInvalidSignature() async throws {
-        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
-
-        self.invalidSignature = true
-
-        try await Self.verifyThrowsSignatureVerificationFailed {
-            _ = try await self.purchases.productEntitlementMapping()
-        }
-    }
-
-    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    func testEntitlementMappingWithValidSignature() async throws {
-        try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
-
-        _ = try await self.purchases.productEntitlementMapping()
     }
 
     func testTransactionIsNotFinishedAfterSignatureFailure() async throws {

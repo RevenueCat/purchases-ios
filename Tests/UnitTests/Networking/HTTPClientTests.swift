@@ -1518,11 +1518,11 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
     }
 
     func testResponseOriginalSourceIsFallbackUrlWhenUsingFallbackHost() throws {
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .mockPathWithFallbacks)
         let responseData = "{\"mapping\": {}}".asData
 
         let fallbackURL = try XCTUnwrap(request.path.fallbackUrls.first)
-        stub(condition: isPath(request.path)) { urlRequest in
+        stub(condition: isPath(request.path) || isPath(fallbackURL.path)) { urlRequest in
             // Fail the main request to trigger fallback
             if urlRequest.url?.absoluteString != fallbackURL.absoluteString {
                 // Primary URL response
@@ -1553,13 +1553,13 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
     }
 
     func testDoesNotRetryWithFallbackHostOnDeviceConnectivityError() throws {
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .mockPathWithFallbacks)
         let fallbackURL = try XCTUnwrap(request.path.fallbackUrls.first)
         // A device-side URLError: switching hosts can't help when the device itself is offline.
         let deviceError = NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet)
 
         let fallbackRequestCount: Atomic<Int> = .init(0)
-        stub(condition: isPath(request.path)) { urlRequest in
+        stub(condition: isPath(request.path) || isPath(fallbackURL.path)) { urlRequest in
             if urlRequest.url?.absoluteString == fallbackURL.absoluteString {
                 fallbackRequestCount.value += 1
                 return HTTPStubsResponse(data: "{\"mapping\": {}}".asData, statusCode: .success, headers: nil)
@@ -1581,14 +1581,14 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
     }
 
     func testRetriesWithFallbackHostOnHostConnectivityError() throws {
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .mockPathWithFallbacks)
         let responseData = "{\"mapping\": {}}".asData
         let fallbackURL = try XCTUnwrap(request.path.fallbackUrls.first)
         // A host-side URLError: a different host may still succeed, so a fallback retry is warranted.
         let hostError = NSError(domain: NSURLErrorDomain, code: NSURLErrorCannotConnectToHost)
 
         let fallbackRequestCount: Atomic<Int> = .init(0)
-        stub(condition: isPath(request.path)) { urlRequest in
+        stub(condition: isPath(request.path) || isPath(fallbackURL.path)) { urlRequest in
             if urlRequest.url?.absoluteString == fallbackURL.absoluteString {
                 fallbackRequestCount.value += 1
                 return HTTPStubsResponse(data: responseData, statusCode: .success, headers: nil)
@@ -1611,7 +1611,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
     }
 
     func testResponseOriginalSourceIsNotFallbackUrlWhenNotUsingFallbackHost() throws {
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .mockPathWithFallbacks)
         let responseData = "{\"mapping\": {}}".asData
 
         stub(condition: isPath(request.path)) { _ in
@@ -1634,11 +1634,11 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
     }
 
     func testResponseOriginalSourceIsFallbackUrlWhenBothLoadShedderAndFallbackUrlAreTrue() throws {
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .mockPathWithFallbacks)
         let responseData = "{\"mapping\": {}}".asData
 
         let fallbackURL = try XCTUnwrap(request.path.fallbackUrls.first)
-        stub(condition: isPath(request.path)) { urlRequest in
+        stub(condition: isPath(request.path) || isPath(fallbackURL.path)) { urlRequest in
             // Fail the main request to trigger fallback
             if urlRequest.url?.absoluteString != fallbackURL.absoluteString {
                 // Primary URL response
@@ -1671,11 +1671,11 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
     }
 
     func testLogsMessageWhenWhenBothLoadShedderAndFallbackUrlAreTrue() throws {
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .mockPathWithFallbacks)
         let responseData = "{\"mapping\": {}}".asData
 
         let fallbackURL = try XCTUnwrap(request.path.fallbackUrls.first)
-        stub(condition: isPath(request.path)) { urlRequest in
+        stub(condition: isPath(request.path) || isPath(fallbackURL.path)) { urlRequest in
             // Fail the main request to trigger fallback
             if urlRequest.url?.absoluteString != fallbackURL.absoluteString {
                 // Primary URL response
@@ -2108,7 +2108,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
     }
 
     func testRecordsOtherResultWhenRequestFailsWithoutTimeout() throws {
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .mockPathWithFallbacks)
         let host = try XCTUnwrap(SystemInfo.apiBaseURL.host)
 
         timeoutManager.recordRequestResult(host: host, .mainSourceTimedOut)
@@ -2141,7 +2141,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
     }
 
     func testRecordsOtherResultWhenRequestFailsWithTriggeringFallbackError() throws {
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .mockPathWithFallbacks)
 
         // main request fails with server error (triggers fallback)
         let url = try XCTUnwrap(request.path.url(preferIAMPath: self.tokenManager.enabled)?.absoluteString)
@@ -3506,7 +3506,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
     func testDiagnosticsHttpRequestPerformedTrackedOnFallbackHost() throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
 
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .mockPathWithFallbacks)
         let mainPath = request.path
         let fallbackHost = try XCTUnwrap(mainPath.fallbackUrls.first?.host,
                                          "This test requires at least 1 fallback host")
@@ -3543,7 +3543,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let trackedParams0 = mockDiagnosticsTracker.trackedHttpRequestPerformedParams.value[0]
         let trackedParams1 = mockDiagnosticsTracker.trackedHttpRequestPerformedParams.value[1]
         expect(trackedParams0).to(matchTrackParams((
-            "get_product_entitlement_mapping",
+            "get_offerings",
             "api.revenuecat.com",
             -1,
             false,
@@ -3556,7 +3556,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
             .other
         )))
         expect(trackedParams1).to(matchTrackParams((
-            "get_product_entitlement_mapping",
+            "get_offerings",
             "api-production.8-lives-cat.io",
             -1, // Any
             true,
@@ -4677,7 +4677,7 @@ extension HTTPRequest.Path {
 
     // Doesn't matter which path this is, we stub requests to it.
     static let mockPath: Self = .logIn
-    static let mockPathWithFallbacks: Self = .getProductEntitlementMapping
+    static let mockPathWithFallbacks: Self = .getOfferings(appUserID: "test")
     static let receiptPath: Self = .postReceiptData
 
 }
@@ -4810,7 +4810,7 @@ final class HTTPClientTimeoutManagerTests: BaseHTTPClientTests<MockETagManager, 
     /// Verifies that when a request fails with a non-timeout error,
     /// the HTTPClient records the "other" event
     func testRecordsOtherResultWhenRequestFailsWithoutTimeout() {
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .mockPathWithFallbacks)
 
         stub(condition: isPath(request.path)) { _ in
             return .notFoundRespoonse()
@@ -4828,7 +4828,7 @@ final class HTTPClientTimeoutManagerTests: BaseHTTPClientTests<MockETagManager, 
     /// Verifies that when a request fails with a server error that triggers a fallback,
     /// the HTTPClient records the "other" event for both the main backend failure and fallback success
     func testRecordsOtherResultWhenRequestFailsWithTriggeringFallbackError() throws {
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .mockPathWithFallbacks)
 
         // main request fails with server error (triggers fallback)
         let url = try XCTUnwrap(request.path.url(preferIAMPath: self.tokenManager.enabled)?.absoluteString)
@@ -4854,7 +4854,7 @@ final class HTTPClientTimeoutManagerTests: BaseHTTPClientTests<MockETagManager, 
     /// Verifies that when a request succeeds on the main backend,
     /// the HTTPClient records the success event
     func testRecordsSuccessOnMainBackendWhenRequestSucceeds() {
-        let request = HTTPRequest(method: .get, path: .getProductEntitlementMapping)
+        let request = HTTPRequest(method: .get, path: .mockPathWithFallbacks)
 
         stub(condition: isPath(request.path)) { _ in
             return .emptySuccessResponse()
