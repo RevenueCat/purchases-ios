@@ -613,77 +613,24 @@ class StoreKit1IntegrationTests: BaseStoreKitIntegrationTests {
     }
 
     func testRenewalsOnASeparateUserDontTransferPurchases() async throws {
-        // forceRenewalOfSubscription doesn't work well, so we use this instead
-        setOneSecondIsOneDayTimeRate(self.testSession)
-
         let prefix = UUID().uuidString
-        let userID1 = "\(prefix)-user-1"
-        let userID2 = "\(prefix)-user-2"
-
-        let anonymousUser = try self.purchases.appUserID
-        let productIdentifier = "shortest_duration"
-
-        // 1. Purchase with user 1
-        let user1CustomerInfo = try await self.purchases.logIn(userID1).customerInfo
-        self.assertNoPurchases(user1CustomerInfo)
-        expect(user1CustomerInfo.originalAppUserId) == anonymousUser
-        try await self.purchaseShortestDuration()
-
-        // 2. Change to user 2
-        let (identifiedCustomerInfo, _) = try await self.purchases.logIn(userID2)
-        self.assertNoPurchases(identifiedCustomerInfo)
-
-        // 3. Renew subscription
-        self.logger.clearMessages()
-        try await self.verifyReceiptIsEventuallyPosted(timeout: .seconds(30))
-
-        // 4. Verify new user does not have entitlement
-        let currentCustomerInfo = try await self.purchases.customerInfo(fetchPolicy: .fetchCurrent)
-        expect(currentCustomerInfo.originalAppUserId) == userID2
-        self.assertNoPurchases(currentCustomerInfo)
+        try await self.verifyRenewalDoesNotTransferPurchases(from: "\(prefix)-user-1", to: "\(prefix)-user-2")
     }
 
     func testUserCanMakePurchaseAfterTransferBlocked() async throws {
-        // forceRenewalOfSubscription doesn't work well, so we use this instead
-        setOneSecondIsOneDayTimeRate(self.testSession)
-
         let prefix = UUID().uuidString
         let userID1 = "\(prefix)-user-1"
         let userID2 = "\(prefix)-user-2"
+        try await self.verifyRenewalDoesNotTransferPurchases(from: userID1, to: userID2)
 
-        let anonymousUser = try self.purchases.appUserID
-        let productIdentifier = "shortest_duration"
-
-        // 1. Purchase with user 1
-        var user1CustomerInfo = try await self.purchases.logIn(userID1).customerInfo
-        self.assertNoPurchases(user1CustomerInfo)
-        expect(user1CustomerInfo.originalAppUserId) == anonymousUser
-        try await self.purchaseShortestDuration()
-
-        // 2. Change to user 2
-        let (identifiedCustomerInfo, _) = try await self.purchases.logIn(userID2)
-        self.assertNoPurchases(identifiedCustomerInfo)
-
-        // 3. Renew subscription
         self.logger.clearMessages()
-        try await self.verifyReceiptIsEventuallyPosted(timeout: .seconds(30))
-
-        // 4. Verify new user does not have entitlement
-        var currentCustomerInfo = try await self.purchases.customerInfo(fetchPolicy: .fetchCurrent)
-        expect(currentCustomerInfo.originalAppUserId) == userID2
-        self.assertNoPurchases(currentCustomerInfo)
-
-        // 5. Make purchase with user 2
-        self.logger.clearMessages()
-        currentCustomerInfo = try await self.purchaseMonthlyOffering().customerInfo
+        let currentCustomerInfo = try await self.purchaseMonthlyOffering().customerInfo
         try await self.verifyReceiptIsEventuallyPosted()
-
-        // 6. Verify user 2 has purchases
         expect(currentCustomerInfo.originalAppUserId) == userID2
         expect(currentCustomerInfo.entitlements.all).toNot(beEmpty())
 
-        // 7. Verify that user 1 does not have purchases because they were transferred to user 2
-        user1CustomerInfo = try await self.purchases.logIn(userID1).customerInfo
+        // The new purchase transfers the subscription away from user 1.
+        let user1CustomerInfo = try await self.purchases.logIn(userID1).customerInfo
         self.assertNoPurchases(user1CustomerInfo)
     }
 
@@ -1279,6 +1226,103 @@ private extension BaseStoreKitIntegrationTests {
 }
 
 private extension StoreKit1IntegrationTests {
+
+    func verifyRenewalDoesNotTransferPurchases(
+        from userID1: String,
+        to userID2: String,
+        file: FileString = #file,
+        line: UInt = #line
+    ) async throws {
+        // Keep automatic renewals from racing the switch to user 2.
+        setLongestTestSessionTimeRate(self.testSession)
+        let anonymousUser = try self.purchases.appUserID
+        let user1CustomerInfo = try await self.purchases.logIn(userID1).customerInfo
+        self.assertNoPurchases(user1CustomerInfo)
+        expect(user1CustomerInfo.originalAppUserId) == anonymousUser
+
+        // Use the configured StoreKit implementation for this inherited SK1/SK2 test.
+        let product = try await self.shortestDurationProduct
+        let purchase = try await self.purchaseShortestDuration(product: product)
+        let original = try XCTUnwrap(purchase.transaction)
+
+        let (identifiedCustomerInfo, _) = try await self.purchases.logIn(userID2)
+        self.assertNoPurchases(identifiedCustomerInfo)
+
+        let originalID = try await pollUnwrap(
+            file: file,
+            line: line,
+            timeout: .seconds(5),
+            description: "Expected a numeric StoreKit test transaction identifier"
+        ) {
+            await MainActor.run { self.storeKitIdentifier(for: original).flatMap(UInt.init) }
+        }
+
+        try require(file: file, line: line, self.testSession.timeRate).to(equal(.automaticRenewalSuppression))
+        self.logger.clearMessages()
+        let existingIDs = Set(self.testSession.allTransactions().map(\.identifier))
+        try self.testSession.forceRenewalOfSubscription(productIdentifier: original.productIdentifier)
+        let renewal = try await pollUnwrap(
+            file: file,
+            line: line,
+            timeout: .seconds(10),
+            description: "StoreKit did not create the expected renewal transaction"
+        ) {
+            await MainActor.run {
+                self.testSession.allTransactions().first {
+                    !existingIDs.contains($0.identifier)
+                        && $0.originalTransactionIdentifier == originalID
+                        && $0.productIdentifier == original.productIdentifier
+                }
+            }
+        }
+
+        try await self.verifyRenewalReceiptPost(renewal, appUserID: userID2, file: file, line: line)
+
+        let currentCustomerInfo = try await self.purchases.customerInfo(fetchPolicy: .fetchCurrent)
+        expect(currentCustomerInfo.originalAppUserId) == userID2
+        self.assertNoPurchases(currentCustomerInfo)
+    }
+
+    func verifyRenewalReceiptPost(
+        _ renewal: SKTestTransaction,
+        appUserID: String,
+        file: FileString,
+        line: UInt
+    ) async throws {
+        try await self.logger.verifyMessageIsEventuallyLogged(
+            Self.finishingSpecificTransactionLog(
+                transactionId: String(renewal.identifier),
+                productId: renewal.productIdentifier
+            ),
+            level: .info,
+            timeout: .seconds(10),
+            file: file,
+            line: line
+        )
+
+        try await self.logger.verifyMessageIsEventuallyLogged(
+            "Enqueing network operation 'PostReceiptDataOperation' with cache key: "
+                + "'PostReceiptDataOperation \(appUserID)-false-",
+            level: .verbose,
+            timeout: .seconds(10),
+            file: file,
+            line: line
+        )
+        try await self.logger.verifyMessageIsEventuallyLogged(
+            regexPattern: "PostReceiptDataOperation: Posting (StoreKit 2 )?receipt \\(source: 'queue'\\)",
+            level: .debug,
+            timeout: .seconds(10),
+            file: file,
+            line: line
+        )
+        try await self.verifyReceiptIsEventuallyPosted(timeout: .seconds(10), file: file, line: line)
+        self.logger.verifyMessageWasLogged(
+            "API request completed: POST '/v1/receipts'",
+            level: .debug,
+            file: file,
+            line: line
+        )
+    }
 
     /// Verifies that our test regex (`introEligibilityRequestStartedLogRegex`) actually matches the string
     /// `description` of the HTTP request used for the `POST /get_intro_eligibility` request. This gives us a bit

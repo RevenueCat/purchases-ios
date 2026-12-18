@@ -216,6 +216,7 @@ extension BaseStoreKitIntegrationTests {
 
     @discardableResult
     func purchaseShortestDuration(
+        product providedProduct: StoreProduct? = nil,
         allowOfflineEntitlements: Bool = false,
         file: FileString = #file,
         line: UInt = #line
@@ -226,9 +227,15 @@ extension BaseStoreKitIntegrationTests {
             self.testSession.timeRate = .oneRenewalEveryTenSeconds
         }
 
-        let product = try await StoreKit.Product.products(for: [Self.weeklyWith3DayTrial]).first!
+        let product: StoreProduct
+        if let providedProduct {
+            product = providedProduct
+        } else {
+            let sk2Product = try await StoreKit.Product.products(for: [Self.weeklyWith3DayTrial]).first!
+            product = StoreProduct(sk2Product: sk2Product)
+        }
 
-        let data = try await self.purchase(product: StoreProduct(sk2Product: product), file: file, line: line)
+        let data = try await self.purchase(product: product, file: file, line: line)
 
         try await self.verifyEntitlementWentThrough(data.customerInfo,
                                                     file: file,
