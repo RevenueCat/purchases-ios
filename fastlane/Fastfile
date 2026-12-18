@@ -726,7 +726,7 @@ platform :ios do
     sdk = ENV['BUILD_SDK'] || 'iphonesimulator'
     begin
       xcodebuild(
-        workspace: '.',
+        workspace: 'RevenueCat.xcworkspace',
         scheme: 'RevenueCatUI',
         destination: "platform=" + platform + ",name=" + destination,
         sdk: sdk,
@@ -1041,7 +1041,7 @@ platform :ios do
       # Use xcodebuild because scan doesn't properly detect the SPM scheme. The hosted
       # pass uses the existing Tuist test target to exercise real modal presentations.
       xcodebuild(
-        workspace: hosted ? 'RevenueCat-Tuist.xcworkspace' : '.',
+        workspace: hosted ? 'RevenueCat-Tuist.xcworkspace' : 'RevenueCat.xcworkspace',
         scheme: hosted ? 'RevenueCatUITests' : 'RevenueCatUI',
         destination: platform == 'macOS' ? "platform=macOS" : "platform=" + platform + ",name=" + destination,
         sdk: sdk,
@@ -1064,7 +1064,7 @@ platform :ios do
     sdk = ENV['BUILD_SDK'] || 'iphonesimulator'
 
     xcodebuild(
-      workspace: '.',
+      workspace: 'RevenueCat.xcworkspace',
       scheme: 'RevenueCatUI-Stripped',
       destination: "platform=" + platform + ",name=" + destination,
       sdk: sdk,
