@@ -159,6 +159,9 @@ public extension Attribution {
      * - Parameter attributes: Map of attributes by key. Set the value as an empty string to delete an attribute.
      */
     @objc func setAttributes(_ attributes: [String: String]) {
+        for key in attributes.keys where key.hasPrefix("$") {
+            Logger.warn(Strings.attribution.reserved_attribute_in_set_attributes(key: key))
+        }
         self.subscriberAttributesManager.setAttributes(attributes, appUserID: appUserID)
     }
 

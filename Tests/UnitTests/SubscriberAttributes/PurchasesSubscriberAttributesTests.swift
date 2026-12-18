@@ -530,6 +530,20 @@ class PurchasesSubscriberAttributesTests: TestCase {
         expect(invokedSetAttributesParameters?.appUserID) == mockIdentityManager.currentAppUserID
     }
 
+    func testSetAttributesWarnsOnlyForReservedKeysAndForwardsAllAttributes() {
+        setupPurchases()
+        let attributes = ["$appsflyerId": "id", "$custom": "", "genre": "rock"]
+
+        Purchases.shared.attribution.setAttributes(attributes)
+
+        expect(self.mockSubscriberAttributesManager.invokedSetAttributesParameters?.attributes) == attributes
+        for key in ["$appsflyerId", "$custom"] {
+            self.logger.verifyMessageWasLogged(Strings.attribution.reserved_attribute_in_set_attributes(key: key),
+                                               level: .warn)
+        }
+        self.logger.verifyMessageWasNotLogged(Strings.attribution.reserved_attribute_in_set_attributes(key: "genre"))
+    }
+
     func testSetEmailMakesRightCalls() {
         setupPurchases()
 

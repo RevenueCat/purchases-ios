@@ -23,6 +23,7 @@ enum AttributionStrings {
     case empty_subscriber_attributes
     case marking_attributes_synced(appUserID: String, attributes: SubscriberAttribute.Dictionary)
     case setting_reserved_attribute(_ reservedAttribute: ReservedSubscriberAttribute)
+    case reserved_attribute_in_set_attributes(key: String)
     case setting_attributes(attributes: [String])
     case networkuserid_required_for_appsflyer
     case no_instance_configured_caching_attribution
@@ -72,6 +73,11 @@ extension AttributionStrings: LogMessage {
 
         case .setting_reserved_attribute(let reservedAttribute):
             return "setting reserved attribute: \(reservedAttribute.key)"
+
+        case .reserved_attribute_in_set_attributes(let key):
+            return "RevenueCat reserves the '$' prefix used in '\(key)'. " +
+                "Use the dedicated SDK setter when available or choose a custom key without the prefix. " +
+                "Using setAttributes for reserved keys can prevent integrations from working."
 
         case .setting_attributes(let attributes):
             return "setting values for attributes: \(attributes)"
