@@ -3134,23 +3134,9 @@ final class WorkflowLandscapeSafeAreaTests: TestCase {
     func testSlidingPagesMeetHalfwayWithAsymmetricSafeArea() throws {
         let safeArea = Landscape.asymmetricSafeArea
         let geometry = Self.geometry(safeArea: safeArea)
-        var state = WorkflowPageTransitionState(currentPage: "step_a")
-        state.beginTransition(to: "step_b", direction: .forward)
-        var outgoing = state.translation(for: .outgoing, geometry: geometry)
-        var incoming = state.translation(for: .current, geometry: geometry)
-        outgoing.animatableData = 0.5
-        incoming.animatableData = 0.5
-
         // The incoming background must still extend into its leading safe area halfway across
         // the screen. Otherwise the white window shows through between the two pages.
-        let pages = ZStack {
-            Color.clear
-                .background(Color(red: 34.0 / 255, green: 0, blue: 0).ignoresSafeArea())
-                .workflowPageSlide(geometry: geometry, translation: incoming, isHidden: false)
-            Color.clear
-                .background(Color(red: 0, green: 0, blue: 1).ignoresSafeArea())
-                .workflowPageSlide(geometry: geometry, translation: outgoing, isHidden: false)
-        }
+        let pages = Self.slidingPages(geometry: geometry, direction: .forward, progress: 0.5)
         let image = try Self.renderInLandscape(pages, safeArea: safeArea)
         let pixels = try PixelSampler(image: image)
         let blue = PixelColor(red: 0, green: 0, blue: 255)
@@ -3160,6 +3146,59 @@ final class WorkflowLandscapeSafeAreaTests: TestCase {
             guard actual == expected else {
                 XCTFail("Column \(column) was \(actual), expected \(expected)")
                 return
+            }
+        }
+    }
+
+    /// Renders every step of a slide at the device's scale. Each pixel across the screen has to
+    /// belong to one of the two pages: white is a gap, any other colour is a seam where both pages
+    /// only partly cover a pixel. Covers the wide gap from side insets and the one-pixel seam from
+    /// fractional offsets, whatever part of the page causes them.
+    @MainActor
+    func testSlidingPagesNeverShowAGapOrSeam() throws {
+        let screens: [(name: String, width: CGFloat, safeArea: UIEdgeInsets, scale: CGFloat)] = [
+            ("iPhone 17 portrait", 402, .zero, 3),
+            ("2x portrait", 375, .zero, 2),
+            ("landscape", Landscape.size.width, Landscape.symmetricSafeArea, 3),
+            ("landscape, one side inset", Landscape.size.width, Landscape.asymmetricSafeArea, 3)
+        ]
+        let directions: [WorkflowPageTransitionState<String>.Direction] = [.forward, .back]
+        // Only a horizontal strip matters, so keep the window short to render fast. Much shorter
+        // and the hosting controller draws nothing.
+        let height: CGFloat = 200
+        let outgoingColor = PixelColor(red: 0, green: 0, blue: 255)
+        let pageColors = [outgoingColor, Self.backgroundColor]
+
+        for screen in screens {
+            let size = CGSize(width: screen.width, height: height)
+            let geometry = WorkflowTransitionGeometry(
+                size: CGSize(width: screen.width - screen.safeArea.left - screen.safeArea.right, height: height),
+                safeAreaInsets: EdgeInsets(
+                    top: 0,
+                    leading: screen.safeArea.left,
+                    bottom: 0,
+                    trailing: screen.safeArea.right
+                ),
+                displayScale: screen.scale
+            )
+            let safeArea = UIEdgeInsets(top: 0, left: screen.safeArea.left, bottom: 0, right: screen.safeArea.right)
+
+            for direction in directions {
+                for step in 0...100 {
+                    let progress = CGFloat(step) / 100
+                    let pages = Self.slidingPages(geometry: geometry, direction: direction, progress: progress)
+                    let image = try Self.render(pages, size: size, safeArea: safeArea, scale: screen.scale) {
+                        pageColors.contains($0)
+                    }
+                    let pixels = try PixelSampler(image: image)
+                    for column in 0..<pixels.width {
+                        let actual = try pixels.color(column: column, row: pixels.height / 2)
+                        guard pageColors.contains(actual) else {
+                            XCTFail("\(screen.name), \(direction) at \(progress): pixel \(column) was \(actual)")
+                            break
+                        }
+                    }
+                }
             }
         }
     }
@@ -3282,6 +3321,29 @@ final class WorkflowLandscapeSafeAreaTests: TestCase {
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 private extension WorkflowLandscapeSafeAreaTests {
+
+    @MainActor
+    static func slidingPages(
+        geometry: WorkflowTransitionGeometry,
+        direction: WorkflowPageTransitionState<String>.Direction,
+        progress: CGFloat
+    ) -> some View {
+        var state = WorkflowPageTransitionState(currentPage: "step_a")
+        state.beginTransition(to: "step_b", direction: direction)
+        var outgoing = state.translation(for: .outgoing, geometry: geometry)
+        var incoming = state.translation(for: .current, geometry: geometry)
+        outgoing.animatableData = progress
+        incoming.animatableData = progress
+
+        return ZStack {
+            Color.clear
+                .background(Color(red: 34.0 / 255, green: 0, blue: 0).ignoresSafeArea())
+                .workflowPageSlide(geometry: geometry, translation: incoming, isHidden: false)
+            Color.clear
+                .background(Color(red: 0, green: 0, blue: 1).ignoresSafeArea())
+                .workflowPageSlide(geometry: geometry, translation: outgoing, isHidden: false)
+        }
+    }
 
     static func splitFooterScreenJSON(hasHeader: Bool) throws -> String {
         let stack = WorkflowPaywallViewTests.stackJSON(components: "[]")
@@ -3460,6 +3522,21 @@ private extension WorkflowLandscapeSafeAreaTests {
     /// scale 1, so one pixel is one point.
     @MainActor
     static func renderInLandscape(_ view: some View, safeArea: UIEdgeInsets) throws -> UIImage {
+        return try Self.render(view, size: Landscape.size, safeArea: safeArea, scale: 1) {
+            $0 == Self.backgroundColor
+        }
+    }
+
+    /// Puts `view` in a window of `size` with the given safe area insets and draws it at `scale`.
+    /// `isDrawn` is checked on the centre pixel to tell when the view has rendered.
+    @MainActor
+    static func render(
+        _ view: some View,
+        size: CGSize,
+        safeArea: UIEdgeInsets,
+        scale: CGFloat,
+        isDrawn: (PixelColor) -> Bool
+    ) throws -> UIImage {
         UIView.setAnimationsEnabled(false)
 
         let controller = UIHostingController(rootView: view)
@@ -3470,7 +3547,7 @@ private extension WorkflowLandscapeSafeAreaTests {
 
         // This target has no host application, so there is no scene to attach to. That is fine for
         // `layer.render(in:)`, which does not need the window on screen.
-        let window = UIWindow(frame: .init(origin: .zero, size: Landscape.size))
+        let window = UIWindow(frame: .init(origin: .zero, size: size))
         window.isHidden = false
         window.backgroundColor = .white
         window.rootViewController = controller
@@ -3483,7 +3560,7 @@ private extension WorkflowLandscapeSafeAreaTests {
         controller.endAppearanceTransition()
 
         let format = UIGraphicsImageRendererFormat.default()
-        format.scale = 1
+        format.scale = scale
         let render = {
             // `layer.render(in:)` rather than `drawHierarchy(in:afterScreenUpdates:)`: the latter
             // needs the window genuinely on screen and yields an all-black image under XCTest.
@@ -3498,9 +3575,9 @@ private extension WorkflowLandscapeSafeAreaTests {
         let deadline = Date().addingTimeInterval(2)
         while Date() < deadline,
               (try? PixelSampler(image: image).color(
-                  column: Int(Landscape.size.width / 2),
-                  row: Int(Landscape.size.height / 2)
-              )) != Self.backgroundColor {
+                  column: Int(size.width * scale / 2),
+                  row: Int(size.height * scale / 2)
+              )).map(isDrawn) != true {
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
             image = render()
         }
