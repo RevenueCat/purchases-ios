@@ -46,6 +46,26 @@ class PaywallPriceLocaleTests: TestCase {
         expect(result.mapValues(\.identifier)) == ["ar": "ar_SA", "en": "en_SA"]
     }
 
+    func testSystemLocalesStaySeparateAcrossStorefronts() {
+        let usLocales = Locale.storefrontLocalesByLanguage(storefrontCountryCode: "USA")
+        let ukLocales = Locale.storefrontLocalesByLanguage(storefrontCountryCode: "GBR")
+
+        expect(usLocales["en"]?.identifier) == "en_US"
+        expect(ukLocales["en"]?.identifier) == "en_GB"
+        expect(Locale.storefrontLocalesByLanguage(storefrontCountryCode: "US")) == usLocales
+    }
+
+    func testProvidedIdentifiersDoNotReadOrReplaceSystemLocales() {
+        let system = Locale.storefrontLocalesByLanguage(storefrontCountryCode: "USA")
+        let custom = Locale.storefrontLocalesByLanguage(
+            storefrontCountryCode: "USA",
+            availableIdentifiers: ["es_US", "en_GB"]
+        )
+
+        expect(custom.mapValues(\.identifier)) == ["es": "es_US"]
+        expect(Locale.storefrontLocalesByLanguage(storefrontCountryCode: "USA")) == system
+    }
+
     func testUsesPaywallLocaleWithoutStorefront() {
         let locale = Self.priceLocale("es_ES", storefront: nil)
 
@@ -152,7 +172,7 @@ class PaywallPriceLocaleTests: TestCase {
     private static func priceLocale(
         _ paywallLocale: String,
         storefront: String?,
-        availableIdentifiers: [String] = Locale.availableIdentifiers
+        availableIdentifiers: [String]? = nil
     ) -> Locale {
         return Locale.paywallPriceLocale(
             paywallLocale: Locale(identifier: paywallLocale),
