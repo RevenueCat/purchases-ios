@@ -150,6 +150,176 @@ final class RootViewLayoutSnapshotTests: BaseSnapshotTest {
         try assertPWENG317ResponsiveHero(layout: .overlay, withHeader: true)
     }
 
+    func testContentScrollsBehindNonHeroHeader() throws {
+        let redURL = try Self.pweng317ImageURL(color: .red, name: "scroll-behind")
+        let text = PaywallComponent.text(.init(
+            text: "overlay", color: .init(light: .hex("#000000")),
+            size: .init(width: .fill, height: .fixed(60)), fontSize: 16
+        ))
+        let image = PaywallComponent.image(.init(
+            source: .init(light: .init(width: 400, height: 240, original: redURL, heic: redURL, heicLowRes: redURL)),
+            size: .init(width: .fill, height: .fixed(240)), fitMode: .fill
+        ))
+        let config = PaywallComponentsData.PaywallComponentsConfig(
+            stack: .init(
+                components: [text] + Array(repeating: image, count: 5),
+                dimension: .vertical(.leading, .start),
+                size: .init(width: .fill, height: .fill), spacing: 0,
+                overflow: .scroll
+            ),
+            header: .init(stack: .init(components: [text])),
+            stickyFooter: nil, background: .color(.init(light: .hex("#FFFFFF")))
+        )
+        let provider = PaywallsV2LayoutFixtures.uiConfigProvider
+        let state = try PaywallsV2View.createPaywallState(
+            componentsConfig: config, componentsLocalizations: ["en_US": ["overlay": .string("Header")]],
+            preferredLocales: [Locale(identifier: "en_US")], defaultLocale: "en_US", uiConfigProvider: provider,
+            offering: PaywallsV2LayoutFixtures.offering, introEligibilityChecker: Self.eligibleChecker,
+            showZeroDecimalPlacePrices: false, colorScheme: .light
+        ).get()
+        let eligibility = IntroOfferEligibilityContext(introEligibilityChecker: Self.eligibleChecker)
+        let view = LoadedPaywallsV2View(
+            introOfferEligibilityContext: eligibility, paywallState: state, uiConfigProvider: provider,
+            selectedPackageContext: .init(package: nil, variableContext: .init(packages: [])),
+            workflowDefaultPackage: nil, onDismiss: {}
+        )
+        .measurePaywallWindowSize()
+        .environmentObject(eligibility)
+        .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
+        .environmentObject(PurchaseHandler.mock())
+        .environment(\.isRunningSnapshots, true)
+        let controller = UIHostingController(rootView: view)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        func waitForRedTop(_ condition: (Int) -> Bool) -> Int? {
+            let deadline = Date().addingTimeInterval(5)
+            var redTop: Int?
+            repeat {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+                redTop = Self.pweng317FirstColoredRow(Self.pweng317Capture(window), green: false)
+            } while Date() < deadline && !(redTop.map(condition) ?? false)
+            return redTop
+        }
+        func scrollView(in view: UIView) -> UIScrollView? {
+            return view as? UIScrollView ?? view.subviews.lazy.compactMap(scrollView(in:)).first
+        }
+
+        // At rest, the content starts below the header.
+        let restingTop = try XCTUnwrap(waitForRedTop { _ in true })
+        let scroll = try XCTUnwrap(scrollView(in: controller.view))
+        XCTAssertGreaterThanOrEqual(restingTop, Int(window.safeAreaInsets.top) + 60 + 60)
+
+        // Once scrolled, it passes behind the transparent header up to the top of the screen.
+        scroll.setContentOffset(CGPoint(x: 0, y: scroll.contentOffset.y + 300), animated: false)
+        let scrolledTop = try XCTUnwrap(waitForRedTop { $0 <= 1 })
+        XCTAssertLessThanOrEqual(scrolledTop, 1)
+    }
+
+    func testNonHeroHeaderKeepsFullWidthOverNarrowBody() throws {
+        let greenURL = try Self.pweng317ImageURL(color: .green, name: "narrow-body")
+        let body = PaywallComponent.text(.init(
+            text: "overlay", color: .init(light: .hex("#000000")),
+            size: .init(width: .fixed(100), height: .fixed(60)), fontSize: 16
+        ))
+        let header = PaywallComponent.image(.init(
+            source: .init(light: .init(
+                width: 400, height: 60, original: greenURL, heic: greenURL, heicLowRes: greenURL
+            )),
+            size: .init(width: .fill, height: .fixed(60)), fitMode: .fill
+        ))
+
+        try self.assertHeaderRegion(
+            root: .init(components: [body], size: .init(width: .fit(nil), height: .fit(nil)), spacing: 0),
+            header: header
+        ) { color in
+            XCTAssertEqual(color, [0, 255, 0], "The header must reach both edges")
+        }
+    }
+
+    func testBodyBackgroundStaysBelowNonHeroHeader() throws {
+        let text = PaywallComponent.text(.init(
+            text: "overlay", color: .init(light: .hex("#000000")),
+            size: .init(width: .fixed(100), height: .fixed(60)), fontSize: 16
+        ))
+
+        try self.assertHeaderRegion(
+            root: .init(
+                components: [text], size: .init(width: .fill, height: .fill), spacing: 0,
+                backgroundColor: .init(light: .hex("#0000FF"))
+            ),
+            header: text
+        ) { color in
+            XCTAssertEqual(color, [255, 255, 255], "The page background must show behind the header")
+        }
+    }
+
+    /// Checks the pixels near both edges of the window, halfway down a 60pt header.
+    private func assertHeaderRegion(
+        root: PaywallComponent.StackComponent,
+        header: PaywallComponent,
+        assertion: ([UInt8]) -> Void
+    ) throws {
+        let config = PaywallComponentsData.PaywallComponentsConfig(
+            stack: root, header: .init(stack: .init(components: [header], spacing: 0)),
+            stickyFooter: nil, background: .color(.init(light: .hex("#FFFFFF")))
+        )
+        let provider = PaywallsV2LayoutFixtures.uiConfigProvider
+        let state = try PaywallsV2View.createPaywallState(
+            componentsConfig: config, componentsLocalizations: ["en_US": ["overlay": .string("Text")]],
+            preferredLocales: [Locale(identifier: "en_US")], defaultLocale: "en_US", uiConfigProvider: provider,
+            offering: PaywallsV2LayoutFixtures.offering, introEligibilityChecker: Self.eligibleChecker,
+            showZeroDecimalPlacePrices: false, colorScheme: .light
+        ).get()
+        let eligibility = IntroOfferEligibilityContext(introEligibilityChecker: Self.eligibleChecker)
+        let view = LoadedPaywallsV2View(
+            introOfferEligibilityContext: eligibility, paywallState: state, uiConfigProvider: provider,
+            selectedPackageContext: .init(package: nil, variableContext: .init(packages: [])),
+            workflowDefaultPackage: nil, onDismiss: {}
+        )
+        .measurePaywallWindowSize()
+        .environmentObject(eligibility)
+        .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
+        .environmentObject(PurchaseHandler.mock())
+        .environment(\.isRunningSnapshots, true)
+        let controller = UIHostingController(rootView: view)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
+        window.backgroundColor = .white
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(2))
+
+        let image = Self.pweng317Capture(window)
+        let row = window.safeAreaInsets.top + 30
+        for column in [CGFloat(5), 395] {
+            assertion(try Self.rgb(of: image, at: CGPoint(x: column, y: row)))
+        }
+    }
+
+    private static func rgb(of image: UIImage, at point: CGPoint) throws -> [UInt8] {
+        let cgImage = try XCTUnwrap(image.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.draw(cgImage, in: CGRect(
+            x: -point.x * image.scale,
+            y: (point.y * image.scale) - CGFloat(cgImage.height) + 1,
+            width: CGFloat(cgImage.width), height: CGFloat(cgImage.height)
+        ))
+        return Array(pixel.prefix(3))
+    }
+
     private enum HeroLayout {
         case vertical, overlay, nestedCard
     }
