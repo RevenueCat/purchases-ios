@@ -208,7 +208,7 @@ GEM
       xcodeproj (>= 1.13.0, < 2.0.0)
       xcpretty (~> 0.4.1)
       xcpretty-travis-formatter (>= 0.0.3, < 2.0.0)
-    fastlane-plugin-sentry (2.8.3)
+    fastlane-plugin-sentry (2.9.0)
       os (~> 1.1, >= 1.1.4)
     fastlane-sirp (1.1.0)
     ffi (1.17.4)
@@ -485,7 +485,7 @@ CHECKSUMS
   fastlane (2.243.0) sha256=33a17d4eb216a40f6b4ec85986e62e5bce5074b85ec51998b1085e1a8701c0a7
   fastlane-plugin-create_xcframework (1.1.2)
   fastlane-plugin-revenuecat_internal (0.9.1)
-  fastlane-plugin-sentry (2.8.3) sha256=c7145f0a64e364c98c31cd7dc91ba11c702d8f127247afb89669efb234bbf01d
+  fastlane-plugin-sentry (2.9.0) sha256=7868c98614e78ff64549260ea68d5daf01bebe3accc088796db39a4990f1274f
   fastlane-sirp (1.1.0) sha256=10bc94f9682efd8e1badfb31452a76dd8981f1f3a33717c765fde6d75b54d847
   ffi (1.17.4) sha256=bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf
   ffi (1.17.4-arm64-darwin) sha256=19071aaf1419251b0a46852abf960e77330a3b334d13a4ab51d58b31a937001b
