@@ -26,6 +26,10 @@ import RevenueCat
 
     let checker: Checker
 
+    #if DEBUG
+    var snapshotEligibility: (([Package]) -> [Package: IntroEligibilityStatus])?
+    #endif
+
     convenience init(purchases: Purchases = .shared) {
         self.init {
             return await purchases.checkTrialOrIntroDiscountEligibility(packages: $0)

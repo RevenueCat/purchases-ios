@@ -12,14 +12,14 @@
 //  Created by Nacho Soto on 9/12/23.
 
 import Foundation
-import RevenueCat
+@_spi(Internal) import RevenueCat
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, *)
 extension TrialOrIntroEligibilityChecker {
 
     /// Creates a mock `TrialOrIntroEligibilityChecker` with a constant result.
     static func producing(eligibility: @autoclosure @escaping () -> IntroEligibilityStatus) -> Self {
-        return .init { packages in
+        let resolve: ([Package]) -> [Package: IntroEligibilityStatus] = { packages in
             return Dictionary(
                 uniqueKeysWithValues: Set(packages)
                     .map { package in
@@ -31,6 +31,13 @@ extension TrialOrIntroEligibilityChecker {
                     }
             )
         }
+        let checker = self.init { resolve($0) }
+        #if DEBUG
+        if ProcessInfo.isRunningForSnapshots {
+            checker.snapshotEligibility = resolve
+        }
+        #endif
+        return checker
     }
 #if DEBUG
     /// Creates a copy of this `TrialOrIntroEligibilityChecker` with a delay.

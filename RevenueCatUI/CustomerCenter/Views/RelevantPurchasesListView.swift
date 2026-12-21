@@ -329,6 +329,7 @@ struct RelevantPurchasesListView_Previews: PreviewProvider {
                 .environment(\.supportInformation, warningOffMock.support)
             }
             .preferredColorScheme(colorScheme)
+            .emergeExpansion(ProcessInfo.isRunningForSnapshots ? false : nil)
             .previewDisplayName("Subscriptions only - \(colorScheme)")
 
             CompatibilityNavigationStack {

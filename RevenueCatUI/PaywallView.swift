@@ -666,9 +666,26 @@ struct LoadedOfferingPaywallView: View {
         self.mode = mode
         self.fonts = fonts
         self.displayCloseButton = displayCloseButton
-        self._introEligibility = .init(
-            wrappedValue: .init(introEligibilityChecker: introEligibility)
-        )
+        self._introEligibility = .init(wrappedValue: {
+            #if DEBUG
+            if let resolve = introEligibility.snapshotEligibility,
+               case let .success(configuration) = paywall.configuration(
+                   for: offering,
+                   template: template,
+                   mode: mode,
+                   fonts: fonts,
+                   locale: locale,
+                   showZeroDecimalPlacePrices: showZeroDecimalPlacePrices
+               ) {
+                return IntroEligibilityViewModel(
+                    introEligibilityChecker: introEligibility,
+                    snapshotPackages: configuration.packages,
+                    resolve: resolve
+                )
+            }
+            #endif
+            return IntroEligibilityViewModel(introEligibilityChecker: introEligibility)
+        }())
         self._purchaseHandler = .init(initialValue: purchaseHandler)
         self.locale = locale
         self.showZeroDecimalPlacePrices = showZeroDecimalPlacePrices

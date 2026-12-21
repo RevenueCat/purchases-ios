@@ -28,6 +28,21 @@ final class IntroEligibilityViewModel: ObservableObject {
         self.introEligibilityChecker = introEligibilityChecker
     }
 
+    #if DEBUG
+    // SnapshotPreviews can capture the first frame before the eligibility task runs.
+    convenience init(
+        introEligibilityChecker: TrialOrIntroEligibilityChecker,
+        snapshotPackages: PackageConfiguration,
+        resolve: ([Package]) -> [Package: IntroEligibilityStatus]
+    ) {
+        self.init(introEligibilityChecker: introEligibilityChecker)
+        self.allEligibility = resolve(snapshotPackages.all.map(\.content))
+        if case let .single(package) = snapshotPackages {
+            self.singleEligibility = self.allEligibility[package.content]
+        }
+    }
+    #endif
+
     @Published
     private(set) var allEligibility: [Package: IntroEligibilityStatus] = [:]
     @Published
