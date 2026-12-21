@@ -692,6 +692,7 @@
 		55DACDF5302BC31E005EE017 /* IAMResponses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DACDF4302BC31E005EE017 /* IAMResponses.swift */; };
 		55DACDF7302BC331005EE017 /* JWT.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DACDF6302BC331005EE017 /* JWT.swift */; };
 		55DACDFA302BC356005EE017 /* Authentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DACDF8302BC356005EE017 /* Authentication.swift */; };
+		55F8B3FF30D0810B004BE1A6 /* AuthenticationConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55F8B3FE30D0810B004BE1A6 /* AuthenticationConfiguration.swift */; };
 		55DACDFC302BC381005EE017 /* AnyCodingKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DACDFB302BC381005EE017 /* AnyCodingKey.swift */; };
 		55DACE87302E2B95005EE017 /* AuthenticationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DACE85302E2B95005EE017 /* AuthenticationTests.swift */; };
 		2485B5EE8B74A157C83795EE /* IdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02B9F0E7224E89051D2DC8EC /* IdentityTests.swift */; };
@@ -2649,6 +2650,7 @@
 		55DACDF4302BC31E005EE017 /* IAMResponses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IAMResponses.swift; sourceTree = "<group>"; };
 		55DACDF6302BC331005EE017 /* JWT.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JWT.swift; sourceTree = "<group>"; };
 		55DACDF8302BC356005EE017 /* Authentication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Authentication.swift; sourceTree = "<group>"; };
+		55F8B3FE30D0810B004BE1A6 /* AuthenticationConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationConfiguration.swift; sourceTree = "<group>"; };
 		55DACDFB302BC381005EE017 /* AnyCodingKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnyCodingKey.swift; sourceTree = "<group>"; };
 		55DACE85302E2B95005EE017 /* AuthenticationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationTests.swift; sourceTree = "<group>"; };
 		02B9F0E7224E89051D2DC8EC /* IdentityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentityTests.swift; sourceTree = "<group>"; };
@@ -6075,6 +6077,7 @@
 			isa = PBXGroup;
 			children = (
 				55DACDF8302BC356005EE017 /* Authentication.swift */,
+				55F8B3FE30D0810B004BE1A6 /* AuthenticationConfiguration.swift */,
 			);
 			path = Authentication;
 			sourceTree = "<group>";
@@ -8730,6 +8733,7 @@
 				1D291F722F154834008E4FDA /* CacheStrings.swift in Sources */,
 				1E98EC092CDE567100A751C0 /* URL+WebPurchaseRedemption.swift in Sources */,
 				55DACDFA302BC356005EE017 /* Authentication.swift in Sources */,
+				55F8B3FF30D0810B004BE1A6 /* AuthenticationConfiguration.swift in Sources */,
 				903A058D2EB3AE29009B9CE4 /* StoredAdEvent.swift in Sources */,
 				903A058E2EB3AE29009B9CE4 /* StoredAdEventSerializer.swift in Sources */,
 				903A058F2EB3AE29009B9CE4 /* AdEventStore.swift in Sources */,

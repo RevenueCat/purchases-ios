@@ -39,6 +39,16 @@
     RCIdentitySource *__unused firebaseSource = [RCIdentitySource firebase];
     RCIdentitySource *__unused facebookSource = [RCIdentitySource facebook];
     RCIdentitySource *__unused oidcSource = [RCIdentitySource oidc];
+
+    RCPurchasesAuthenticationConfiguration *config = [[RCPurchasesAuthenticationConfiguration alloc] init];
+    config.keychainAccessGroup = @"access_group";
+    config.keychainAccessGroup = nil;
+    NSString *__unused accessGroup = config.keychainAccessGroup;
+    config.delegate = [[RCAuthenticationAPI alloc] init];
+    id<RCPurchasesAuthenticationDelegate> __unused delegate = config.delegate;
+
+    RCConfiguration *__unused configuration = [[[RCConfiguration builderWithAPIKey:@""]
+                                                withAuthenticationConfiguration:config] build];
 }
 
 - (void)authenticatorDidEncounterError:(NSError *)error { }

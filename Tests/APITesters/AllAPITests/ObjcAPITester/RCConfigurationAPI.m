@@ -13,7 +13,7 @@
 
 + (void)checkAPI {
     RCConfigurationBuilder *builder = [RCConfiguration builderWithAPIKey:@""];
-    RCConfiguration *config __unused = [[[[[[[[[[[[[[[[[[builder withApiKey:@""]
+    RCConfiguration *config __unused = [[[[[[[[[[[[[[[[[[[builder withApiKey:@""]
                                                        withPreferredUILocaleOverride:@"de_DE"]
                                                       withPurchasesAreCompletedBy:RCPurchasesAreCompletedByRevenueCat storeKitVersion:RCStoreKitVersion2]
                                                      withUserDefaults:NSUserDefaults.standardUserDefaults]
@@ -30,7 +30,8 @@
                                            withDeviceIdentifierCollectionMode:RCDeviceIdentifierCollectionMode.functional]
                                           withIAMEnabled: false]
                                          withIAMEnabled: false keychainAccessGroup:@"access_group"]
-                                        build];
+                                        withAuthenticationConfiguration:[[RCPurchasesAuthenticationConfiguration alloc] init]]
+                                       build];
 
     if (@available(iOS 13.0, macOS 10.15, tvOS 13.0, watchOS 6.2, *)) {
         RCConfiguration *config __unused = [[builder

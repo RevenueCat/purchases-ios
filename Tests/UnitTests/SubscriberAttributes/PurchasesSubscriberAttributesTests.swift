@@ -238,6 +238,12 @@ class PurchasesSubscriberAttributesTests: TestCase {
             operationDispatcher: mockOperationDispatcher,
             transactionPoster: self.transactionPoster
         )
+        let tokenManager = MockTokenManager()
+        let authentication = Authentication(backend: mockBackend,
+                                            identityManager: mockIdentityManager,
+                                            tokenManager: tokenManager,
+                                            operationDispatcher: mockOperationDispatcher,
+                                            systemInfo: systemInfo)
         purchases = Purchases(appUserID: mockIdentityManager.currentAppUserID,
                               requestFetcher: mockRequestFetcher,
                               receiptFetcher: mockReceiptFetcher,
@@ -252,7 +258,8 @@ class PurchasesSubscriberAttributesTests: TestCase {
                               deviceCache: mockDeviceCache,
                               paywallCache: MockPaywallCacheWarming(),
                               identityManager: mockIdentityManager,
-                              tokenManager: MockTokenManager(),
+                              tokenManager: tokenManager,
+                              authentication: authentication,
                               subscriberAttributes: attributes,
                               operationDispatcher: mockOperationDispatcher,
                               customerInfoManager: customerInfoManager,

@@ -48,6 +48,17 @@ func checkAuthenticationAPI() {
     }
 }
 
+func checkAuthenticationConfigurationAPI() {
+    let config = AuthenticationConfiguration()
+    config.keychainAccessGroup = "access_group"
+    config.keychainAccessGroup = nil
+    let _: String? = config.keychainAccessGroup
+    config.delegate = AuthDelegate()
+    let _: AuthenticationDelegate? = config.delegate
+
+    let _: Configuration.Builder = Configuration.builder(withAPIKey: "").with(authenticationConfiguration: config)
+}
+
 class AuthDelegate: NSObject, AuthenticationDelegate {
     func authenticatorDidEncounterError(_ error: PublicError) { }
     func authenticatorDidUpdateAccessToken(_ newAccessToken: String?) { }

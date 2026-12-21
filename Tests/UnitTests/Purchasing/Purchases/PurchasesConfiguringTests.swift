@@ -264,20 +264,57 @@ class PurchasesConfiguringTests: BasePurchasesTests {
         expect(Purchases.isConfigured) == true
     }
 
-    func testKeychainAccessGroupPassedThroughConfiguration() {
+    func testAuthenticationConfigurationPassedThroughConfiguration() {
+        let authConfiguration = AuthenticationConfiguration()
+        authConfiguration.keychainAccessGroup = "group.com.revenuecat.shared"
         let configurationBuilder = Configuration.Builder(withAPIKey: "")
-            .with(iamEnabled: true, keychainAccessGroup: "group.com.revenuecat.shared")
+            .with(authenticationConfiguration: authConfiguration)
         let purchases = Purchases.configure(with: configurationBuilder.build())
 
-        expect(purchases.currentConfiguration?.keychainAccessGroup) == "group.com.revenuecat.shared"
+        expect(purchases.currentConfiguration?.authConfiguration) == authConfiguration.config
+        expect(purchases.currentConfiguration?.authConfiguration?.keychainAccessGroup)
+            == "group.com.revenuecat.shared"
+    }
+
+    func testAuthenticationDelegatePassedThroughConfiguration() {
+        let delegate = MockAuthenticationDelegate()
+        let authConfiguration = AuthenticationConfiguration()
+        authConfiguration.delegate = delegate
+        let purchases = Purchases.configure(
+            with: Configuration.Builder(withAPIKey: "").with(authenticationConfiguration: authConfiguration).build()
+        )
+
+        expect(purchases.authentication.delegate) === delegate
+    }
+
+    func testAuthenticationDelegateIsNilWhenNotConfigured() {
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "").build())
+
+        expect(purchases.authentication.delegate).to(beNil())
     }
 
     func testKeychainAccessGroupIsNilWhenNotConfigured() {
         let configurationBuilder = Configuration.Builder(withAPIKey: "")
-            .with(iamEnabled: true)
+            .with(authenticationConfiguration: AuthenticationConfiguration())
         let purchases = Purchases.configure(with: configurationBuilder.build())
 
-        expect(purchases.currentConfiguration?.keychainAccessGroup).to(beNil())
+        expect(purchases.currentConfiguration?.authConfiguration?.keychainAccessGroup).to(beNil())
+    }
+
+    func testAuthenticationConfigurationIsNilWhenNotConfigured() {
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "").build())
+
+        expect(purchases.currentConfiguration?.authConfiguration).to(beNil())
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedKeychainAccessGroupPassedThroughConfiguration() {
+        let configurationBuilder = Configuration.Builder(withAPIKey: "")
+            .with(iamEnabled: true, keychainAccessGroup: "group.com.revenuecat.shared")
+        let purchases = Purchases.configure(with: configurationBuilder.build())
+
+        expect(purchases.currentConfiguration?.authConfiguration?.keychainAccessGroup)
+            == "group.com.revenuecat.shared"
     }
 
     func testConfigurationPassedThroughTimeouts() {

@@ -373,8 +373,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
                      diagnosticsEnabled: Bool = false,
                      preferredLocale: String?,
                      deviceIdentifierCollectionMode: DeviceIdentifierCollectionMode,
-                     iamEnabled: Bool = false,
-                     keychainAccessGroup: String? = nil,
+                     authConfiguration: IAMConfiguration? = nil,
                      currentConfiguration: Configuration?,
                      webBundleEventBus: WebBundleEventBus = .shared
     ) {
@@ -408,8 +407,10 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
 
         let receiptFetcher = ReceiptFetcher(requestFetcher: fetcher, systemInfo: systemInfo)
         let eTagManager = ETagManager()
-        let accessGroup = keychainAccessGroup.map { Keychain.AccessGroup(accessGroup: $0, appIdentifier: apiKey) }
-        let tokenManager = TokenManager(enabled: iamEnabled, storage: Keychain(access: accessGroup))
+        let accessGroup = authConfiguration?.keychainAccessGroup.map {
+            Keychain.AccessGroup(accessGroup: $0, appIdentifier: apiKey)
+        }
+        let tokenManager = TokenManager(enabled: authConfiguration != nil, storage: Keychain(access: accessGroup))
         let attributionTypeFactory = AttributionTypeFactory()
         let attributionFetcher = AttributionFetcher(attributionFactory: attributionTypeFactory, systemInfo: systemInfo)
         let userDefaults = userDefaults ?? UserDefaults.computeDefault()
@@ -576,6 +577,13 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
         }()
         identityManager.remoteConfigManager = remoteConfigManager
         tokenManager.currentUserProvider = identityManager
+
+        let authentication = Authentication(backend: backend,
+                                            identityManager: identityManager,
+                                            tokenManager: tokenManager,
+                                            operationDispatcher: operationDispatcher,
+                                            systemInfo: systemInfo)
+        authentication.delegate = authConfiguration?.delegate
 
         let eventsManager: EventsManagerType?
         if #available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *),
@@ -903,6 +911,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
                   paywallCache: paywallCache,
                   identityManager: identityManager,
                   tokenManager: tokenManager,
+                  authentication: authentication,
                   subscriberAttributes: subscriberAttributes,
                   operationDispatcher: operationDispatcher,
                   customerInfoManager: customerInfoManager,
@@ -947,6 +956,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
          paywallCache: PaywallCacheWarmingType?,
          identityManager: IdentityManager,
          tokenManager: TokenManager,
+         authentication: Authentication,
          subscriberAttributes: Attribution,
          operationDispatcher: OperationDispatcher,
          customerInfoManager: CustomerInfoManager,
@@ -1037,11 +1047,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
         self.healthManager = healthManager
         self.transactionMetadataSyncHelper = transactionMetadataSyncHelper
         self.currentConfiguration = currentConfiguration
-        self._authentication = Authentication(backend: backend,
-                                              identityManager: identityManager,
-                                              tokenManager: tokenManager,
-                                              operationDispatcher: operationDispatcher,
-                                              systemInfo: systemInfo)
+        self._authentication = authentication
         let externalPurchaseManager = ExternalPurchaseManager(
             customLink: StoreKitExternalPurchaseCustomLink(),
             externalPurchaseTokenAPI: backend.externalPurchaseTokenAPI,
@@ -1944,7 +1950,7 @@ public extension Purchases {
     /// Spend virtual currency
     ///
     /// Spending virtual currency is only allowed when the SDK is configured using
-    /// ``Configuration.Builder.with(iamEnabled:)``. Attempting to spend virtual currency
+    /// ``Configuration.Builder.with(authenticationConfiguration:)``. Attempting to spend virtual currency
     /// without enabling IAM will result in a thrown error.
     ///
     /// - Parameters:
@@ -1961,7 +1967,8 @@ public extension Purchases {
     @_spi(Internal)
     func spendVirtualCurrencies(amounts: [String: Int], reference: String? = nil) async throws -> VirtualCurrencies {
         guard self.tokenManager.enabled else {
-            let message = "Spending virtual currencies requires configuring the SDK .with(iamEnabled: true)"
+            let message = "Spending virtual currencies requires " +
+                          "configuring the SDK .with(authenticationConfiguration: ...)"
             let error = NewErrorUtils.unsupportedError(message: message)
             throw error
         }
@@ -2510,8 +2517,7 @@ public extension Purchases {
                 diagnosticsEnabled: configuration.diagnosticsEnabled,
                 preferredLocale: configuration.preferredLocale,
                 deviceIdentifierCollectionMode: configuration.deviceIdentifierCollectionMode,
-                iamEnabled: configuration.iamEnabled,
-                keychainAccessGroup: configuration.keychainAccessGroup,
+                authConfiguration: configuration.authConfiguration,
                 currentConfiguration: configuration
             ),
             dedupingAgainst: configuration
@@ -2783,8 +2789,7 @@ public extension Purchases {
         diagnosticsEnabled: Bool,
         preferredLocale: String?,
         deviceIdentifierCollectionMode: DeviceIdentifierCollectionMode,
-        iamEnabled: Bool = false,
-        keychainAccessGroup: String? = nil
+        authConfiguration: IAMConfiguration? = nil
     ) -> Purchases {
         return self.setDefaultInstance(
             .init(apiKey: apiKey,
@@ -2802,8 +2807,7 @@ public extension Purchases {
                   diagnosticsEnabled: diagnosticsEnabled,
                   preferredLocale: preferredLocale,
                   deviceIdentifierCollectionMode: deviceIdentifierCollectionMode,
-                  iamEnabled: iamEnabled,
-                  keychainAccessGroup: keychainAccessGroup,
+                  authConfiguration: authConfiguration,
                   currentConfiguration: nil)
         )
     }

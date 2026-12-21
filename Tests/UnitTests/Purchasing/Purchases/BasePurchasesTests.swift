@@ -353,6 +353,12 @@ class BasePurchasesTests: TestCase {
         )
         self.transactionMetadataSyncHelper = transactionMetadataSyncHelper
 
+        let authentication = Authentication(backend: self.backend,
+                                            identityManager: identity,
+                                            tokenManager: self.tokenManager,
+                                            operationDispatcher: self.mockOperationDispatcher,
+                                            systemInfo: self.systemInfo)
+
         self.purchases = Purchases(appUserID: appUserId,
                                    requestFetcher: self.requestFetcher,
                                    receiptFetcher: self.receiptFetcher,
@@ -368,6 +374,7 @@ class BasePurchasesTests: TestCase {
                                    paywallCache: paywallCache ?? self.paywallCache,
                                    identityManager: identity,
                                    tokenManager: self.tokenManager,
+                                   authentication: authentication,
                                    subscriberAttributes: self.attribution,
                                    operationDispatcher: self.mockOperationDispatcher,
                                    customerInfoManager: self.customerInfoManager,

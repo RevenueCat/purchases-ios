@@ -15,6 +15,7 @@
 
 import Foundation
 
+// swiftlint:disable type_body_length
 /**
  * ``Configuration`` can be used when configuring the ``Purchases`` instance. It is not required to be used, but
  * highly recommended. This class follows a builder pattern.
@@ -60,8 +61,7 @@ import Foundation
         let deviceIdentifierCollectionMode: DeviceIdentifierCollectionMode
         let adTrackingEnabled: Bool
         let diagnosticsEnabled: Bool
-        let iamEnabled: Bool
-        let keychainAccessGroup: String?
+        let authConfiguration: IAMConfiguration?
         let useExternalPurchaseCustomLinks: Bool
         let enableExternalPurchasesInSimulator: Bool
     }
@@ -90,8 +90,7 @@ import Foundation
     }
     var adTrackingEnabled: Bool { self.storage.adTrackingEnabled }
     internal var diagnosticsEnabled: Bool { self.storage.diagnosticsEnabled }
-    internal var iamEnabled: Bool { self.storage.iamEnabled }
-    internal var keychainAccessGroup: String? { self.storage.keychainAccessGroup }
+    internal var authConfiguration: IAMConfiguration? { self.storage.authConfiguration }
     internal var useExternalPurchaseCustomLinks: Bool { self.storage.useExternalPurchaseCustomLinks }
     internal var enableExternalPurchasesInSimulator: Bool { self.storage.enableExternalPurchasesInSimulator }
 
@@ -113,8 +112,7 @@ import Foundation
             deviceIdentifierCollectionMode: builder.deviceIdentifierCollectionMode,
             adTrackingEnabled: builder.adTrackingEnabled,
             diagnosticsEnabled: builder.diagnosticsEnabled,
-            iamEnabled: builder.iamEnabled,
-            keychainAccessGroup: builder.keychainAccessGroup,
+            authConfiguration: builder.authConfiguration,
             useExternalPurchaseCustomLinks: builder.useExternalPurchaseCustomLinks,
             enableExternalPurchasesInSimulator: builder.enableExternalPurchasesInSimulator
         )
@@ -168,8 +166,7 @@ import Foundation
         private(set) var showStoreMessagesAutomatically: Bool = true
         private(set) var adTrackingEnabled = true
         private(set) var diagnosticsEnabled: Bool = false
-        private(set) var iamEnabled: Bool = false
-        private(set) var keychainAccessGroup: String?
+        private(set) var authConfiguration: IAMConfiguration?
         private(set) var storeKitVersion: StoreKitVersion = .default
         private(set) var introEligibilityWarmupPriority = Configuration.introEligibilityWarmupPriorityDefault
         private(set) var useExternalPurchaseCustomLinks: Bool = false
@@ -400,15 +397,32 @@ import Foundation
             return self
         }
 
+        /// Sets the authentication configuration. This is *disabled* by default.
+        ///
+        /// Enabling tells the SDK to prefer using token-based user sessions for communicating with the server.
+        /// The ``AuthenticationConfiguration`` may include extra information to customize how the
+        /// SDK behaves.
+        @_spi(Internal)
+        @objc(withAuthenticationConfiguration:)
+        public func with(authenticationConfiguration: AuthenticationConfiguration) -> Builder {
+            self.authConfiguration = authenticationConfiguration.config
+            return self
+        }
+
         /// Set `iamEnabled`. This is *disabled* by default.
         ///
         /// Enabling tells the SDK to prefer using token-based user sessions for communicating with the server.
         ///
-        /// - SeeAlso: ``with(iamEnabled:keychainAccessGroup:)``
+        /// - SeeAlso: ``with(authenticationConfiguration:)``
         @_spi(Internal)
-        @objc(withIAMEnabled:) public func with(iamEnabled: Bool) -> Builder {
-            self.iamEnabled = iamEnabled
-            self.keychainAccessGroup = nil
+        @available(*, deprecated, message: "Use `with(authenticationConfiguration:)` instead")
+        @objc(withIAMEnabled:)
+        public func with(iamEnabled: Bool) -> Builder {
+            if iamEnabled {
+                self.authConfiguration = AuthenticationConfiguration().config
+            } else {
+                self.authConfiguration = nil
+            }
             return self
         }
 
@@ -416,11 +430,19 @@ import Foundation
         ///
         /// Enabling tells the SDK to prefer using token-based user sessions for communicating with the server.
         /// Use the `keychainAccessGroup` parameter to share tokens between your app and its extensions.
+        ///
+        /// - SeeAlso: ``with(authenticationConfiguration:)``
         @_spi(Internal)
-        @objc(withIAMEnabled:keychainAccessGroup:) public func with(iamEnabled: Bool,
-                                                                    keychainAccessGroup: String) -> Builder {
-            self.iamEnabled = iamEnabled
-            self.keychainAccessGroup = keychainAccessGroup
+        @available(*, deprecated, message: "Use `with(authenticationConfiguration:)` instead")
+        @objc(withIAMEnabled:keychainAccessGroup:)
+        public func with(iamEnabled: Bool, keychainAccessGroup: String) -> Builder {
+            if iamEnabled {
+                let config = AuthenticationConfiguration()
+                config.keychainAccessGroup = keychainAccessGroup
+                self.authConfiguration = config.config
+            } else {
+                self.authConfiguration = nil
+            }
             return self
         }
 

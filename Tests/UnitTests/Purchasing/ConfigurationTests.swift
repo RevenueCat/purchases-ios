@@ -130,71 +130,211 @@ class ConfigurationTests: TestCase {
         }
     }
 
-    func testIAMEnabled() throws {
-        let configuration = Configuration.Builder(withAPIKey: "test")
-            .with(iamEnabled: true)
-            .build()
-
-        expect(configuration.iamEnabled) == true
-    }
-
-    func testKeychainAccessGroupIsNilByDefault() {
+    func testAuthConfigurationIsNilByDefault() {
         let configuration = Configuration.Builder(withAPIKey: "test")
             .build()
 
-        expect(configuration.keychainAccessGroup).to(beNil())
+        expect(configuration.authConfiguration).to(beNil())
     }
 
-    func testIAMEnabledWithoutKeychainAccessGroupLeavesItNil() {
+    func testWithAuthenticationConfigurationStoresIt() {
+        let authConfiguration = AuthenticationConfiguration()
         let configuration = Configuration.Builder(withAPIKey: "test")
-            .with(iamEnabled: true)
+            .with(authenticationConfiguration: authConfiguration)
             .build()
 
-        expect(configuration.iamEnabled) == true
-        expect(configuration.keychainAccessGroup).to(beNil())
+        expect(configuration.authConfiguration) == authConfiguration.config
+        expect(configuration.authConfiguration?.keychainAccessGroup).to(beNil())
+        expect(configuration.authConfiguration?.delegate).to(beNil())
     }
 
-    func testIAMEnabledWithKeychainAccessGroupSetsBothValues() {
+    func testWithAuthenticationConfigurationKeepsKeychainAccessGroup() {
+        let authConfiguration = AuthenticationConfiguration()
+        authConfiguration.keychainAccessGroup = "group.com.revenuecat.shared"
+
         let configuration = Configuration.Builder(withAPIKey: "test")
-            .with(iamEnabled: true, keychainAccessGroup: "group.com.revenuecat.shared")
+            .with(authenticationConfiguration: authConfiguration)
             .build()
 
-        expect(configuration.iamEnabled) == true
-        expect(configuration.keychainAccessGroup) == "group.com.revenuecat.shared"
+        expect(configuration.authConfiguration?.keychainAccessGroup) == "group.com.revenuecat.shared"
     }
 
-    func testSingleArgumentIAMEnabledResetsAPreviouslySetKeychainAccessGroup() {
-        // `with(iamEnabled:)` (no access group) represents a complete IAM configuration on its
-        // own, so it must clear out any keychain access group set by an earlier call to the
-        // two-argument overload -- otherwise a stale access group could silently persist.
+    func testWithAuthenticationConfigurationKeepsDelegate() {
+        let delegate = MockAuthenticationDelegate()
+        let authConfiguration = AuthenticationConfiguration()
+        authConfiguration.delegate = delegate
+
         let configuration = Configuration.Builder(withAPIKey: "test")
-            .with(iamEnabled: true, keychainAccessGroup: "group.com.revenuecat.shared")
-            .with(iamEnabled: true)
+            .with(authenticationConfiguration: authConfiguration)
             .build()
 
-        expect(configuration.iamEnabled) == true
-        expect(configuration.keychainAccessGroup).to(beNil())
+        expect(configuration.authConfiguration?.delegate) === delegate
     }
 
-    func testKeychainAccessGroupCanBeSetAfterAPlainIAMEnabledCall() {
+    func testWithAuthenticationConfigurationCopiesValues() {
+        let authConfiguration = AuthenticationConfiguration()
+        let builder = Configuration.Builder(withAPIKey: "test")
+            .with(authenticationConfiguration: authConfiguration)
+
+        authConfiguration.keychainAccessGroup = "group.com.revenuecat.shared"
+        let configuration = builder.build()
+
+        expect(configuration.authConfiguration?.keychainAccessGroup).to(beNil())
+    }
+
+    func testWithAuthenticationConfigurationDoesNotRetainDelegate() {
+        var delegate: MockAuthenticationDelegate? = MockAuthenticationDelegate()
+        let authConfiguration = AuthenticationConfiguration()
+        authConfiguration.delegate = delegate
+
         let configuration = Configuration.Builder(withAPIKey: "test")
-            .with(iamEnabled: true)
-            .with(iamEnabled: true, keychainAccessGroup: "group.com.revenuecat.shared")
+            .with(authenticationConfiguration: authConfiguration)
+            .build()
+        delegate = nil
+
+        expect(configuration.authConfiguration?.delegate).to(beNil())
+    }
+
+    func testLastAuthenticationConfigurationWins() {
+        let first = AuthenticationConfiguration()
+        first.keychainAccessGroup = "group_a"
+        let second = AuthenticationConfiguration()
+
+        let configuration = Configuration.Builder(withAPIKey: "test")
+            .with(authenticationConfiguration: first)
+            .with(authenticationConfiguration: second)
             .build()
 
-        expect(configuration.iamEnabled) == true
-        expect(configuration.keychainAccessGroup) == "group.com.revenuecat.shared"
+        expect(configuration.authConfiguration) == second.config
+        expect(configuration.authConfiguration?.keychainAccessGroup).to(beNil())
     }
 
-    func testDifferentKeychainAccessGroupIsNotEqual() {
+    func testDifferentAuthenticationConfigurationIsNotEqual() {
+        let groupA = AuthenticationConfiguration()
+        groupA.keychainAccessGroup = "group_a"
+        let groupB = AuthenticationConfiguration()
+        groupB.keychainAccessGroup = "group_b"
+
         let lhs = Configuration.Builder(withAPIKey: "test")
-            .with(iamEnabled: true, keychainAccessGroup: "group_a")
+            .with(authenticationConfiguration: groupA)
             .build()
         let rhs = Configuration.Builder(withAPIKey: "test")
-            .with(iamEnabled: true, keychainAccessGroup: "group_b")
+            .with(authenticationConfiguration: groupB)
             .build()
 
         expect(lhs) != rhs
+    }
+
+    func testAuthenticationConfigurationVsNoneIsNotEqual() {
+        let lhs = Configuration.Builder(withAPIKey: "test").build()
+        let rhs = Configuration.Builder(withAPIKey: "test")
+            .with(authenticationConfiguration: AuthenticationConfiguration())
+            .build()
+
+        expect(lhs) != rhs
+    }
+
+    // MARK: - Deprecated IAM builders
+
+    @available(*, deprecated)
+    func testDeprecatedIAMEnabledCreatesAuthConfiguration() {
+        let configuration = Configuration.Builder(withAPIKey: "test")
+            .with(iamEnabled: true)
+            .build()
+
+        expect(configuration.authConfiguration).toNot(beNil())
+        expect(configuration.authConfiguration?.keychainAccessGroup).to(beNil())
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedIAMDisabledLeavesAuthConfigurationNil() {
+        let configuration = Configuration.Builder(withAPIKey: "test")
+            .with(iamEnabled: false)
+            .build()
+
+        expect(configuration.authConfiguration).to(beNil())
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedIAMDisabledWithKeychainAccessGroupLeavesAuthConfigurationNil() {
+        let configuration = Configuration.Builder(withAPIKey: "test")
+            .with(iamEnabled: false, keychainAccessGroup: "group.com.revenuecat.shared")
+            .build()
+
+        expect(configuration.authConfiguration).to(beNil())
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedIAMDisabledClearsEarlierIAMEnabled() {
+        let configuration = Configuration.Builder(withAPIKey: "test")
+            .with(iamEnabled: true, keychainAccessGroup: "group.com.revenuecat.shared")
+            .with(iamEnabled: false)
+            .build()
+
+        expect(configuration.authConfiguration).to(beNil())
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedIAMDisabledWithKeychainAccessGroupClearsEarlierIAMEnabled() {
+        let configuration = Configuration.Builder(withAPIKey: "test")
+            .with(iamEnabled: true)
+            .with(iamEnabled: false, keychainAccessGroup: "group.com.revenuecat.shared")
+            .build()
+
+        expect(configuration.authConfiguration).to(beNil())
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedIAMDisabledClearsAuthenticationConfiguration() {
+        let configuration = Configuration.Builder(withAPIKey: "test")
+            .with(authenticationConfiguration: AuthenticationConfiguration())
+            .with(iamEnabled: false)
+            .build()
+
+        expect(configuration.authConfiguration).to(beNil())
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedIAMDisabledConfigurationsAreEqual() {
+        let lhs = Configuration.Builder(withAPIKey: "test").with(iamEnabled: false).build()
+        let rhs = Configuration.Builder(withAPIKey: "test").build()
+
+        expect(lhs) == rhs
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedIAMEnabledWithKeychainAccessGroupSetsAccessGroup() {
+        let configuration = Configuration.Builder(withAPIKey: "test")
+            .with(iamEnabled: true, keychainAccessGroup: "group.com.revenuecat.shared")
+            .build()
+
+        expect(configuration.authConfiguration?.keychainAccessGroup) == "group.com.revenuecat.shared"
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedSingleArgumentIAMEnabledResetsAPreviouslySetKeychainAccessGroup() {
+        // The one-argument overload is a complete config; a stale access group must not persist.
+        let configuration = Configuration.Builder(withAPIKey: "test")
+            .with(iamEnabled: true, keychainAccessGroup: "group.com.revenuecat.shared")
+            .with(iamEnabled: true)
+            .build()
+
+        expect(configuration.authConfiguration).toNot(beNil())
+        expect(configuration.authConfiguration?.keychainAccessGroup).to(beNil())
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedIAMEnabledReplacesAuthenticationConfiguration() {
+        let authConfiguration = AuthenticationConfiguration()
+        authConfiguration.keychainAccessGroup = "group_a"
+
+        let configuration = Configuration.Builder(withAPIKey: "test")
+            .with(authenticationConfiguration: authConfiguration)
+            .with(iamEnabled: true, keychainAccessGroup: "group_b")
+            .build()
+
+        expect(configuration.authConfiguration) != authConfiguration.config
+        expect(configuration.authConfiguration?.keychainAccessGroup) == "group_b"
     }
 
     func testStoreKitVersionUsesStoreKit1ByDefault() {
@@ -529,7 +669,6 @@ class ConfigurationTests: TestCase {
             .with(entitlementVerificationMode: .disabled)
             .with(preferredUILocaleOverride: "en-US")
             .with(deviceIdentifierCollectionMode: .automatic)
-            .with(iamEnabled: false)
             .with(introEligibilityWarmupPriority: .userInitiated)
             .with(useExternalPurchaseCustomLinks: false, enableExternalPurchasesInSimulator: true)
     }

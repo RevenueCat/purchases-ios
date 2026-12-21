@@ -26,8 +26,7 @@ func checkConfigurationAPI() {
         .with(deviceIdentifierCollectionMode: .automatic)
         .with(deviceIdentifierCollectionMode: .functional)
         .with(deviceIdentifierCollectionMode: .manualOnly)
-        .with(iamEnabled: false)
-        .with(iamEnabled: false, keychainAccessGroup: "access_group")
+        .with(authenticationConfiguration: AuthenticationConfiguration())
         .with(preferredUILocaleOverride: "de_DE")
         .with(preferredUILocaleOverride: nil)
         .with(useExternalPurchaseCustomLinks: true)
@@ -56,4 +55,6 @@ func checkDeprecatedConfiguration(_ builder: Configuration.Builder) {
         .with(usesStoreKit2IfAvailable: false)
         .with(automaticDeviceIdentifierCollectionEnabled: true)
         .with(appUserID: "")
+        .with(iamEnabled: false)
+        .with(iamEnabled: false, keychainAccessGroup: "access_group")
 }

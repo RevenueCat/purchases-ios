@@ -19,6 +19,7 @@ func main() -> Int {
     checkAttributionNetworkEnums()
 
     checkAuthenticationAPI()
+    checkAuthenticationConfigurationAPI()
 
     checkEntitlementInfoAPI()
     checkEntitlementInfoEnums()

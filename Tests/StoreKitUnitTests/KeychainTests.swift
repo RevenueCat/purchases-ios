@@ -627,10 +627,10 @@ class KeychainAccessGroupTests: TestCase {
     //
     // `Purchases` never talks to `Keychain` directly outside of building the `TokenManager`:
     //
-    //   let accessGroup = keychainAccessGroup.map {
+    //   let accessGroup = authConfiguration?.keychainAccessGroup.map {
     //       Keychain.AccessGroup(accessGroup: $0, appIdentifier: apiKey)
     //   }
-    //   let tokenManager = TokenManager(enabled: iamEnabled, storage: Keychain(access: accessGroup))
+    //   let tokenManager = TokenManager(enabled: authConfiguration != nil, storage: Keychain(access: accessGroup))
     //
     // These tests exercise that exact construction through `TokenManager`'s own API, confirming
     // the configured access group actually reaches -- and is honored by -- the `TokenManager`,
@@ -705,7 +705,7 @@ class KeychainAccessGroupTests: TestCase {
     }
 
     func testTokenManagerWithNilAccessGroupIsIsolatedFromAccessGroupScopedTokenManager() throws {
-        // Mirrors the default (`keychainAccessGroup == nil`) configuration path in `Purchases`,
+        // Mirrors the default (`authConfiguration?.keychainAccessGroup == nil`) configuration path in `Purchases`,
         // which builds a plain `Keychain(access: nil)`.
         let plainTokenManager = TokenManager(enabled: true, storage: Keychain(access: nil))
         let accessGroupTokenManager = try makeAccessGroupTokenManager()

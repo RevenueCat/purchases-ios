@@ -235,7 +235,8 @@ public final class Authentication: NSObject {
                         userInitiated: Bool,
                         completion: ((CustomerInfo?, PublicError?) -> Void)?) {
         guard tokenManager.enabled else {
-            let error = NewErrorUtils.unsupportedError(message: "Token login requires .with(iamEnabled: true)")
+            let errorMessage = "Token login requires .with(authenticationConfiguration: ...)"
+            let error = NewErrorUtils.unsupportedError(message: errorMessage)
             self.operationDispatcher.dispatchOnMainThread {
                 completion?(nil, error.asPublicError)
             }
