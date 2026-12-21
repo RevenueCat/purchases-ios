@@ -59,7 +59,8 @@ let project = Project(
             shared: true,
             buildAction: .buildAction(targets: ["PaywallScreenshotTests"]),
             testAction: .testPlans([
-                .relativeToRoot("Tests/RevenueCatUITests/TestPlans/Paywall-Screenshots.xctestplan")
+                .relativeToRoot("Tests/RevenueCatUITests/TestPlans/Paywall-Screenshots.xctestplan"),
+                .relativeToRoot("Tests/RevenueCatUITests/TestPlans/Paywall-Device-Profiles.xctestplan")
             ]),
             runAction: .runAction(configuration: "Debug")
         )
