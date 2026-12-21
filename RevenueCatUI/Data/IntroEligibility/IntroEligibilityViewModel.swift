@@ -37,16 +37,11 @@ final class IntroEligibilityViewModel: ObservableObject {
     ) {
         self.init(introEligibilityChecker: introEligibilityChecker)
         self.allEligibility = resolve(snapshotPackages.all.map(\.content))
-        if case let .single(package) = snapshotPackages {
-            self.singleEligibility = self.allEligibility[package.content]
-        }
     }
     #endif
 
     @Published
     private(set) var allEligibility: [Package: IntroEligibilityStatus] = [:]
-    @Published
-    private(set) var singleEligibility: IntroEligibilityStatus?
 
 }
 
@@ -56,8 +51,7 @@ extension IntroEligibilityViewModel {
     func computeEligibility(for packages: PackageConfiguration) async {
         switch packages {
         case let .single(package):
-            self.singleEligibility = await self.introEligibilityChecker.eligibility(for: package.content)
-            self.allEligibility[package.content] = self.singleEligibility
+            self.allEligibility[package.content] = await self.introEligibilityChecker.eligibility(for: package.content)
 
         case let .multiple(packages):
             self.allEligibility = await self.introEligibilityChecker.eligibility(for: packages.all.map(\.content))

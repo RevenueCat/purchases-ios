@@ -132,7 +132,7 @@ struct Template1View: TemplateViewType {
     // MARK: -
 
     private var introEligibility: IntroEligibilityStatus? {
-        return self.introEligibilityViewModel.singleEligibility
+        return self.introEligibilityViewModel.allEligibility[self.configuration.packages.single.content]
     }
 
     private var imageAspectRatio: CGFloat {

@@ -167,7 +167,7 @@ struct Template3View: TemplateViewType {
     // MARK: -
 
     private var introEligibility: IntroEligibilityStatus? {
-        return self.introEligibilityViewModel.singleEligibility
+        return self.introEligibilityViewModel.allEligibility[self.configuration.packages.single.content]
     }
 
     @ScaledMetric(relativeTo: .title)
