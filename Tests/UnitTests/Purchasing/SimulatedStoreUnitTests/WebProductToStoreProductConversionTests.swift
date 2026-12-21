@@ -80,6 +80,26 @@ class WebProductToStoreProductConversionTests: TestCase {
         expect(storeProduct.discounts).to(beEmpty())
     }
 
+    func testSubscriptionWebProductWithSingleCycleIntroPriceIncludesPayUpFrontIntroductoryDiscount() throws {
+        let product = SimulatedStoreMockData.yearlyProductWithPayUpFrontIntroPrice
+
+        let storeProduct = try product.convertToStoreProduct(locale: Locale(identifier: "es_ES"))
+
+        expect(storeProduct.price) == 99.99
+        expect(storeProduct.subscriptionPeriod) == SubscriptionPeriod(value: 1, unit: .year)
+
+        let discount = try XCTUnwrap(storeProduct.introductoryDiscount)
+        expect(discount.paymentMode) == .payUpFront
+        expect(discount.type) == .introductory
+        expect(discount.price) == 4.99
+        expect(discount.localizedPriceString) == "4,99\u{00A0}€"
+        expect(discount.subscriptionPeriod) == SubscriptionPeriod(value: 3, unit: .month)
+        expect(discount.numberOfPeriods) == 1
+        expect(discount.offerIdentifier) == "$rc_intro_price"
+
+        expect(storeProduct.discounts).to(beEmpty())
+    }
+
     func testSubscriptionWebProductWithFreeTrialAndIntroPricePrefersFreeTrial() throws {
         let product = SimulatedStoreMockData.yearlyProductWithFreeTrialAndIntroPrice
 

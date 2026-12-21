@@ -42,6 +42,13 @@ enum SimulatedStoreMockData {
         cycleCount: 3
     )
 
+    private static let threeMonthPayUpFrontIntroPricingPhase = WebBillingProductsResponse.PricingPhase(
+        periodDuration: "P3M",
+        price: WebBillingProductsResponse.Price(amountMicros: 4_990_000,
+                                                currency: "EUR"),
+        cycleCount: 1
+    )
+
     private static let malformedTrialPricingPhase = WebBillingProductsResponse.PricingPhase(
         periodDuration: "not-a-valid-iso8601-period",
         price: nil,
@@ -70,6 +77,13 @@ enum SimulatedStoreMockData {
         base: .init(wrappedValue: yearlyPricingPhase),
         trial: .init(wrappedValue: nil),
         introPrice: .init(wrappedValue: threeMonthIntroPricingPhase)
+    )
+
+    private static let yearlyPurchaseOptionWithPayUpFrontIntroPrice = WebBillingProductsResponse.PurchaseOption(
+        basePrice: .init(wrappedValue: nil),
+        base: .init(wrappedValue: yearlyPricingPhase),
+        trial: .init(wrappedValue: nil),
+        introPrice: .init(wrappedValue: threeMonthPayUpFrontIntroPricingPhase)
     )
 
     private static let yearlyPurchaseOptionWithFreeTrialAndIntroPrice = WebBillingProductsResponse.PurchaseOption(
@@ -138,6 +152,17 @@ enum SimulatedStoreMockData {
         defaultPurchaseOptionId: "base_option",
         purchaseOptions: [
             "base_option": yearlyPurchaseOptionWithIntroPrice
+        ]
+    )
+
+    static let yearlyProductWithPayUpFrontIntroPrice = WebBillingProductsResponse.Product(
+        identifier: "product_annual_with_pay_up_front_intro_price",
+        productType: .subscription,
+        title: "Test Yearly Subscription With Pay Up Front Intro Price",
+        description: "A test yearly subscription product with a pay up front introductory price",
+        defaultPurchaseOptionId: "base_option",
+        purchaseOptions: [
+            "base_option": yearlyPurchaseOptionWithPayUpFrontIntroPrice
         ]
     )
 

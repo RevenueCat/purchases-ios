@@ -137,7 +137,7 @@ extension WebBillingProductsResponse.Product {
                 localizedPriceString: formatPrice(decimalPrice,
                                                   currencyCode: introPriceObj.currency,
                                                   locale: locale),
-                paymentMode: .payAsYouGo,
+                paymentMode: introPrice.cycleCount == 1 ? .payUpFront : .payAsYouGo,
                 subscriptionPeriod: subscriptionPeriod,
                 numberOfPeriods: introPrice.cycleCount,
                 type: .introductory
