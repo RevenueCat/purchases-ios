@@ -46,10 +46,13 @@ class PaywallPreviewResourcesLoader {
     private var offerings: [String: Offering] = [:]
     private(set) var expectedPaywallCount: Int = 0
 
-    init(baseResourcesURL: URL) throws {
+    init(
+        baseResourcesURL: URL,
+        onOfferingError: (String, Error) throws -> Void = { _, error in throw error }
+    ) throws {
         self.baseResourcesURL = baseResourcesURL
 
-        let (offerings, expectedPaywallCount) = try self.loadOfferings()
+        let (offerings, expectedPaywallCount) = try self.loadOfferings(onOfferingError: onOfferingError)
         self.offerings = offerings
         self.expectedPaywallCount = expectedPaywallCount
     }
@@ -58,7 +61,9 @@ class PaywallPreviewResourcesLoader {
         return Array(self.offerings.values)
     }
 
-    private func loadOfferings() throws -> (offerings: [String: Offering], expectedPaywallCount: Int) {
+    private func loadOfferings(
+        onOfferingError: (String, Error) throws -> Void
+    ) throws -> (offerings: [String: Offering], expectedPaywallCount: Int) {
         var result: [String: Offering] = [:]
         var expectedPaywallCount = 0
         let resourceDirectories = (try? FileManager.default.contentsOfDirectory(
@@ -88,14 +93,20 @@ class PaywallPreviewResourcesLoader {
                 for: resourceURL.lastPathComponent
             )
             expectedPaywallCount += rawPaywallCount
-            for offering in offeringsResponse.offerings {
-                if let builtOffering = Self.makeOffering(
-                    from: offering,
-                    uiConfig: offeringsResponse.uiConfig,
-                    packages: packages.packages,
-                    productsByID: productsByID
-                ) {
-                    result[builtOffering.identifier] = builtOffering
+            for (index, decoded) in offeringsResponse.offerings.enumerated() {
+                switch decoded {
+                case let .failure(identifier, error):
+                    let location = "\(resourceURL.lastPathComponent)/offerings.json[\(index)]"
+                    try onOfferingError(identifier.map { "\($0) in \(location)" } ?? location, error)
+                case let .success(offering):
+                    if let builtOffering = Self.makeOffering(
+                        from: offering,
+                        uiConfig: offeringsResponse.uiConfig,
+                        packages: packages.packages,
+                        productsByID: productsByID
+                    ) {
+                        result[builtOffering.identifier] = builtOffering
+                    }
                 }
             }
         }
@@ -109,9 +120,30 @@ private extension PaywallPreviewResourcesLoader {
 
     struct PreviewOfferingsResponse: Decodable {
 
-        let offerings: [PreviewOffering]
+        let offerings: [DecodedOffering]
         let uiConfig: UIConfig?
 
+    }
+
+    // Catch errors at the array element boundary so the decoder can advance to the next offering.
+    enum DecodedOffering: Decodable {
+
+        case success(PreviewOffering)
+        case failure(identifier: String?, error: Error)
+
+        init(from decoder: Decoder) throws {
+            do {
+                self = .success(try PreviewOffering(from: decoder))
+            } catch {
+                let identifier = try? OfferingIdentity(from: decoder).identifier
+                self = .failure(identifier: identifier, error: error)
+            }
+        }
+
+    }
+
+    struct OfferingIdentity: Decodable {
+        let identifier: String
     }
 
     struct PreviewOffering: Decodable {
@@ -163,12 +195,12 @@ private extension PaywallPreviewResourcesLoader {
 
     static func countRawPaywallComponents(in data: Data) throws -> Int {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let offerings = root["offerings"] as? [[String: Any]] else {
+              let offerings = root["offerings"] as? [Any] else {
             throw PaywallPreviewResourcesError.failedToDecodeOfferings
         }
 
         return offerings.filter { offering in
-            guard let paywallComponents = offering["paywall_components"] else { return false }
+            guard let paywallComponents = (offering as? [String: Any])?["paywall_components"] else { return false }
             return !(paywallComponents is NSNull)
         }.count
     }

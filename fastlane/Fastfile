@@ -593,9 +593,13 @@ platform :ios do
       output_dir: image_output_dir
     )
 
-    pngs = Dir.glob(File.join(image_output_dir, "*.png"))
-    UI.user_error!("No V2 snapshot PNGs found in #{image_output_dir}") if pngs.empty?
-    UI.message("Found #{pngs.count} V2 snapshot images")
+    require_relative '../../scripts/paywall_screenshot_coverage'
+    count = PaywallScreenshotCoverage.verify!(
+      resources_dir: File.join("..", "Tests", PAYWALL_PREVIEW_RESOURCES_REPO_NAME, "resources"),
+      images: Dir.glob(File.join(image_output_dir, "*.png")),
+      platform: platform
+    ) { |path| File.basename(path, ".png") }
+    UI.success("Verified #{platform} screenshots for all #{count} paywalls")
 
     output_dir
   end

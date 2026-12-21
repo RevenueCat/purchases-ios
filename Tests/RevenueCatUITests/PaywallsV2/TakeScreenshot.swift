@@ -37,37 +37,69 @@ class TakeScreenshotTests: BaseSnapshotTest {
         let baseResourcesURL = resourcesFolderURL
             .appendingPathComponent("resources")
 
-        let paywallPreviewsResourceLoader = try PaywallPreviewResourcesLoader(baseResourcesURL: baseResourcesURL)
+        let loader = try PaywallPreviewResourcesLoader(baseResourcesURL: baseResourcesURL) { offering, error in
+            XCTFail("Failed to decode offering \(offering): \(error)")
+        }
+
+        let offerings = self.validatedPaywalls(in: loader.allOfferings)
 
         var renderedCount = 0
-        for offering in paywallPreviewsResourceLoader.allOfferings {
+        for offering in offerings {
             let offeringId = offering.id
-
-            if let paywallComponents = offering.internalPaywallComponents {
-                XCTAssertTrue(
-                    paywallComponents.data.errorInfo?.isEmpty ?? true,
-                    "Paywall \(offeringId) decoded with errors: \(String(describing: paywallComponents.data.errorInfo))"
-                )
-                let view = Self.createPaywall(offering: offering)
-                    .frame(width: 450, height: 1000)
-                self.snapshotAndSave(view: view,
-                                     size: CGSize(width: 450, height: 1000),
-                                     filename: "\(offeringId)__END.png",
-                                     template: offeringId)
-                renderedCount += 1
-            }
+            let view = Self.createPaywall(offering: offering)
+                .frame(width: 450, height: 1000)
+            self.snapshotAndSave(view: view,
+                                 size: CGSize(width: 450, height: 1000),
+                                 filename: "\(offeringId)__END.png",
+                                 template: offeringId)
+            renderedCount += 1
         }
 
         XCTAssertGreaterThan(renderedCount, 0, "Expected at least one paywall screenshot to be rendered")
         XCTAssertEqual(
             renderedCount,
-            paywallPreviewsResourceLoader.expectedPaywallCount,
+            loader.expectedPaywallCount,
             """
             Rendered \(renderedCount) paywalls, but paywall-preview-resources \
-            contains \(paywallPreviewsResourceLoader.expectedPaywallCount)
+            contains \(loader.expectedPaywallCount)
             """
         )
 
+    }
+
+    // A fallback screen can produce a valid PNG. Fail the test for that offering but keep
+    // the other screenshots as diagnostic attachments in the failed test result.
+    private func validatedPaywalls(in offerings: [Offering]) -> [Offering] {
+        let handler = PurchaseHandler.mock()
+        return offerings.filter { offering in
+            guard let components = offering.internalPaywallComponents else { return false }
+            let data = components.data
+            if let errors = data.errorInfo, !errors.isEmpty {
+                XCTFail("Paywall \(offering.id) decoded with errors: \(errors)")
+                return false
+            }
+
+            let state = PaywallsV2View.createPaywallState(
+                componentsConfig: data.componentsConfig.base,
+                componentsLocalizations: data.componentsLocalizations,
+                componentsVideoLocalizations: data.componentsVideoLocalizations,
+                preferredLocales: handler.preferredLocales,
+                defaultLocale: data.defaultLocale,
+                uiConfigProvider: UIConfigProvider(
+                    uiConfig: components.uiConfig,
+                    automaticallyScaleFontSize: data.automaticallyScaleFontSize
+                ),
+                offering: offering,
+                introEligibilityChecker: Self.eligibleChecker,
+                showZeroDecimalPlacePrices: false,
+                colorScheme: .light
+            )
+            if case .failure(let error) = state {
+                XCTFail("Paywall \(offering.id) would render the fallback paywall: \(error)")
+                return false
+            }
+            return true
+        }
     }
 
     func clearContentsOfDirectory(at url: URL) throws {

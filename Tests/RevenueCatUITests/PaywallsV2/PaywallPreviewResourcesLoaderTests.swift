@@ -21,11 +21,64 @@ import XCTest
 final class PaywallPreviewResourcesLoaderTests: TestCase {
 
     func testLoadsPaywallComponentsIntoOfferings() throws {
+        let rootURL = try self.makeResources()
+        let templatesURL = rootURL.appendingPathComponent("templates")
+        let loader = try PaywallPreviewResourcesLoader(baseResourcesURL: rootURL)
+        let offeringsByID = Dictionary(uniqueKeysWithValues: loader.allOfferings.map { ($0.identifier, $0) })
+
+        expect(loader.expectedPaywallCount) == 1
+
+        let withPaywall = try XCTUnwrap(offeringsByID["with_paywall"])
+        let paywallData = try XCTUnwrap(withPaywall.internalPaywallComponents?.data)
+        expect(paywallData.errorInfo).to(beNil())
+        expect(paywallData.assetBaseURL.absoluteString)
+            == templatesURL.appendingPathComponent("pawwalls/assets").absoluteString
+        expect(paywallData.componentsLocalizations["en_US"]?["icon_url"])
+            == .string(templatesURL.appendingPathComponent("pawwalls/icons/icon.png").absoluteString)
+        expect(paywallData.componentsLocalizations["en_US"]?["video_url"])
+            == .string(templatesURL.appendingPathComponent("pawwalls/video/clip.mp4").absoluteString)
+        expect(withPaywall.availablePackages.map(\.identifier)) == ["$rc_monthly", "$rc_annual"]
+
+        let withoutPaywall = try XCTUnwrap(offeringsByID["without_paywall"])
+        expect(withoutPaywall.internalPaywallComponents).to(beNil())
+    }
+
+    func testReportsMalformedOfferingAndLoadsTheRemainingPaywalls() throws {
+        let rootURL = try self.makeResources()
+        let file = rootURL.appendingPathComponent("templates/offerings.json")
+        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
+        var response = try XCTUnwrap(json as? [String: Any])
+        var offerings = try XCTUnwrap(response["offerings"] as? [[String: Any]])
+        offerings.insert([
+            "identifier": "broken",
+            "description": "Invalid font scaling flag",
+            "paywall_components": ["automatically_scale_font_size": "true"]
+        ], at: 0)
+        response["offerings"] = offerings
+        try JSONSerialization.data(withJSONObject: response).write(to: file)
+
+        XCTAssertThrowsError(try PaywallPreviewResourcesLoader(baseResourcesURL: rootURL))
+
+        var failures: [String] = []
+        let loader = try PaywallPreviewResourcesLoader(baseResourcesURL: rootURL) { offering, error in
+            failures.append(offering)
+            guard case DecodingError.typeMismatch(_, let context) = error else {
+                return XCTFail("Expected a type mismatch, got \(error)")
+            }
+            expect(context.codingPath.last?.stringValue) == "automaticallyScaleFontSize"
+        }
+
+        expect(failures) == ["broken in templates/offerings.json[0]"]
+        expect(loader.expectedPaywallCount) == 2
+        expect(loader.allOfferings.compactMap { $0.internalPaywallComponents?.data.templateName }) == ["components"]
+    }
+
+    private func makeResources() throws -> URL {
         let rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("PaywallPreviewResourcesLoaderTests-\(UUID().uuidString)")
         let templatesURL = rootURL.appendingPathComponent("templates")
         try FileManager.default.createDirectory(at: templatesURL, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: rootURL) }
+        self.addTeardownBlock { try FileManager.default.removeItem(at: rootURL) }
 
         let packagesJSON = """
         {
@@ -102,24 +155,7 @@ final class PaywallPreviewResourcesLoaderTests: TestCase {
         """
         try Data(offeringsJSON.utf8).write(to: templatesURL.appendingPathComponent("offerings.json"))
 
-        let loader = try PaywallPreviewResourcesLoader(baseResourcesURL: rootURL)
-        let offeringsByID = Dictionary(uniqueKeysWithValues: loader.allOfferings.map { ($0.identifier, $0) })
-
-        expect(loader.expectedPaywallCount) == 1
-
-        let withPaywall = try XCTUnwrap(offeringsByID["with_paywall"])
-        let paywallData = try XCTUnwrap(withPaywall.internalPaywallComponents?.data)
-        expect(paywallData.errorInfo).to(beNil())
-        expect(paywallData.assetBaseURL.absoluteString)
-            == templatesURL.appendingPathComponent("pawwalls/assets").absoluteString
-        expect(paywallData.componentsLocalizations["en_US"]?["icon_url"])
-            == .string(templatesURL.appendingPathComponent("pawwalls/icons/icon.png").absoluteString)
-        expect(paywallData.componentsLocalizations["en_US"]?["video_url"])
-            == .string(templatesURL.appendingPathComponent("pawwalls/video/clip.mp4").absoluteString)
-        expect(withPaywall.availablePackages.map(\.identifier)) == ["$rc_monthly", "$rc_annual"]
-
-        let withoutPaywall = try XCTUnwrap(offeringsByID["without_paywall"])
-        expect(withoutPaywall.internalPaywallComponents).to(beNil())
+        return rootURL
     }
 
 }
