@@ -18,10 +18,12 @@ extension Locale {
 
     /// The locale for prices and other numbers on a paywall: the paywall's language with the storefront country,
     /// so prices computed per period match the price coming from the store. Mirrors Android's `currencyLocale`.
+    ///
+    /// - Parameter availableIdentifiers: Identifiers to search. `nil` uses system locales, indexed once per process.
     static func paywallPriceLocale(
         paywallLocale: Locale,
         storefrontCountryCode: String?,
-        availableIdentifiers: [String] = Locale.availableIdentifiers
+        availableIdentifiers: [String]? = nil
     ) -> Locale {
         return Self.storefrontPriceLocale(
             paywallLocale: paywallLocale,
@@ -32,35 +34,47 @@ extension Locale {
 
     /// The available locales for the storefront country keyed by language.
     /// POSIX locales are excluded because their currency format can contain spacing that differs from the store format.
+    ///
+    /// - Parameter availableIdentifiers: Identifiers to search. `nil` uses system locales, indexed once per process.
     static func storefrontLocalesByLanguage(
         storefrontCountryCode: String?,
-        availableIdentifiers: [String] = Locale.availableIdentifiers
+        availableIdentifiers: [String]? = nil
     ) -> [String: Locale] {
         guard let region = Self.regionCode(fromStorefrontCountryCode: storefrontCountryCode) else {
             return [:]
         }
 
-        var localesByLanguage: [String: Locale] = [:]
-        for identifier in availableIdentifiers.sorted() {
-            let components = NSLocale.components(fromLocaleIdentifier: identifier)
-            guard components[NSLocale.Key.countryCode.rawValue]?.uppercased() == region,
-                  components[NSLocale.Key.variantCode.rawValue]?.uppercased() != "POSIX",
-                  let language = components[NSLocale.Key.languageCode.rawValue]?.lowercased() else {
-                continue
-            }
-            localesByLanguage[language] = Locale(identifier: identifier)
-        }
-        return localesByLanguage
+        let identifiers = availableIdentifiers.map(Self.storefrontLocaleIdentifiers)
+            ?? Self.storefrontLocaleIdentifiersByRegion
+        return identifiers[region]?.mapValues { Locale(identifier: $0) } ?? [:]
     }
 
 }
 
 private extension Locale {
 
+    // Workflow pages can rebuild on every transition. Parse the system list once and only
+    // instantiate locales for the requested storefront.
+    static let storefrontLocaleIdentifiersByRegion = Self.storefrontLocaleIdentifiers(Locale.availableIdentifiers)
+
+    static func storefrontLocaleIdentifiers(_ identifiers: [String]) -> [String: [String: String]] {
+        var identifiersByRegion: [String: [String: String]] = [:]
+        for identifier in identifiers.sorted() {
+            let components = NSLocale.components(fromLocaleIdentifier: identifier)
+            guard let region = components[NSLocale.Key.countryCode.rawValue]?.uppercased(),
+                  components[NSLocale.Key.variantCode.rawValue]?.uppercased() != "POSIX",
+                  let language = components[NSLocale.Key.languageCode.rawValue]?.lowercased() else {
+                continue
+            }
+            identifiersByRegion[region, default: [:]][language] = identifier
+        }
+        return identifiersByRegion
+    }
+
     static func storefrontPriceLocale(
         paywallLocale: Locale,
         storefrontCountryCode: String?,
-        availableIdentifiers: [String]
+        availableIdentifiers: [String]?
     ) -> Locale {
         guard let region = Self.regionCode(fromStorefrontCountryCode: storefrontCountryCode) else {
             return paywallLocale
