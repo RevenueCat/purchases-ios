@@ -192,6 +192,7 @@ enum E2ETestFlow: String {
     case openDeveloperProvidedOffering = "open_developer_provided_offering"
     case checkpointResolution = "checkpoint_resolution"
     case offlineEntitlements = "offline_entitlements"
+    case introOffers = "intro_offers"
 
     @ViewBuilder
     var view: some View {
@@ -216,6 +217,8 @@ enum E2ETestFlow: String {
             E2ETestFlowView.CheckpointResolution()
         case .offlineEntitlements:
             EntitlementView(identifier: "pro", fetchCurrentCustomerInfo: true)
+        case .introOffers:
+            E2ETestFlowView.IntroOffers()
         }
     }
 }

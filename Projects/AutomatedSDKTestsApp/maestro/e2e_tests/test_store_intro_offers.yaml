@@ -1,0 +1,76 @@
+# Test Store introductory offers report the payment mode their pricing phases describe, and a paid
+# upfront intro can be purchased.
+#
+# The app loads three $9.99 monthly Test Store products, all attached to the `pro` entitlement:
+#   - e2e_intro_free_trial: 1 week free trial
+#   - e2e_intro_pay_as_you_go: $1.99 per month for 3 months
+#   - e2e_intro_pay_upfront: $4.99 once for 3 months
+#
+# The products only exist in the Test Store app, so the flow does nothing when MAESTRO_STORE is app_store.
+#
+# Prices are formatted with the simulator's locale, so price assertions only match the amount, with
+# either decimal separator.
+#
+# Run locally against the test store:
+#   maestro test -e MAESTRO_STORE=test_store \
+#     Projects/AutomatedSDKTestsApp/maestro/e2e_tests/test_store_intro_offers.yaml
+
+appId: com.revenuecat.maestro.ios
+name: Test Store intro offers report their payment mode
+env:
+  MAESTRO_STORE: ${MAESTRO_STORE || 'test_store'}
+
+---
+- runFlow:
+    when:
+      true: ${MAESTRO_STORE == 'test_store'}
+    commands:
+      - clearState
+      # Dismiss any leftover system alerts from previous test runs.
+      - pressKey: home
+      - launchApp:
+          arguments:
+              e2e_test_flow: intro_offers
+              product_ids: e2e_intro_free_trial,e2e_intro_pay_as_you_go,e2e_intro_pay_upfront
+      - assertVisible: "entitlement (pro): nil"
+      - extendedWaitUntil:
+          visible: "products loaded: 3"
+          timeout: 15000
+      - takeScreenshot: "test_store_intro_offers - products"
+
+      - assertVisible: "e2e_intro_free_trial price: .*9[.,]99.*"
+      - assertVisible: "e2e_intro_free_trial period: 1 month"
+      - assertVisible: "e2e_intro_free_trial intro payment mode: freeTrial"
+      - assertVisible: "e2e_intro_free_trial intro price: .*0[.,]00.*"
+      - assertVisible: "e2e_intro_free_trial intro period: 1 week"
+      - assertVisible: "e2e_intro_free_trial intro number of periods: 1"
+
+      - assertVisible: "e2e_intro_pay_as_you_go price: .*9[.,]99.*"
+      - assertVisible: "e2e_intro_pay_as_you_go period: 1 month"
+      - assertVisible: "e2e_intro_pay_as_you_go intro payment mode: payAsYouGo"
+      - assertVisible: "e2e_intro_pay_as_you_go intro price: .*1[.,]99.*"
+      - assertVisible: "e2e_intro_pay_as_you_go intro period: 1 month"
+      - assertVisible: "e2e_intro_pay_as_you_go intro number of periods: 3"
+
+      - assertVisible: "e2e_intro_pay_upfront price: .*9[.,]99.*"
+      - assertVisible: "e2e_intro_pay_upfront period: 1 month"
+      - assertVisible: "e2e_intro_pay_upfront intro payment mode: payUpFront"
+      - assertVisible: "e2e_intro_pay_upfront intro price: .*4[.,]99.*"
+      - assertVisible: "e2e_intro_pay_upfront intro period: 3 month"
+      - assertVisible: "e2e_intro_pay_upfront intro number of periods: 1"
+
+      - tapOn:
+          text: "Buy e2e_intro_pay_upfront"
+      - extendedWaitUntil:
+          visible: "Test Store Purchase"
+          timeout: 15000
+      - assertVisible: ".*Product ID: e2e_intro_pay_upfront.*"
+      - assertVisible: ".*Intro: .*4[.,]99.* for 3 month\\(s\\).*"
+      - runFlow:
+          file: ../utils/confirm_purchase.yaml
+          env:
+            SCREENSHOT_PREFIX: test_store_intro_offers
+      - extendedWaitUntil:
+          visible: "entitlement (pro): active"
+          timeout: 15000
+      - takeScreenshot: "test_store_intro_offers - unlocked entitlement"
