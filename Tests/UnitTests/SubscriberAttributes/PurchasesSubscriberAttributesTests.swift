@@ -394,16 +394,24 @@ class PurchasesSubscriberAttributesTests: TestCase {
         expect(self.mockSubscriberAttributesManager.invokedSyncAttributesForAllUsersCount).toEventually(equal(1))
     }
 
-    func testResigningActiveSyncsSubscriberAttributesImmediatelyWithCachedCustomerInfo() {
+    func testResigningActiveChecksCachedCustomerInfoAndSyncsAttributesOnWorkerThread() {
         self.mockBackend.stubbedGetCustomerInfoResult = .success(.emptyInfo)
         self.setupPurchases()
 
         expect(self.mockBackend.invokedGetSubscriberDataCount).toEventually(equal(1))
         expect(self.mockDeviceCache.cacheCustomerInfoCount).toEventually(equal(1))
         self.mockSubscriberAttributesManager.invokedSyncAttributesForAllUsersCount = 0
+        let cacheReads = self.mockDeviceCache.cachedCustomerInfoCount
+        self.mockOperationDispatcher.shouldHoldDispatchOnWorkerThreadBlocks = true
 
         self.mockNotificationCenter.fireApplicationWillResignActiveNotification()
 
+        expect(self.mockDeviceCache.cachedCustomerInfoCount) == cacheReads
+        expect(self.mockSubscriberAttributesManager.invokedSyncAttributesForAllUsersCount) == 0
+
+        self.mockOperationDispatcher.performHeldWorkerThreadBlocks()
+
+        expect(self.mockDeviceCache.cachedCustomerInfoCount) == cacheReads + 1
         expect(self.mockSubscriberAttributesManager.invokedSyncAttributesForAllUsersCount).toEventually(equal(1))
         expect(self.mockBackend.invokedGetSubscriberDataCount) == 1
     }

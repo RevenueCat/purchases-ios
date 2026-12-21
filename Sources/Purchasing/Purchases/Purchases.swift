@@ -3609,9 +3609,12 @@ private extension Purchases {
 
     private func dispatchSyncSubscriberAttributesIfCustomerInfoAvailable() {
         #if !ENABLE_CUSTOM_ENTITLEMENT_COMPUTATION
-        // Ensure the customer is created server-side before syncing attributes.
-        guard self.hasCachedCustomerInfo(for: self.appUserID) else { return }
-        self.dispatchSyncSubscriberAttributes()
+        self.operationDispatcher.dispatchOnWorkerThread {
+            // Ensure the customer is created server-side before syncing attributes.
+            // That check decodes CustomerInfo, so keep it off the main thread.
+            guard self.hasCachedCustomerInfo(for: self.appUserID) else { return }
+            self.syncSubscriberAttributes()
+        }
         #endif
     }
 
