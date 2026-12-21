@@ -294,6 +294,46 @@ platform :ios do
     )
   end
 
+  # Runs on the newer simulator image. The existing uploader keeps the default
+  # snapshots on their original Xcode version and publishes both sets in one PR.
+  desc "Record configured iOS device profiles for the validation repository"
+  lane :record_paywall_device_profiles do
+    require_relative "../../scripts/paywall_profiles"
+    profiles = PaywallProfiles.new("../Tests/paywall-preview-resources/resources", "ios")
+    devices = {
+      "phone" => "iPhone 17 Pro",
+      "duo" => "iPhone Duo",
+      "ipad" => "iPad Pro 13-inch (M5)"
+    }
+    output = File.expand_path("test_output/paywall-profiles")
+    FileUtils.rm_rf(output)
+    FileUtils.mkdir_p(output)
+    File.write("#{output}/revision", current_paywall_preview_resources_commit)
+    profiles.ios_hosts.each do |host|
+      device = devices.fetch(host)
+      # simctl selects the latest compatible runtime per model and logs it before the UDID.
+      udid = sh("xcrun", "simctl", "create", "Paywall-#{host}", device).lines.last.strip
+      begin
+        Dir.mktmpdir do |dir|
+          result = "#{dir}/profiles.xcresult"
+          sh("env", "TEST_RUNNER_PAYWALL_PROFILE_HOST=#{host}",
+             "xcodebuild", "-quiet", "-workspace", "../RevenueCat-Tuist.xcworkspace",
+             "-scheme", "PaywallScreenshotTests", "-testPlan", "Paywall-Device-Profiles",
+             "-destination", "platform=iOS Simulator,id=#{udid}", "-parallel-testing-enabled", "NO",
+             "-collect-test-diagnostics", "never", "-resultBundlePath", result, "test")
+          extract_xcresult_images(
+            xcresult_path: result,
+            output_dir: "#{output}/#{host}",
+            test_id: "TakeScreenshotTests/testPaywallDeviceProfiles()",
+            use_manifest_names: true
+          )
+        end
+      ensure
+        sh("xcrun", "simctl", "delete", udid)
+      end
+    end
+  end
+
   desc "Records Paywall template screenshots once and distributes them to the provided target_repository_path and/or Sentry"
   lane :record_and_upload_v2_snapshots do |options|
     provided_target_repository_path = options[:target_repository_path].to_s.strip
@@ -351,6 +391,16 @@ platform :ios do
     end
 
     if target_repository_path
+      if ENV["PAYWALL_PROFILES_DIR"]
+        require_relative "../../scripts/paywall_profiles"
+        directory = ENV.fetch("PAYWALL_PROFILES_DIR")
+        unless File.read("#{directory}/revision").strip == current_paywall_preview_resources_commit
+          UI.user_error!("Device profiles and template screenshots used different preview resources")
+        end
+        profiles = PaywallProfiles.new("../Tests/paywall-preview-resources/resources", "ios")
+        profiles.publish(Dir.glob("#{directory}/*/*.png"), target_repository_path)
+      end
+
       remove_stale_template_screenshots(
         target_repository_path: target_repository_path,
         produced_offering_ids_by_platform: produced_offering_ids_by_platform
