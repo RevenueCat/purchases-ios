@@ -28,6 +28,30 @@ extension WorkflowPaywallTestFixtures {
 
     typealias PackageSpec = (id: String, isDefault: Bool)
 
+    static func workflowStepJSON(
+        id: String,
+        screenId: String,
+        componentId: String,
+        actionJSON: String = #"{ "type": "step", "step_id": "step_terminal" }"#
+    ) -> String {
+        return """
+        "\(id)": {
+            "id": "\(id)",
+            "type": "screen",
+            "screen_id": "\(screenId)",
+            "triggers": [{
+                "name": "Continue",
+                "type": "on_press",
+                "action_id": "continue_action",
+                "component_id": "\(componentId)"
+            }],
+            "trigger_actions": {
+                "continue_action": \(actionJSON)
+            }
+        },
+        """
+    }
+
     static func makeContext(
         singleStepFallbackId: String?,
         workflowPackages: [PackageSpec] = [],
