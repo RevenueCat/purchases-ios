@@ -39,7 +39,8 @@ struct DimensionScopeTests {
                 localeProvider: { "en-GB" },
                 platform: "iOS",
                 platformVersion: OperatingSystemVersion(majorVersion: 18, minorVersion: 5, patchVersion: 0),
-                sdkVersion: "10.1.1"
+                sdkVersion: "10.1.1",
+                sdkFlavorVersion: nil
             ),
             StoreDimensionProvider(storefrontCountryCodeProvider: { "GBR" }),
             CustomerInfoDimensionProvider(
@@ -100,6 +101,7 @@ private extension DimensionScopeTests {
         "platform_version": .string("18.5.0"),
         "locale": .string("en_gb"),
         "sdk_version": .string("10.1.1"),
+        "client_sdk_flavor_version": .string("10.1.1"),
         "storefront": .string("GBR"),
         "acquisition_channel": .string("paid_search"),
         "predicted_ltv_band": .int(3),

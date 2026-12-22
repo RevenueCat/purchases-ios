@@ -24,23 +24,29 @@ struct DeviceDimensionProvider: DimensionProvider {
     private let platform: String
     private let platformVersion: OperatingSystemVersion
     private let sdkVersion: String
+    private let sdkFlavorVersion: String?
 
     init(
         appVersion: String = SystemInfo.appVersion,
         localeProvider: @escaping @Sendable () -> String?,
         platform: String = SystemInfo.platformHeaderConstant,
         platformVersion: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion,
-        sdkVersion: String = SystemInfo.frameworkVersion
+        sdkVersion: String = SystemInfo.frameworkVersion,
+        sdkFlavorVersion: String?
     ) {
         self.appVersion = appVersion
         self.localeProvider = localeProvider
         self.platform = platform
         self.platformVersion = platformVersion
         self.sdkVersion = sdkVersion
+        self.sdkFlavorVersion = sdkFlavorVersion
     }
 
     init(systemInfo: SystemInfo) {
-        self.init(localeProvider: { systemInfo.preferredLocales.first })
+        self.init(
+            localeProvider: { systemInfo.preferredLocales.first },
+            sdkFlavorVersion: systemInfo.platformFlavorVersion
+        )
     }
 
     func dimensions(at _: Date) async throws -> [String: DimensionValue] {
@@ -62,6 +68,11 @@ struct DeviceDimensionProvider: DimensionProvider {
 
         if let sdkVersion = Self.semanticVersion(self.sdkVersion) {
             variables["sdk_version"] = .string(sdkVersion)
+        }
+
+        let clientSDKFlavorVersion = self.sdkFlavorVersion?.notEmptyOrWhitespaces ?? self.sdkVersion
+        if let clientSDKFlavorVersion = Self.semanticVersion(clientSDKFlavorVersion) {
+            variables["client_sdk_flavor_version"] = .string(clientSDKFlavorVersion)
         }
 
         return variables

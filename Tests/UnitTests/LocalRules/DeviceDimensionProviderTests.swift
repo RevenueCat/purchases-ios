@@ -31,7 +31,8 @@ struct DeviceDimensionProviderTests {
             localeProvider: { "NL-nl" },
             platform: "iOS",
             platformVersion: Self.platformVersion,
-            sdkVersion: "5.84.0-SNAPSHOT"
+            sdkVersion: "5.84.0-SNAPSHOT",
+            sdkFlavorVersion: "9.1.0-SNAPSHOT"
         )
 
         #expect(provider.name == "device")
@@ -40,7 +41,8 @@ struct DeviceDimensionProviderTests {
             "locale": .string("nl_nl"),
             "platform": .string("ios"),
             "platform_version": .string("26.3.0"),
-            "sdk_version": .string("5.84.0")
+            "sdk_version": .string("5.84.0"),
+            "client_sdk_flavor_version": .string("9.1.0")
         ])
     }
 
@@ -51,12 +53,62 @@ struct DeviceDimensionProviderTests {
             localeProvider: { nil },
             platform: "",
             platformVersion: Self.platformVersion,
-            sdkVersion: "invalid"
+            sdkVersion: "invalid",
+            sdkFlavorVersion: nil
         )
 
         #expect(try await provider.dimensions(at: Date()) == [
             "platform_version": .string("26.3.0")
         ])
+    }
+
+    @Test
+    func omitsUnparseableSDKFlavorVersion() async throws {
+        let provider = DeviceDimensionProvider(
+            appVersion: "1.2.3",
+            localeProvider: { "en_US" },
+            platform: "iOS",
+            platformVersion: Self.platformVersion,
+            sdkFlavorVersion: "invalid"
+        )
+
+        #expect(try await provider.dimensions(at: Date())["client_sdk_flavor_version"] == nil)
+    }
+
+    @Test
+    func readsSDKFlavorVersionFromSystemInfo() async throws {
+        let systemInfo = MockSystemInfo(
+            platformInfo: Purchases.PlatformInfo(flavor: "react-native", version: "9.1.0"),
+            finishTransactions: true
+        )
+
+        let dimensions = try await DeviceDimensionProvider(systemInfo: systemInfo).dimensions(at: Date())
+
+        #expect(dimensions["client_sdk_flavor_version"] == .string("9.1.0"))
+    }
+
+    @Test
+    func usesNativeSDKVersionForNativeSystemInfo() async throws {
+        let systemInfo = MockSystemInfo(finishTransactions: true)
+
+        let dimensions = try await DeviceDimensionProvider(systemInfo: systemInfo).dimensions(at: Date())
+
+        #expect(dimensions["client_sdk_flavor_version"] != nil)
+        #expect(dimensions["client_sdk_flavor_version"] == dimensions["sdk_version"])
+    }
+
+    @Test(arguments: [nil, ""])
+    func usesNativeSDKVersionWithoutSDKFlavorVersion(sdkFlavorVersion: String?) async throws {
+        let provider = DeviceDimensionProvider(
+            appVersion: "1.2.3",
+            localeProvider: { "en_US" },
+            platform: "iOS",
+            platformVersion: Self.platformVersion,
+            sdkVersion: "5.84.0-SNAPSHOT",
+            sdkFlavorVersion: sdkFlavorVersion
+        )
+
+        #expect(try await provider.dimensions(at: Date())["client_sdk_flavor_version"] == .string("5.84.0"))
     }
 
     @Test
@@ -66,7 +118,8 @@ struct DeviceDimensionProviderTests {
             appVersion: "1.2.3",
             localeProvider: { locale.value },
             platform: "iOS",
-            platformVersion: Self.platformVersion
+            platformVersion: Self.platformVersion,
+            sdkFlavorVersion: nil
         )
 
         let first = try await provider.dimensions(at: Date())
@@ -106,7 +159,8 @@ struct DeviceDimensionProviderTests {
                     appVersion: "1.2.3",
                     localeProvider: { "en_US" },
                     platform: "iOS",
-                    platformVersion: Self.platformVersion
+                    platformVersion: Self.platformVersion,
+                    sdkFlavorVersion: nil
                 )
             ],
             currentAppUserIDProvider: { "user" }
@@ -130,7 +184,8 @@ struct DeviceDimensionProviderTests {
                     appVersion: "1.2.3",
                     localeProvider: { "nl-NL" },
                     platform: "iOS",
-                    platformVersion: Self.platformVersion
+                    platformVersion: Self.platformVersion,
+                    sdkFlavorVersion: nil
                 )
             ],
             currentAppUserIDProvider: { "user" }
@@ -154,7 +209,8 @@ struct DeviceDimensionProviderTests {
                     appVersion: "1.2.3",
                     localeProvider: { "en-US" },
                     platform: "iOS",
-                    platformVersion: Self.platformVersion
+                    platformVersion: Self.platformVersion,
+                    sdkFlavorVersion: nil
                 )
             ],
             currentAppUserIDProvider: { "user" }
@@ -176,7 +232,8 @@ struct DeviceDimensionProviderTests {
         defer { SystemInfo.forceUniversalAppStore = previousValue }
         SystemInfo.forceUniversalAppStore = true
 
-        let dimensions = try await DeviceDimensionProvider(localeProvider: { nil }).dimensions(at: Date())
+        let provider = DeviceDimensionProvider(localeProvider: { nil }, sdkFlavorVersion: nil)
+        let dimensions = try await provider.dimensions(at: Date())
 
         #expect(dimensions["platform"] == .string(SystemInfo.platformHeaderConstant.lowercased()))
     }
@@ -189,7 +246,8 @@ struct DeviceDimensionProviderTests {
                     appVersion: "1.2.3",
                     localeProvider: { "en-US" },
                     platform: "iOS",
-                    platformVersion: Self.platformVersion
+                    platformVersion: Self.platformVersion,
+                    sdkFlavorVersion: nil
                 )
             ],
             currentAppUserIDProvider: { "user" }
@@ -214,7 +272,8 @@ struct DeviceDimensionProviderTests {
                     localeProvider: { "en-US" },
                     platform: "iOS",
                     platformVersion: Self.platformVersion,
-                    sdkVersion: "5.84.0-SNAPSHOT"
+                    sdkVersion: "5.84.0-SNAPSHOT",
+                    sdkFlavorVersion: nil
                 )
             ],
             currentAppUserIDProvider: { "user" }

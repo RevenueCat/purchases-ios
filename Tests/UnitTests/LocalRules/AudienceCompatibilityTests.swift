@@ -184,7 +184,7 @@ private struct CompatibilityProfile: Decodable {
                     appVersion: device.appVersion, localeProvider: { device.locale }, platform: device.platform,
                     platformVersion: OperatingSystemVersion(
                         majorVersion: version[0], minorVersion: version[1], patchVersion: version[2]
-                    ), sdkVersion: device.sdkVersion
+                    ), sdkVersion: device.sdkVersion, sdkFlavorVersion: nil
                 ),
                 StoreDimensionProvider(storefrontCountryCodeProvider: { storeCountry }),
                 CustomerInfoDimensionProvider(
