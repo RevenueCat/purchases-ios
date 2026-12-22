@@ -144,6 +144,99 @@ class PurchaseDeferredPurchasesTests: BasePurchasesTests {
         == StoreProduct(sk1Product: self.product)
     }
 
+    @MainActor
+    func testDeferredUpdateImmediatelyFollowedByPurchasePostsAndFinishesWithoutCompletingTwice() throws {
+        self.backend.postReceiptResult = .success(.emptyInfo)
+        var completionErrorCodes: [Int?] = []
+        self.purchases.purchase(product: StoreProduct(sk1Product: self.product)) { _, _, error, _ in
+            completionErrorCodes.append((error as NSError?)?.code)
+        }
+
+        let transaction = StateChangingMockTransaction()
+        transaction.initialState = .deferred
+        transaction.mockPayment = try XCTUnwrap(self.storeKit1Wrapper.payment)
+        let delegate = try self.storeKit1WrapperDelegate
+
+        // Deliver approval before the app receives the deferred completion.
+        self.mockOperationDispatcher.shouldHoldDispatchOnMainActorBlocks = true
+        delegate.storeKit1Wrapper(self.storeKit1Wrapper, updatedTransaction: transaction)
+        expect(self.backend.postReceiptDataCalled) == false
+        expect(self.storeKit1Wrapper.finishCalled) == false
+
+        transaction.mockTransactionIdentifier = "approved_transaction_id"
+        delegate.storeKit1Wrapper(self.storeKit1Wrapper, updatedTransaction: transaction)
+        self.mockOperationDispatcher.shouldHoldDispatchOnMainActorBlocks = false
+        self.mockOperationDispatcher.performHeldMainActorBlocks()
+
+        expect(self.storeKit1Wrapper.finishProductIdentifier).toEventually(equal(self.product.productIdentifier))
+        expect(self.backend.postedAssociatedTransactionIds) == ["approved_transaction_id"]
+        expect(self.backend.postedInitiationSource) == .queue
+        expect(self.mockOperationDispatcher.pendingMainActorDispatches.value).toEventually(equal(0))
+        expect(completionErrorCodes) == [ErrorCode.paymentPendingError.rawValue]
+    }
+
+    @MainActor
+    func testConsecutivePurchasedUpdatesForSameTransactionCompletePurchaseOnlyOnce() throws {
+        self.backend.postReceiptResult = .success(.emptyInfo)
+        var completedTransactionIDs: [String?] = []
+        self.purchases.purchase(product: StoreProduct(sk1Product: self.product)) { transaction, _, error, cancelled in
+            expect(error).to(beNil())
+            expect(cancelled) == false
+            completedTransactionIDs.append(transaction?.transactionIdentifier)
+        }
+
+        let transaction = MockTransaction()
+        transaction.mockPayment = try XCTUnwrap(self.storeKit1Wrapper.payment)
+        transaction.mockState = .purchased
+        transaction.mockTransactionIdentifier = "purchased_transaction_id"
+        let delegate = try self.storeKit1WrapperDelegate
+
+        // Both updates see the same purchase callback before either receipt result is handled.
+        self.mockOperationDispatcher.shouldHoldDispatchOnMainActorBlocks = true
+        delegate.storeKit1Wrapper(self.storeKit1Wrapper, updatedTransaction: transaction)
+        delegate.storeKit1Wrapper(self.storeKit1Wrapper, updatedTransaction: transaction)
+        expect(completedTransactionIDs).to(beEmpty())
+
+        self.mockOperationDispatcher.shouldHoldDispatchOnMainActorBlocks = false
+        self.mockOperationDispatcher.performHeldMainActorBlocks()
+
+        expect(self.mockOperationDispatcher.pendingMainActorDispatches.value).toEventually(equal(0))
+        expect(completedTransactionIDs) == ["purchased_transaction_id"]
+    }
+
+    func testPurchasingUpdateThatBecomesPurchasedDoesNotPostTransactionWithGeneratedIdentifier() throws {
+        self.storeKit1Wrapper.mockCallUpdatedTransactionInstantly = false
+
+        let completedTransactionID: Atomic<String?> = nil
+        let completionCalled: Atomic<Bool> = false
+
+        self.purchases.purchase(product: StoreProduct(sk1Product: self.product)) { transaction, _, _, _ in
+            completedTransactionID.value = transaction?.transactionIdentifier
+            completionCalled.value = true
+        }
+
+        let payment = try XCTUnwrap(self.storeKit1Wrapper.payment)
+
+        let transaction = StateChangingMockTransaction()
+        transaction.mockPayment = payment
+        transaction.mockTransactionIdentifier = "real_transaction_id"
+
+        // The state reads `.purchasing` first, and `.purchased` afterwards (as StoreKit can do).
+        // The update must be handled as `.purchasing`, so nothing may be posted or finished.
+        try self.storeKit1WrapperDelegate.storeKit1Wrapper(self.storeKit1Wrapper, updatedTransaction: transaction)
+
+        expect(self.backend.postReceiptDataCalled) == false
+        expect(self.storeKit1Wrapper.finishCalled) == false
+        expect(completionCalled.value) == false
+
+        // Now the transaction is really purchased and has its identifier.
+        try self.storeKit1WrapperDelegate.storeKit1Wrapper(self.storeKit1Wrapper, updatedTransaction: transaction)
+
+        expect(completionCalled.value).toEventually(beTrue())
+        expect(completedTransactionID.value) == "real_transaction_id"
+        expect(self.backend.postReceiptDataCalled) == true
+    }
+
 }
 
 @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
@@ -182,5 +275,22 @@ class PurchaseDeferredPurchasesSK2Tests: BasePurchasesTests {
         expect(self.purchasesDelegate.promoProduct) == StoreProduct(sk1Product: self.product)
         expect(self.purchasesDelegate.makeDeferredPurchase).toNot(beNil())
     }
+}
+
+/// Returns the initial state on the first read and `.purchased` afterwards.
+private final class StateChangingMockTransaction: SKPaymentTransaction, @unchecked Sendable {
+
+    var mockPayment: SKPayment?
+    override var payment: SKPayment { self.mockPayment ?? super.payment }
+
+    var initialState: SKPaymentTransactionState = .purchasing
+    private let reads: Atomic<Int> = .init(0)
+    override var transactionState: SKPaymentTransactionState {
+        defer { self.reads.value += 1 }
+        return self.reads.value == 0 ? self.initialState : .purchased
+    }
+
+    var mockTransactionIdentifier: String?
+    override var transactionIdentifier: String? { self.mockTransactionIdentifier }
 
 }

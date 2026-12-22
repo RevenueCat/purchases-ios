@@ -186,21 +186,7 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
         let purchase = try await self.purchaseMonthlyProduct(allowOfflineEntitlements: true)
         let transaction = try XCTUnwrap(purchase.transaction)
 
-        try await self.waitUntilUnfinishedTransactions(
-            matching: { unfinishedTransactions in
-                let expectedIdentifier = await self.storeKitIdentifier(for: transaction)
-                guard let expectedIdentifier else { return false }
-
-                return unfinishedTransactions.contains { result in
-                    guard case let .verified(pending) = result else { return false }
-
-                    return String(pending.id) == expectedIdentifier &&
-                        pending.productID == transaction.productIdentifier
-                }
-            },
-            description: "Purchased transaction is not available for recovery"
-        )
-        let transactionIdentifier = try XCTUnwrap(self.storeKitIdentifier(for: transaction))
+        let transactionIdentifier = try await self.waitForUnfinishedTransactionIdentifier(for: transaction)
         self.verifySpecificTransactionWasNotFinished(transaction)
 
         // 2. "Re-open" the app after the server is back
@@ -399,6 +385,9 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
         expect(result.customerInfo.isComputedOffline).to(beTrue())
 
         let transaction = try XCTUnwrap(result.transaction)
+
+        let expectedIdentifier = try await self.waitForUnfinishedTransactionIdentifier(for: transaction)
+        expect(transaction.transactionIdentifier) == expectedIdentifier
 
         // Add 1s delay to ensure the renewal transaction has a later purchase date than the original one
         try await Task.sleep(for: .seconds(1))
@@ -853,6 +842,27 @@ private extension BaseOfflineStoreKitIntegrationTests {
         await task?.value
         let mapping = try XCTUnwrap(purchases.cachedProductEntitlementMapping)
         expect(mapping[Self.monthlyNoIntroProductID]) == [Self.entitlementIdentifier]
+    }
+
+    /// Returns the ID of the verified unfinished transaction matching this purchase and product.
+    /// Polls StoreKit because an SK1 transaction may initially have no identifier.
+    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
+    func waitForUnfinishedTransactionIdentifier(for transaction: StoreTransaction) async throws -> String {
+        var matchedIdentifier: String?
+
+        try await self.waitUntilUnfinishedTransactions(
+            matching: { @MainActor transactions in
+                let expectedIdentifier = self.storeKitIdentifier(for: transaction)
+                let match = transactions.compactMap(\.verifiedTransaction).first {
+                    String($0.id) == expectedIdentifier && $0.productID == transaction.productIdentifier
+                }
+                matchedIdentifier = match.map { String($0.id) }
+                return matchedIdentifier != nil
+            },
+            description: "Purchased transaction is not available for recovery"
+        )
+
+        return try XCTUnwrap(matchedIdentifier)
     }
 
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)

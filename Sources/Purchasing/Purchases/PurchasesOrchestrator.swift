@@ -1353,17 +1353,18 @@ extension PurchasesOrchestrator {
 extension PurchasesOrchestrator: StoreKit1WrapperDelegate {
 
     func storeKit1Wrapper(_ storeKit1Wrapper: StoreKit1Wrapper, updatedTransaction transaction: SKPaymentTransaction) {
-        let storeTransaction = StoreTransaction(sk1Transaction: transaction)
+        // `SKPaymentTransaction` is mutable and can change between reads, so snapshot the state once.
+        let state = transaction.transactionState
 
-        switch transaction.transactionState {
+        switch state {
         // For observer mode. Should only come from calls to `restoreCompletedTransactions`,
         // which the SDK does not currently use.
         case .restored:
-            self.handleSK1PurchasedTransaction(storeTransaction,
+            self.handleSK1PurchasedTransaction(StoreTransaction(sk1Transaction: transaction),
                                                storefront: storeKit1Wrapper.currentStorefront,
                                                restored: true)
         case .purchased:
-            self.handleSK1PurchasedTransaction(storeTransaction,
+            self.handleSK1PurchasedTransaction(StoreTransaction(sk1Transaction: transaction),
                                                storefront: storeKit1Wrapper.currentStorefront,
                                                restored: false)
         case .purchasing:
@@ -1373,7 +1374,7 @@ extension PurchasesOrchestrator: StoreKit1WrapperDelegate {
         case .deferred:
             self.handleDeferredTransaction(transaction)
         @unknown default:
-            Logger.appleWarning(Strings.storeKit.sk1_unknown_transaction_state(transaction.transactionState))
+            Logger.appleWarning(Strings.storeKit.sk1_unknown_transaction_state(state))
         }
     }
 
