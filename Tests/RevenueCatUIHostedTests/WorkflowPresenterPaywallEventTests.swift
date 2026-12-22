@@ -71,7 +71,7 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         let bridge = controller.presentationBridgeForTesting
         let deliverLateSwiftUIDismissal = {
             // SwiftUI can render again and register A’s disappearing view with B’s ID.
-            bridge.stageSwiftUIWorkflowDismissal(for: bridge.workflowPresentationID) {
+            bridge.stageSwiftUIWorkflowDismissal(for: bridge.workflowPresentationID) { _ in
                 XCTFail("The delayed SwiftUI callback must not stage a UIKit dismissal")
             }
         }

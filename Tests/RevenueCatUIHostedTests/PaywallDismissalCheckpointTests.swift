@@ -19,6 +19,14 @@ import XCTest
 final class PaywallDismissalCheckpointTests: TestCase {
 
     func testUIKitExitOfferDismissalRecordsOnePaywallClose() async throws {
+        try await self.assertUIKitExitOffer(completed: false)
+    }
+
+    func testUIKitCompletedExitOfferPreservesOriginalPaywallClose() async throws {
+        try await self.assertUIKitExitOffer(completed: true)
+    }
+
+    private func assertUIKitExitOffer(completed: Bool) async throws {
         try await self.withHostedPurchases { _, host, recorder in
             let offering = TestData.offeringWithMultiPackagePaywall
             let controller = PaywallViewController(offering: offering)
@@ -33,7 +41,12 @@ final class PaywallDismissalCheckpointTests: TestCase {
             await expect(exitOffer.displayedOffering?.identifier).toEventually(equal(offering.identifier))
             await expect(self.closeCount(recorder)).toNever(beGreaterThan(0), until: .milliseconds(200))
 
-            await exitOffer.dismiss(animated: false)
+            if completed {
+                exitOffer.completeAndDismiss()
+                await expect(host.presentedViewController).toEventually(beNil())
+            } else {
+                await exitOffer.dismiss(animated: false)
+            }
             await self.assertCloseCount(1, recorder: recorder)
         }
     }
@@ -42,11 +55,11 @@ final class PaywallDismissalCheckpointTests: TestCase {
         try await self.assertSwiftUIExitOffer(completion: nil)
     }
 
-    func testSwiftUIExitOfferPurchaseRecordsNoPaywallClose() async throws {
+    func testSwiftUIExitOfferPurchasePreservesOriginalPaywallClose() async throws {
         try await self.assertSwiftUIExitOffer(completion: .purchase)
     }
 
-    func testSwiftUIExitOfferRestoreRecordsNoPaywallClose() async throws {
+    func testSwiftUIExitOfferRestorePreservesOriginalPaywallClose() async throws {
         try await self.assertSwiftUIExitOffer(completion: .restore)
     }
 
@@ -144,7 +157,7 @@ final class PaywallDismissalCheckpointTests: TestCase {
                 state.isMainPresented = false
             }
             await expect(state.didFinish).toEventually(beTrue())
-            await self.assertCloseCount(completion == nil ? 1 : 0, recorder: recorder)
+            await self.assertCloseCount(showsExitOffer || completion == nil ? 1 : 0, recorder: recorder)
         }
     }
 

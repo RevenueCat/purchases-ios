@@ -1449,15 +1449,18 @@ extension PurchaseHandler {
     func makeFlowDismissalHandler(
         presentationContext: PresentationContext?,
         source: StandardCheckpointCoordinator.FlowDismissalSource
-    ) -> (@MainActor () -> Void)? {
+    ) -> (@MainActor (Bool) -> Void)? {
         guard let purchases = self.purchases as? Purchases else { return nil }
-        let dismissal = StandardCheckpointCoordinator.FlowDismissal(
-            date: Date(),
-            appUserID: self.appUserID,
-            presentationContext: presentationContext,
-            source: source
-        )
-        return { [weak purchases] in
+        let date = Date()
+        let appUserID = self.appUserID
+        return { [weak purchases] allowsPresentation in
+            let dismissal = StandardCheckpointCoordinator.FlowDismissal(
+                date: date,
+                appUserID: appUserID,
+                presentationContext: presentationContext,
+                source: source,
+                allowsPresentation: allowsPresentation
+            )
             _ = Task<Void, Never> { @MainActor in
                 await purchases?.flowDismissed(dismissal)
             }

@@ -115,7 +115,8 @@ public class PaywallViewController: UIViewController {
     private var exitOfferOffering: Offering?
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
-    private final var confirmDismissalBeforeExitOffer: (@MainActor () -> Void)?
+    private final var confirmDismissalBeforeExitOffer: (@MainActor (Bool) -> Void)?
+    private final var exitOfferConverted = false
     #endif
 
     /// Whether this controller resolves and presents exit offers.
@@ -633,7 +634,7 @@ public class PaywallViewController: UIViewController {
         if self.isBeingDismissed && !self.isDismissingForExitOffer {
             self.configuration.presentationBridge.trackWorkflowDismissal()
             #if os(iOS) && !targetEnvironment(macCatalyst)
-            self.takeWorkflowDismissalConfirmation()()
+            self.confirmWorkflowDismissal()
             #endif
             _ = self.purchaseHandler.trackPaywallClose()
             self.purchaseHandler.resetForNewSession()
@@ -647,7 +648,7 @@ public class PaywallViewController: UIViewController {
             #if os(iOS) && !targetEnvironment(macCatalyst)
             self.configuration.presentationBridge.trackWorkflowDismissal()
             if !self.isDismissingForExitOffer {
-                self.takeWorkflowDismissalConfirmation()()
+                self.confirmWorkflowDismissal()
             }
             #endif
         }
@@ -791,7 +792,7 @@ public class PaywallViewController: UIViewController {
     /// Handles dismissal requests, checking for exit offers before calling the original handler.
     private func handleDismissalRequest() {
         #if os(iOS) && !targetEnvironment(macCatalyst)
-        self.discardExitOfferHandoffIfCompleted()
+        self.recordPaywallCompletionIfNeeded()
         #endif
         // If purchased, dismiss immediately without showing exit offer
         guard !self.purchaseHandler.hasPurchasedInSession else {
@@ -866,7 +867,7 @@ public class PaywallViewController: UIViewController {
         self.dismiss(animated: true) { [weak self, weak presenter] in
             guard let self else {
                 #if os(iOS) && !targetEnvironment(macCatalyst)
-                confirmWorkflowDismissal()
+                confirmWorkflowDismissal(true)
                 #endif
                 return
             }
@@ -916,7 +917,7 @@ public class PaywallViewController: UIViewController {
             self.purchaseHandler.resetForNewSession()
             delegate?.paywallViewControllerWasDismissed?(self)
             #if os(iOS) && !targetEnvironment(macCatalyst)
-            controller.takeWorkflowDismissalConfirmation()()
+            controller.confirmWorkflowDismissal()
             #endif
             return
         }
@@ -928,7 +929,7 @@ public class PaywallViewController: UIViewController {
         presenter.present(controller, animated: true)
         #if os(iOS) && !targetEnvironment(macCatalyst)
         if controller.presentingViewController == nil {
-            controller.takeWorkflowDismissalConfirmation()()
+            controller.confirmWorkflowDismissal()
         }
         #endif
     }
@@ -938,7 +939,7 @@ public class PaywallViewController: UIViewController {
         guard self.isBeingDismissed || self.isMovingFromParent else { return }
         let bridge = self.configuration.presentationBridge
         let presentationID = bridge.workflowPresentationID
-        self.discardExitOfferHandoffIfCompleted()
+        self.recordPaywallCompletionIfNeeded()
         guard self.configuration.mode.isFullScreen,
               let source = bridge.displayedWorkflowDismissalSource(),
               let work = self.purchaseHandler.makeFlowDismissalHandler(
@@ -950,23 +951,29 @@ public class PaywallViewController: UIViewController {
         bridge.stageWorkflowDismissal(for: presentationID, work)
     }
 
+    private final func confirmWorkflowDismissal() {
+        self.takeWorkflowDismissalConfirmation()(true)
+    }
+
     /// Carries the original Flow's bridge through the exit offer without retaining its controller.
-    private final func takeWorkflowDismissalConfirmation() -> @MainActor () -> Void {
-        self.discardExitOfferHandoffIfCompleted()
+    private final func takeWorkflowDismissalConfirmation() -> @MainActor (Bool) -> Void {
+        self.recordPaywallCompletionIfNeeded()
         let previousConfirmation = self.confirmDismissalBeforeExitOffer
         self.confirmDismissalBeforeExitOffer = nil
         let bridge = self.configuration.presentationBridge
-        let confirmation = bridge.workflowDismissalConfirmation(for: bridge.workflowPresentationID)
-        return {
-            previousConfirmation?()
-            confirmation()
+        let presentationID = bridge.workflowPresentationID
+        let converted = self.exitOfferConverted
+        self.exitOfferConverted = false
+        return { allowsPresentation in
+            previousConfirmation?(allowsPresentation && !converted)
+            bridge.workflowDismissalDidComplete(for: presentationID, allowsPresentation: allowsPresentation)
         }
     }
 
-    private final func discardExitOfferHandoffIfCompleted() {
-        // An exit offer that converts the customer completes the original presentation.
+    private final func recordPaywallCompletionIfNeeded() {
         if self.purchaseHandler.hasCompletedPaywallInSession {
-            self.confirmDismissalBeforeExitOffer = nil
+            // Remember conversion before the purchase handler resets for the next presentation.
+            self.exitOfferConverted = self.confirmDismissalBeforeExitOffer != nil
             let bridge = self.configuration.presentationBridge
             bridge.discardWorkflowDismissal(for: bridge.workflowPresentationID)
         }
@@ -1053,7 +1060,7 @@ extension PaywallViewController: UIAdaptivePresentationControllerDelegate {
     // swiftlint:disable:next missing_docs
     public func presentationControllerWillDismiss(_ presentationController: UIPresentationController) {
         #if os(iOS) && !targetEnvironment(macCatalyst)
-        self.discardExitOfferHandoffIfCompleted()
+        self.recordPaywallCompletionIfNeeded()
         #endif
         // Dismissal is happening (we allowed it) - clean up
         _ = self.purchaseHandler.trackPaywallClose()

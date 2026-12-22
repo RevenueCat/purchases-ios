@@ -128,7 +128,14 @@ final class ExitOfferPresenter: ObservableObject {
         guard presentationID == self.workflowPresentationID else { return }
         self.presentedExitOffer = nil
         self.exitOfferOffering = nil
-        self.finishPaywallPresentation(for: presentationID)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // The original close still happened even if the exit offer converted.
+        self.mainPaywallBridge.workflowDismissalDidComplete(
+            for: presentationID,
+            allowsPresentation: !self.purchaseHandler.hasCompletedPaywallInSession
+        )
+        #endif
+        self.purchaseHandler.resetForNewSession()
     }
 
 }

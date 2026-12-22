@@ -45,6 +45,7 @@ final class StandardCheckpointCoordinator: NSObject {
         let appUserID: String
         let presentationContext: PresentationContext?
         let source: FlowDismissalSource
+        let allowsPresentation: Bool
 
         var checkpointIdentifiers: [StandardCheckpointIdentifier] {
             switch self.source {

@@ -740,7 +740,7 @@ extension CheckpointsManager {
                         appUserID: dismissal.appUserID,
                         presentationContext: dismissal.presentationContext
                     ),
-                    allowsPresentation: true,
+                    allowsPresentation: dismissal.allowsPresentation,
                     isPurchasesCurrent: isPurchasesCurrent,
                     canPresentInScene: canPresentInScene
                 )
