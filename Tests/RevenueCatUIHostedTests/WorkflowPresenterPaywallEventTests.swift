@@ -279,7 +279,8 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         await self.fulfillment(of: [ended], timeout: 3)
         await expect(presentedPaywall.displayedOffering).toEventually(beNil())
         await self.fulfillment(of: [closeHits], timeout: 3)
-        XCTAssertEqual(dismissalIdentifiers, usesFlow ? ["$flow_closed", "$paywall_closed"] : ["$paywall_closed"])
+        let expectedIdentifiers = usesFlow ? ["$flow_closed", "$paywall_closed"] : ["$paywall_closed"]
+        XCTAssertEqual(dismissalIdentifiers.sorted(), expectedIdentifiers)
         XCTAssertEqual(Set(dismissalTraces).count, dismissalIdentifiers.count)
 
         let sourceTypes = listener.flowEvents.compactMap { $0.property(for: FlowEvent.Keys.eventType) }

@@ -715,7 +715,7 @@ final class CheckpointsManagerTests: TestCase {
             canPresent: { true }
         )
 
-        XCTAssertEqual(resolvedIdentifiers, ["$app_foregrounded", "$app_session_started"])
+        XCTAssertEqual(resolvedIdentifiers.sorted(), ["$app_foregrounded", "$app_session_started"])
         XCTAssertEqual(Set(traceIDs).count, 2)
         XCTAssertEqual(presenter.presentations.map(\.checkpointIdentifier), ["$app_foregrounded"])
     }
@@ -1014,7 +1014,7 @@ final class CheckpointsManagerTests: TestCase {
         resume.resume()
         _ = try await original.value
         await self.fulfillment(of: [followUpFinished], timeout: 1)
-        XCTAssertEqual(resolvedIdentifiers, ["original", "$flow_closed", "$paywall_closed"])
+        XCTAssertEqual(resolvedIdentifiers.dropFirst().sorted(), ["$flow_closed", "$paywall_closed"])
         XCTAssertEqual(Set(dismissalTraces).count, 2)
         XCTAssertEqual(presenter.presentations.map(\.checkpointIdentifier), ["original", "$flow_closed"])
     }
@@ -1065,7 +1065,7 @@ final class CheckpointsManagerTests: TestCase {
         ), isPurchasesCurrent: { true })
 
         let hits = listener.hits.filter { ["$flow_closed", "$paywall_closed"].contains($0.identifier) }
-        XCTAssertEqual(hits.map(\.identifier), ["$flow_closed", "$paywall_closed"])
+        XCTAssertEqual(hits.map(\.identifier).sorted(), ["$flow_closed", "$paywall_closed"])
         XCTAssertEqual(hits.map(\.checkpointType), ["standard", "standard"])
         XCTAssertTrue(presenter.presentations.isEmpty)
     }
@@ -1101,6 +1101,85 @@ final class CheckpointsManagerTests: TestCase {
 
         XCTAssertEqual(expectedUserIDs, ["user-a"])
         XCTAssertTrue(presenter.presentations.isEmpty)
+    }
+
+    func testFasterSessionMatchWaitsForForegroundMatch() async throws {
+        try await self.assertSecondaryResolvesFirst(
+            primary: .appForegrounded,
+            secondary: .appSessionStarted,
+            resolvePrimary: { .matchedWorkflow(Self.workflow()) },
+            expectedPresentation: .appForegrounded
+        )
+    }
+
+    func testFasterPaywallMatchWaitsForFlowMatch() async throws {
+        try await self.assertSecondaryResolvesFirst(
+            primary: .flowClosed,
+            secondary: .paywallClosed,
+            resolvePrimary: { .matchedWorkflow(Self.workflow()) },
+            expectedPresentation: .flowClosed
+        )
+    }
+
+    func testFasterPaywallMatchPresentsWhenFlowDoesNotMatch() async throws {
+        try await self.assertSecondaryResolvesFirst(
+            primary: .flowClosed,
+            secondary: .paywallClosed,
+            resolvePrimary: { .noAction(.noMatch) },
+            expectedPresentation: .paywallClosed
+        )
+    }
+
+    func testFasterSessionMatchPresentsWhenForegroundResolutionFails() async throws {
+        try await self.assertSecondaryResolvesFirst(
+            primary: .appForegrounded,
+            secondary: .appSessionStarted,
+            resolvePrimary: { throw NSError(domain: "foreground", code: 1) },
+            expectedPresentation: .appSessionStarted
+        )
+    }
+
+    private func assertSecondaryResolvesFirst(
+        primary: StandardCheckpointIdentifier,
+        secondary: StandardCheckpointIdentifier,
+        resolvePrimary: @escaping () throws -> CheckpointResolution,
+        expectedPresentation: StandardCheckpointIdentifier
+    ) async throws {
+        let primaryStarted = self.expectation(description: "Primary resolution suspended")
+        let secondaryResolved = self.expectation(description: "Secondary resolved independently")
+        var resumePrimary: CheckedContinuation<Void, Never>?
+        var traces: [String: String] = [:]
+        let presenter = MockWorkflowPresenter()
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { identifier, params in
+                traces[identifier] = params.traceID
+                if identifier == primary.rawValue {
+                    await withCheckedContinuation { continuation in
+                        resumePrimary = continuation
+                        primaryStarted.fulfill()
+                    }
+                    return try resolvePrimary()
+                }
+                XCTAssertEqual(identifier, secondary.rawValue)
+                secondaryResolved.fulfill()
+                return .matchedWorkflow(Self.workflow())
+            },
+            workflowPresenter: presenter
+        )
+
+        let batch = Task {
+            try await manager.executeAutomaticCheckpoints(
+                [primary, secondary],
+                makeParams: { _ in .init(checkpointType: .standard) },
+                canPresent: { true }
+            )
+        }
+        await self.fulfillment(of: [primaryStarted, secondaryResolved], timeout: 2)
+        XCTAssertTrue(presenter.presentations.isEmpty)
+        XCTAssertEqual(Set(traces.values).count, 2)
+        resumePrimary?.resume()
+        try await batch.value
+        XCTAssertEqual(presenter.presentations.map(\.checkpointIdentifier), [expectedPresentation.rawValue])
     }
 
     func testForegroundMatchPresentsWhileSessionResolutionIsSuspended() async throws {

@@ -832,21 +832,25 @@ extension CheckpointsManager {
     ) async throws {
         guard let appUserID = self.appUserIDProvider() else { return }
         let generation = self.presentationGeneration
+        let selection = AutomaticCheckpointSelection()
         try await withThrowingTaskGroup(of: Void.self) { group in
-            var selectedPresentation = false
-            for identifier in identifiers {
+            for (priority, identifier) in identifiers.enumerated() {
                 try Task.checkCancellation()
                 guard self.appUserIDProvider() == appUserID else { break }
-                // Resolving also records the hit, even when an earlier match owns presentation.
                 let invocation = CheckpointInvocation(identifier: identifier.rawValue, params: makeParams(appUserID))
-                guard let resolution = try? await self.resolveInvocation(invocation) else { continue }
-                if case .noAction = resolution { continue }
-                guard allowsPresentation, !selectedPresentation else { continue }
-                selectedPresentation = true
                 group.addTask { @MainActor in
+                    // Resolution records each hit, even when another match already owns presentation.
+                    let resolution = try? await self.resolveInvocation(invocation)
+                    guard allowsPresentation,
+                          let match = selection.record(
+                              priority: priority,
+                              invocation: invocation,
+                              resolution: resolution
+                          ) else { return }
+                    try Task.checkCancellation()
                     try await self.presentAutomaticCheckpoint(
-                        invocation: invocation,
-                        resolution: resolution,
+                        invocation: match.invocation,
+                        resolution: match.resolution,
                         appUserID: appUserID,
                         generation: generation,
                         canPresent: canPresent
@@ -894,6 +898,36 @@ extension CheckpointsManager {
             kind: .flowResultSyncFailed,
             reportsLifecycleEvents: false
         )
+    }
+
+}
+
+/// Buffer faster secondary results until all higher priorities have declined.
+@available(iOS 15.0, *)
+@MainActor
+private final class AutomaticCheckpointSelection {
+
+    typealias Match = (invocation: CheckpointInvocation, resolution: CheckpointResolution)
+
+    private var results: [Int: (invocation: CheckpointInvocation, resolution: CheckpointResolution?)] = [:]
+    private var nextPriority = 0
+    private var selected = false
+
+    func record(
+        priority: Int,
+        invocation: CheckpointInvocation,
+        resolution: CheckpointResolution?
+    ) -> Match? {
+        guard !self.selected else { return nil }
+        self.results[priority] = (invocation, resolution)
+        while let result = self.results.removeValue(forKey: self.nextPriority) {
+            self.nextPriority += 1
+            guard let resolution = result.resolution else { continue }
+            if case .noAction = resolution { continue }
+            self.selected = true
+            return (result.invocation, resolution)
+        }
+        return nil
     }
 
 }
