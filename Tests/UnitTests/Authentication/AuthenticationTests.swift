@@ -289,6 +289,24 @@ class AuthenticationTests: TestCase {
         expect(self.internalDelegate.invokedAuthenticatorDidChangeIdentity) == false
     }
 
+    func testTokenSaveFailureDuringAUserInitiatedLogInIsReportedToTheDelegate() {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockLogInWithIdentityResult = .failure(.missingAppUserID())
+        self.secureItemStorage.identifiersFailingToSave = ["RC-tokens-\(Self.newAppUserID)"]
+        let tokenManager = self.tokenManager!
+        self.identityManager.onLogInWithIdentity = {
+            tokenManager.saveTokens(refreshToken: "refresh",
+                                    accessToken: "access",
+                                    idToken: nil,
+                                    for: Self.newAppUserID)
+        }
+
+        authentication.logIn(using: .anonymous) { _, _ in }
+
+        // the login's own failure goes to its completion, but the save failure has nowhere else to go
+        expect(self.authenticationDelegate.invokedAuthenticatorDidEncounterErrorCount) == 1
+    }
+
     func testLogInUsingIdentityPassesTheProvidedIdentityToTheIdentityManager() {
         let authentication = self.makeAuthentication(tokenManagerEnabled: true)
         self.identityManager.mockLogInWithIdentityResult = .failure(.missingAppUserID())

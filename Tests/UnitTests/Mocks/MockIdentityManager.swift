@@ -79,12 +79,15 @@ class MockIdentityManager: IdentityManager {
     var invokedLogInWithIdentity = false
     var invokedLogInWithIdentityCount = 0
     var invokedLogInWithIdentityParametersList: [Identity] = []
+    /// Runs while the login is in progress, before it completes.
+    var onLogInWithIdentity: (() -> Void)?
 
     override func logIn(identity: Identity, completion: @escaping IdentityAPI.LogInResponseHandler) {
         self.invokedLogInWithIdentity = true
         self.invokedLogInWithIdentityCount += 1
         self.invokedLogInWithIdentityParametersList.append(identity)
 
+        self.onLogInWithIdentity?()
         completion(self.mockLogInWithIdentityResult)
     }
 

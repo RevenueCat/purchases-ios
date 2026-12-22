@@ -262,20 +262,6 @@ class TokenManagerTests: TestCase {
         expect(manager.idToken(for: "other-user")) == "other-id"
     }
 
-    // MARK: - deleteAccessToken(for:)
-
-    func testDeleteAccessTokenOnlyRemovesTheAccessToken() {
-        let manager = TokenManager(enabled: true, storage: self.storage)
-        manager.currentUserProvider = self.userProvider
-        manager.saveTokens(refreshToken: "refresh", accessToken: "access", idToken: "id", for: "test-user")
-
-        manager.deleteAccessToken(for: "test-user")
-
-        expect(manager.currentAccessToken).to(beNil())
-        expect(manager.currentRefreshToken) == "refresh"
-        expect(manager.currentIDToken) == "id"
-    }
-
     // MARK: - reportTokenUpdate
 
     func testReportTokenUpdateIsNilByDefault() {
@@ -534,8 +520,261 @@ class TokenManagerTests: TestCase {
 
         manager.saveTokens(refreshToken: "refresh", accessToken: "access", idToken: "id", for: "test-user")
 
-        expect(self.storage.saveCallCount) == 3
+        expect(self.storage.saveCallCount) == 1
         expect(self.storage.lastSaveAttributes?.includedInBackup) == false
+    }
+
+    // MARK: - Single token item
+
+    func testSaveTokensWritesASingleItem() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+
+        manager.saveTokens(refreshToken: "refresh", accessToken: "access", idToken: "id", for: "test-user")
+
+        expect(self.storage.invokedSaveItemIdentifiers) == [Self.tokensIdentifier]
+        expect(Array(self.storage.storedItems.keys)) == [Self.tokensIdentifier]
+    }
+
+    func testSavedTokensRoundTripThroughANewManager() {
+        TokenManager(enabled: true, storage: self.storage)
+            .saveTokens(refreshToken: "refresh", accessToken: "access", idToken: "id", for: "test-user")
+
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+
+        expect(manager.currentRefreshToken) == "refresh"
+        expect(manager.currentAccessToken) == "access"
+        expect(manager.currentIDToken) == "id"
+    }
+
+    func testDeleteTokensDeletesTheItem() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.saveTokens(refreshToken: "refresh", accessToken: "access", idToken: "id", for: "test-user")
+
+        manager.deleteTokens(for: "test-user")
+
+        expect(self.storage.storedItems).to(beEmpty())
+    }
+
+    func testFailedSaveKeepsThePreviousTokensTogether() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        manager.saveTokens(refreshToken: "refresh-1", accessToken: "access-1", idToken: "id-1", for: "test-user")
+
+        self.storage.identifiersFailingToSave = [Self.tokensIdentifier]
+        manager.saveTokens(refreshToken: "refresh-2", accessToken: "access-2", idToken: "id-2", for: "test-user")
+
+        expect(manager.currentRefreshToken) == "refresh-1"
+        expect(manager.currentAccessToken) == "access-1"
+        expect(manager.currentIDToken) == "id-1"
+    }
+
+    func testUndecodableTokensAreTreatedAsAbsent() {
+        self.storage.storedItems[Self.tokensIdentifier] = Data("not json".utf8)
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+
+        expect(manager.currentRefreshToken).to(beNil())
+        expect(manager.currentAccessToken).to(beNil())
+        expect(manager.currentIDToken).to(beNil())
+    }
+
+    func testSaveTokensReportsAFailureToSaveThem() {
+        self.storage.identifiersFailingToSave = [Self.tokensIdentifier]
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        var reportedResult: Result<String?, PublicError>?
+        var reportedFailure: PublicError?
+        manager.reportTokenUpdate = { reportedResult = $0 }
+        manager.reportTokenSaveFailure = { reportedFailure = $0 }
+
+        manager.saveTokens(refreshToken: "refresh", accessToken: "access", idToken: "id", for: "test-user")
+
+        expect(reportedFailure).toNot(beNil())
+        expect(reportedResult).to(beNil())
+    }
+
+    func testDeleteTokensReportsAFailureToDeleteThem() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.saveTokens(refreshToken: "refresh", accessToken: "access", idToken: "id", for: "test-user")
+        self.storage.identifiersFailingToDelete = [Self.tokensIdentifier]
+        var reportedFailure: PublicError?
+        manager.reportTokenSaveFailure = { reportedFailure = $0 }
+
+        manager.deleteTokens(for: "test-user")
+
+        expect(reportedFailure).toNot(beNil())
+    }
+
+    func testSaveTokensReportsTheNewTokenWhenLegacyTokensCantBeDeleted() {
+        self.seedLegacyTokens()
+        self.storage.identifiersFailingToDelete = Set(Self.legacyIdentifiers)
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        var reportedResult: Result<String?, PublicError>?
+        var reportedFailure: PublicError?
+        manager.reportTokenUpdate = { reportedResult = $0 }
+        manager.reportTokenSaveFailure = { reportedFailure = $0 }
+
+        manager.saveTokens(refreshToken: "refresh", accessToken: "access", idToken: "id", for: "test-user")
+
+        expect(reportedResult?.value) == "access"
+        expect(reportedFailure).to(beNil())
+    }
+
+    func testLogoutThatCantSaveItsEmptyItemStillDeletesEverything() {
+        self.seedLegacyTokens()
+        self.storage.identifiersFailingToSave = [Self.tokensIdentifier]
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        var reportedFailure: PublicError?
+        manager.reportTokenSaveFailure = { reportedFailure = $0 }
+
+        manager.deleteTokens(for: "test-user")
+
+        expect(reportedFailure).to(beNil())
+        expect(self.storage.storedItems).to(beEmpty())
+    }
+
+    // MARK: - Legacy token migration
+
+    func testLegacyTokensAreMigratedOnRead() {
+        self.seedLegacyTokens()
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+
+        expect(manager.currentRefreshToken) == "legacy-refresh"
+        expect(manager.currentAccessToken) == "legacy-access"
+        expect(manager.currentIDToken) == "legacy-id"
+        expect(Array(self.storage.storedItems.keys)) == [Self.tokensIdentifier]
+        expect(self.storage.lastSaveAttributes?.includedInBackup) == false
+    }
+
+    func testMigratedLegacyTokensSurviveANewManager() {
+        self.seedLegacyTokens()
+        expect(TokenManager(enabled: true, storage: self.storage).refreshToken(for: "test-user")) == "legacy-refresh"
+
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+
+        expect(manager.currentRefreshToken) == "legacy-refresh"
+        expect(manager.currentAccessToken) == "legacy-access"
+        expect(manager.currentIDToken) == "legacy-id"
+    }
+
+    func testLegacyTokensAreKeptWhenTheirMigrationFails() {
+        self.seedLegacyTokens()
+        self.storage.identifiersFailingToSave = [Self.tokensIdentifier]
+        let manager = TokenManager(enabled: true, storage: self.storage)
+
+        expect(manager.refreshToken(for: "test-user")) == "legacy-refresh"
+        expect(Set(self.storage.storedItems.keys)) == Set(Self.legacyIdentifiers)
+    }
+
+    func testSavedTokensReplaceLegacyTokens() {
+        self.seedLegacyTokens()
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+
+        manager.saveTokens(refreshToken: "refresh", accessToken: "access", idToken: "id", for: "test-user")
+
+        expect(manager.currentRefreshToken) == "refresh"
+        expect(Array(self.storage.storedItems.keys)) == [Self.tokensIdentifier]
+    }
+
+    func testDeleteTokensAlsoDeletesLegacyTokens() {
+        self.seedLegacyTokens()
+        TokenManager(enabled: true, storage: self.storage).deleteTokens(for: "test-user")
+
+        let manager = TokenManager(enabled: true, storage: self.storage)
+
+        expect(manager.refreshToken(for: "test-user")).to(beNil())
+        // only the empty item the logout saved is left
+        expect(Array(self.storage.storedItems.keys)) == [Self.tokensIdentifier]
+    }
+
+    func testLegacyTokensAreNotMigratedWhenOneCantBeRead() {
+        self.seedLegacyTokens()
+        self.storage.identifiersFailingToRead = ["RC-refresh-test-user"]
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+
+        expect(manager.currentAccessToken).to(beNil())
+        expect(Set(self.storage.storedItems.keys)) == Set(Self.legacyIdentifiers)
+
+        self.storage.identifiersFailingToRead = []
+
+        expect(manager.currentRefreshToken) == "legacy-refresh"
+        expect(manager.currentAccessToken) == "legacy-access"
+        expect(manager.currentIDToken) == "legacy-id"
+        expect(Array(self.storage.storedItems.keys)) == [Self.tokensIdentifier]
+    }
+
+    func testLegacyTokensAreLookedForAgainAfterTheirReadsFail() {
+        self.seedLegacyTokens()
+        self.storage.identifiersFailingToRead = Set(Self.legacyIdentifiers)
+        let manager = TokenManager(enabled: true, storage: self.storage)
+
+        expect(manager.refreshToken(for: "test-user")).to(beNil())
+
+        self.storage.identifiersFailingToRead = []
+
+        expect(manager.refreshToken(for: "test-user")) == "legacy-refresh"
+    }
+
+    func testDeleteTokensDeletesLegacyTokensThatCantBeRead() {
+        self.seedLegacyTokens()
+        self.storage.identifiersFailingToRead = Set(Self.legacyIdentifiers)
+        let manager = TokenManager(enabled: true, storage: self.storage)
+
+        manager.deleteTokens(for: "test-user")
+        self.storage.identifiersFailingToRead = []
+
+        expect(manager.refreshToken(for: "test-user")).to(beNil())
+        expect(TokenManager(enabled: true, storage: self.storage).refreshToken(for: "test-user")).to(beNil())
+        // only the empty item the logout saved is left
+        expect(Array(self.storage.storedItems.keys)) == [Self.tokensIdentifier]
+    }
+
+    func testDeleteTokensDoesNotLetLegacyTokensThatCantBeDeletedComeBack() {
+        self.seedLegacyTokens()
+        self.storage.identifiersFailingToDelete = Set(Self.legacyIdentifiers)
+        let manager = TokenManager(enabled: true, storage: self.storage)
+
+        manager.deleteTokens(for: "test-user")
+
+        expect(manager.refreshToken(for: "test-user")).to(beNil())
+        expect(TokenManager(enabled: true, storage: self.storage).refreshToken(for: "test-user")).to(beNil())
+    }
+
+    func testLegacyTokensThatCouldntBeDeletedAreDeletedByTheNextLogout() {
+        self.seedLegacyTokens()
+        self.storage.identifiersFailingToDelete = Set(Self.legacyIdentifiers)
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.deleteTokens(for: "test-user")
+
+        self.storage.identifiersFailingToDelete = []
+        manager.deleteTokens(for: "test-user")
+
+        // only the empty item the logout saved is left
+        expect(Array(self.storage.storedItems.keys)) == [Self.tokensIdentifier]
+    }
+
+    func testFailedSaveKeepsLegacyTokens() {
+        self.seedLegacyTokens()
+        self.storage.identifiersFailingToSave = [Self.tokensIdentifier]
+        let manager = TokenManager(enabled: true, storage: self.storage)
+
+        manager.saveTokens(refreshToken: "refresh", accessToken: "access", idToken: "id", for: "test-user")
+
+        expect(Set(self.storage.storedItems.keys)) == Set(Self.legacyIdentifiers)
+    }
+
+    func testLegacyTokensAreLookedForOncePerUser() {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+
+        _ = manager.refreshToken(for: "test-user")
+        _ = manager.refreshToken(for: "test-user")
+
+        let legacyReads = self.storage.invokedReadItemIdentifiers.filter { Self.legacyIdentifiers.contains($0) }
+        expect(legacyReads.count) == Self.legacyIdentifiers.count
     }
 
     // MARK: - tokenRefreshRequest(for:response:duplicateRequestHandler:)
@@ -856,6 +1095,24 @@ class TokenManagerTests: TestCase {
         expect(reportedError).to(matchError(networkError.asPublicError))
     }
 
+    func testHandleTokenRefreshResponseReportsAFailureToSaveTheTokens() {
+        self.storage.identifiersFailingToSave = [Self.tokensIdentifier]
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        var reportedResult: Result<String?, PublicError>?
+        manager.reportTokenUpdate = { reportedResult = $0 }
+
+        let didHandle = manager.handleTokenRefreshResponse(.success(Self.makeTokenResponse(
+            accessToken: "new-access",
+            idToken: "new-id",
+            refreshToken: "new-refresh"
+        )))
+
+        // the refresh succeeded, so the waiting requests are still retried
+        expect(didHandle) == true
+        expect(reportedResult?.error).toNot(beNil())
+    }
+
     func testHandleTokenRefreshResponseReportsAnErrorWhenTheResponseIsNotSuccessful() {
         let manager = TokenManager(enabled: true, storage: self.storage)
         manager.currentUserProvider = self.userProvider
@@ -1104,6 +1361,16 @@ extension TokenManagerTests {
         KeychainDPoPStrategy.storageIdentifier,
         SecureEnclaveDPoPStrategy.storageIdentifier
     ]
+
+    static let tokensIdentifier = "RC-tokens-test-user"
+    static let legacyIdentifiers = ["RC-refresh-test-user", "RC-access-test-user", "RC-id-test-user"]
+
+    /// Saves "test-user"'s tokens as separate items, the way they were saved before being combined.
+    private func seedLegacyTokens() {
+        self.storage.storedItems["RC-refresh-test-user"] = Data("legacy-refresh".utf8)
+        self.storage.storedItems["RC-access-test-user"] = Data("legacy-access".utf8)
+        self.storage.storedItems["RC-id-test-user"] = Data("legacy-id".utf8)
+    }
 
     /// An access token bound to `manager`'s DPoP key, using a thumbprint computed independently of the SDK.
     static func makeAccessToken(boundTo manager: TokenManager) throws -> String {

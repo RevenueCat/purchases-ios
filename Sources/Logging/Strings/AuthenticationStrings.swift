@@ -16,7 +16,11 @@ import Foundation
 enum AuthenticationStrings {
 
     case unknownItem(_ key: String)
-    case failedModification(_ key: String, _ error: any Error)
+    case unreadableTokens(_ key: String, _ error: any Error)
+    case migratedLegacyTokens(_ key: String)
+    case failedLegacyTokenMigration(_ key: String, _ error: any Error)
+    case failedToDeleteLegacyToken(_ key: String, _ error: any Error)
+    case failedToSaveTokens(_ error: any Error)
     case dpopKeyReadFailed(_ error: any Error)
     case dpopKeyRestoreFailed(_ error: any Error)
     case dpopSecureEnclaveKeyCreationFailed(_ error: any Error)
@@ -35,8 +39,16 @@ extension AuthenticationStrings: LogMessage {
         switch self {
         case .unknownItem(let key):
             return "Unknown secure item: \(key)"
-        case .failedModification(let key, let error):
-            return "Failed to modify item \(key): \(error)"
+        case .unreadableTokens(let key, let error):
+            return "Failed to read tokens \(key): \(error)"
+        case .migratedLegacyTokens(let key):
+            return "Migrated separately saved tokens to \(key)"
+        case .failedLegacyTokenMigration(let key, let error):
+            return "Failed to migrate separately saved tokens to \(key): \(error)"
+        case .failedToDeleteLegacyToken(let key, let error):
+            return "Failed to delete separately saved token \(key): \(error)"
+        case .failedToSaveTokens(let error):
+            return "Failed to save IAM tokens: \(error)"
         case .dpopKeyReadFailed(let error):
             return "Failed to read DPoP key: \(error)"
         case .dpopKeyRestoreFailed(let error):

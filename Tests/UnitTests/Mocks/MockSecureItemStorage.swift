@@ -28,6 +28,10 @@ final class MockSecureItemStorage: SecureItemStorage {
     var errorToThrow: SecureStorageError?
     /// Identifiers whose `saveItem`/`addItem` throw, while every other operation behaves normally.
     var identifiersFailingToSave: Set<String> = []
+    /// Identifiers whose `readItem` throws, while every other operation behaves normally.
+    var identifiersFailingToRead: Set<String> = []
+    /// Identifiers whose `deleteItem` throws, while every other operation behaves normally.
+    var identifiersFailingToDelete: Set<String> = []
 
     private(set) var invokedReadItemIdentifiers: [String] = []
 
@@ -52,6 +56,9 @@ final class MockSecureItemStorage: SecureItemStorage {
     func readItem(identifier: String) throws -> Data? {
         if let errorToThrow { throw errorToThrow }
         self.invokedReadItemIdentifiers.append(identifier)
+        if self.identifiersFailingToRead.contains(identifier) {
+            throw SecureStorageError(rawValue: errSecInteractionNotAllowed)
+        }
         return self.storedItems[identifier]
     }
 
@@ -78,6 +85,7 @@ final class MockSecureItemStorage: SecureItemStorage {
 
     func deleteItem(identifier: String) throws {
         if let errorToThrow { throw errorToThrow }
+        if self.identifiersFailingToDelete.contains(identifier) { throw SecureStorageError(rawValue: errSecIO) }
         self.deleteCallCount += 1
         self.invokedDeleteItemIdentifiers.append(identifier)
         self.lastDeleteIdentifier = identifier

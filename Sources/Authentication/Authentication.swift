@@ -99,6 +99,9 @@ public final class Authentication: NSObject {
         tokenManager.reportTokenUpdate = { [weak self] in
             self?.reportAuthenticationResult($0)
         }
+        tokenManager.reportTokenSaveFailure = { [weak self] in
+            self?.reportError($0)
+        }
     }
 
     /// Provide an app-specific alias for the current user
@@ -325,9 +328,15 @@ public final class Authentication: NSObject {
             // if we currently have user initiated requests going, then skip reporting this error via the delegate
             if self.ongoingUserInitiatedRequestCount.value > 0 { return }
 
-            self.operationDispatcher.dispatchOnMainThread {
-                delegate.authenticatorDidEncounterError(error)
-            }
+            self.reportError(error)
+        }
+    }
+
+    private func reportError(_ error: PublicError) {
+        guard let delegate else { return }
+
+        self.operationDispatcher.dispatchOnMainThread {
+            delegate.authenticatorDidEncounterError(error)
         }
     }
 

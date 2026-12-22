@@ -9,20 +9,6 @@ import Foundation
 
 class TokenManager {
 
-    fileprivate enum Key {
-        case refresh(String)
-        case access(String)
-        case id(String)
-
-        var identifier: String {
-            switch self {
-            case .refresh(let user): return "RC-refresh-\(user)"
-            case .access(let user): return "RC-access-\(user)"
-            case .id(let user): return "RC-id-\(user)"
-            }
-        }
-    }
-
     private struct CurrentTokenRefreshState {
         let request: HTTPRequest
         // the refreshed tokens belong to this user, even if the current user changes mid-refresh
@@ -31,7 +17,7 @@ class TokenManager {
     }
 
     let enabled: Bool
-    private let storage: any SecureItemStorage
+    private let tokenStorage: TokenStorage
     private let dpop: (any DPoPStrategy)?
     private let dateProvider: DateProvider
 
@@ -43,7 +29,7 @@ class TokenManager {
 
     init(enabled: Bool, storage: any SecureItemStorage, dateProvider: DateProvider = DateProvider()) {
         self.enabled = enabled
-        self.storage = storage
+        self.tokenStorage = TokenStorage(storage: storage)
         self.dateProvider = dateProvider
         // DPoP binds IAM tokens to this install's key, so it's only needed when IAM is enabled
         self.dpop = enabled ? Self.makeDPoPStrategy(storage: storage) : nil
@@ -57,6 +43,10 @@ class TokenManager {
     }
 
     var reportTokenUpdate: ((Result<String?, PublicError>) -> Void)?
+
+    /// Told when `saveTokens` or `deleteTokens` couldn't save the change. Unlike `reportTokenUpdate`'s failures, it
+    /// can happen during a login or logout the app started, whose completion doesn't hear about it.
+    var reportTokenSaveFailure: ((PublicError) -> Void)?
 
     var hasCurrentAccessToken: Bool { currentAccessToken != nil }
 
@@ -78,41 +68,31 @@ class TokenManager {
     }
 
     var currentRefreshToken: String? {
-        get {
-            guard enabled == true else { return nil }
-            guard let user = currentUser else { return nil }
-            return storage.string(for: .refresh(user))
-        }
-        set {
-            guard enabled == true else { return }
-            guard let user = currentUser else { return }
-            storage.setString(newValue, for: .refresh(user))
-        }
+        get { currentTokens?.refreshToken }
+        set { updateCurrentTokens { $0.refreshToken = newValue } }
     }
 
     var currentAccessToken: String? {
-        get {
-            guard enabled == true else { return nil }
-            guard let user = currentUser else { return nil }
-            return storage.string(for: .access(user))
-        }
-        set {
-            guard enabled == true else { return }
-            guard let user = currentUser else { return }
-            storage.setString(newValue, for: .access(user))
-        }
+        get { currentTokens?.accessToken }
+        set { updateCurrentTokens { $0.accessToken = newValue } }
     }
 
     var currentIDToken: String? {
-        get {
-            guard enabled == true else { return nil }
-            guard let user = currentUser else { return nil }
-            return storage.string(for: .id(user))
-        }
-        set {
-            guard enabled == true else { return }
-            guard let user = currentUser else { return }
-            storage.setString(newValue, for: .id(user))
+        get { currentTokens?.idToken }
+        set { updateCurrentTokens { $0.idToken = newValue } }
+    }
+
+    private var currentTokens: StoredTokens? {
+        guard enabled, let user = currentUser else { return nil }
+        return tokenStorage.tokens(for: user)
+    }
+
+    private func updateCurrentTokens(_ update: (inout StoredTokens) -> Void) {
+        guard enabled, let user = currentUser else { return }
+        do {
+            try tokenStorage.updateTokens(for: user, update)
+        } catch {
+            Logger.error(Strings.authentication.failedToSaveTokens(error))
         }
     }
 
@@ -121,7 +101,7 @@ class TokenManager {
     /// An ID token bound to a DPoP key this device no longer has is skipped: the backend refuses to link it,
     /// which would fail the login.
     func idToken(for user: String) -> String? {
-        guard let idToken = storage.string(for: .id(user)) else { return nil }
+        guard let idToken = tokenStorage.tokens(for: user)?.idToken else { return nil }
 
         if (try? self.isBoundToAnotherKey(idToken)) == true {
             Logger.warn(Strings.authentication.dpopIDTokenBoundToAnotherKey)
@@ -131,29 +111,42 @@ class TokenManager {
     }
 
     func refreshToken(for user: String) -> String? {
-        storage.string(for: .refresh(user))
+        tokenStorage.tokens(for: user)?.refreshToken
     }
 
+    /// Saves the tokens and reports the update. A failure to save them is reported instead.
     func saveTokens(refreshToken: String?, accessToken: String, idToken: String?, for userID: String) {
-        storeTokens(refreshToken: refreshToken, accessToken: accessToken, idToken: idToken, for: userID)
-        reportTokenUpdate?(.success(accessToken))
+        do {
+            try storeTokens(refreshToken: refreshToken, accessToken: accessToken, idToken: idToken, for: userID)
+            reportTokenUpdate?(.success(accessToken))
+        } catch {
+            reportTokenSaveFailure?(self.tokenWriteFailure(error))
+        }
     }
 
-    private func storeTokens(refreshToken: String?, accessToken: String, idToken: String?, for userID: String) {
-        storage.setString(refreshToken, for: .refresh(userID))
-        storage.setString(accessToken, for: .access(userID))
-        storage.setString(idToken, for: .id(userID))
+    /// - Throws: if the tokens couldn't be saved.
+    private func storeTokens(refreshToken: String?,
+                             accessToken: String,
+                             idToken: String?,
+                             for userID: String) throws {
+        let tokens = StoredTokens(refreshToken: refreshToken, accessToken: accessToken, idToken: idToken)
+        try tokenStorage.replaceTokens(tokens, for: userID)
     }
 
+    /// Deletes the tokens and reports the update. A failure to delete them is reported instead.
     func deleteTokens(for userID: String) {
-        storage.setString(nil, for: .refresh(userID))
-        storage.setString(nil, for: .access(userID))
-        storage.setString(nil, for: .id(userID))
-        reportTokenUpdate?(.success(nil))
+        do {
+            try tokenStorage.replaceTokens(StoredTokens(), for: userID)
+            reportTokenUpdate?(.success(nil))
+        } catch {
+            reportTokenSaveFailure?(self.tokenWriteFailure(error))
+        }
     }
 
-    func deleteAccessToken(for userID: String) {
-        storage.setString(nil, for: .access(userID))
+    /// Logs a failure to save or delete tokens, and returns the error to report for it.
+    private func tokenWriteFailure(_ error: Error) -> PublicError {
+        Logger.error(Strings.authentication.failedToSaveTokens(error))
+        return ErrorUtils.unknownError(message: "Failed to save the IAM tokens.", error: error).asPublicError
     }
 
     /// - Parameters:
@@ -202,9 +195,12 @@ class TokenManager {
         Logger.error(Strings.authentication.dpopTokensBoundToAnotherKey)
 
         if let user = self.currentUser {
-            storage.setString(nil, for: .refresh(user))
-            storage.setString(nil, for: .access(user))
-            storage.setString(nil, for: .id(user))
+            do {
+                try tokenStorage.replaceTokens(StoredTokens(), for: user)
+            } catch {
+                // the app is told to authenticate again below, which replaces these tokens anyway
+                Logger.error(Strings.authentication.failedToSaveTokens(error))
+            }
         }
 
         let error = ErrorUtils.unknownError(
@@ -306,14 +302,18 @@ class TokenManager {
                 let tokens = response.body
 
                 // always save: the refresh rotated this user's refresh token, so the old one is now useless
-                if let refreshUser {
-                    self.storeTokens(refreshToken: tokens.refreshToken,
-                                     accessToken: tokens.accessToken,
-                                     idToken: tokens.idToken,
-                                     for: refreshUser)
+                do {
+                    if let refreshUser {
+                        try self.storeTokens(refreshToken: tokens.refreshToken,
+                                             accessToken: tokens.accessToken,
+                                             idToken: tokens.idToken,
+                                             for: refreshUser)
+                    }
+                    reportedResult = .success(tokens.accessToken)
+                } catch {
+                    // the refresh still succeeded, so the waiting requests are retried
+                    reportedResult = .failure(self.tokenWriteFailure(error))
                 }
-
-                reportedResult = .success(tokens.accessToken)
                 didHandle = true
             } else {
                 // a non-successful response that somehow didn't get turned into an actual error
@@ -369,32 +369,6 @@ extension TokenManager {
 
         return self.startOrJoinRefresh(for: user, refreshToken: refreshToken,
                                        completion: { _ in completion() }, notifiesInitiator: true)
-    }
-
-}
-
-extension SecureItemStorage {
-
-    fileprivate func string(for key: TokenManager.Key) -> String? {
-        guard let data = try? self.readItem(identifier: key.identifier) else {
-            Logger.debug(Strings.authentication.unknownItem(key.identifier))
-            return nil
-        }
-        return String(bytes: data, encoding: .utf8)
-    }
-
-    fileprivate func setString(_ string: String?, for key: TokenManager.Key) {
-        let data = string.map { Data($0.utf8) }
-
-        // tokens may be bound to a DPoP key that never leaves this device, so they mustn't either
-        var attributes = SecureItemAttributes()
-        attributes.includedInBackup = false
-
-        do {
-            try self.modifyItem(identifier: key.identifier, contents: data, attributes: attributes)
-        } catch {
-            Logger.warn(Strings.authentication.failedModification(key.identifier, error))
-        }
     }
 
 }

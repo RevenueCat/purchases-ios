@@ -156,18 +156,6 @@ class MockTokenManager: TokenManager {
         self.invokedDeleteTokensParametersList.append(userID)
     }
 
-    // MARK: - deleteAccessToken(for:)
-
-    private(set) var invokedDeleteAccessToken = false
-    private(set) var invokedDeleteAccessTokenCount = 0
-    private(set) var invokedDeleteAccessTokenParametersList: [String] = []
-
-    override func deleteAccessToken(for userID: String) {
-        self.invokedDeleteAccessToken = true
-        self.invokedDeleteAccessTokenCount += 1
-        self.invokedDeleteAccessTokenParametersList.append(userID)
-    }
-
 }
 
 extension MockTokenManager: @unchecked Sendable {}
