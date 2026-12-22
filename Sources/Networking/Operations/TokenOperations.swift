@@ -17,30 +17,36 @@ final class TokenLogInOperation: CacheableNetworkOperation {
     private let tokenCallbackCache: CallbackCache<TokenCallback>
     private let configuration: UserSpecificConfiguration
     private let token: IdentityAuthToken
+    private let linking: IdentityLinking
 
     static func createFactory(
         configuration: UserSpecificConfiguration,
         token: IdentityAuthToken,
+        linking: IdentityLinking,
         tokenCallbackCache: CallbackCache<TokenCallback>
     ) -> CacheableNetworkOperationFactory<TokenLogInOperation> {
         return .init({
             .init(
                 configuration: configuration,
                 token: token,
+                linking: linking,
                 tokenCallbackCache: tokenCallbackCache,
                 cacheKey: $0
             ) },
-                     individualizedCacheKeyPart: token.cacheIdentifier)
+                     // a replacing and a linking login with the same token are different requests
+                     individualizedCacheKeyPart: "\(token.cacheIdentifier)\n\(linking)")
     }
 
     private init(
         configuration: UserSpecificConfiguration,
         token: IdentityAuthToken,
+        linking: IdentityLinking,
         tokenCallbackCache: CallbackCache<TokenCallback>,
         cacheKey: String
     ) {
         self.configuration = configuration
         self.token = token
+        self.linking = linking
         self.tokenCallbackCache = tokenCallbackCache
 
         super.init(configuration: configuration, cacheKey: cacheKey)
@@ -74,8 +80,8 @@ private extension TokenLogInOperation {
 
     /// Provides the previous user's ID token to send as `link_to_id`, refreshing it first if it's stale.
     func resolveLinkToID(completion: @escaping (String?) -> Void) {
-        // anonymous logins don't link to the previous user
-        if case .anonymous = self.token {
+        // only linking logins link to the previous user, and anonymous logins never do
+        guard self.linking == .link, self.token != .anonymous else {
             completion(nil)
             return
         }

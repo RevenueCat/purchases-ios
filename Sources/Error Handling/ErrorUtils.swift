@@ -252,9 +252,10 @@ enum ErrorUtils {
      * same product in progress.
      */
     static func operationAlreadyInProgressError(
+        message: String? = nil,
         fileName: String = #fileID, functionName: String = #function, line: UInt = #line
     ) -> PurchasesError {
-        return error(with: ErrorCode.operationAlreadyInProgressForProductError,
+        return error(with: ErrorCode.operationAlreadyInProgressForProductError, message: message,
                      fileName: fileName, functionName: functionName, line: line)
     }
 

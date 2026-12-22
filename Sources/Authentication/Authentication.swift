@@ -81,6 +81,7 @@ public final class Authentication: NSObject {
     @objc public var currentAccessToken: String? { tokenManager.currentAccessToken }
 
     private let ongoingUserInitiatedRequestCount = Atomic(0)
+    private let isOperationInProgress = Atomic(false)
 
     internal init(backend: Backend,
                   identityManager: IdentityManager,
@@ -166,14 +167,46 @@ public final class Authentication: NSObject {
 
     /// Log in to the SDK using the provided identity token
     ///
-    /// - Warning: If the SDK is already logged in using a non-anonymous identity,
-    /// then a subsequent invocation of this method will *link* the two identities together.
+    /// Logging in moves from an anonymous identity to the new one: it fails if the current identity isn't anonymous.
+    /// To add an identity to the current one, use ``linkIdentity(_:completion:)``. To switch to another identity,
+    /// ``logOut(completion:)`` first.
     /// - Parameters:
     ///   - token: The ``Identity`` token for the user
     ///   - completion: A handler invoked after logging in has finished.
     @objc(logInUsingToken:completion:)
     public func logIn(using token: Identity, completion: @escaping (CustomerInfo?, PublicError?) -> Void) {
-        self.logIn(using: token, userInitiated: true, completion: completion)
+        self.performExclusively(completion: completion) { completion in
+            guard self.identityManager.currentUserIsAnonymous else {
+                let error = NewErrorUtils.unsupportedError(
+                    message: "Logging in requires an anonymous user: use linkIdentity, or log out first"
+                )
+                self.fail(completion, with: error.asPublicError)
+                return
+            }
+
+            self.logIn(using: token, linking: .replace, userInitiated: true, completion: completion)
+        }
+    }
+
+    /// Log in to the SDK using the provided identity token, linking it to the current identity
+    ///
+    /// Use this to keep the current user's purchases and data when they sign in with another identity,
+    /// for example when an anonymous user creates an account.
+    /// To replace the current identity instead, use ``logIn(using:completion:)``.
+    /// - Parameters:
+    ///   - identity: The ``Identity`` token to link to the current user. It can't be anonymous.
+    ///   - completion: A handler invoked after linking has finished.
+    @objc(linkIdentity:completion:)
+    public func linkIdentity(_ identity: Identity, completion: @escaping (CustomerInfo?, PublicError?) -> Void) {
+        guard identity.identitySource != .anonymous else {
+            let error = NewErrorUtils.unsupportedError(message: "An anonymous identity can't be linked")
+            self.fail(completion, with: error.asPublicError)
+            return
+        }
+
+        self.performExclusively(completion: completion) { completion in
+            self.logIn(using: identity, linking: .link, userInitiated: true, completion: completion)
+        }
     }
 
     /// Log the current identity out
@@ -182,7 +215,9 @@ public final class Authentication: NSObject {
     /// - Parameter completion: A handler invoked after logging out has finished
     @objc
     public func logOut(completion: ((CustomerInfo?, PublicError?) -> Void)?) {
-        self.logOut(userInitiated: true, completion: completion)
+        self.performExclusively(completion: completion) { completion in
+            self.logOut(userInitiated: true, completion: completion)
+        }
     }
 
     // MARK: - Async
@@ -231,40 +266,40 @@ public final class Authentication: NSObject {
 
     internal func logInIfNeeded(completion: ((CustomerInfo?, PublicError?) -> Void)? = nil) {
         guard identityManager.needsIAMLogin else { return }
-        self.logIn(using: .anonymous, userInitiated: false, completion: completion)
+        self.logIn(using: .anonymous, linking: .replace, userInitiated: false, completion: completion)
     }
 
     internal func logIn(using identity: Identity,
+                        linking: IdentityLinking,
                         userInitiated: Bool,
                         completion: ((CustomerInfo?, PublicError?) -> Void)?) {
         guard tokenManager.enabled else {
             let errorMessage = "Token login requires .with(authenticationConfiguration: ...)"
             let error = NewErrorUtils.unsupportedError(message: errorMessage)
-            self.operationDispatcher.dispatchOnMainThread {
-                completion?(nil, error.asPublicError)
-            }
+            self.fail(completion, with: error.asPublicError)
             if userInitiated == false { self.reportAuthenticationResult(.failure(error.asPublicError)) }
             return
         }
 
         if userInitiated { self.ongoingUserInitiatedRequestCount.increment() }
-        self.identityManager.logIn(identity: identity) { result in
+        self.identityManager.logIn(identity: identity, linking: linking) { result in
             if userInitiated { self.ongoingUserInitiatedRequestCount.decrement() }
 
             switch result {
             case .success(let value):
-                self.internalDelegate?.authenticatorDidChangeIdentity(reason: .logIn, didHandle: { _ in
+                guard let delegate = self.internalDelegate else {
+                    // Without a delegate the completion would never run, leaving the operation in progress.
+                    completion?(value.info, nil)
+                    return
+                }
+                delegate.authenticatorDidChangeIdentity(reason: .logIn, didHandle: { _ in
                     completion?(value.info, nil)
                 })
             case .failure(let error):
                 if userInitiated == false {
                     self.reportAuthenticationResult(.failure(error.asPublicError))
                 }
-                if let completion {
-                    self.operationDispatcher.dispatchOnMainThread {
-                        completion(nil, error.asPublicError)
-                    }
-                }
+                self.fail(completion, with: error.asPublicError)
             }
 
         }
@@ -274,9 +309,7 @@ public final class Authentication: NSObject {
     internal func logOut(userInitiated: Bool, completion: ((CustomerInfo?, PublicError?) -> Void)?) {
         guard !self.systemInfo.dangerousSettings.customEntitlementComputation else {
             let error = NewErrorUtils.featureNotAvailableInCustomEntitlementsComputationModeError().asPublicError
-            self.operationDispatcher.dispatchOnMainThread {
-                completion?(nil, error)
-            }
+            self.fail(completion, with: error)
             if userInitiated == false { self.reportAuthenticationResult(.failure(error)) }
             return
         }
@@ -286,11 +319,7 @@ public final class Authentication: NSObject {
             if userInitiated { self.ongoingUserInitiatedRequestCount.decrement() }
 
             if let error {
-                if let completion = completion {
-                    self.operationDispatcher.dispatchOnMainThread {
-                        completion(nil, error.asPublicError)
-                    }
-                }
+                self.fail(completion, with: error.asPublicError)
                 if userInitiated == false {
                     self.reportAuthenticationResult(.failure(error.asPublicError))
                 }
@@ -309,6 +338,32 @@ public final class Authentication: NSObject {
                     }
                 }
             }
+        }
+    }
+
+    /// Runs `operation` unless another one is in progress. It ends when it calls its completion, exactly once.
+    private func performExclusively(
+        completion: ((CustomerInfo?, PublicError?) -> Void)?,
+        _ operation: (@escaping (CustomerInfo?, PublicError?) -> Void) -> Void
+    ) {
+        guard self.isOperationInProgress.getAndSet(true) == false else {
+            let error = ErrorUtils.operationAlreadyInProgressError(
+                message: "Another logIn, linkIdentity or logOut is in progress"
+            )
+            self.fail(completion, with: error.asPublicError)
+            return
+        }
+
+        operation { customerInfo, error in
+            // Cleared before the caller hears back, so its completion can start the next operation.
+            self.isOperationInProgress.set(false)
+            completion?(customerInfo, error)
+        }
+    }
+
+    private func fail(_ completion: ((CustomerInfo?, PublicError?) -> Void)?, with error: PublicError) {
+        self.operationDispatcher.dispatchOnMainThread {
+            completion?(nil, error)
         }
     }
 

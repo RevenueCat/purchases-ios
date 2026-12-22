@@ -20,19 +20,22 @@ class MockTokenAPI: TokenAPI {
         self.init(backendConfig: MockBackendConfiguration())
     }
 
-    // MARK: - logIn(currentAppUserID:identity:completion:)
+    // MARK: - logIn(currentAppUserID:identity:linking:completion:)
 
     var invokedLogIn = false
     var invokedLogInCount = 0
-    var invokedLogInParameters: (currentAppUserID: String, identity: Identity)?
-    var invokedLogInParametersList: [(currentAppUserID: String, identity: Identity)] = []
+    var invokedLogInParameters: (currentAppUserID: String, identity: Identity, linking: IdentityLinking)?
+    var invokedLogInParametersList: [(currentAppUserID: String, identity: Identity, linking: IdentityLinking)] = []
     var stubbedLogInCompletionResult: TokenResult?
 
-    override func logIn(currentAppUserID: String, identity: Identity, completion: @escaping TokenResponseHandler) {
+    override func logIn(currentAppUserID: String,
+                        identity: Identity,
+                        linking: IdentityLinking,
+                        completion: @escaping TokenResponseHandler) {
         invokedLogIn = true
         invokedLogInCount += 1
-        invokedLogInParameters = (currentAppUserID, identity)
-        invokedLogInParametersList.append((currentAppUserID, identity))
+        invokedLogInParameters = (currentAppUserID, identity, linking)
+        invokedLogInParametersList.append((currentAppUserID, identity, linking))
         if let result = stubbedLogInCompletionResult {
             completion(result)
         }

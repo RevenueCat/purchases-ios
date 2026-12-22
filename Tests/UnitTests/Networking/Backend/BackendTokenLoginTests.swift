@@ -38,7 +38,10 @@ class BackendTokenLoginTests: BaseBackendTokenLoginTests {
     func testLoginFailsWithoutANetworkCallWhenTheIdentityTokenIsInvalid() {
         // An empty token payload fails `IdentityAuthToken.validate()` before any request is made.
         let receivedResult = waitUntilValue { completed in
-            self.token.logIn(currentAppUserID: "old-user", identity: .signInWithApple(Data()), completion: completed)
+            self.token.logIn(currentAppUserID: "old-user",
+                             identity: .signInWithApple(Data()),
+                             linking: .replace,
+                             completion: completed)
         }
 
         expect(receivedResult?.error) == .invalidAuthorizationToken()
@@ -50,7 +53,10 @@ class BackendTokenLoginTests: BaseBackendTokenLoginTests {
         self.mockTokenLoginRequest(error: stubbedError)
 
         let receivedResult = waitUntilValue { completed in
-            self.token.logIn(currentAppUserID: "old-user", identity: .anonymous, completion: completed)
+            self.token.logIn(currentAppUserID: "old-user",
+                             identity: .anonymous,
+                             linking: .replace,
+                             completion: completed)
         }
 
         expect(receivedResult?.error) == .networkError(stubbedError)
@@ -64,7 +70,10 @@ class BackendTokenLoginTests: BaseBackendTokenLoginTests {
         ])
 
         let receivedResult = waitUntilValue { completed in
-            self.token.logIn(currentAppUserID: "old-user", identity: .anonymous, completion: completed)
+            self.token.logIn(currentAppUserID: "old-user",
+                             identity: .anonymous,
+                             linking: .replace,
+                             completion: completed)
         }
 
         expect(receivedResult?.error) == .unexpectedBackendResponse(.loginResponseDecoding)
@@ -79,7 +88,10 @@ class BackendTokenLoginTests: BaseBackendTokenLoginTests {
         ])
 
         let receivedResult = waitUntilValue { completed in
-            self.token.logIn(currentAppUserID: "old-user", identity: .anonymous, completion: completed)
+            self.token.logIn(currentAppUserID: "old-user",
+                             identity: .anonymous,
+                             linking: .replace,
+                             completion: completed)
         }
 
         expect(receivedResult?.error) == .unexpectedBackendResponse(.loginResponseDecoding,
@@ -97,7 +109,10 @@ class BackendTokenLoginTests: BaseBackendTokenLoginTests {
         ])
 
         let receivedResult = waitUntilValue { completed in
-            self.token.logIn(currentAppUserID: "old-user", identity: .anonymous, completion: completed)
+            self.token.logIn(currentAppUserID: "old-user",
+                             identity: .anonymous,
+                             linking: .replace,
+                             completion: completed)
         }
 
         expect(receivedResult?.value?.1) == "rc-user-id"
@@ -115,14 +130,14 @@ class BackendTokenLoginTests: BaseBackendTokenLoginTests {
         self.mockTokenLoginRequest(error: .unexpectedResponse(nil))
 
         waitUntil { completed in
-            self.token.logIn(currentAppUserID: "old-user", identity: .anonymous) { _ in completed() }
+            self.token.logIn(currentAppUserID: "old-user", identity: .anonymous, linking: .replace) { _ in completed() }
         }
 
         let tokenManager = self.httpClient.tokenManager as? MockTokenManager
         expect(tokenManager?.invokedSaveTokens) == false
     }
 
-    func testLoginIncludesTheLinkToIDTokenFromThePreviousUser() throws {
+    func testAssociatingLoginIncludesTheLinkToIDTokenFromThePreviousUser() throws {
         let tokenManager = try XCTUnwrap(self.httpClient.tokenManager as? MockTokenManager)
         tokenManager.stubbedIDToken = "existing-id-token"
 
@@ -135,7 +150,8 @@ class BackendTokenLoginTests: BaseBackendTokenLoginTests {
 
         waitUntil { completed in
             self.token.logIn(currentAppUserID: "old-user",
-                             identity: .signInWithApple(Data("apple-identity-token".utf8))) { _ in completed() }
+                             identity: .signInWithApple(Data("apple-identity-token".utf8)),
+                             linking: .link) { _ in completed() }
         }
 
         expect(tokenManager.invokedIDTokenForParametersList) == ["old-user"]
@@ -143,6 +159,30 @@ class BackendTokenLoginTests: BaseBackendTokenLoginTests {
         let body = try XCTUnwrap(self.httpClient.calls.last?.request.requestBody as? TokenLogInOperation.StandardBody)
         expect(body.method) == "apple"
         expect(body.linkToID) == "existing-id-token"
+    }
+
+    func testReplacingLoginOmitsLinkToIDEvenWhenThePreviousUserHasAnIDToken() throws {
+        let tokenManager = try XCTUnwrap(self.httpClient.tokenManager as? MockTokenManager)
+        tokenManager.stubbedIDToken = "existing-id-token"
+
+        let accessToken = try Self.makeAccessToken(appUserID: "rc-user-id")
+        self.mockTokenLoginRequest(response: [
+            "access_token": accessToken,
+            "scope": "openid offline_access",
+            "expires_in": 3600
+        ])
+
+        waitUntil { completed in
+            self.token.logIn(currentAppUserID: "old-user",
+                             identity: .signInWithApple(Data("apple-identity-token".utf8)),
+                             linking: .replace) { _ in completed() }
+        }
+
+        expect(tokenManager.invokedIDTokenForParametersList).to(beEmpty())
+
+        let body = try XCTUnwrap(self.httpClient.calls.last?.request.requestBody as? TokenLogInOperation.StandardBody)
+        expect(body.method) == "apple"
+        expect(body.linkToID).to(beNil())
     }
 
     func testLoginCachesForTheSameIdentityAndCurrentAppUserID() throws {
@@ -153,10 +193,25 @@ class BackendTokenLoginTests: BaseBackendTokenLoginTests {
             "expires_in": 3600
         ])
 
-        self.token.logIn(currentAppUserID: "old-user", identity: .anonymous) { _ in }
-        self.token.logIn(currentAppUserID: "old-user", identity: .anonymous) { _ in }
+        self.token.logIn(currentAppUserID: "old-user", identity: .anonymous, linking: .replace) { _ in }
+        self.token.logIn(currentAppUserID: "old-user", identity: .anonymous, linking: .replace) { _ in }
 
         expect(self.httpClient.calls).toEventually(haveCount(1))
+    }
+
+    func testLoginDoesNotCacheAReplacingAndAnAssociatingLoginTogether() throws {
+        let accessToken = try Self.makeAccessToken(appUserID: "rc-user-id")
+        self.mockTokenLoginRequest(response: [
+            "access_token": accessToken,
+            "scope": "openid offline_access",
+            "expires_in": 3600
+        ])
+
+        let identity: Identity = .signInWithApple(Data("token-a".utf8))
+        self.token.logIn(currentAppUserID: "old-user", identity: identity, linking: .replace) { _ in }
+        self.token.logIn(currentAppUserID: "old-user", identity: identity, linking: .link) { _ in }
+
+        expect(self.httpClient.calls).toEventually(haveCount(2))
     }
 
     func testLoginDoesNotCacheForDifferentIdentityTokens() throws {
@@ -168,9 +223,9 @@ class BackendTokenLoginTests: BaseBackendTokenLoginTests {
         ])
 
         self.token.logIn(currentAppUserID: "old-user",
-                         identity: .signInWithApple(Data("token-a".utf8))) { _ in }
+                         identity: .signInWithApple(Data("token-a".utf8)), linking: .replace) { _ in }
         self.token.logIn(currentAppUserID: "old-user",
-                         identity: .signInWithApple(Data("token-b".utf8))) { _ in }
+                         identity: .signInWithApple(Data("token-b".utf8)), linking: .replace) { _ in }
 
         expect(self.httpClient.calls).toEventually(haveCount(2))
     }
@@ -299,6 +354,15 @@ class BackendTokenLoginLinkToIDTests: BaseBackendTokenLoginTests {
         expect(self.calledPaths) == [.tokenLogin]
     }
 
+    func testReplacingLoginNeverRefreshesNorLinks() throws {
+        self.tokenManager.stubbedIDToken = try Self.makeIDToken(expiringIn: -3600)
+
+        expect(self.logIn(linking: .replace)).to(beSuccess())
+
+        expect(self.calledPaths) == [.tokenLogin]
+        expect(try self.loginBody(at: 0).linkToID).to(beNil())
+    }
+
     func testAnonymousLoginNeverRefreshesNorLinks() throws {
         self.tokenManager.stubbedIDToken = try Self.makeIDToken(expiringIn: -3600)
 
@@ -325,10 +389,11 @@ private extension BackendTokenLoginLinkToIDTests {
     }
 
     func logIn(
-        identity: Identity = .signInWithApple(Data("apple-identity-token".utf8))
+        identity: Identity = .signInWithApple(Data("apple-identity-token".utf8)),
+        linking: IdentityLinking = .link
     ) -> TokenAPI.TokenResult? {
         return waitUntilValue { completed in
-            self.token.logIn(currentAppUserID: "old-user", identity: identity, completion: completed)
+            self.token.logIn(currentAppUserID: "old-user", identity: identity, linking: linking, completion: completed)
         }
     }
 

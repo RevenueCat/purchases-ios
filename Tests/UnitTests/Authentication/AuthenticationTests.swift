@@ -236,6 +236,7 @@ class AuthenticationTests: TestCase {
 
     func testLogInUsingIdentityReturnsUnsupportedErrorWhenTokenManagerIsDisabled() {
         let authentication = self.makeAuthentication(tokenManagerEnabled: false)
+        self.identityManager.mockIsAnonymous = true
 
         var receivedInfo: CustomerInfo?
         var receivedError: PublicError?
@@ -252,6 +253,7 @@ class AuthenticationTests: TestCase {
 
     func testLogInUsingIdentitySucceedsAndNotifiesInternalDelegate() throws {
         let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockIsAnonymous = true
         let expectedInfo = try CustomerInfo(data: Self.customerInfoData(originalAppUserId: "logged-in-user"))
         self.identityManager.mockLogInWithIdentityResult = .success((expectedInfo, false))
 
@@ -273,6 +275,7 @@ class AuthenticationTests: TestCase {
 
     func testLogInUsingIdentityFailureDoesNotNotifyInternalDelegate() {
         let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockIsAnonymous = true
         let backendError = BackendError.networkError(.offlineConnection())
         self.identityManager.mockLogInWithIdentityResult = .failure(backendError)
 
@@ -291,6 +294,7 @@ class AuthenticationTests: TestCase {
 
     func testTokenSaveFailureDuringAUserInitiatedLogInIsReportedToTheDelegate() {
         let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockIsAnonymous = true
         self.identityManager.mockLogInWithIdentityResult = .failure(.missingAppUserID())
         self.secureItemStorage.identifiersFailingToSave = ["RC-tokens-\(Self.newAppUserID)"]
         let tokenManager = self.tokenManager!
@@ -309,12 +313,220 @@ class AuthenticationTests: TestCase {
 
     func testLogInUsingIdentityPassesTheProvidedIdentityToTheIdentityManager() {
         let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockIsAnonymous = true
         self.identityManager.mockLogInWithIdentityResult = .failure(.missingAppUserID())
 
         authentication.logIn(using: .signInWithApple(Data("identity-token".utf8))) { _, _ in }
 
         expect(self.identityManager.invokedLogInWithIdentityParametersList.first?.identitySource)
             == .signInWithApple
+    }
+
+    func testLogInUsingIdentityFailsWhenTheCurrentUserIsNotAnonymous() {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockIsAnonymous = false
+
+        var receivedInfo: CustomerInfo?
+        var receivedError: PublicError?
+
+        authentication.logIn(using: .signInWithApple(Data("identity-token".utf8))) { info, error in
+            receivedInfo = info
+            receivedError = error
+        }
+
+        expect(receivedInfo).to(beNil())
+        expect(receivedError).toEventually(matchError(ErrorCode.unsupportedError))
+        expect(self.identityManager.invokedLogInWithIdentity) == false
+        expect(self.internalDelegate.invokedAuthenticatorDidChangeIdentity) == false
+    }
+
+    func testLogInUsingIdentityReplacesTheCurrentIdentity() {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockIsAnonymous = true
+        self.identityManager.mockLogInWithIdentityResult = .failure(.missingAppUserID())
+
+        authentication.logIn(using: .signInWithApple(Data("identity-token".utf8))) { _, _ in }
+
+        expect(self.identityManager.invokedLogInWithIdentityLinkingList) == [.replace]
+    }
+
+    // MARK: - linkIdentity(_:completion:)
+
+    func testLinkIdentityReturnsUnsupportedErrorWhenTokenManagerIsDisabled() {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: false)
+
+        var receivedInfo: CustomerInfo?
+        var receivedError: PublicError?
+
+        authentication.linkIdentity(.signInWithApple(Data("identity-token".utf8))) { info, error in
+            receivedInfo = info
+            receivedError = error
+        }
+
+        expect(receivedInfo).to(beNil())
+        expect(receivedError).to(matchError(ErrorCode.unsupportedError))
+        expect(self.identityManager.invokedLogInWithIdentity) == false
+    }
+
+    func testLinkIdentityRejectsAnAnonymousIdentity() {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+
+        var receivedInfo: CustomerInfo?
+        var receivedError: PublicError?
+
+        authentication.linkIdentity(.anonymous) { info, error in
+            receivedInfo = info
+            receivedError = error
+        }
+
+        expect(receivedInfo).to(beNil())
+        expect(receivedError).toEventually(matchError(ErrorCode.unsupportedError))
+        expect(self.identityManager.invokedLogInWithIdentity) == false
+        expect(self.internalDelegate.invokedAuthenticatorDidChangeIdentity) == false
+    }
+
+    func testLinkIdentityLinksTheIdentityAndNotifiesInternalDelegate() throws {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        let expectedInfo = try CustomerInfo(data: Self.customerInfoData(originalAppUserId: "linked-user"))
+        self.identityManager.mockLogInWithIdentityResult = .success((expectedInfo, false))
+
+        var receivedInfo: CustomerInfo?
+        var receivedError: PublicError?
+
+        authentication.linkIdentity(.signInWithApple(Data("identity-token".utf8))) { info, error in
+            receivedInfo = info
+            receivedError = error
+        }
+
+        expect(receivedInfo) == expectedInfo
+        expect(receivedError).to(beNil())
+        expect(self.identityManager.invokedLogInWithIdentityParametersList.first?.identitySource)
+            == .signInWithApple
+        expect(self.identityManager.invokedLogInWithIdentityLinkingList) == [.link]
+        expect(self.internalDelegate.invokedAuthenticatorDidChangeIdentityParametersList.last) == .logIn
+    }
+
+    func testLinkIdentityFailureDoesNotNotifyInternalDelegate() {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        let backendError = BackendError.networkError(.offlineConnection())
+        self.identityManager.mockLogInWithIdentityResult = .failure(backendError)
+
+        var receivedInfo: CustomerInfo?
+        var receivedError: PublicError?
+
+        authentication.linkIdentity(.signInWithApple(Data("identity-token".utf8))) { info, error in
+            receivedInfo = info
+            receivedError = error
+        }
+
+        expect(receivedInfo).to(beNil())
+        expect(receivedError).to(matchError(backendError.asPurchasesError))
+        expect(self.internalDelegate.invokedAuthenticatorDidChangeIdentity) == false
+    }
+
+    // MARK: - Exclusive operations
+
+    func testLogInFailsWhileALogInIsInProgress() {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockIsAnonymous = true
+        self.identityManager.holdsLogInWithIdentityCompletion = true
+
+        var receivedError: PublicError?
+        authentication.logIn(using: .anonymous) { _, _ in }
+        authentication.logIn(using: .anonymous) { _, error in receivedError = error }
+
+        expect(receivedError).toEventually(matchError(ErrorCode.operationAlreadyInProgressForProductError))
+        expect(self.identityManager.invokedLogInWithIdentityCount) == 1
+    }
+
+    func testLinkIdentityFailsWhileALogInIsInProgress() {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockIsAnonymous = true
+        self.identityManager.holdsLogInWithIdentityCompletion = true
+
+        var receivedError: PublicError?
+        authentication.logIn(using: .anonymous) { _, _ in }
+        authentication.linkIdentity(.signInWithApple(Data("identity-token".utf8))) { _, error in
+            receivedError = error
+        }
+
+        expect(receivedError).toEventually(matchError(ErrorCode.operationAlreadyInProgressForProductError))
+        expect(self.identityManager.invokedLogInWithIdentityCount) == 1
+    }
+
+    func testLogOutFailsWhileALinkIdentityIsInProgress() {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.holdsLogInWithIdentityCompletion = true
+
+        var receivedError: PublicError?
+        authentication.linkIdentity(.signInWithApple(Data("identity-token".utf8))) { _, _ in }
+        authentication.logOut { _, error in receivedError = error }
+
+        expect(receivedError).toEventually(matchError(ErrorCode.operationAlreadyInProgressForProductError))
+        expect(self.identityManager.invokedLogOut) == false
+    }
+
+    func testLogInFailsWhileALogOutIsInProgress() {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockIsAnonymous = true
+        self.identityManager.holdsLogOutCompletion = true
+
+        var receivedError: PublicError?
+        authentication.logOut { _, _ in }
+        authentication.logIn(using: .anonymous) { _, error in receivedError = error }
+
+        expect(receivedError).toEventually(matchError(ErrorCode.operationAlreadyInProgressForProductError))
+        expect(self.identityManager.invokedLogInWithIdentity) == false
+    }
+
+    func testAnOperationCanStartFromTheCompletionOfThePreviousOne() throws {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockIsAnonymous = true
+        let info = try CustomerInfo(data: Self.customerInfoData(originalAppUserId: "logged-in-user"))
+        self.identityManager.mockLogInWithIdentityResult = .success((info, false))
+
+        var receivedError: PublicError?
+        var didLink = false
+        authentication.logIn(using: .anonymous) { _, _ in
+            authentication.linkIdentity(.signInWithApple(Data("identity-token".utf8))) { _, error in
+                receivedError = error
+                didLink = true
+            }
+        }
+
+        expect(didLink).toEventually(beTrue())
+        expect(receivedError).to(beNil())
+        expect(self.identityManager.invokedLogInWithIdentityLinkingList) == [.replace, .link]
+    }
+
+    func testARejectedLogInEndsTheOperation() {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockIsAnonymous = false
+        self.identityManager.mockLogInWithIdentityResult = .failure(.missingAppUserID())
+
+        var logInError: PublicError?
+        authentication.logIn(using: .anonymous) { _, error in logInError = error }
+        expect(logInError).toEventually(matchError(ErrorCode.unsupportedError))
+
+        authentication.linkIdentity(.signInWithApple(Data("identity-token".utf8))) { _, _ in }
+
+        expect(self.identityManager.invokedLogInWithIdentityLinkingList) == [.link]
+    }
+
+    func testLogInSucceedsAfterTheOperationInProgressFinishes() {
+        let authentication = self.makeAuthentication(tokenManagerEnabled: true)
+        self.identityManager.mockIsAnonymous = true
+        self.identityManager.holdsLogOutCompletion = true
+
+        var logOutFinished = false
+        authentication.logOut { _, _ in logOutFinished = true }
+        self.identityManager.pendingLogOutCompletion?(nil)
+        expect(logOutFinished).toEventually(beTrue())
+
+        self.identityManager.mockLogInWithIdentityResult = .failure(.missingAppUserID())
+        authentication.logIn(using: .anonymous) { _, _ in }
+
+        expect(self.identityManager.invokedLogInWithIdentityCount) == 1
     }
 
     // MARK: - logOut(completion:)
@@ -518,6 +730,7 @@ class AuthenticationTests: TestCase {
 
         expect(self.identityManager.invokedLogInWithIdentityCount) == 1
         expect(self.identityManager.invokedLogInWithIdentityParametersList.first?.identitySource) == .anonymous
+        expect(self.identityManager.invokedLogInWithIdentityLinkingList) == [.replace]
     }
 
     func testLogInIfNeededReportsErrorToDelegateWhenTheBackgroundLoginFails() {

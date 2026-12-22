@@ -456,7 +456,7 @@ class IdentityManagerTests: TestCase {
         let manager = create(appUserID: nil)
 
         let receivedResult = waitUntilValue { completed in
-            manager.logIn(identity: .anonymous, completion: completed)
+            manager.logIn(identity: .anonymous, linking: .replace, completion: completed)
         }
 
         expect(receivedResult?.error) == .unsupportedInUIPreviewMode()
@@ -466,7 +466,7 @@ class IdentityManagerTests: TestCase {
     func testLogInWithIdentitySyncsAttributes() {
         let manager = self.create(appUserID: "old_user")
 
-        manager.logIn(identity: .anonymous) { _ in }
+        manager.logIn(identity: .anonymous, linking: .replace) { _ in }
 
         expect(self.mockAttributeSyncing.invokedSyncAttributesUserIDs) == ["old_user"]
     }
@@ -477,11 +477,37 @@ class IdentityManagerTests: TestCase {
         self.mockTokenAPI.stubbedLogInCompletionResult = .failure(.missingAppUserID())
 
         waitUntil { completed in
-            manager.logIn(identity: .anonymous) { _ in completed() }
+            manager.logIn(identity: .anonymous, linking: .replace) { _ in completed() }
         }
 
         expect(self.mockTokenAPI.invokedLogInCount) == 1
         expect(self.mockTokenAPI.invokedLogInParameters?.currentAppUserID) == "old_user"
+    }
+
+    func testLogInWithIdentityPassesTheLinkingToTheTokenAPI() {
+        let manager = self.create(appUserID: nil)
+        self.mockTokenAPI.stubbedLogInCompletionResult = .failure(.missingAppUserID())
+
+        waitUntil { completed in
+            manager.logIn(identity: .anonymous, linking: .replace) { _ in
+                manager.logIn(identity: .anonymous, linking: .link) { _ in completed() }
+            }
+        }
+
+        expect(self.mockTokenAPI.invokedLogInParametersList.map(\.linking)) == [.replace, .link]
+    }
+
+    func testLogOutWithTokensLogsInAnonymouslyWithoutLinking() {
+        self.mockTokenManager = MockTokenManager(enabled: true)
+        let manager = self.create(appUserID: nil)
+        self.mockDeviceCache.stubbedAppUserID = "myUser"
+        self.mockTokenAPI.stubbedLogInCompletionResult = .failure(.missingAppUserID())
+
+        waitUntil { completed in
+            manager.logOut { _ in completed() }
+        }
+
+        expect(self.mockTokenAPI.invokedLogInParameters?.linking) == .replace
     }
 
     func testLogInWithIdentityPassesTokenAPIErrors() {
@@ -491,7 +517,7 @@ class IdentityManagerTests: TestCase {
         self.mockTokenAPI.stubbedLogInCompletionResult = .failure(stubbedError)
 
         let receivedResult = waitUntilValue { completed in
-            manager.logIn(identity: .anonymous, completion: completed)
+            manager.logIn(identity: .anonymous, linking: .replace, completion: completed)
         }
 
         expect(receivedResult?.error) == stubbedError
@@ -510,7 +536,7 @@ class IdentityManagerTests: TestCase {
         self.mockCustomerInfoManager.stubbedCustomerInfoResult = .success(mockCustomerInfo)
 
         let receivedResult = waitUntilValue { completed in
-            manager.logIn(identity: .anonymous, completion: completed)
+            manager.logIn(identity: .anonymous, linking: .replace, completion: completed)
         }
 
         expect(receivedResult?.value?.info) == mockCustomerInfo
@@ -530,7 +556,7 @@ class IdentityManagerTests: TestCase {
         self.mockCustomerInfoManager.stubbedCustomerInfoResult = .success(mockCustomerInfo)
 
         waitUntil { completed in
-            manager.logIn(identity: .anonymous) { _ in completed() }
+            manager.logIn(identity: .anonymous, linking: .replace) { _ in completed() }
         }
 
         expect(self.mockDeviceCache.invokedCopySubscriberAttributesCount) == 1

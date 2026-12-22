@@ -130,14 +130,14 @@ class IdentityManager: CurrentUserProvider {
         }
     }
 
-    func logIn(identity: Identity, completion: @escaping IdentityAPI.LogInResponseHandler) {
+    func logIn(identity: Identity, linking: IdentityLinking, completion: @escaping IdentityAPI.LogInResponseHandler) {
         guard self.currentAppUserID != Self.uiPreviewModeAppUserID else {
             completion(.failure(.unsupportedInUIPreviewMode()))
             return
         }
 
         self.attributeSyncing.syncSubscriberAttributes(currentAppUserID: self.currentAppUserID) {
-            self.performLogIn(identity: identity, completion: completion)
+            self.performLogIn(identity: identity, linking: linking, completion: completion)
         }
     }
 
@@ -218,10 +218,12 @@ private extension IdentityManager {
         }
     }
 
-    func performLogIn(identity: Identity, completion: @escaping IdentityAPI.LogInResponseHandler) {
+    func performLogIn(identity: Identity,
+                      linking: IdentityLinking,
+                      completion: @escaping IdentityAPI.LogInResponseHandler) {
         let oldAppUserID = self.currentAppUserID
 
-        self.backend.token.logIn(currentAppUserID: oldAppUserID, identity: identity) { result in
+        self.backend.token.logIn(currentAppUserID: oldAppUserID, identity: identity, linking: linking) { result in
             switch result {
             case .success(let (_, newAppUserID)):
                 self.remoteConfigManager?.clearCache(forAppUserID: newAppUserID)
@@ -266,7 +268,7 @@ private extension IdentityManager {
 
         if self.tokenManager.enabled {
             // immediately get tokens for the new user id
-            self.performLogIn(identity: .anonymous, completion: { result in
+            self.performLogIn(identity: .anonymous, linking: .replace, completion: { result in
                 completion(result.error?.asPurchasesError)
             })
         } else {

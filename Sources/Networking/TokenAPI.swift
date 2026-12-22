@@ -7,6 +7,17 @@
 
 import Foundation
 
+/// Whether a token login links the new identity to the current user.
+enum IdentityLinking: Equatable {
+
+    /// The new identity replaces the current user.
+    case replace
+
+    /// The new identity is linked to the current user, by sending the current user's ID token as `link_to_id`.
+    case link
+
+}
+
 class TokenAPI {
     typealias TokenResult = Result<(TokenResponse, String), BackendError>
     typealias TokenResponseHandler = (TokenResult) -> Void
@@ -26,12 +37,16 @@ class TokenAPI {
         self.revokeCallbacksCache = CallbackCache<TokenRevokeCallback>()
     }
 
-    func logIn(currentAppUserID: String, identity: Identity, completion: @escaping TokenResponseHandler) {
+    func logIn(currentAppUserID: String,
+               identity: Identity,
+               linking: IdentityLinking,
+               completion: @escaping TokenResponseHandler) {
         let config = NetworkOperation.UserSpecificConfiguration(httpClient: self.backendConfig.httpClient,
                                                                 appUserID: currentAppUserID)
 
         let factory = TokenLogInOperation.createFactory(configuration: config,
                                                         token: identity.authToken,
+                                                        linking: linking,
                                                         tokenCallbackCache: self.tokenCallbacksCache)
 
         let tokenCallback = TokenCallback(cacheKey: factory.cacheKey) { result in

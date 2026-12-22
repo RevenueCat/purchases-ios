@@ -79,16 +79,27 @@ class MockIdentityManager: IdentityManager {
     var invokedLogInWithIdentity = false
     var invokedLogInWithIdentityCount = 0
     var invokedLogInWithIdentityParametersList: [Identity] = []
+    var invokedLogInWithIdentityLinkingList: [IdentityLinking] = []
+    /// When `true`, the completion is kept in `pendingLogInWithIdentityCompletion` instead of being invoked.
+    var holdsLogInWithIdentityCompletion = false
+    var pendingLogInWithIdentityCompletion: IdentityAPI.LogInResponseHandler?
     /// Runs while the login is in progress, before it completes.
     var onLogInWithIdentity: (() -> Void)?
 
-    override func logIn(identity: Identity, completion: @escaping IdentityAPI.LogInResponseHandler) {
+    override func logIn(identity: Identity,
+                        linking: IdentityLinking,
+                        completion: @escaping IdentityAPI.LogInResponseHandler) {
         self.invokedLogInWithIdentity = true
         self.invokedLogInWithIdentityCount += 1
         self.invokedLogInWithIdentityParametersList.append(identity)
+        self.invokedLogInWithIdentityLinkingList.append(linking)
 
         self.onLogInWithIdentity?()
-        completion(self.mockLogInWithIdentityResult)
+        if self.holdsLogInWithIdentityCompletion {
+            self.pendingLogInWithIdentityCompletion = completion
+        } else {
+            completion(self.mockLogInWithIdentityResult)
+        }
     }
 
     // MARK: - LogOut
@@ -96,12 +107,19 @@ class MockIdentityManager: IdentityManager {
     var mockLogOutError: PurchasesError?
     var invokedLogOut = false
     var invokedLogOutCount = 0
+    /// When `true`, the completion is kept in `pendingLogOutCompletion` instead of being invoked.
+    var holdsLogOutCompletion = false
+    var pendingLogOutCompletion: ((PurchasesError?) -> Void)?
 
     override func logOut(completion: @escaping (PurchasesError?) -> Void) {
         self.invokedLogOut = true
         self.invokedLogOutCount += 1
 
-        completion(self.mockLogOutError)
+        if self.holdsLogOutCompletion {
+            self.pendingLogOutCompletion = completion
+        } else {
+            completion(self.mockLogOutError)
+        }
     }
 
     var invokedSwitchUser = false
