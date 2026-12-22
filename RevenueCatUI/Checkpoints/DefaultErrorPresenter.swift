@@ -212,44 +212,27 @@ private extension ErrorPresentationParams {
 
     func localizedMessage(in bundle: Bundle) -> String {
         let error = self.error as NSError
-        guard error.revenueCatErrorCode != .testStoreSimulatedPurchaseError else {
+        let errorCode = error.revenueCatErrorCode ?? .unknownError
+        guard errorCode != .testStoreSimulatedPurchaseError else {
             return error.localizedDescription
         }
 
+        // Connection problems take precedence over the kind of failure.
+        guard !errorCode.isConnectionError else {
+            return errorCode.userFacingMessage(in: bundle)
+        }
+
         let message: String
-        if error.revenueCatErrorCode == .networkError || error.revenueCatErrorCode == .offlineConnectionError {
-            message = "Couldn't connect. Check your internet connection and try again."
-        } else if self.kind == .flowCouldNotBeShown {
+        switch self.kind {
+        case .flowCouldNotBeShown:
             message = "This content couldn't be loaded. Please try again later."
-        } else if self.kind == .flowResultSyncFailed {
+        case .flowResultSyncFailed:
             message = "Your purchases couldn't be verified. Please try again later."
-        } else {
-            switch error.revenueCatErrorCode {
-            case .storeProblemError:
-                message = "There was a problem with the store. Please try again later."
-            case .purchaseNotAllowedError:
-                message = "Purchases aren't allowed on this device."
-            case .productNotAvailableForPurchaseError:
-                message = "This product isn't available right now."
-            case .productAlreadyPurchasedError:
-                message = "You already own this product."
-            case .paymentPendingError:
-                message = "Your payment is pending. You'll get access once it's approved."
-            default:
-                message = "Something went wrong. Please try again."
-            }
+        default:
+            return errorCode.userFacingMessage(in: bundle)
         }
 
         return bundle.localizedString(forKey: message, value: message, table: nil)
-    }
-
-}
-
-private extension NSError {
-
-    var revenueCatErrorCode: ErrorCode? {
-        guard self.domain == ErrorCode.errorDomain else { return nil }
-        return ErrorCode(rawValue: self.code)
     }
 
 }

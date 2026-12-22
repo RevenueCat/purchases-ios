@@ -21,9 +21,15 @@ struct ErrorDisplay: ViewModifier {
     var error: NSError?
     var onDismiss: (() -> Void)?
 
+    @Environment(\.locale)
+    private var locale
+
     func body(content: Content) -> some View {
         content
-            .alert(isPresented: self.isShowingError, error: self.error.map(LocalizedAlertError.init)) { _ in
+            .alert(
+                isPresented: self.isShowingError,
+                error: self.error.map { LocalizedAlertError(error: $0, locale: self.locale) }
+            ) { _ in
                 Button {
                     self.error = nil
 
@@ -32,7 +38,9 @@ struct ErrorDisplay: ViewModifier {
                     Text("OK", bundle: .revenueCatUI)
                 }
             } message: { error in
-                Text(error.failureReason ?? "")
+                if let message = error.failureReason {
+                    Text(message)
+                }
             }
     }
 
