@@ -860,8 +860,11 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
     private let _heldTopicReads: Atomic<HeldReads<CheckedContinuation<RemoteConfiguration.ConfigTopic?, Never>>> =
         .init(.init())
 
+    var onCachedTopicRead: (@Sendable (RemoteConfigTopic) async -> Void)?
+
     func topic(_ topic: RemoteConfigTopic, policy: RemoteConfigReadPolicy) async -> RemoteConfiguration.ConfigTopic? {
         guard policy == .fetchIfNeeded else {
+            await self.onCachedTopicRead?(topic)
             return self.stubbedTopics[topic]
         }
         guard self.shouldStoreTopicCompletion,

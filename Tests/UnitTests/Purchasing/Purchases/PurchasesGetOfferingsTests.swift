@@ -137,6 +137,33 @@ class PurchasesGetOfferingsTests: BasePurchasesTests {
         expect(self.deviceCache.clearOfferingsCacheTimestampCount) == 0
     }
 
+    func testPaywallAssetLookupDoesNotRetainPurchasesWhileReadingCachedSources() async throws {
+        let url = try XCTUnwrap(URL(string: "https://assets.pawwalls.com/image.heic"))
+        let readingSources = self.expectation(description: "Reading cached asset sources")
+        let started = Atomic(false)
+        let gate = MockAsyncGate()
+        self.mockRemoteConfigManager.onCachedTopicRead = { topic in
+            // Closing the manager during deinit can cause the resolver to retry.
+            guard topic == .sources, !started.getAndSet(true) else { return }
+            readingSources.fulfill()
+            await gate.wait()
+        }
+        self.systemInfo.stubbedIsApplicationBackgrounded = true
+        self.setupPurchases(withDelegate: false)
+        weak var purchases = self.purchases
+
+        async let lookup = Purchases.paywallAssetDownloadURLs(url)
+        await self.fulfillment(of: [readingSources], timeout: 2)
+        self.purchases = nil
+        Purchases.clearSingleton()
+        let releasedDuringLookup = purchases == nil
+
+        gate.open()
+        let urls = await lookup
+        XCTAssertTrue(releasedDuringLookup, "The cached asset lookup kept Purchases alive")
+        XCTAssertEqual(urls, [url])
+    }
+
     func testWarmsUpPaywallsCache() throws {
         try AvailabilityChecks.iOS15APIAvailableOrSkipTest()
 

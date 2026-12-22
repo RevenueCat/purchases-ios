@@ -2021,8 +2021,8 @@ extension Purchases {
 
     /// Returns the CDN URLs configured for `url`, in the order to try them, using cached config.
     static func paywallAssetDownloadURLs(_ url: URL) async -> [URL] {
-        guard let purchases = Self.purchases.value else { return [url] }
-        return await PaywallAssetURLResolver.resolve(url, manager: purchases.remoteConfigManager)
+        guard let manager = Self.purchases.value?.remoteConfigManager else { return [url] }
+        return await PaywallAssetURLResolver.resolve(url, manager: manager)
     }
 
 }
