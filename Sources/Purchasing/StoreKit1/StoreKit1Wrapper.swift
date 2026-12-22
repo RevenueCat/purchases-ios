@@ -204,8 +204,12 @@ extension StoreKit1Wrapper: SKPaymentTransactionObserver {
                 Logger.debug(Strings.purchase.paymentqueue_removed_transaction(self, transaction))
                 delegate.storeKit1Wrapper(self, removedTransaction: transaction)
 
-                if let callbacks = self.finishedTransactionCallbacks.value.removeValue(forKey: transaction),
-                    !callbacks.isEmpty {
+                // A finish can register on the main actor while we remove callbacks on the worker queue.
+                let callbacks = self.finishedTransactionCallbacks.modify {
+                    $0.removeValue(forKey: transaction)
+                }
+
+                if let callbacks, !callbacks.isEmpty {
                     callbacks.forEach { $0() }
                 } else {
                     Logger.debug(Strings.purchase.paymentqueue_removed_transaction_no_callbacks_found(

@@ -217,6 +217,35 @@ class StoreKit1WrapperTests: TestCase, StoreKit1WrapperDelegate {
         expect(firstTransactionCompletionBlockedInvoked) == true
     }
 
+    func testConcurrentFinishesPreserveEveryCallback() {
+        self.operationDispatcher.forwardToOriginalDispatchOnWorkerThread = true
+        let first = (0..<256).map { _ in Self.randomTransaction() }
+        let second = (0..<256).map { _ in Self.randomTransaction() }
+        let started = DispatchSemaphore(value: 0)
+        let completed = Atomic<Set<Int>>([])
+
+        // Start registering the second batch while the worker is removing the first.
+        for (index, transaction) in first.enumerated() {
+            self.wrapper.finishTransaction(transaction) {
+                if index == 0 { started.signal() }
+            }
+        }
+        self.wrapper.paymentQueue(self.paymentQueue, removedTransactions: first)
+        XCTAssertEqual(started.wait(timeout: .now() + .seconds(2)), .success)
+
+        for (index, transaction) in second.enumerated() {
+            self.wrapper.finishTransaction(transaction) {
+                completed.modify { _ = $0.insert(index) }
+            }
+        }
+        self.wrapper.paymentQueue(self.paymentQueue, removedTransactions: second)
+
+        let drained = self.expectation(description: "Worker processed all removals")
+        self.operationDispatcher.dispatchOnWorkerThread { drained.fulfill() }
+        self.wait(for: [drained], timeout: 2)
+        XCTAssertEqual(completed.value.count, second.count)
+    }
+
     func testCallsRemovedTransactionDelegateMethod() {
         let transaction1 = MockTransaction()
         transaction1.mockPayment = SKPayment(product: SK1Product())
