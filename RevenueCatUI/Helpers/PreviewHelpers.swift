@@ -62,9 +62,7 @@ struct PreviewableTemplate<T: TemplateViewType>: View {
     private let creator: Creator
 
     @StateObject
-    private var introEligibilityViewModel = IntroEligibilityViewModel(
-        introEligibilityChecker: PreviewHelpers.introEligibilityChecker
-    )
+    private var introEligibilityViewModel: IntroEligibilityViewModel
 
     @StateObject
     private var purchaseHandler = PreviewHelpers.makePurchaseHandler()
@@ -86,6 +84,20 @@ struct PreviewableTemplate<T: TemplateViewType>: View {
             locale: .current,
             showZeroDecimalPlacePrices: false
         ).map { (template, $0) }
+
+        let checker = PreviewHelpers.introEligibilityChecker
+        if let resolve = checker.snapshotEligibility,
+           case let .success((_, configuration)) = self.configuration {
+            self._introEligibilityViewModel = StateObject(wrappedValue: IntroEligibilityViewModel(
+                introEligibilityChecker: checker,
+                snapshotPackages: configuration.packages,
+                resolve: resolve
+            ))
+        } else {
+            self._introEligibilityViewModel = StateObject(wrappedValue: IntroEligibilityViewModel(
+                introEligibilityChecker: checker
+            ))
+        }
 
         self.presentInSheet = presentInSheet
         self.creator = creator
