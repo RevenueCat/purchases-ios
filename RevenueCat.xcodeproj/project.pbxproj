@@ -3414,6 +3414,7 @@
 		44493CEB835B61497C3141B3 /* WorkflowPaywallTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowPaywallTestFixtures.swift; sourceTree = "<group>"; };
 		1C46C088D20F78A1B5259B0B /* WorkflowPresenterTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowPresenterTestFixtures.swift; sourceTree = "<group>"; };
 		767283B01A8711A5E4DC7014 /* NativePaywallCloseButtonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePaywallCloseButtonTests.swift; sourceTree = "<group>"; };
+		BC631D02E3E1445DBE72FD21 /* PaywallDismissalCheckpointTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallDismissalCheckpointTests.swift; sourceTree = "<group>"; };
 		A1E0F0012F297A0100000001 /* EventsManagerStrings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventsManagerStrings.swift; sourceTree = "<group>"; };
 		A524378A284FFF0200E788BD /* AttributionPosterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttributionPosterTests.swift; sourceTree = "<group>"; };
 		A525BF4A26C320D100C354C4 /* SubscriberAttributesManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriberAttributesManager.swift; sourceTree = "<group>"; };
@@ -7128,6 +7129,7 @@
 				BD9C71EFAD89F3607CAA511C /* NativePaywallNavigationTestCase.swift */,
 				B908F5CB817F396D0FC1FE01 /* NativePaywallUIKitTests.swift */,
 				26F8E4EA1437C98E6F2ECBE4 /* NativePaywallWorkflowTests.swift */,
+				BC631D02E3E1445DBE72FD21 /* PaywallDismissalCheckpointTests.swift */,
 				77FE9FC7F46CB149AA28551F /* WorkflowPaywallViewReappearanceTests.swift */,
 				4FE420F7DB38126C01278480 /* WorkflowPaywallViewDismissalEventTests.swift */,
 				F54D932DB7C1426706E7EB8E /* WorkflowPresenterRestoreDismissalTests.swift */,

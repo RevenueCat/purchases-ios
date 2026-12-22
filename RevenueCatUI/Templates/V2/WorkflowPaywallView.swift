@@ -531,6 +531,7 @@ struct WorkflowPaywallView: View {
     }
 
     private func workflowBody(pageActions: PageActions) -> some View {
+        let presentationID = self.presentationBridge.workflowPresentationID
         // Refresh the target without publishing a change to any of the mounted pages.
         pageActions.view = self
 
@@ -606,12 +607,17 @@ struct WorkflowPaywallView: View {
                 }
             },
             onDismiss: self.presentationBridge.isHostedByPaywallViewController
+                || self.presentationBridge.defersWorkflowDismissalConfirmation
                 ? nil
-                : self.presentationBridge.workflowDismissalDidComplete
+                : self.presentationBridge.workflowDismissalConfirmation(for: presentationID)
         ))
         #endif
         .onAppear {
-            self.handleAppear(pageActions: pageActions)
+            self.handleAppear(pageActions: pageActions, presentationID: presentationID)
+        }
+        .onChangeOf(presentationID) { presentationID in
+            guard self.presentationLifecycle == .active else { return }
+            self.registerWorkflowCallbacks(presentationID: presentationID)
         }
         // This catches dismissal paths that do not pass through a workflow failure: close button,
         // post-purchase auto-dismiss, swipe-to-dismiss on a sheet, and programmatic parent dismiss.
@@ -625,13 +631,14 @@ struct WorkflowPaywallView: View {
             self.nativeButtonCoordinator?.activatePage(self.transitionState.currentPage?.id)
         }
         .onDisappear {
+            guard presentationID == self.presentationBridge.workflowPresentationID else { return }
             pageActions.view = nil
             self.presentationLifecycle.hide()
             self.navigator.cancelDeferredBranchTrigger()
             self.checkpointGateController?.cancelEntry()
             self.nativeButtonCoordinator?.activatePage(nil)
-            self.trackWorkflowDismissal()
-            self.presentationBridge.workflowDidDisappear()
+            self.trackWorkflowDismissal(presentationID: presentationID)
+            self.presentationBridge.workflowDidDisappear(presentationID: presentationID)
         }
         .onChangeOf(self.presentationBridge.hasPendingBackNavigationRequest) { isPending in
             guard isPending else { return }
@@ -914,13 +921,11 @@ struct WorkflowPaywallView: View {
         self.handleDismiss(dismissalReason: .navigatedBack)
     }
 
-    private func handleAppear(pageActions: PageActions) {
+    private func handleAppear(pageActions: PageActions, presentationID: UUID) {
         guard self.presentationLifecycle != .ended, !self.hasCompletedWorkflowInSession else { return }
         self.presentationLifecycle = .active
         pageActions.view = self
-        self.presentationBridge.workflowDidAppear(onCompletion: self.completeAndDismiss) {
-            self.trackWorkflowDismissal()
-        }
+        self.registerWorkflowCallbacks(presentationID: presentationID)
         switch self.presentationState {
         case .displayingError(_, .endFlow):
             self.exitOfferOfferingBinding.wrappedValue = nil
@@ -994,6 +999,7 @@ struct WorkflowPaywallView: View {
     private func completeAndDismiss() {
         guard self.presentationLifecycle == .active,
               self.checkpointGateController?.hasUnresolvedGate != true else { return }
+        self.purchaseHandler.markPaywallCompleted()
         self.hasCompletedWorkflowInSession = true
         self.workflowCompletedInSessionBinding.wrappedValue = true
         // Enqueue terminal analytics before the host observes dismissal.
@@ -1007,12 +1013,7 @@ struct WorkflowPaywallView: View {
     @discardableResult
     private func trackCurrentWorkflowLeft() -> Bool {
         let hasRenderedPage = self.transitionState.currentPage != nil
-        let completedInSession = Self.hasCompletedInSession(
-            hasPurchasedInSession: self.purchaseHandler.hasPurchasedInSession,
-            hasCompletedWorkflowInSession: self.hasCompletedWorkflowInSession ||
-                self.workflowCompletedInSessionBinding.wrappedValue,
-            hasUnresolvedGate: self.checkpointGateController?.hasUnresolvedGate ?? false
-        )
+        let completedInSession = self.completedInSession
         self.stepEventCoordinator.trackTerminalCompletion(
             currentStep: self.navigator.currentStep,
             hasRenderedPage: hasRenderedPage
@@ -1025,23 +1026,55 @@ struct WorkflowPaywallView: View {
         return completedInSession
     }
 
-    private func trackWorkflowDismissal() {
-        let completedInSession = self.trackCurrentWorkflowLeft()
+    private var completedInSession: Bool {
+        return Self.hasCompletedInSession(
+            hasPurchasedInSession: self.purchaseHandler.hasPurchasedInSession,
+            hasCompletedWorkflowInSession: self.hasCompletedWorkflowInSession ||
+                self.workflowCompletedInSessionBinding.wrappedValue,
+            hasUnresolvedGate: self.checkpointGateController?.hasUnresolvedGate ?? false
+        )
+    }
+
+    private func registerWorkflowCallbacks(presentationID: UUID) {
+        self.presentationBridge.workflowDidAppear(
+            presentationID: presentationID, onCompletion: self.completeAndDismiss
+        ) {
+            self.trackCurrentWorkflowLeft()
+        }
         #if os(iOS) && !targetEnvironment(macCatalyst)
-        if !completedInSession, !self.presentationState.hasFailed,
-           let page = self.transitionState.currentPage,
-           let work = self.purchaseHandler.makeFlowDismissalHandler(
-               presentationContext: self.presentationBridge.workflowSourceScene.map { PresentationContext(scene: $0) },
-               dismissedFromPaywall: PaywallsV2View.shouldTrackPaywallEvents(
-                   isActiveWorkflowPage: true,
-                   workflowScreenType: page.screenType,
-                   isSingleStepFallback: page.isSingleStepFallback
-               )
-           ) {
-            self.presentationBridge.stageWorkflowDismissal(work)
+        if self.presentationBridge.isHostedByPaywallViewController {
+            self.presentationBridge.registerWorkflowDismissalSource(for: presentationID) {
+                self.currentWorkflowDismissalSource
+            }
         }
         #endif
     }
+
+    private func trackWorkflowDismissal(presentationID: UUID) {
+        guard presentationID == self.presentationBridge.workflowPresentationID else { return }
+        self.trackCurrentWorkflowLeft()
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if let source = self.currentWorkflowDismissalSource,
+           let work = self.purchaseHandler.makeFlowDismissalHandler(
+               presentationContext: self.presentationBridge.workflowSourceScene.map { PresentationContext(scene: $0) },
+               source: source
+           ) {
+            self.presentationBridge.stageSwiftUIWorkflowDismissal(for: presentationID, work)
+        }
+        #endif
+    }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    private var currentWorkflowDismissalSource: StandardCheckpointCoordinator.FlowDismissalSource? {
+        guard !self.completedInSession, !self.presentationState.hasFailed,
+              let page = self.transitionState.currentPage else { return nil }
+        return .flow(fromPaywall: PaywallsV2View.shouldTrackPaywallEvents(
+            isActiveWorkflowPage: true,
+            workflowScreenType: page.screenType,
+            isSingleStepFallback: page.isSingleStepFallback
+        ))
+    }
+    #endif
 
     /// Whether the workflow reached a natural completion (so dismissing it is not an abandonment).
     /// Purchase state is kept as a fallback, while restore-driven completion comes from the presenter

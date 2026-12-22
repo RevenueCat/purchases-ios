@@ -237,6 +237,7 @@ public class PaywallViewController: UIViewController {
 
     func completeAndDismiss() {
         if !self.configuration.presentationBridge.completeAndDismiss() {
+            self.purchaseHandler.markPaywallCompleted()
             self.dismiss(animated: true)
         }
     }
@@ -592,6 +593,15 @@ public class PaywallViewController: UIViewController {
     #endif
 
     public override func viewWillAppear(_ animated: Bool) {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let bridge = self.configuration.presentationBridge
+        if self.isBeingPresented || self.isMovingToParent {
+            bridge.beginWorkflowPresentation()
+        } else {
+            // A cover or cancelled dismissal keeps the same presentation ID.
+            bridge.resetUnconfirmedWorkflowDismissal(for: bridge.workflowPresentationID)
+        }
+        #endif
         #if os(iOS)
         self.nativeCloseOwner.prepare(controller: self)
         #endif
@@ -641,6 +651,11 @@ public class PaywallViewController: UIViewController {
             }
             #endif
         }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if self.isBeingDismissed || self.isMovingFromParent {
+            self.configuration.presentationBridge.clearRenderedWorkflowDismissalSource()
+        }
+        #endif
         super.viewDidDisappear(animated)
     }
 
@@ -875,6 +890,7 @@ public class PaywallViewController: UIViewController {
 
             #if os(iOS) && !targetEnvironment(macCatalyst)
             exitOfferVC.confirmDismissalBeforeExitOffer = confirmWorkflowDismissal
+            exitOfferVC.configuration.presentationBridge.isExitOffer = true
             #endif
 
             // Flow callbacks are already queued on main. Deliver them before the
@@ -918,22 +934,41 @@ public class PaywallViewController: UIViewController {
     }
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
+    private final func stageUIKitWorkflowDismissal() {
+        guard self.isBeingDismissed || self.isMovingFromParent else { return }
+        let bridge = self.configuration.presentationBridge
+        let presentationID = bridge.workflowPresentationID
+        self.discardExitOfferHandoffIfCompleted()
+        guard self.configuration.mode.isFullScreen,
+              let source = bridge.displayedWorkflowDismissalSource(),
+              let work = self.purchaseHandler.makeFlowDismissalHandler(
+                  presentationContext: (self.viewIfLoaded?.window?.windowScene ?? bridge.workflowSourceScene).map {
+                      PresentationContext(scene: $0)
+                  },
+                  source: source
+              ) else { return }
+        bridge.stageWorkflowDismissal(for: presentationID, work)
+    }
+
     /// Carries the original Flow's bridge through the exit offer without retaining its controller.
     private final func takeWorkflowDismissalConfirmation() -> @MainActor () -> Void {
         self.discardExitOfferHandoffIfCompleted()
         let previousConfirmation = self.confirmDismissalBeforeExitOffer
         self.confirmDismissalBeforeExitOffer = nil
         let bridge = self.configuration.presentationBridge
+        let confirmation = bridge.workflowDismissalConfirmation(for: bridge.workflowPresentationID)
         return {
             previousConfirmation?()
-            bridge.workflowDismissalDidComplete()
+            confirmation()
         }
     }
 
     private final func discardExitOfferHandoffIfCompleted() {
         // An exit offer that converts the customer completes the original presentation.
-        if self.purchaseHandler.hasPurchasedInSession || self.purchaseHandler.restoredCustomerInfo?.success == true {
+        if self.purchaseHandler.hasCompletedPaywallInSession {
             self.confirmDismissalBeforeExitOffer = nil
+            let bridge = self.configuration.presentationBridge
+            bridge.discardWorkflowDismissal(for: bridge.workflowPresentationID)
         }
     }
     #endif
@@ -1162,6 +1197,7 @@ private extension PaywallViewController {
     func createHostingController() -> UIHostingController<PaywallContainerView> {
         #if os(iOS) && !targetEnvironment(macCatalyst)
         self.configuration.presentationBridge.isHostedByPaywallViewController = true
+        self.configuration.presentationBridge.clearRenderedWorkflowDismissalSource()
         #endif
         // Always route close button through exit offer handling
         let onRequestedDismissal: () -> Void = { [weak self] in
@@ -1242,7 +1278,12 @@ private extension PaywallViewController {
         #if os(iOS)
         container.nativeCloseOwner = self.nativeCloseOwner
         #endif
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let controller = PaywallHostingController(rootView: container)
+        controller.onWillDisappear = { [weak self] in self?.stageUIKitWorkflowDismissal() }
+        #else
         let controller = UIHostingController(rootView: container)
+        #endif
 
         // make the background of the container clear so that if there are cutouts, they don't get
         // overridden by the hostingController's view's background.
@@ -1400,6 +1441,21 @@ extension PaywallViewController {
     }
 
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+@available(iOS 15.0, *)
+private final class PaywallHostingController: UIHostingController<PaywallContainerView> {
+
+    var onWillDisappear: (() -> Void)?
+
+    override func viewWillDisappear(_ animated: Bool) {
+        // Stage before SwiftUI clears the rendered paywall data.
+        self.onWillDisappear?()
+        super.viewWillDisappear(animated)
+    }
+
+}
+#endif
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, *)
 private struct PaywallContainerView: View {

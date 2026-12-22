@@ -27,9 +27,47 @@ final class ExitOfferPresenter: ObservableObject {
     @Published private var presentedExitOffer: Offering?
 
     private let purchaseHandler: PurchaseHandler
+    private let mainPaywallBridge = PaywallPresentationBridge()
+
+    var workflowPresentationID: UUID { self.mainPaywallBridge.workflowPresentationID }
 
     init(purchaseHandler: PurchaseHandler) {
         self.purchaseHandler = purchaseHandler
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        self.mainPaywallBridge.defersWorkflowDismissalConfirmation = true
+        #endif
+    }
+
+    func paywallView(isExitOffer: Bool, configuration: PaywallViewConfiguration) -> PaywallView {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        var configuration = configuration
+        if isExitOffer {
+            configuration.presentationBridge.isExitOffer = true
+        } else {
+            configuration.presentationBridge = self.mainPaywallBridge
+        }
+        #endif
+        return PaywallView(configuration: configuration)
+    }
+
+    func beginMainPaywallPresentation() {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // Update the sheet callbacks that capture the presentation ID.
+        self.objectWillChange.send()
+        self.mainPaywallBridge.beginWorkflowPresentation()
+        #endif
+    }
+
+    func finishPaywallPresentation(for presentationID: UUID) {
+        guard presentationID == self.workflowPresentationID else { return }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if self.purchaseHandler.hasCompletedPaywallInSession {
+            self.mainPaywallBridge.discardWorkflowDismissal(for: presentationID)
+        } else {
+            self.mainPaywallBridge.workflowDismissalDidComplete(for: presentationID)
+        }
+        #endif
+        self.purchaseHandler.resetForNewSession()
     }
 
     var isPresentingExitOffer: Bool {
@@ -86,10 +124,11 @@ final class ExitOfferPresenter: ObservableObject {
         self.presentedExitOffer = nil
     }
 
-    func reset() {
+    func reset(for presentationID: UUID) {
+        guard presentationID == self.workflowPresentationID else { return }
         self.presentedExitOffer = nil
         self.exitOfferOffering = nil
-        self.purchaseHandler.resetForNewSession()
+        self.finishPaywallPresentation(for: presentationID)
     }
 
 }
@@ -124,13 +163,15 @@ extension View {
     ) -> some View {
         // Inline the dismiss closures (rather than a typed local) so they inherit the extension's
         // @MainActor isolation and can call the presenter's main-actor methods on older toolchains.
+        let presentationID = presenter.workflowPresentationID
         return Group {
             switch presentationMode {
             case .sheet:
                 self.sheet(
                     item: presenter.presentedBinding,
                     onDismiss: {
-                        presenter.reset()
+                        guard presentationID == presenter.workflowPresentationID else { return }
+                        presenter.reset(for: presentationID)
                         onDismiss?()
                     },
                     content: { offering in
@@ -145,7 +186,8 @@ extension View {
                 self.fullScreenCover(
                     item: presenter.presentedBinding,
                     onDismiss: {
-                        presenter.reset()
+                        guard presentationID == presenter.workflowPresentationID else { return }
+                        presenter.reset(for: presentationID)
                         onDismiss?()
                     },
                     content: { offering in

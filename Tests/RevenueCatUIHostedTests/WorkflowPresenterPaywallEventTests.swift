@@ -33,6 +33,72 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         try await self.assertCheckpointPaywallEvents(usesFlow: false)
     }
 
+    func testReusedPaywallViewControllerIgnoresLateSwiftUIDismissal() async throws {
+        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let suiteName = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let originalProxyURL = Purchases.proxyURL
+        let previousWindow = scene.windows.first(where: \.isKeyWindow)
+        let host = UIViewController()
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        Purchases.clearSingleton()
+        Purchases.proxyURL = try XCTUnwrap(URL(string: "http://127.0.0.1:1"))
+        defer {
+            host.dismiss(animated: false)
+            window.isHidden = true
+            window.rootViewController = nil
+            previousWindow?.makeKeyAndVisible()
+            Purchases.clearSingleton()
+            Purchases.proxyURL = originalProxyURL
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_reused_paywall_controller")
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
+        let recorder = CheckpointHitRecorder()
+        purchases.eventsListener = recorder
+        var closeCount: Int {
+            recorder.hits.filter { $0.identifier == "$paywall_closed" && $0.checkpointType == "standard" }.count
+        }
+
+        let offering = TestData.offeringWithMultiPackagePaywall
+        let controller = PaywallViewController(offering: offering)
+        controller.modalPresentationStyle = .fullScreen
+        let bridge = controller.presentationBridgeForTesting
+        let deliverLateSwiftUIDismissal = {
+            // SwiftUI can render again and register A’s disappearing view with B’s ID.
+            bridge.stageSwiftUIWorkflowDismissal(for: bridge.workflowPresentationID) {
+                XCTFail("The delayed SwiftUI callback must not stage a UIKit dismissal")
+            }
+        }
+        var previousPresentationID: UUID?
+        for expectedCount in 1...2 {
+            await host.present(controller, animated: false)
+            await expect(controller.displayedOffering?.identifier).toEventually(equal(offering.identifier))
+            let cover = UIViewController()
+            cover.modalPresentationStyle = .fullScreen
+            await controller.present(cover, animated: false)
+            await expect(controller.displayedOffering).toEventually(beNil())
+            await cover.dismiss(animated: false)
+            await expect(controller.displayedOffering?.identifier).toEventually(equal(offering.identifier))
+            await expect(closeCount).toNever(beGreaterThan(expectedCount - 1), until: .milliseconds(200))
+            if let previousPresentationID {
+                XCTAssertNotEqual(bridge.workflowPresentationID, previousPresentationID)
+                deliverLateSwiftUIDismissal()
+            }
+            previousPresentationID = bridge.workflowPresentationID
+
+            await controller.dismiss(animated: false)
+            await expect(closeCount).toEventually(equal(expectedCount))
+            await expect(closeCount).toNever(beGreaterThan(expectedCount), until: .milliseconds(200))
+        }
+        XCTAssertEqual(closeCount, 2)
+    }
+
     func testFullscreenCheckpointFlowPreservesPresenter() async throws {
         try await self.assertCheckpointPaywallEvents(usesFlow: true, presentationMode: .modalFullScreen)
     }
@@ -133,16 +199,19 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
 
         var resolverTraceID: String?
         var dismissalTraces: [String] = []
-        let flowClosed = self.expectation(description: "Standard Flow dismissal")
-        flowClosed.isInverted = !usesFlow
+        var dismissalIdentifiers: [String] = []
+        let closeHits = self.expectation(description: "Standard dismissal hits")
+        closeHits.expectedFulfillmentCount = usesFlow ? 2 : 1
+        closeHits.assertForOverFulfill = true
         let _: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
             CheckpointsManager(appUserIDProvider: { [weak purchases] in purchases?.appUserID },
                                resolveCheckpoint: { identifier, params in
-                if identifier == "$flow_closed" {
+                if identifier == "$flow_closed" || identifier == "$paywall_closed" {
                     XCTAssertNil(checkpointPresenter.presentedViewController)
                     XCTAssertTrue(params.presentationContext?.windowScene === scene)
                     dismissalTraces.append(params.traceID)
-                    flowClosed.fulfill()
+                    dismissalIdentifiers.append(identifier)
+                    closeHits.fulfill()
                     return .noAction(.noMatch)
                 }
                 guard identifier == "onboarding" else { return .noAction(.noMatch) }
@@ -209,8 +278,9 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         presentedPaywall.dismiss(animated: false)
         await self.fulfillment(of: [ended], timeout: 3)
         await expect(presentedPaywall.displayedOffering).toEventually(beNil())
-        await self.fulfillment(of: [flowClosed], timeout: usesFlow ? 3 : 0.1)
-        XCTAssertEqual(dismissalTraces.count, usesFlow ? 1 : 0)
+        await self.fulfillment(of: [closeHits], timeout: 3)
+        XCTAssertEqual(dismissalIdentifiers, usesFlow ? ["$flow_closed", "$paywall_closed"] : ["$paywall_closed"])
+        XCTAssertEqual(Set(dismissalTraces).count, dismissalIdentifiers.count)
 
         let sourceTypes = listener.flowEvents.compactMap { $0.property(for: FlowEvent.Keys.eventType) }
         XCTAssertFalse(sourceTypes.contains(FlowEvent.EventTypes.paywallImpression))

@@ -96,25 +96,90 @@ final class PaywallPresentationBridge: ObservableObject {
     private var workflowCompletionHandler: (@MainActor () -> Void)?
     private var workflowDismissalHandler: (@MainActor () -> Void)?
 
+    @MainActor @Published private(set) var workflowPresentationID = UUID()
+
     #if os(iOS) && !targetEnvironment(macCatalyst)
     @MainActor weak var workflowSourceScene: UIWindowScene?
     @MainActor var isHostedByPaywallViewController = false
+    @MainActor var isExitOffer = false
+    @MainActor var defersWorkflowDismissalConfirmation = false
     @MainActor var afterWorkflowPresentationSlotRelease: (@MainActor (@escaping @MainActor () -> Void) -> Void)?
+    @MainActor
+    private var workflowDismissalSource: (@MainActor () -> StandardCheckpointCoordinator.FlowDismissalSource?)?
     @MainActor private var pendingWorkflowDismissal: (@MainActor () -> Void)?
     @MainActor private var didConfirmWorkflowDismissal = false
     @MainActor private var didCompleteWorkflowDismissal = false
 
     @MainActor
-    func stageWorkflowDismissal(_ work: @escaping @MainActor () -> Void) {
-        guard !self.didCompleteWorkflowDismissal, self.pendingWorkflowDismissal == nil else { return }
+    func beginWorkflowPresentation() {
+        self.clearRenderedWorkflowDismissalSource()
+        self.workflowPresentationID = UUID()
+        self.resetUnconfirmedWorkflowDismissal(for: self.workflowPresentationID)
+        self.didCompleteWorkflowDismissal = false
+    }
+
+    @MainActor
+    func resetUnconfirmedWorkflowDismissal(for presentationID: UUID) {
+        guard presentationID == self.workflowPresentationID else { return }
+        self.pendingWorkflowDismissal = nil
+        self.didConfirmWorkflowDismissal = false
+    }
+
+    @MainActor
+    func registerWorkflowDismissalSource(
+        for presentationID: UUID,
+        _ source: @escaping @MainActor () -> StandardCheckpointCoordinator.FlowDismissalSource?
+    ) {
+        guard presentationID == self.workflowPresentationID else { return }
+        self.workflowDismissalSource = source
+    }
+
+    @MainActor
+    func clearRenderedWorkflowDismissalSource() {
+        self.workflowDismissalSource = nil
+    }
+
+    @MainActor
+    func displayedWorkflowDismissalSource() -> StandardCheckpointCoordinator.FlowDismissalSource? {
+        if let source = self.workflowDismissalSource {
+            return source()
+        }
+        return self.hasActiveWorkflow || self.displayedOffering == nil ? nil : .standalonePaywall
+    }
+
+    @MainActor
+    func stageSwiftUIWorkflowDismissal(for presentationID: UUID, _ work: @escaping @MainActor () -> Void) {
+        guard !self.isHostedByPaywallViewController else { return }
+        self.stageWorkflowDismissal(for: presentationID, work)
+    }
+
+    @MainActor
+    func stageWorkflowDismissal(for presentationID: UUID, _ work: @escaping @MainActor () -> Void) {
+        guard presentationID == self.workflowPresentationID,
+              !self.isExitOffer,
+              !self.didCompleteWorkflowDismissal,
+              self.pendingWorkflowDismissal == nil else { return }
         self.pendingWorkflowDismissal = work
         self.commitWorkflowDismissalIfReady()
     }
 
     @MainActor
-    func workflowDismissalDidComplete() {
+    func workflowDismissalDidComplete(for presentationID: UUID) {
+        guard presentationID == self.workflowPresentationID else { return }
         self.didConfirmWorkflowDismissal = true
         self.commitWorkflowDismissalIfReady()
+    }
+
+    @MainActor
+    func discardWorkflowDismissal(for presentationID: UUID) {
+        guard presentationID == self.workflowPresentationID else { return }
+        self.resetUnconfirmedWorkflowDismissal(for: presentationID)
+        self.didCompleteWorkflowDismissal = true
+    }
+
+    @MainActor
+    func workflowDismissalConfirmation(for presentationID: UUID) -> @MainActor () -> Void {
+        return { self.workflowDismissalDidComplete(for: presentationID) }
     }
 
     @MainActor
@@ -149,14 +214,17 @@ final class PaywallPresentationBridge: ObservableObject {
     }
 
     @MainActor
-    func workflowDidAppear(onCompletion: @escaping @MainActor () -> Void,
+    func workflowDidAppear(presentationID: UUID,
+                           onCompletion: @escaping @MainActor () -> Void,
                            onDismissal: @escaping @MainActor () -> Void) {
+        guard presentationID == self.workflowPresentationID else { return }
         self.workflowCompletionHandler = onCompletion
         self.workflowDismissalHandler = onDismissal
         #if os(iOS) && !targetEnvironment(macCatalyst)
         // A covered Flow can reappear without having been dismissed.
-        self.pendingWorkflowDismissal = nil
-        self.didConfirmWorkflowDismissal = false
+        if !self.isHostedByPaywallViewController {
+            self.resetUnconfirmedWorkflowDismissal(for: presentationID)
+        }
         #endif
     }
 
@@ -173,7 +241,9 @@ final class PaywallPresentationBridge: ObservableObject {
         return true
     }
 
-    func workflowDidDisappear() {
+    @MainActor
+    func workflowDidDisappear(presentationID: UUID) {
+        guard presentationID == self.workflowPresentationID else { return }
         self.workflowCompletionHandler = nil
         self.workflowDismissalHandler = nil
         self.hasPendingBackNavigationRequest = false

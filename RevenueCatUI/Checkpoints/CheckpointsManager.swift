@@ -734,7 +734,7 @@ extension CheckpointsManager {
             },
             onFlowDismissed: { [weak self] dismissal, isPurchasesCurrent in
                 await self?.executeStandardCheckpoints(
-                    [.flowClosed],
+                    dismissal.checkpointIdentifiers,
                     context: .init(
                         date: dismissal.date,
                         appUserID: dismissal.appUserID,

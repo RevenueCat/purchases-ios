@@ -32,12 +32,27 @@ final class StandardCheckpointCoordinator: NSObject {
 
     }
 
+    enum FlowDismissalSource {
+
+        case flow(fromPaywall: Bool)
+        case standalonePaywall
+
+    }
+
     struct FlowDismissal {
 
         let date: Date
         let appUserID: String
         let presentationContext: PresentationContext?
-        let dismissedFromPaywall: Bool
+        let source: FlowDismissalSource
+
+        var checkpointIdentifiers: [StandardCheckpointIdentifier] {
+            switch self.source {
+            case .flow(fromPaywall: true): return [.flowClosed, .paywallClosed]
+            case .flow(fromPaywall: false): return [.flowClosed]
+            case .standalonePaywall: return [.paywallClosed]
+            }
+        }
 
     }
 

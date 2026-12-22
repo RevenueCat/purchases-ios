@@ -262,7 +262,7 @@ private struct PaywallPresentationView: View {
 
     private var workflowPresentationErrorHandler: WorkflowPresentationErrorHandler?
 
-    @State
+    @StateObject
     private var presentationBridge: PaywallPresentationBridge
 
     private var checkpointGateController: CheckpointWorkflowGateController?
@@ -310,7 +310,7 @@ private struct PaywallPresentationView: View {
         self.promoOfferCache = configuration.promoOfferCache
         self.displaysPurchaseAndRestoreErrors = configuration.displaysPurchaseAndRestoreErrors
         self.workflowPresentationErrorHandler = configuration.workflowPresentationErrorHandler
-        self._presentationBridge = .init(initialValue: configuration.presentationBridge)
+        self._presentationBridge = .init(wrappedValue: configuration.presentationBridge)
         self.checkpointGateController = configuration.checkpointGateController
 
         self.initializationError = Self.checkForConfigurationConsistency(purchaseHandler: configuration.purchaseHandler)
@@ -346,7 +346,10 @@ private struct PaywallPresentationView: View {
     }
 
     var body: some View {
-        self.content
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let presentationID = self.presentationBridge.workflowPresentationID
+        #endif
+        return self.content
             .environment(\.asyncButtonDisplaysErrors, self.displaysPurchaseAndRestoreErrors)
             .displayError(self.$error) {
                 guard let onRequestedDismissal = self.onRequestedDismissal else {
@@ -377,8 +380,51 @@ private struct PaywallPresentationView: View {
                         value: self.purchaseHandler.purchaseError as NSError?)
             .preference(key: RestoreErrorPreferenceKey.self,
                         value: self.purchaseHandler.restoreError as NSError?)
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            .modifier(PresentationContextModifier(
+                onWindowChange: { window, owner in
+                    self.purchaseHandler.updatePresentationWindow(window, reportedBy: owner)
+                    if let scene = window?.windowScene {
+                        self.presentationBridge.workflowSourceScene = scene
+                    }
+                },
+                onDismiss: self.workflowContext == nil && !self.presentationBridge.isHostedByPaywallViewController
+                    && !self.presentationBridge.defersWorkflowDismissalConfirmation
+                    ? self.presentationBridge.workflowDismissalConfirmation(for: presentationID)
+                    : nil
+            ))
+            .onAppear {
+                if self.workflowContext == nil && !self.presentationBridge.isHostedByPaywallViewController {
+                    self.presentationBridge.resetUnconfirmedWorkflowDismissal(for: presentationID)
+                }
+            }
+            .onDisappear {
+                self.stageStandalonePaywallDismissal(presentationID: presentationID)
+            }
+            #else
             .modifier(PresentationContextModifier(purchaseHandler: self.purchaseHandler))
+            #endif
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    @MainActor
+    private func stageStandalonePaywallDismissal(presentationID: UUID) {
+        guard self.mode.isFullScreen,
+              self.workflowContext == nil,
+              !self.purchaseHandler.hasCompletedPaywallInSession,
+              self.initializationError == nil,
+              self.introEligibility.isConfigured,
+              self.purchaseHandler.isConfigured,
+              self.offering != nil,
+              let work = self.purchaseHandler.makeFlowDismissalHandler(
+                presentationContext: self.presentationBridge.workflowSourceScene.map {
+                    PresentationContext(scene: $0)
+                },
+                source: .standalonePaywall
+              ) else { return }
+        self.presentationBridge.stageSwiftUIWorkflowDismissal(for: presentationID, work)
+    }
+    #endif
 
     @MainActor
     @ViewBuilder

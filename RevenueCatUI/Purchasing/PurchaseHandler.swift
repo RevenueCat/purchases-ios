@@ -172,6 +172,19 @@ final class PurchaseHandler: ObservableObject {
         return true
     }
 
+    @MainActor private var didCompletePaywallInSession = false
+
+    @MainActor
+    var hasCompletedPaywallInSession: Bool {
+        self.hasPurchasedInSession || self.didCompletePaywallInSession
+    }
+
+    /// Records that the presenter decided to close the paywall after completion.
+    @MainActor
+    func markPaywallCompleted() {
+        self.didCompletePaywallInSession = true
+    }
+
     /// When a purchase completes, this will include the `CustomerInfo`
     /// associated to it IF RevenueCat is making the purchase.
     @Published
@@ -381,11 +394,8 @@ extension PurchaseHandler {
     /// Resets purchase state for a new paywall session.
     ///
     /// This is called when a paywall appears to ensure we track purchases for the current session only.
-    /// We reset `sessionPurchaseResult` (used for exit offer logic), `purchaseResult`
-    /// (used for `onPurchaseCompleted` preference), and `restoredCustomerInfo` (a successful restore is a
-    /// per-session completion signal) to avoid stale values triggering handlers. The handler is held as a
-    /// `@StateObject` by the presenting modifier and reused across present/dismiss cycles, so without this
-    /// a prior session's restore would leak into the next one.
+    /// The presenting modifier reuses this handler across presentations. Reset the purchase and restore
+    /// results and the presenter's completion decision so they only affect the current paywall session.
     @MainActor
     func resetForNewSession() {
         if let sessionID = self.activePaywallSessionID {
@@ -395,6 +405,7 @@ extension PurchaseHandler {
         self.consecutiveCancellationRequestID = nil
         self.purchaseResult = nil
         self.restoredCustomerInfo = nil
+        self.didCompletePaywallInSession = false
         self.activePaywallSessionID = nil
         #if os(iOS) && canImport(WebKit)
         self.keptHostedCheckout = nil
@@ -1437,14 +1448,14 @@ extension PurchaseHandler {
     @MainActor
     func makeFlowDismissalHandler(
         presentationContext: PresentationContext?,
-        dismissedFromPaywall: Bool
+        source: StandardCheckpointCoordinator.FlowDismissalSource
     ) -> (@MainActor () -> Void)? {
         guard let purchases = self.purchases as? Purchases else { return nil }
         let dismissal = StandardCheckpointCoordinator.FlowDismissal(
             date: Date(),
             appUserID: self.appUserID,
             presentationContext: presentationContext,
-            dismissedFromPaywall: dismissedFromPaywall
+            source: source
         )
         return { [weak purchases] in
             _ = Task<Void, Never> { @MainActor in

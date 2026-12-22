@@ -98,6 +98,7 @@ public struct PaywallPresentationParams {
 
     /// The handler used by the SDK presenter to forward paywall lifecycle events to checkpoint listeners.
     let onFlowEvent: (@MainActor (FlowEvent) -> Void)?
+    var afterPresentationSlotRelease: (@MainActor (@escaping @MainActor () -> Void) -> Void)?
 
     /// Creates presentation context for an offering selected by a checkpoint.
     ///

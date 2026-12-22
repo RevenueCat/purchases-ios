@@ -832,11 +832,13 @@ private struct PresentingPaywallModifier: ViewModifier {
     private var workflowCompletedInSession = false
 
     func body(content: Content) -> some View {
-        Group {
+        let presentationID = self.exitOfferPresenter.workflowPresentationID
+        let onMainDismiss = { self.handleMainPaywallDismiss(presentationID: presentationID) }
+        return Group {
             switch presentationMode {
             case .sheet:
                 content
-                    .sheet(isPresented: self.$isPresented, onDismiss: self.handleMainPaywallDismiss) {
+                    .sheet(isPresented: self.$isPresented, onDismiss: onMainDismiss) {
                         self.paywallView()
                         // The default height given to sheets on Mac Catalyst is too small, and looks terrible.
                         // So we need to give it a more reasonable default size. This is the height of an
@@ -852,7 +854,7 @@ private struct PresentingPaywallModifier: ViewModifier {
             case .fullScreen:
                 content
                     .fullScreenCover(isPresented: self.$isPresented,
-                                     onDismiss: self.handleMainPaywallDismiss) {
+                                     onDismiss: onMainDismiss) {
                         self.paywallView()
                     }
             #endif
@@ -896,6 +898,10 @@ private struct PresentingPaywallModifier: ViewModifier {
         if self.shouldDisplay(info) {
             Logger.debug(Strings.displaying_paywall)
 
+            if !self.isPresented {
+                self.workflowCompletedInSession = false
+                self.exitOfferPresenter.beginMainPaywallPresentation()
+            }
             self.isPresented = true
         } else {
             Logger.debug(Strings.not_displaying_paywall)
@@ -904,21 +910,18 @@ private struct PresentingPaywallModifier: ViewModifier {
     }
 
     private func paywallView() -> some View {
-        PaywallView(
-            configuration: .init(
-                content: self.content,
-                fonts: self.fontProvider,
-                displayCloseButton: true,
-                introEligibility: self.introEligibility,
-                purchaseHandler: self.purchaseHandler,
-                promoOfferCache: self.promoOfferCacheOwner.cache
-            )
-        )
+        self.exitOfferPresenter.paywallView(isExitOffer: false, configuration: .init(
+            content: self.content,
+            fonts: self.fontProvider,
+            displayCloseButton: true,
+            introEligibility: self.introEligibility,
+            purchaseHandler: self.purchaseHandler,
+            promoOfferCache: self.promoOfferCacheOwner.cache
+        ))
         #if !os(tvOS)
         .environment(\.nativePaywallNavigationContext, .standalone)
         #endif
         .environment(\.workflowCompletedInSessionBinding, self.$workflowCompletedInSession)
-        .onAppear(perform: self.resetWorkflowCompletedInSession)
         .onPurchaseStarted {
             self.purchaseStarted?($0)
         }
@@ -963,12 +966,9 @@ private struct PresentingPaywallModifier: ViewModifier {
         self.isPresented = false
     }
 
-    private func resetWorkflowCompletedInSession() {
-        self.workflowCompletedInSession = false
-    }
-
     private func markWorkflowCompletedInSession() {
         self.workflowCompletedInSession = true
+        self.purchaseHandler.markPaywallCompleted()
     }
 
     private func handleMainPaywallRestoreResult(_ result: PurchaseHandler.RestoreResult?) {
@@ -996,13 +996,14 @@ private struct PresentingPaywallModifier: ViewModifier {
     /// We check `purchaseHandler.sessionPurchaseResult` to determine if exit offer should be shown:
     /// - If a purchase happened in this session, we use `shouldDisplay` with the result's `CustomerInfo`
     /// - This ensures consistent behavior with how the first paywall decides to show/close
-    private func handleMainPaywallDismiss() {
+    private func handleMainPaywallDismiss(presentationID: UUID) {
+        guard presentationID == self.exitOfferPresenter.workflowPresentationID else { return }
         // Prevent double processing
         guard !self.exitOfferPresenter.isPresentingExitOffer else { return }
 
         guard !purchaseHandler.hasPurchasedInSession else {
             self.purchaseHandler.trackPaywallClose()
-            self.purchaseHandler.resetForNewSession()
+            self.exitOfferPresenter.finishPaywallPresentation(for: presentationID)
             self.onDismiss?()
             return
         }
@@ -1011,7 +1012,7 @@ private struct PresentingPaywallModifier: ViewModifier {
         if case let .purchased(_, customerInfo)? = self.purchaseHandler.sessionPurchaseResult,
            !self.shouldDisplay(customerInfo) {
             self.purchaseHandler.trackPaywallClose()
-            self.purchaseHandler.resetForNewSession()
+            self.exitOfferPresenter.finishPaywallPresentation(for: presentationID)
             self.onDismiss?()
             return
         }
@@ -1020,22 +1021,20 @@ private struct PresentingPaywallModifier: ViewModifier {
 
         // Present the exit offer if one is available; otherwise dismiss normally.
         if !self.exitOfferPresenter.presentIfAvailable() {
-            self.purchaseHandler.resetForNewSession()
+            self.exitOfferPresenter.finishPaywallPresentation(for: presentationID)
             self.onDismiss?()
         }
     }
 
     private func exitOfferPaywallView(for offering: Offering) -> some View {
-        PaywallView(
-            configuration: .init(
-                content: .offering(offering),
-                fonts: self.fontProvider,
-                displayCloseButton: true,
-                introEligibility: self.introEligibility,
-                purchaseHandler: self.purchaseHandler,
-                promoOfferCache: self.promoOfferCacheOwner.cache
-            )
-        )
+        self.exitOfferPresenter.paywallView(isExitOffer: true, configuration: .init(
+            content: .offering(offering),
+            fonts: self.fontProvider,
+            displayCloseButton: true,
+            introEligibility: self.introEligibility,
+            purchaseHandler: self.purchaseHandler,
+            promoOfferCache: self.promoOfferCacheOwner.cache
+        ))
         .customPaywallVariables(self.customPaywallVariables)
         #if !os(tvOS)
         .environment(\.nativePaywallNavigationContext, .standalone)
@@ -1175,11 +1174,13 @@ private struct PresentingPaywallBindingModifier: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        Group {
+        let presentationID = self.exitOfferPresenter.workflowPresentationID
+        let onMainDismiss = { self.handleMainPaywallDismiss(presentationID: presentationID) }
+        return Group {
             switch presentationMode {
             case .sheet:
                 content
-                    .sheet(item: self.$offering, onDismiss: self.handleMainPaywallDismiss) { offering in
+                    .sheet(item: self.$offering, onDismiss: onMainDismiss) { offering in
                         self.paywallView(for: offering)
                         #if targetEnvironment(macCatalyst) || os(macOS)
                             .frame(minHeight: 667)
@@ -1188,7 +1189,7 @@ private struct PresentingPaywallBindingModifier: ViewModifier {
             #if !os(macOS)
             case .fullScreen:
                 content
-                    .fullScreenCover(item: self.$offering, onDismiss: self.handleMainPaywallDismiss) { offering in
+                    .fullScreenCover(item: self.$offering, onDismiss: onMainDismiss) { offering in
                         self.paywallView(for: offering)
                     }
             #endif
@@ -1204,15 +1205,13 @@ private struct PresentingPaywallBindingModifier: ViewModifier {
     }
 
     private func paywallView(for offering: Offering) -> some View {
-        PaywallView(
-            configuration: .init(
-                content: .offering(offering),
-                fonts: self.fontProvider,
-                displayCloseButton: true,
-                purchaseHandler: self.purchaseHandler,
-                promoOfferCache: self.promoOfferCacheOwner.cache
-            )
-        )
+        self.exitOfferPresenter.paywallView(isExitOffer: false, configuration: .init(
+            content: .offering(offering),
+            fonts: self.fontProvider,
+            displayCloseButton: true,
+            purchaseHandler: self.purchaseHandler,
+            promoOfferCache: self.promoOfferCacheOwner.cache
+        ))
         #if !os(tvOS)
         .environment(\.nativePaywallNavigationContext, .standalone)
         #endif
@@ -1257,15 +1256,13 @@ private struct PresentingPaywallBindingModifier: ViewModifier {
     }
 
     private func exitOfferPaywallView(for offering: Offering) -> some View {
-        PaywallView(
-            configuration: .init(
-                content: .offering(offering),
-                fonts: self.fontProvider,
-                displayCloseButton: true,
-                purchaseHandler: self.purchaseHandler,
-                promoOfferCache: self.promoOfferCacheOwner.cache
-            )
-        )
+        self.exitOfferPresenter.paywallView(isExitOffer: true, configuration: .init(
+            content: .offering(offering),
+            fonts: self.fontProvider,
+            displayCloseButton: true,
+            purchaseHandler: self.purchaseHandler,
+            promoOfferCache: self.promoOfferCacheOwner.cache
+        ))
         .customPaywallVariables(self.customPaywallVariables)
         #if !os(tvOS)
         .environment(\.nativePaywallNavigationContext, .standalone)
@@ -1308,10 +1305,12 @@ private struct PresentingPaywallBindingModifier: ViewModifier {
 
     private func resetWorkflowCompletedInSession() {
         self.workflowCompletedInSession = false
+        self.exitOfferPresenter.beginMainPaywallPresentation()
     }
 
     private func markWorkflowCompletedInSession() {
         self.workflowCompletedInSession = true
+        self.purchaseHandler.markPaywallCompleted()
     }
 
     private func handleMainPaywallRestoreResult(_ result: PurchaseHandler.RestoreResult?) {
@@ -1335,13 +1334,14 @@ private struct PresentingPaywallBindingModifier: ViewModifier {
     /// We check `purchaseHandler.hasPurchasedInSession` instead of fetching `CustomerInfo` because:
     /// - `sessionPurchaseResult` is set immediately when purchase completes, with no timing issues
     /// - Fetching `CustomerInfo` may return cached data that hasn't been updated yet
-    private func handleMainPaywallDismiss() {
+    private func handleMainPaywallDismiss(presentationID: UUID) {
+        guard presentationID == self.exitOfferPresenter.workflowPresentationID else { return }
         // Prevent double processing
         guard !self.exitOfferPresenter.isPresentingExitOffer else { return }
 
         guard !self.purchaseHandler.hasPurchasedInSession else {
             self.purchaseHandler.trackPaywallClose()
-            self.purchaseHandler.resetForNewSession()
+            self.exitOfferPresenter.finishPaywallPresentation(for: presentationID)
             self.onDismiss?()
             return
         }
@@ -1356,7 +1356,7 @@ private struct PresentingPaywallBindingModifier: ViewModifier {
 
         // Present the exit offer if one is available; otherwise dismiss normally.
         if !self.exitOfferPresenter.presentIfAvailable() {
-            self.purchaseHandler.resetForNewSession()
+            self.exitOfferPresenter.finishPaywallPresentation(for: presentationID)
             self.onDismiss?()
         }
     }

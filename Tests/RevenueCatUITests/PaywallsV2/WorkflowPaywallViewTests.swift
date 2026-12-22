@@ -1231,6 +1231,16 @@ extension WorkflowPaywallViewTests {
 
     @MainActor
     func testCoveringHostedSwiftUIFlowDoesNotFireFlowClosedUntilItIsDismissed() async throws {
+        try await self.assertCoveringHostedSwiftUIContentWaitsForDismissal(usesFlow: true)
+    }
+
+    @MainActor
+    func testCoveringStandaloneSwiftUIPaywallDoesNotFirePaywallClosedUntilItIsDismissed() async throws {
+        try await self.assertCoveringHostedSwiftUIContentWaitsForDismissal(usesFlow: false)
+    }
+
+    @MainActor
+    private func assertCoveringHostedSwiftUIContentWaitsForDismissal(usesFlow: Bool) async throws {
         try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let context = try Self.makeGatedContext()
@@ -1260,13 +1270,14 @@ extension WorkflowPaywallViewTests {
             previousKeyWindow?.makeKeyAndVisible()
         }
 
-        let hit = self.expectation(description: "Dismissed Flow checkpoint hit")
+        let identifier = usesFlow ? "$flow_closed" : "$paywall_closed"
+        let hit = self.expectation(description: "Dismissed content checkpoint hit")
         var hits = 0
         _ = purchases.getOrCreateCheckpointsManager {
             CheckpointsManager(
                 appUserIDProvider: { [weak purchases] in purchases?.appUserID },
-                resolveCheckpoint: { identifier, _ in
-                    if identifier == "$flow_closed" {
+                resolveCheckpoint: { resolvedIdentifier, _ in
+                    if resolvedIdentifier == identifier {
                         hits += 1
                         XCTAssertNil(host.presentedViewController)
                         hit.fulfill()
@@ -1279,16 +1290,30 @@ extension WorkflowPaywallViewTests {
         let bridge = PaywallPresentationBridge()
         var appearances = 0
         var disappearances = 0
-        let flow = WorkflowPaywallView(
-            context: context,
-            purchaseHandler: PurchaseHandler(purchases: purchases),
-            introEligibilityChecker: .producing(eligibility: .eligible),
-            showZeroDecimalPlacePrices: false, displayCloseButton: false, promoOfferCache: nil,
-            onDismiss: {}, presentationBridge: bridge
+        let handler = PurchaseHandler(purchases: purchases)
+        var configuration = PaywallViewConfiguration(
+            content: .offering(TestData.offeringWithMultiPackagePaywall),
+            introEligibility: .producing(eligibility: .eligible),
+            purchaseHandler: handler
         )
+        configuration.presentationBridge = bridge
+        let paywall = PaywallView(configuration: configuration)
+        let view = Group {
+            if usesFlow {
+                WorkflowPaywallView(
+                    context: context,
+                    purchaseHandler: handler,
+                    introEligibilityChecker: .producing(eligibility: .eligible),
+                    showZeroDecimalPlacePrices: false, displayCloseButton: false, promoOfferCache: nil,
+                    onDismiss: {}, presentationBridge: bridge
+                )
+            } else {
+                paywall
+            }
+        }
         .onAppear { appearances += 1 }
         .onDisappear { disappearances += 1 }
-        let flowHost = UIHostingController(rootView: flow)
+        let flowHost = UIHostingController(rootView: view)
         flowHost.modalPresentationStyle = .fullScreen
         await host.present(flowHost, animated: false)
         await expect(bridge.displayedOffering).toEventuallyNot(beNil())
@@ -1336,12 +1361,13 @@ extension WorkflowPaywallViewTests {
             .with(userDefaults: defaults)
             .with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
         let hit = self.expectation(description: "Direct Flow dismissal hit")
+        hit.assertForOverFulfill = true
         var identifiers: [String] = []
         _ = purchases.getOrCreateCheckpointsManager {
             CheckpointsManager(
                 appUserIDProvider: { [weak purchases] in purchases?.appUserID },
                 resolveCheckpoint: { identifier, params in
-                    if identifier == "$flow_closed" {
+                    if identifier == "$flow_closed" || identifier == "$paywall_closed" {
                         identifiers.append(identifier)
                         XCTAssertEqual(params.coreParams.expectedAppUserID, purchases.appUserID)
                         hit.fulfill()
@@ -1388,7 +1414,7 @@ extension WorkflowPaywallViewTests {
 
         await host.dismiss(animated: true)
         await self.fulfillment(of: [hit], timeout: 3)
-        bridge.workflowDismissalDidComplete()
+        bridge.workflowDismissalDidComplete(for: bridge.workflowPresentationID)
         XCTAssertEqual(identifiers, ["$flow_closed"])
     }
     #endif

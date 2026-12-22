@@ -151,6 +151,9 @@ extension CheckpointValue {
     /// A flow dismissed by the customer.
     case flowClosed = "$flow_closed"
 
+    /// A paywall dismissed by the customer.
+    case paywallClosed = "$paywall_closed"
+
     /// The event classification for SDK-triggered checkpoints.
     public var checkpointType: CheckpointType { .standard }
 

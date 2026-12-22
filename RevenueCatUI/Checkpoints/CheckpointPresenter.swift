@@ -127,14 +127,20 @@ final class CheckpointPresenter: CheckpointPresenterType {
             }
         }
 
-        return await OfferingPresentation(
+        let presentation = OfferingPresentation(
             slot: self.slot,
             token: token,
             customerInfoSynchronizer: self.customerInfoSynchronizer
-        ).present(
-            params: params,
-            presentationHandler: presentationHandler
         )
+        var params = params
+        params.afterPresentationSlotRelease = { [weak presentation] work in
+            guard let presentation else {
+                work()
+                return
+            }
+            presentation.scheduleAfterSlotRelease(work)
+        }
+        return await presentation.present(params: params, presentationHandler: presentationHandler)
     }
 
     func presentAd(
@@ -220,6 +226,7 @@ final class CheckpointPresenter: CheckpointPresenterType {
         private let customerInfoSynchronizer: CheckpointsManager.CustomerInfoSynchronizer
         private var pendingContinuation: CheckedContinuation<CheckpointPresentationOutcome, Never>?
         private var hasReportedCompletion = false
+        private var dismissalWork: (@MainActor () -> Void)?
 
         init(
             slot: CheckpointPresentationSlot,
@@ -243,12 +250,22 @@ final class CheckpointPresenter: CheckpointPresenterType {
             }
         }
 
+        func scheduleAfterSlotRelease(_ work: @escaping @MainActor () -> Void) {
+            if self.slot.contains(self.token) {
+                self.dismissalWork = work
+            } else {
+                work()
+            }
+        }
+
         fileprivate func completed(_ result: PaywallPresentationResult) {
             guard self.slot.contains(self.token),
                   !self.hasReportedCompletion,
                   self.pendingContinuation != nil else { return }
             self.hasReportedCompletion = true
             self.slot.release(self.token)
+            self.dismissalWork?()
+            self.dismissalWork = nil
 
             if result == .failed {
                 self.complete(execution: .failed)
@@ -589,6 +606,9 @@ extension DefaultPaywallPresenter {
             }
         )
         controller.checkpointFlowEventHandler = params.onFlowEvent
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        controller.setAfterWorkflowPresentationSlotRelease(params.afterPresentationSlotRelease)
+        #endif
         self.prepareForPresentation(
             params: params,
             completion: completion,

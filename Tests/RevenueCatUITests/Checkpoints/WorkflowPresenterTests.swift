@@ -456,7 +456,9 @@ final class WorkflowPresenterTests: TestCase, WorkflowPresenterTestFixtures {
     func testPaywallPresentationBridgeWaitsForActiveTransitionToFinish() {
         let navigationBridge = PaywallPresentationBridge()
         XCTAssertFalse(navigationBridge.navigateBack())
-        navigationBridge.workflowDidAppear(onCompletion: {}, onDismissal: {})
+        navigationBridge.workflowDidAppear(
+            presentationID: navigationBridge.workflowPresentationID, onCompletion: {}, onDismissal: {}
+        )
 
         XCTAssertTrue(navigationBridge.navigateBack())
         XCTAssertTrue(navigationBridge.hasPendingBackNavigationRequest)
@@ -466,7 +468,7 @@ final class WorkflowPresenterTests: TestCase, WorkflowPresenterTestFixtures {
         XCTAssertFalse(navigationBridge.hasPendingBackNavigationRequest)
         XCTAssertFalse(navigationBridge.takePendingBackNavigationRequest(isTransitioning: false))
 
-        navigationBridge.workflowDidDisappear()
+        navigationBridge.workflowDidDisappear(presentationID: navigationBridge.workflowPresentationID)
         XCTAssertFalse(navigationBridge.navigateBack())
     }
 

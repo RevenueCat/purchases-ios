@@ -11,7 +11,7 @@
 //
 
 import Foundation
-@testable import RevenueCat
+@_spi(Internal) @testable import RevenueCat
 
 enum CheckpointTestFixtures {
 
@@ -43,3 +43,28 @@ enum CheckpointTestFixtures {
     }
 
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+final class CheckpointHitRecorder: EventsListener {
+
+    private let lock = NSLock()
+    private var recordedHits: [(identifier: String, traceID: String?, checkpointType: String?)] = []
+
+    var hits: [(identifier: String, traceID: String?, checkpointType: String?)] {
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return self.recordedHits
+    }
+
+    func onEventTracked(_ event: [String: Any]) {
+        guard event["type"] as? String == "checkpoint_hit",
+              let identifier = event["identifier"] as? String else { return }
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        self.recordedHits.append((
+            identifier, event["trace_id"] as? String, event["checkpoint_type"] as? String
+        ))
+    }
+
+}
+#endif

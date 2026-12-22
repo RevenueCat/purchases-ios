@@ -883,25 +883,50 @@ final class CheckpointsManagerTests: TestCase {
         XCTAssertTrue(presenter.presentations.isEmpty)
     }
 
-    func testCheckpointFlowDismissalWaitsForSlotReleaseAndPresentsFollowUpOnce() async throws {
+    func testLateDismissalCallbacksFromPreviousPresentationDoNotAffectTheCurrentPresentation() {
+        let bridge = PaywallPresentationBridge()
+        let presentationA = bridge.workflowPresentationID
+        var dismissedPresentations: [UUID] = []
+        let stageA = {
+            bridge.stageWorkflowDismissal(for: presentationA) { dismissedPresentations.append(presentationA) }
+        }
+        let confirmA = { bridge.workflowDismissalDidComplete(for: presentationA) }
+
+        bridge.beginWorkflowPresentation()
+        let presentationB = bridge.workflowPresentationID
+        stageA()
+        bridge.stageWorkflowDismissal(for: presentationB) { dismissedPresentations.append(presentationB) }
+        confirmA()
+        XCTAssertTrue(dismissedPresentations.isEmpty)
+
+        bridge.workflowDismissalDidComplete(for: presentationB)
+        XCTAssertEqual(dismissedPresentations, [presentationB])
+    }
+
+    func testFlowDismissedFromPaywallResolvesBothHitsAndPresentsFirstMatchAfterSlotRelease() async throws {
         let sceneClass = try XCTUnwrap(NSClassFromString("UIWindowScene") as? NSObject.Type)
         let scene = try XCTUnwrap(sceneClass.init() as? UIWindowScene)
         let context = PresentationContext(scene: scene)
         let dismissedAt = Date(timeIntervalSince1970: 10_000)
         let dismissed = StandardCheckpointCoordinator.FlowDismissal(
-            date: dismissedAt, appUserID: "test-user", presentationContext: context, dismissedFromPaywall: true
+            date: dismissedAt, appUserID: "test-user", presentationContext: context, source: .flow(fromPaywall: true)
         )
         let presenter = MockWorkflowPresenter()
         let originalPresented = self.expectation(description: "Original Flow presented")
         let followUpFinished = self.expectation(description: "Follow-up finished")
         let bridge = PaywallPresentationBridge()
         var resolvedIdentifiers: [String] = []
+        var dismissalTraces: [String] = []
         var resumeOriginal: CheckedContinuation<Void, Never>?
         let manager = CheckpointsManager(
             resolveCheckpoint: { identifier, params in
-                guard identifier == "original" || identifier == "$flow_closed" else { return .noAction(.noMatch) }
+                let isDismissal = dismissed.checkpointIdentifiers.contains { $0.rawValue == identifier }
+                guard identifier == "original" || isDismissal else {
+                    return .noAction(.noMatch)
+                }
                 resolvedIdentifiers.append(identifier)
-                if identifier == "$flow_closed" {
+                if identifier != "original" {
+                    dismissalTraces.append(params.traceID)
                     XCTAssertEqual(params.coreParams.triggerDate, dismissedAt)
                     XCTAssertEqual(params.coreParams.expectedAppUserID, "test-user")
                     XCTAssertEqual(params.checkpointType, .standard)
@@ -928,26 +953,27 @@ final class CheckpointsManagerTests: TestCase {
         }
         await self.fulfillment(of: [originalPresented], timeout: 1)
         let resume = try XCTUnwrap(resumeOriginal)
-        bridge.stageWorkflowDismissal {
+        bridge.stageWorkflowDismissal(for: bridge.workflowPresentationID) {
             _ = Task<Void, Never> { @MainActor in
                 await manager.flowDismissed(dismissed, isPurchasesCurrent: { true })
                 followUpFinished.fulfill()
             }
         }
-        bridge.workflowDismissalDidComplete()
-        bridge.stageWorkflowDismissal { XCTFail("Duplicate dismissal ran twice") }
-        bridge.workflowDismissalDidComplete()
-        XCTAssertEqual(resolvedIdentifiers.filter { $0 == "$flow_closed" }, [])
+        bridge.workflowDismissalDidComplete(for: bridge.workflowPresentationID)
+        bridge.stageWorkflowDismissal(for: bridge.workflowPresentationID) { XCTFail("Duplicate dismissal ran twice") }
+        bridge.workflowDismissalDidComplete(for: bridge.workflowPresentationID)
+        XCTAssertEqual(resolvedIdentifiers, ["original"])
         XCTAssertEqual(presenter.presentations.map(\.checkpointIdentifier), ["original"])
 
         resume.resume()
         _ = try await original.value
         await self.fulfillment(of: [followUpFinished], timeout: 1)
-        XCTAssertEqual(resolvedIdentifiers.filter { $0 == "$flow_closed" }, ["$flow_closed"])
+        XCTAssertEqual(resolvedIdentifiers, ["original", "$flow_closed", "$paywall_closed"])
+        XCTAssertEqual(Set(dismissalTraces).count, 2)
         XCTAssertEqual(presenter.presentations.map(\.checkpointIdentifier), ["original", "$flow_closed"])
     }
 
-    func testFlowDismissalWithoutAnOriginatingSceneRecordsAStandardHitBeforeARuleExists() async throws {
+    func testPaywallFlowDismissalWithoutAnOriginatingSceneRecordsBothStandardHitsBeforeRulesExist() async throws {
         let suiteName = "flow-close-no-scene-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         Purchases.clearSingleton()
@@ -970,7 +996,9 @@ final class CheckpointsManagerTests: TestCase {
         let presenter = MockWorkflowPresenter()
         let manager = CheckpointsManager(
             resolveCheckpoint: { identifier, params in
-                guard identifier == "$flow_closed" else { return .noAction(.noMatch) }
+                guard identifier == "$flow_closed" || identifier == "$paywall_closed" else {
+                    return .noAction(.noMatch)
+                }
                 XCTAssertNil(params.presentationContext)
                 _ = try await purchases.resolveCheckpoint(
                     identifier: identifier, params: params.coreParams, traceID: params.traceID
@@ -986,12 +1014,13 @@ final class CheckpointsManagerTests: TestCase {
         )
 
         await manager.flowDismissed(.init(
-            date: Date(), appUserID: purchases.appUserID, presentationContext: nil, dismissedFromPaywall: false
+            date: Date(), appUserID: purchases.appUserID, presentationContext: nil, source: .flow(fromPaywall: true)
         ), isPurchasesCurrent: { true })
 
-        let hits = listener.hits.filter { $0.identifier == "$flow_closed" }
-        XCTAssertEqual(hits.map(\.checkpointType), ["standard"])
-        XCTAssertFalse(presenter.presentations.contains { $0.checkpointIdentifier == "$flow_closed" })
+        let hits = listener.hits.filter { ["$flow_closed", "$paywall_closed"].contains($0.identifier) }
+        XCTAssertEqual(hits.map(\.identifier), ["$flow_closed", "$paywall_closed"])
+        XCTAssertEqual(hits.map(\.checkpointType), ["standard", "standard"])
+        XCTAssertTrue(presenter.presentations.isEmpty)
     }
 
     func testAutomaticCheckpointPassesStartingUserWhenUserChangesBeforeResolution() async throws {
@@ -3283,31 +3312,6 @@ extension CheckpointsManager {
     }
 
 }
-
-#if os(iOS) && !targetEnvironment(macCatalyst)
-private final class CheckpointHitRecorder: EventsListener {
-
-    private let lock = NSLock()
-    private var recordedHits: [(identifier: String, traceID: String?, checkpointType: String?)] = []
-
-    var hits: [(identifier: String, traceID: String?, checkpointType: String?)] {
-        self.lock.lock()
-        defer { self.lock.unlock() }
-        return self.recordedHits
-    }
-
-    func onEventTracked(_ event: [String: Any]) {
-        guard event["type"] as? String == "checkpoint_hit",
-              let identifier = event["identifier"] as? String else { return }
-        self.lock.lock()
-        defer { self.lock.unlock() }
-        self.recordedHits.append((
-            identifier, event["trace_id"] as? String, event["checkpoint_type"] as? String
-        ))
-    }
-
-}
-#endif
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 private extension CheckpointsManagerTests {
