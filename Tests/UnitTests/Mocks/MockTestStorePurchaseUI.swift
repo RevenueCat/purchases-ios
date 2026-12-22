@@ -28,7 +28,7 @@ final class MockSimulatedStorePurchaseUI: SimulatedStorePurchaseUI {
         presentationContext: PresentationContext?
     ) async -> SimulatedStorePurchaseUIResult {
         self.invokedPresentPurchaseUI.value = true
-        self.invokedPresentPurchaseUICount.value += 1
+        self.invokedPresentPurchaseUICount.increment()
         self.invokedPresentPurchaseUIProduct.value = product
         self.invokedPresentationContext.value = presentationContext
         return await self.stubbedPurchaseResult.value()

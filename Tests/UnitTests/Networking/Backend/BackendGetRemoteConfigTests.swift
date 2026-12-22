@@ -281,8 +281,8 @@ final class BackendGetRemoteConfigTests: BaseBackendTests {
             prefetchedBlobs: ["blob-b", "blob-a"]
         )
 
-        self.remoteConfigAPI.getRemoteConfig(request: request, isAppBackgrounded: false) { _ in responses.value += 1 }
-        self.remoteConfigAPI.getRemoteConfig(request: request, isAppBackgrounded: false) { _ in responses.value += 1 }
+        self.remoteConfigAPI.getRemoteConfig(request: request, isAppBackgrounded: false) { _ in responses.increment() }
+        self.remoteConfigAPI.getRemoteConfig(request: request, isAppBackgrounded: false) { _ in responses.increment() }
 
         expect(responses.value).toEventually(equal(2))
         expect(self.httpClient.calls).to(haveCount(1))
@@ -296,12 +296,12 @@ final class BackendGetRemoteConfigTests: BaseBackendTests {
         self.remoteConfigAPI.getRemoteConfig(
             request: .init(fetchContext: .appStart, appUserID: Self.appUserID, manifest: "v1.10.paywalls:etag-a"),
             isAppBackgrounded: false
-        ) { _ in responses.value += 1 }
+        ) { _ in responses.increment() }
 
         self.remoteConfigAPI.getRemoteConfig(
             request: .init(fetchContext: .appStart, appUserID: Self.appUserID, manifest: "v1.10.paywalls:etag-b"),
             isAppBackgrounded: false
-        ) { _ in responses.value += 1 }
+        ) { _ in responses.increment() }
 
         expect(responses.value).toEventually(equal(2))
         expect(self.httpClient.calls).to(haveCount(2))
@@ -321,7 +321,7 @@ final class BackendGetRemoteConfigTests: BaseBackendTests {
                 manifest: "v1.10.paywalls:etag-a"
             ),
             isAppBackgrounded: false
-        ) { _ in responses.value += 1 }
+        ) { _ in responses.increment() }
 
         self.remoteConfigAPI.getRemoteConfig(
             request: .init(
@@ -331,7 +331,7 @@ final class BackendGetRemoteConfigTests: BaseBackendTests {
                 manifest: "v1.10.paywalls:etag-a"
             ),
             isAppBackgrounded: false
-        ) { _ in responses.value += 1 }
+        ) { _ in responses.increment() }
 
         expect(responses.value).toEventually(equal(2))
         expect(self.httpClient.calls).to(haveCount(2))
@@ -347,12 +347,12 @@ final class BackendGetRemoteConfigTests: BaseBackendTests {
         self.remoteConfigAPI.getRemoteConfig(
             request: .init(fetchContext: .appStart, appUserID: "app-user-a", manifest: "v1.10.paywalls:etag-a"),
             isAppBackgrounded: false
-        ) { _ in responses.value += 1 }
+        ) { _ in responses.increment() }
 
         self.remoteConfigAPI.getRemoteConfig(
             request: .init(fetchContext: .appStart, appUserID: "app-user-b", manifest: "v1.10.paywalls:etag-a"),
             isAppBackgrounded: false
-        ) { _ in responses.value += 1 }
+        ) { _ in responses.increment() }
 
         expect(responses.value).toEventually(equal(2))
         expect(self.httpClient.calls).to(haveCount(2))
@@ -371,7 +371,7 @@ final class BackendGetRemoteConfigTests: BaseBackendTests {
                 prefetchedBlobs: ["blob-a"]
             ),
             isAppBackgrounded: false
-        ) { _ in responses.value += 1 }
+        ) { _ in responses.increment() }
 
         self.remoteConfigAPI.getRemoteConfig(
             request: .init(
@@ -381,7 +381,7 @@ final class BackendGetRemoteConfigTests: BaseBackendTests {
                 prefetchedBlobs: ["blob-b"]
             ),
             isAppBackgrounded: false
-        ) { _ in responses.value += 1 }
+        ) { _ in responses.increment() }
 
         expect(responses.value).toEventually(equal(2))
         expect(self.httpClient.calls).to(haveCount(2))
@@ -395,12 +395,12 @@ final class BackendGetRemoteConfigTests: BaseBackendTests {
         self.remoteConfigAPI.getRemoteConfig(
             request: .init(fetchContext: .appStart, appUserID: Self.appUserID, manifest: "v1.10.paywalls:etag-a"),
             isAppBackgrounded: false
-        ) { _ in responses.value += 1 }
+        ) { _ in responses.increment() }
 
         self.remoteConfigAPI.getRemoteConfig(
             request: .init(fetchContext: .read, appUserID: Self.appUserID, manifest: "v1.10.paywalls:etag-a"),
             isAppBackgrounded: false
-        ) { _ in responses.value += 1 }
+        ) { _ in responses.increment() }
 
         expect(responses.value).toEventually(equal(2))
         expect(self.httpClient.calls).to(haveCount(1))

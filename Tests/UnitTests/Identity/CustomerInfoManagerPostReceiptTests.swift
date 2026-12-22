@@ -85,10 +85,10 @@ class CustomerInfoManagerPostReceiptTests: BaseCustomerInfoManagerTests {
         self.mockTransationFetcher.stubbedUnfinishedTransactions = transactions
         // First transaction (posted synchronously, its result drives the caller's result) fails.
         // The other two (posted in a `Task.detached`, fire-and-forget) succeed.
-        self.mockTransactionPoster.stubbedHandlePurchasedTransactionResults.value = [
-            .failure(.networkError(.serverDown())),
-            .success(self.mockCustomerInfo),
-            .success(self.mockCustomerInfo)
+        self.mockTransactionPoster.resultsByTransactionID.value = [
+            transactions[0].transactionIdentifier: .failure(.networkError(.serverDown())),
+            transactions[1].transactionIdentifier: .success(self.mockCustomerInfo),
+            transactions[2].transactionIdentifier: .success(self.mockCustomerInfo)
         ]
         self.mockBackend.stubbedGetCustomerInfoResult = .success(self.mockCustomerInfo)
 
@@ -199,10 +199,10 @@ class CustomerInfoManagerPostReceiptTests: BaseCustomerInfoManagerTests {
         ]
 
         self.mockTransationFetcher.stubbedUnfinishedTransactions = transactions
-        self.mockTransactionPoster.stubbedHandlePurchasedTransactionResults.value = [
-            .success(otherMockCustomerInfo),
-            .success(self.mockCustomerInfo),
-            .failure(.networkError(.serverDown()))
+        self.mockTransactionPoster.resultsByTransactionID.value = [
+            transactions[0].transactionIdentifier: .success(otherMockCustomerInfo),
+            transactions[1].transactionIdentifier: .success(self.mockCustomerInfo),
+            transactions[2].transactionIdentifier: .failure(.networkError(.serverDown()))
         ]
 
         let result = try await self.customerInfoManager.fetchAndCacheCustomerInfo(appUserID: Self.userID,

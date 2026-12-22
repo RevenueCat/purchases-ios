@@ -226,7 +226,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         // request would not succeed).
         let apiSourceRequests: Atomic<Int> = .init(0)
         stub(condition: isHost(apiSourceHost)) { [eTagManager = self.eTagManager!] _ in
-            defer { apiSourceRequests.value += 1 }
+            defer { apiSourceRequests.increment() }
             // On the retry, let the ETag manager return a result so the request completes.
             if apiSourceRequests.value > 0 {
                 eTagManager.shouldReturnResultFromBackend = true
@@ -1561,7 +1561,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let fallbackRequestCount: Atomic<Int> = .init(0)
         stub(condition: isPath(request.path) || isPath(fallbackURL.path)) { urlRequest in
             if urlRequest.url?.absoluteString == fallbackURL.absoluteString {
-                fallbackRequestCount.value += 1
+                fallbackRequestCount.increment()
                 return HTTPStubsResponse(data: "{\"mapping\": {}}".asData, statusCode: .success, headers: nil)
             }
 
@@ -1590,7 +1590,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let fallbackRequestCount: Atomic<Int> = .init(0)
         stub(condition: isPath(request.path) || isPath(fallbackURL.path)) { urlRequest in
             if urlRequest.url?.absoluteString == fallbackURL.absoluteString {
-                fallbackRequestCount.value += 1
+                fallbackRequestCount.increment()
                 return HTTPStubsResponse(data: responseData, statusCode: .success, headers: nil)
             }
 
@@ -2717,7 +2717,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
             let expectation = self.expectation(description: "Request \(requestNumber)")
 
             client.perform(.init(method: .requestNumber(requestNumber), path: path)) { (_: DataResponse) in
-                completionCallCount.value += 1
+                completionCallCount.increment()
                 expectation.fulfill()
             }
         }
@@ -2861,7 +2861,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let requests: Atomic<Int> = .init(0)
 
         stub(condition: isPath(path)) { [eTagManager = self.eTagManager!] _ in
-            defer { requests.value += 1 }
+            defer { requests.increment() }
 
             if requests.value > 0 {
                 eTagManager.shouldReturnResultFromBackend = true
@@ -4593,7 +4593,7 @@ extension HTTPClientTests {
 
         let requestCount: Atomic<Int> = .init(0)
         stub(condition: isHost(customHost)) { _ in
-            requestCount.value += 1
+            requestCount.increment()
             return .emptySuccessResponse()
         }
 

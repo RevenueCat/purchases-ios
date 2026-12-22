@@ -21,7 +21,7 @@ final class MockTransactionPoster: TransactionPosterType {
     let stubbedHandlePurchasedTransactionResult: Atomic<Result<CustomerInfo, BackendError>> = .init(
         .failure(.missingCachedCustomerInfo())
     )
-    let stubbedHandlePurchasedTransactionResults: Atomic<[Result<CustomerInfo, BackendError>]> = .init([])
+    let resultsByTransactionID: Atomic<[String: Result<CustomerInfo, BackendError>]> = .init([:])
 
     let invokedHandlePurchasedTransaction: Atomic<Bool> = false
     let invokedHandlePurchasedTransactionCount: Atomic<Int> = .init(0)
@@ -50,12 +50,9 @@ final class MockTransactionPoster: TransactionPosterType {
         currentUserID: String,
         completion: @escaping CustomerAPI.CustomerInfoResponseHandler
     ) {
-        // Returns either the first of `stubbedHandlePurchasedTransactionResults`
-        // or `stubbedHandlePurchasedTransactionResult`
-        func result() -> Result<CustomerInfo, BackendError> {
-            return self.stubbedHandlePurchasedTransactionResults.value.popFirst()
+        // Concurrent posts can arrive in any order.
+        let result = self.resultsByTransactionID.value[transaction.transactionIdentifier]
             ?? self.stubbedHandlePurchasedTransactionResult.value
-        }
 
         self.invokedHandlePurchasedTransaction.value = true
         self.invokedHandlePurchasedTransactionCount.modify { $0 += 1 }
@@ -65,7 +62,7 @@ final class MockTransactionPoster: TransactionPosterType {
             $0.append((transaction, data, postReceiptSource))
         }
 
-        self.operationDispatcher.dispatchOnMainActor { [result = result()] in
+        self.operationDispatcher.dispatchOnMainActor {
             completion(result)
         }
     }
@@ -79,7 +76,7 @@ final class MockTransactionPoster: TransactionPosterType {
         completion: @escaping @Sendable @MainActor () -> Void
     ) {
         self.invokedFinishTransactionIfNeeded.value = true
-        self.invokedFinishTransactionIfNeededCount.value += 1
+        self.invokedFinishTransactionIfNeededCount.increment()
         self.invokedFinishTransactionIfNeededTransaction.value = transaction
 
         self.operationDispatcher.dispatchOnMainActor {

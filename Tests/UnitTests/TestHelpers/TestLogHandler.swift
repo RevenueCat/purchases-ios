@@ -99,7 +99,7 @@ extension TestLogHandler {
 
     /// Useful if you want to ignore messages logged so far.
     func clearMessages() {
-        self.loggedMessages.value.removeAll(keepingCapacity: false)
+        self.loggedMessages.value = []
     }
 
     func verifyMessageWasLogged(

@@ -32,22 +32,21 @@ final class MockStoreKit2TransactionListenerDelegate: StoreKit2TransactionListen
 
     // Useful for detecting if this listener receives concurrent requests
     private let _fakeHandlingDelay: Atomic<DispatchTimeInterval> = .init(.never)
-    private let _wasHandlingRequest: Atomic<Bool> = false
+    private let activeRequests = Atomic(0)
     private let _receivedConcurrentRequest: Atomic<Bool> = false
 
     func storeKit2TransactionListener(
         _ listener: StoreKit2TransactionListenerType,
         updatedTransaction transaction: StoreTransactionType
     ) async throws {
-        if self._wasHandlingRequest.value {
+        if self.activeRequests.increment() > 1 {
             self._receivedConcurrentRequest.value = true
         }
 
-        self._wasHandlingRequest.value = true
-        defer { self._wasHandlingRequest.value = false }
+        defer { self.activeRequests.decrement() }
 
         self._invokedTransactionUpdated.value = true
-        self._updatedTransactions.value.append(transaction)
+        self._updatedTransactions.modify { $0.append(transaction) }
 
         try await Task.sleep(nanoseconds: self.fakeHandlingDelay.nanoseconds)
     }

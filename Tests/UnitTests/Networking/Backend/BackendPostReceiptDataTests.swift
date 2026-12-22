@@ -279,7 +279,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      sdkOriginated: false,
                      appUserID: Self.userID,
                      containsAttributionData: false) { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         }
 
         backend.post(receipt: Self.receipt,
@@ -296,7 +296,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
 
         expect(self.httpClient.calls).toEventually(haveCount(1))
@@ -330,7 +330,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
 
         backend.post(receipt: Self.receipt,
@@ -347,7 +347,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
 
         expect(self.httpClient.calls).toEventually(haveCount(2))
@@ -380,7 +380,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
 
         backend.post(receipt: Self.receipt2,
@@ -397,7 +397,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
 
         expect(self.httpClient.calls).toEventually(haveCount(2), timeout: defaultTimeout)
@@ -430,7 +430,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
         let productData: ProductRequestData = .createMockProductData(currencyCode: "USD")
 
@@ -448,7 +448,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
 
         expect(self.httpClient.calls).toEventually(haveCount(2))
@@ -481,7 +481,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
 
         backend.post(receipt: Self.receipt2,
@@ -498,7 +498,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
 
         expect(self.httpClient.calls).toEventually(haveCount(2))
@@ -819,7 +819,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                                updatedGet: Bool)> = .init((false, false, false))
         self.backend.getCustomerInfo(appUserID: Self.userID, isAppBackgrounded: false) { result in
             originalSubscriberInfo.value = result.value
-            callOrder.value.initialGet = true
+            callOrder.modify { $0.initialGet = true }
 
             self.httpClient.mocks.removeValue(forKey: getCustomerInfoPath.url(preferIAMPath: false)!)
         }
@@ -838,14 +838,14 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false) { result in
             self.httpClient.mock(requestPath: getCustomerInfoPath, response: updatedCustomerInfoResponse)
-            callOrder.value.postResponse = true
+            callOrder.modify { $0.postResponse = true }
             postSubscriberInfo.value = result.value
         }
 
         backend.getCustomerInfo(appUserID: Self.userID, isAppBackgrounded: false) { result in
             expect(callOrder.value) == (true, true, false)
             updatedSubscriberInfo.value = result.value
-            callOrder.value.updatedGet = true
+            callOrder.modify { $0.updatedGet = true }
         }
 
         expect(callOrder.value).toEventually(equal((true, true, true)))
@@ -944,7 +944,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
 
         let discount = MockStoreProductDiscount(offerIdentifier: "offerid",
@@ -970,7 +970,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
 
         expect(self.httpClient.calls).toEventually(haveCount(2), timeout: defaultTimeout)
@@ -1051,7 +1051,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
 
         backend.post(receipt: Self.receipt,
@@ -1068,7 +1068,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      appUserID: Self.userID,
                      containsAttributionData: false,
                      completion: { _ in
-            completionCalled.value += 1
+            completionCalled.increment()
         })
 
         expect(self.httpClient.calls).toEventually(haveCount(2))

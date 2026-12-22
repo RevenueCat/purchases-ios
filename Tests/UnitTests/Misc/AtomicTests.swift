@@ -61,7 +61,7 @@ class AtomicTests: TestCase {
         atomic.value = ["0": 0]
         expect(atomic.value) == ["0": 0]
 
-        atomic.value += ["1": 1, "2": 2]
+        atomic.modify { $0 += ["1": 1, "2": 2] }
         expect(atomic.value) == ["0": 0, "1": 1, "2": 2]
     }
 

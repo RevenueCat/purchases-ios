@@ -28,7 +28,7 @@ actor MockEventsManager: EventsManagerType {
 
     nonisolated func flushAllEventsWithBackgroundTask(batchSize: Int) {
         invokedFlushAllEventsWithBackgroundTask.value = true
-        invokedFlushAllEventsCountWithBackgroundTask.value += 1
+        invokedFlushAllEventsCountWithBackgroundTask.increment()
     }
 
     let invokedFlushFeatureEventsWithBackgroundTask: Atomic<Bool> = .init(false)
@@ -36,7 +36,7 @@ actor MockEventsManager: EventsManagerType {
 
     nonisolated func flushFeatureEventsWithBackgroundTask(batchSize: Int) {
         invokedFlushFeatureEventsWithBackgroundTask.value = true
-        invokedFlushFeatureEventsCountWithBackgroundTask.value += 1
+        invokedFlushFeatureEventsCountWithBackgroundTask.increment()
     }
 
     var trackedEvents: [FeatureEvent] = []

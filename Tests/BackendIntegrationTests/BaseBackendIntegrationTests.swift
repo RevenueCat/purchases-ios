@@ -28,7 +28,7 @@ final class TestPurchaseDelegate: NSObject, PurchasesDelegate, Sendable {
 
     func purchases(_ purchases: Purchases, receivedUpdated customerInfo: CustomerInfo) {
         self._customerInfo.value = customerInfo
-        self._customerInfoUpdateCount.value += 1
+        self._customerInfoUpdateCount.increment()
         self._receivedCustomerInfos.modify { $0.append(customerInfo) }
     }
 

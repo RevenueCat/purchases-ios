@@ -237,7 +237,7 @@ private final class MockStoreKit2StorefrontListenerDelegate: StoreKit2Storefront
     let invokedStorefrontChangesStorefronts: Atomic<[RevenueCat.Storefront]> = .init([])
 
     func storefrontValuesUpdated(with storefront: StorefrontType) {
-        self.invokedStorefrontChangesStorefronts.value.append(.from(storefront: storefront))
+        self.invokedStorefrontChangesStorefronts.modify { $0.append(.from(storefront: storefront)) }
     }
 
 }
