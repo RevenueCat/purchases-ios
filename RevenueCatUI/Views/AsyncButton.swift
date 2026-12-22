@@ -43,7 +43,7 @@ struct AsyncButton<Label>: View where Label: View {
                 do {
                     try await self.action()
                 } catch let error as NSError {
-                    if self.displaysErrors {
+                    if self.displaysErrors, !error.isPurchaseCancellation {
                         self.error = error
                     }
                 }

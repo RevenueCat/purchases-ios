@@ -351,7 +351,7 @@ private struct PaywallPresentationView: View {
         #endif
         return self.content
             .environment(\.asyncButtonDisplaysErrors, self.displaysPurchaseAndRestoreErrors)
-            .displayError(self.$error) {
+            .displayError(self.$error, localeOverride: self.purchaseHandler.preferredLocaleOverride) {
                 guard let onRequestedDismissal = self.onRequestedDismissal else {
                     self.dismiss()
                     return

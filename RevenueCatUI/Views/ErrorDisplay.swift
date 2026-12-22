@@ -19,6 +19,8 @@ struct ErrorDisplay: ViewModifier {
 
     @Binding
     var error: NSError?
+    /// Used instead of the environment's locale when set.
+    var localeOverride: Locale?
     var onDismiss: (() -> Void)?
 
     @Environment(\.locale)
@@ -28,7 +30,7 @@ struct ErrorDisplay: ViewModifier {
         content
             .alert(
                 isPresented: self.isShowingError,
-                error: self.error.map { LocalizedAlertError(error: $0, locale: self.locale) }
+                error: self.error.map { LocalizedAlertError(error: $0, locale: self.localeOverride ?? self.locale) }
             ) { _ in
                 Button {
                     self.error = nil
@@ -36,6 +38,7 @@ struct ErrorDisplay: ViewModifier {
                     self.onDismiss?()
                 } label: {
                     Text("OK", bundle: .revenueCatUI)
+                        .environment(\.locale, self.localeOverride ?? self.locale)
                 }
             } message: { error in
                 if let message = error.failureReason {
@@ -59,8 +62,12 @@ struct ErrorDisplay: ViewModifier {
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 extension View {
 
-    func displayError(_ error: Binding<NSError?>, onDismiss: (() -> Void)? = nil) -> some View {
-        self.modifier(ErrorDisplay(error: error, onDismiss: onDismiss))
+    func displayError(
+        _ error: Binding<NSError?>,
+        localeOverride: Locale? = nil,
+        onDismiss: (() -> Void)? = nil
+    ) -> some View {
+        self.modifier(ErrorDisplay(error: error, localeOverride: localeOverride, onDismiss: onDismiss))
     }
 
 }
