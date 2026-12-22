@@ -23,6 +23,18 @@ final class StandardCheckpointCoordinator: NSObject {
 
     }
 
+    struct CheckoutCancellation {
+
+        let date: Date
+        let appUserID: String
+        let presentationContext: PresentationContext?
+        let isOriginatingPaywallVisible: Bool
+
+    }
+
+    typealias CheckoutCancellationHandler =
+        @MainActor (CheckoutCancellation, @escaping @MainActor () -> Bool) async -> Void
+
     private static let sessionTimeout: TimeInterval = 30 * 60
 
     private let isApplicationActive: @MainActor () -> Bool
@@ -31,6 +43,7 @@ final class StandardCheckpointCoordinator: NSObject {
     private let now: @MainActor () -> Date
     private let loadBackgroundDate: @MainActor () -> Date?
     private let saveBackgroundDate: @MainActor (Date) -> Void
+    private let onCheckoutCancelled: CheckoutCancellationHandler
     private let onForeground: @MainActor (Foreground, PresentationContext) async -> Void
     private var foreground: Foreground?
     private var didFireInForeground = false
@@ -49,6 +62,7 @@ final class StandardCheckpointCoordinator: NSObject {
         sleep: @escaping @MainActor (UInt64) async throws -> Void = { nanoseconds in
             try await Task.sleep(nanoseconds: nanoseconds)
         },
+        onCheckoutCancelled: @escaping CheckoutCancellationHandler = { _, _ in },
         onForeground: @escaping @MainActor (Foreground, PresentationContext) async -> Void
     ) {
         let isInBackground = isInBackground ?? (UIApplication.extensionSafeApplication?.applicationState == .background)
@@ -58,6 +72,7 @@ final class StandardCheckpointCoordinator: NSObject {
         self.now = now
         self.loadBackgroundDate = loadBackgroundDate
         self.saveBackgroundDate = saveBackgroundDate
+        self.onCheckoutCancelled = onCheckoutCancelled
         self.onForeground = onForeground
         super.init()
 
@@ -75,6 +90,13 @@ final class StandardCheckpointCoordinator: NSObject {
         if !isInBackground {
             self.beginForeground()
         }
+    }
+
+    func checkoutCancelled(
+        _ cancellation: CheckoutCancellation,
+        isPurchasesCurrent: @escaping @MainActor () -> Bool
+    ) async {
+        await self.onCheckoutCancelled(cancellation, isPurchasesCurrent)
     }
 
     static func canPresent(in context: PresentationContext) -> Bool {

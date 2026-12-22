@@ -2343,7 +2343,8 @@ extension WorkflowPaywallViewTests {
         }
         let purchaseHandler = PurchaseHandler(
             purchases: purchases,
-            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
         return (purchases, purchaseHandler)
     }

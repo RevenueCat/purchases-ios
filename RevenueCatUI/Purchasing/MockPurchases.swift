@@ -26,7 +26,8 @@ final class MockPurchases: PaywallPurchasesType, @unchecked Sendable {
         Package,
         PromotionalOffer?,
         PaywallEvent?,
-        PresentationContext?
+        PresentationContext?,
+        (@MainActor @Sendable () -> Void)?
     ) async throws -> PurchaseResultData
     typealias RestoreBlock = @Sendable () async throws -> CustomerInfo
     typealias TrackEventBlock = @Sendable (PaywallEvent) async -> Void
@@ -91,7 +92,7 @@ final class MockPurchases: PaywallPurchasesType, @unchecked Sendable {
             purchasesAreCompletedBy: purchasesAreCompletedBy,
             preferredLocales: preferredLocales,
             preferredLocaleOverride: preferredLocaleOverride,
-            purchaseWithContext: { package, promotionalOffer, paywallEvent, _ in
+            purchaseWithContext: { package, promotionalOffer, paywallEvent, _, _ in
                 try await purchase(package, promotionalOffer, paywallEvent)
             },
             restorePurchases: restorePurchases,
@@ -100,7 +101,7 @@ final class MockPurchases: PaywallPurchasesType, @unchecked Sendable {
         )
     }
 
-    fileprivate init(
+    init(
         purchasesAreCompletedBy: PurchasesAreCompletedBy,
         preferredLocales: [String],
         preferredLocaleOverride: String?,
@@ -131,9 +132,27 @@ final class MockPurchases: PaywallPurchasesType, @unchecked Sendable {
         paywallEvent: PaywallEvent?,
         presentationContext: PresentationContext?
     ) async throws -> PurchaseResultData {
+        return try await self.purchase(
+            package: package,
+            promotionalOffer: promotionalOffer,
+            paywallEvent: paywallEvent,
+            presentationContext: presentationContext,
+            onStoreKit2UserCancelled: nil
+        )
+    }
+
+    func purchase(
+        package: Package,
+        promotionalOffer: PromotionalOffer?,
+        paywallEvent: PaywallEvent?,
+        presentationContext: PresentationContext?,
+        onStoreKit2UserCancelled: (@MainActor @Sendable () -> Void)?
+    ) async throws -> PurchaseResultData {
         self.lastPurchasePaywallEvent = paywallEvent
         self.lastPresentationContext = presentationContext
-        return try await self.purchaseBlock(package, promotionalOffer, paywallEvent, presentationContext)
+        return try await self.purchaseBlock(
+            package, promotionalOffer, paywallEvent, presentationContext, onStoreKit2UserCancelled
+        )
     }
 
     var hostedCheckoutBlock: (
@@ -243,13 +262,14 @@ extension PaywallPurchasesType {
             purchasesAreCompletedBy: self.purchasesAreCompletedBy,
             preferredLocales: self.preferredLocales,
             preferredLocaleOverride: self.preferredLocaleOverride,
-            purchaseWithContext: { package, promotionalOffer, paywallEvent, presentationContext in
+            purchaseWithContext: { package, promotionalOffer, paywallEvent, context, onStoreKit2UserCancelled in
                 try await purchase({ pkg, offer, event in
                     try await self.purchase(
                         package: pkg,
                         promotionalOffer: offer,
                         paywallEvent: event,
-                        presentationContext: presentationContext
+                        presentationContext: context,
+                        onStoreKit2UserCancelled: onStoreKit2UserCancelled
                     )
                 })(package, promotionalOffer, paywallEvent)
             },
@@ -286,12 +306,13 @@ extension PaywallPurchasesType {
             purchasesAreCompletedBy: self.purchasesAreCompletedBy,
             preferredLocales: self.preferredLocales,
             preferredLocaleOverride: self.preferredLocaleOverride,
-            purchaseWithContext: { package, promotionalOffer, paywallEvent, presentationContext in
+            purchaseWithContext: { package, promotionalOffer, paywallEvent, context, onStoreKit2UserCancelled in
                 try await self.purchase(
                     package: package,
                     promotionalOffer: promotionalOffer,
                     paywallEvent: paywallEvent,
-                    presentationContext: presentationContext
+                    presentationContext: context,
+                    onStoreKit2UserCancelled: onStoreKit2UserCancelled
                 )
             },
             restorePurchases: { try await self.restorePurchases() },

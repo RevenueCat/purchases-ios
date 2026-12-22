@@ -30,6 +30,8 @@ import StoreKit
 // swiftlint:disable file_length type_body_length function_body_length
 final class PurchasesOrchestrator {
 
+    typealias StoreKit2CancellationHandler = @MainActor @Sendable () -> Void
+
     var finishTransactions: Bool { self.systemInfo.finishTransactions }
     var observerMode: Bool { self.systemInfo.observerMode }
 
@@ -574,6 +576,7 @@ final class PurchasesOrchestrator {
                   seats: Int? = nil,
                   suppressStoreMultiSeatInvitationSheet: Bool? = nil,
                   trackDiagnostics: Bool,
+                  onStoreKit2UserCancelled: StoreKit2CancellationHandler? = nil,
                   completion: @escaping PurchaseCompletedBlock) {
         Self.logPurchase(product: product, package: package, offer: promotionalOffer)
 
@@ -626,6 +629,7 @@ final class PurchasesOrchestrator {
                           quantity: quantity,
                           seats: seats,
                           suppressStoreMultiSeatInvitationSheet: suppressStoreMultiSeatInvitationSheet,
+                          onStoreKit2UserCancelled: onStoreKit2UserCancelled,
                           completion: completionWithTracking)
         } else if let simulatedStoreProduct = product.testStoreProduct {
             let context = SimulatedStorePurchaseContext(
@@ -765,6 +769,7 @@ final class PurchasesOrchestrator {
                   quantity: Int? = nil,
                   seats: Int? = nil,
                   suppressStoreMultiSeatInvitationSheet: Bool? = nil,
+                  onStoreKit2UserCancelled: StoreKit2CancellationHandler? = nil,
                   completion: @escaping PurchaseCompletedBlock) {
         _ = Task<Void, Never> {
             do {
@@ -781,7 +786,8 @@ final class PurchasesOrchestrator {
                     quantity: quantity,
                     seats: seats,
                     suppressStoreMultiSeatInvitationSheet: suppressStoreMultiSeatInvitationSheet,
-                    presentationContext: presentationContext
+                    presentationContext: presentationContext,
+                    onStoreKit2UserCancelled: onStoreKit2UserCancelled
                 )
 
                 if !result.userCancelled {
@@ -825,7 +831,8 @@ final class PurchasesOrchestrator {
                   quantity: Int? = nil,
                   seats: Int? = nil,
                   suppressStoreMultiSeatInvitationSheet: Bool? = nil,
-                  presentationContext: PresentationContext? = nil) async throws -> PurchaseResultData {
+                  presentationContext: PresentationContext? = nil,
+                  onStoreKit2UserCancelled: StoreKit2CancellationHandler? = nil) async throws -> PurchaseResultData {
         // Run the purchase + receipt post as a task that a concurrent queue-initiated receipt post for
         // the same product can await, so the attributed purchase post reaches the backend first. The
         // task only starts once registered, so a transaction reaching `Transaction.updates`
@@ -844,7 +851,8 @@ final class PurchasesOrchestrator {
                 quantity: quantity,
                 seats: seats,
                 suppressStoreMultiSeatInvitationSheet: suppressStoreMultiSeatInvitationSheet,
-                presentationContext: presentationContext
+                presentationContext: presentationContext,
+                onStoreKit2UserCancelled: onStoreKit2UserCancelled
             )
         }
 
@@ -869,7 +877,7 @@ final class PurchasesOrchestrator {
     }
 
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    // swiftlint:disable:next function_body_length cyclomatic_complexity
+    // swiftlint:disable:next function_body_length function_parameter_count cyclomatic_complexity
     private func performSK2Purchase(
         sk2Product: SK2Product,
         package: Package?,
@@ -883,7 +891,8 @@ final class PurchasesOrchestrator {
         quantity: Int? = nil,
         seats: Int? = nil,
         suppressStoreMultiSeatInvitationSheet: Bool? = nil,
-        presentationContext: PresentationContext? = nil
+        presentationContext: PresentationContext?,
+        onStoreKit2UserCancelled: StoreKit2CancellationHandler?
     ) async throws -> PurchaseResultData {
         let result: Product.PurchaseResult
         var options: Set<Product.PurchaseOption> = [.simulatesAskToBuyInSandbox(Purchases.simulatesAskToBuyInSandbox)]
@@ -1045,6 +1054,7 @@ final class PurchasesOrchestrator {
 
             switch handleResult {
             case .userCancelled:
+                await onStoreKit2UserCancelled?()
                 userCancelled = true
                 transaction = nil
                 if self.systemInfo.dangerousSettings.customEntitlementComputation {
@@ -1099,7 +1109,8 @@ final class PurchasesOrchestrator {
                                                                 productId: sk2Product.id,
                                                                 promotionalOfferId: promotionalOffer?.identifier,
                                                                 winBackOfferApplied: winBackOfferApplied,
-                                                                purchaseRetryReason: purchaseRetryReason)
+                                                                purchaseRetryReason: purchaseRetryReason,
+                                                                onStoreKit2UserCancelled: onStoreKit2UserCancelled)
         }
     }
 
@@ -1111,9 +1122,11 @@ final class PurchasesOrchestrator {
         productId: String,
         promotionalOfferId: String?,
         winBackOfferApplied: Bool,
-        purchaseRetryReason: DiagnosticsEvent.PurchaseRetryReason?
+        purchaseRetryReason: DiagnosticsEvent.PurchaseRetryReason?,
+        onStoreKit2UserCancelled: StoreKit2CancellationHandler?
     ) async throws -> PurchaseResultData {
         if case StoreKitError.userCancelled = error {
+            await onStoreKit2UserCancelled?()
             guard !self.systemInfo.dangerousSettings.customEntitlementComputation else {
                 throw ErrorUtils.purchaseCancelledError()
             }

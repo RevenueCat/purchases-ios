@@ -57,6 +57,7 @@ final class PurchaseHandler: ObservableObject {
     @MainActor
     var checkpointFlowEventHandler: (@MainActor (FlowEvent) -> Void)?
     private let keyWindowFocusResigner: KeyWindowFocusResigning
+    private let onNativeCheckoutCancelled: @MainActor (Date, String, PresentationContext?, Bool) -> Void
 
     #if (canImport(UIKit) && !os(watchOS)) || canImport(AppKit)
     private let presentationWindowStore = PresentationWindowStore()
@@ -224,7 +225,21 @@ final class PurchaseHandler: ObservableObject {
                   performPurchaseWithContext: performPurchaseWithContext,
                   purchaseResultPublisher: purchaseResultPublisher,
                   eventTracker: eventTracker,
-                  keyWindowFocusResigner: keyWindowFocusResigner
+                  keyWindowFocusResigner: keyWindowFocusResigner,
+                  onNativeCheckoutCancelled: { [weak purchases] date, appUserID, context, isPaywallVisible in
+                      #if os(iOS) && !targetEnvironment(macCatalyst)
+                      guard let purchases else { return }
+                      let cancellation = StandardCheckpointCoordinator.CheckoutCancellation(
+                          date: date,
+                          appUserID: appUserID,
+                          presentationContext: context,
+                          isOriginatingPaywallVisible: isPaywallVisible
+                      )
+                      _ = Task<Void, Never> { @MainActor in
+                          await purchases.checkoutCancelled(cancellation)
+                      }
+                      #endif
+                  }
         )
     }
 
@@ -243,7 +258,8 @@ final class PurchaseHandler: ObservableObject {
             .default
             .purchaseCompletedPublisher(),
         eventTracker: PaywallEventTracker,
-        keyWindowFocusResigner: KeyWindowFocusResigning = KeyWindowFocusResigner()
+        keyWindowFocusResigner: KeyWindowFocusResigning = KeyWindowFocusResigner(),
+        onNativeCheckoutCancelled: @escaping @MainActor (Date, String, PresentationContext?, Bool) -> Void
     ) {
         self.isConfigured = isConfigured
         self.purchases = purchases
@@ -252,13 +268,11 @@ final class PurchaseHandler: ObservableObject {
         self.resolveBranch = resolveBranch
         self.paywallEventTracker = eventTracker
         self.keyWindowFocusResigner = keyWindowFocusResigner
-        if let performPurchaseWithContext {
-            self.performPurchaseWithContext = performPurchaseWithContext
-        } else {
-            self.performPurchaseWithContext = performPurchase.map { legacyPurchase -> PerformPurchaseWithContext in
+        self.onNativeCheckoutCancelled = onNativeCheckoutCancelled
+        self.performPurchaseWithContext = performPurchaseWithContext
+            ?? performPurchase.map { legacyPurchase -> PerformPurchaseWithContext in
                 { context in await legacyPurchase(context.package) }
             }
-        }
         self.performRestore = performRestore
 
         purchaseResultPublisher
@@ -269,34 +283,6 @@ final class PurchaseHandler: ObservableObject {
                 self?.setResult(result)
             }
             .store(in: &cancellables)
-    }
-
-    /// Returns a new instance of `PurchaseHandler` using `Purchases.shared` if `Purchases`
-    /// has been configured, and using a PurchaseHandler that cannot be used for purchases otherwise.
-    static func `default`(performPurchase: PerformPurchase? = nil,
-                          performRestore: PerformRestore? = nil,
-                          performPurchaseWithContext: PerformPurchaseWithContext? = nil) -> Self {
-        return Purchases.isConfigured ? .init(performPurchase: performPurchase,
-                                              performRestore: performRestore,
-                                              performPurchaseWithContext: performPurchaseWithContext) :
-                                        Self.notConfigured(performPurchase: performPurchase,
-                                                           performRestore: performRestore,
-                                                           performPurchaseWithContext: performPurchaseWithContext)
-    }
-
-    static func `default`(performPurchase: PerformPurchase? = nil,
-                          performRestore: PerformRestore? = nil,
-                          performPurchaseWithContext: PerformPurchaseWithContext? = nil,
-                          customerInfo: CustomerInfo,
-                          purchasesAreCompletedBy: PurchasesAreCompletedBy) -> Self {
-        return Purchases.isConfigured ? .init(performPurchase: performPurchase,
-                                              performRestore: performRestore,
-                                              performPurchaseWithContext: performPurchaseWithContext) :
-                                        Self.notConfigured(performPurchase: performPurchase,
-                                                           performRestore: performRestore,
-                                                           performPurchaseWithContext: performPurchaseWithContext,
-                                                           customerInfo: customerInfo,
-                                                           purchasesAreCompletedBy: purchasesAreCompletedBy)
     }
 
 #if os(iOS)
@@ -319,7 +305,8 @@ final class PurchaseHandler: ObservableObject {
             performPurchase: performPurchase,
             performRestore: performRestore,
             purchaseResultPublisher: Empty().eraseToAnyPublisher(),
-            eventTracker: .init(purchases: purchases)
+            eventTracker: .init(purchases: purchases),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
     }
 #endif
@@ -937,6 +924,34 @@ extension PurchaseHandler {
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 extension PurchaseHandler {
 
+    /// Returns a new instance of `PurchaseHandler` using `Purchases.shared` if `Purchases`
+    /// has been configured, and using a PurchaseHandler that cannot be used for purchases otherwise.
+    static func `default`(performPurchase: PerformPurchase? = nil,
+                          performRestore: PerformRestore? = nil,
+                          performPurchaseWithContext: PerformPurchaseWithContext? = nil) -> Self {
+        return Purchases.isConfigured ? .init(performPurchase: performPurchase,
+                                              performRestore: performRestore,
+                                              performPurchaseWithContext: performPurchaseWithContext) :
+                                        Self.notConfigured(performPurchase: performPurchase,
+                                                           performRestore: performRestore,
+                                                           performPurchaseWithContext: performPurchaseWithContext)
+    }
+
+    static func `default`(performPurchase: PerformPurchase? = nil,
+                          performRestore: PerformRestore? = nil,
+                          performPurchaseWithContext: PerformPurchaseWithContext? = nil,
+                          customerInfo: CustomerInfo,
+                          purchasesAreCompletedBy: PurchasesAreCompletedBy) -> Self {
+        return Purchases.isConfigured ? .init(performPurchase: performPurchase,
+                                              performRestore: performRestore,
+                                              performPurchaseWithContext: performPurchaseWithContext) :
+                                        Self.notConfigured(performPurchase: performPurchase,
+                                                           performRestore: performRestore,
+                                                           performPurchaseWithContext: performPurchaseWithContext,
+                                                           customerInfo: customerInfo,
+                                                           purchasesAreCompletedBy: purchasesAreCompletedBy)
+    }
+
     #if !os(tvOS)
     static func `default`(myAppPurchaseLogic: MyAppPurchaseLogic?) -> Self {
         return .default(performRestore: myAppPurchaseLogic?.performRestore,
@@ -977,31 +992,47 @@ extension PurchaseHandler {
         let paywallEvent = self.createPurchaseInitiatedEvent(package: package)
         if let paywallEvent { self.track(paywallEvent) }
 
+        let presentationContext = self.presentationContext
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let appUserID = self.appUserID
+        let originatingSessionID = self.activePaywallSessionID
+        var storeKit2UserCancelled = false
+        let onStoreKit2UserCancelled: @MainActor @Sendable () -> Void = { storeKit2UserCancelled = true }
+
+        func notifyNativeCheckoutCancelled() {
+            // The window reader detaches when the paywall leaves its view hierarchy.
+            let isOriginatingPaywallVisible = self.presentationWindow?.isHidden == false
+                && self.activePaywallSessionID == originatingSessionID
+            self.onNativeCheckoutCancelled(Date(), appUserID, presentationContext, isOriginatingPaywallVisible)
+        }
+        #else
+        let onStoreKit2UserCancelled: (@MainActor @Sendable () -> Void)? = nil
+        #endif
+
         do {
-            let purchaseResult = try await self.purchases.purchase(
+            let result = PaywallPurchaseResult(try await self.purchases.purchase(
                 package: package,
                 promotionalOffer: promotionalOffer,
                 paywallEvent: paywallEvent,
-                presentationContext: self.presentationContext
-            )
-
-            let result = PaywallPurchaseResult(purchaseResult)
+                presentationContext: presentationContext,
+                onStoreKit2UserCancelled: onStoreKit2UserCancelled
+            ))
 
             if result == .cancelled {
                 self.trackCancelledPurchase(package: package)
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                notifyNativeCheckoutCancelled()
+                #endif
             }
 
-            // Set sessionPurchaseResult BEFORE setResult so that handleMainPaywallDismiss
-            // sees the correct state when the sheet dismisses.
-            // This is set for both successful and cancelled results so that
-            // onPurchaseCompleted and onPurchaseCancelled modifiers both work correctly.
-            withAnimation(Constants.defaultAnimation) {
-                self.sessionPurchaseResult = result
-            }
-
-            self.setResult(result)
+            self.reportPurchaseOutcome(result)
 
         } catch {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            if storeKit2UserCancelled || (error as NSError).isPurchaseCancellation {
+                notifyNativeCheckoutCancelled()
+            }
+            #endif
             self.trackPurchaseError(package: package, error: error)
             self.purchaseError = error
             throw error
@@ -1058,16 +1089,18 @@ extension PurchaseHandler {
             resultInfo = .purchased(transaction: nil, customerInfo: try await self.purchases.customerInfo())
         }
 
-        // Set sessionPurchaseResult BEFORE setResult so that handleMainPaywallDismiss
-        // sees the correct state when the sheet dismisses.
-        // This is set for both successful and cancelled results so that
-        // onPurchaseCompleted and onPurchaseCancelled modifiers both work correctly.
+        self.reportPurchaseOutcome(resultInfo)
+
+    }
+
+    @MainActor
+    private func reportPurchaseOutcome(_ result: PaywallPurchaseResult) {
+        // Set the session result first so the dismissal handler sees it when the sheet closes.
         withAnimation(Constants.defaultAnimation) {
-            self.sessionPurchaseResult = resultInfo
+            self.sessionPurchaseResult = result
         }
 
-        self.setResult(resultInfo)
-
+        self.setResult(result)
     }
 
     // MARK: - Hosted checkout
@@ -1099,7 +1132,7 @@ extension PurchaseHandler {
     /// - Parameter customerInfo: The `CustomerInfo` fetched when confirming the purchase.
     @MainActor
     private func handleHostedCheckoutPurchase(transaction: StoreTransaction?, customerInfo: CustomerInfo) {
-        self.reportHostedCheckoutOutcome(.purchased(transaction: transaction, customerInfo: customerInfo))
+        self.reportPurchaseOutcome(.purchased(transaction: transaction, customerInfo: customerInfo))
     }
 
     /// Reports a checkout that failed, as opposed to one the customer walked away from.
@@ -1131,18 +1164,7 @@ extension PurchaseHandler {
             self.trackCancelledPurchase(package: package)
         }
 
-        self.reportHostedCheckoutOutcome(.cancelled)
-    }
-
-    @MainActor
-    private func reportHostedCheckoutOutcome(_ result: PaywallPurchaseResult) {
-        // Set sessionPurchaseResult BEFORE setResult so that handleMainPaywallDismiss
-        // sees the correct state when the sheet dismisses.
-        withAnimation(Constants.defaultAnimation) {
-            self.sessionPurchaseResult = result
-        }
-
-        self.setResult(result)
+        self.reportPurchaseOutcome(.cancelled)
     }
 
     // MARK: - Restore
@@ -1387,7 +1409,8 @@ extension PurchaseHandler {
         return .init(
             isConfigured: self.isConfigured,
             purchases: purchases,
-            eventTracker: self.paywallEventTracker.withPurchases(purchases)
+            eventTracker: self.paywallEventTracker.withPurchases(purchases),
+            onNativeCheckoutCancelled: self.onNativeCheckoutCancelled
         )
     }
 
@@ -1398,7 +1421,8 @@ extension PurchaseHandler {
         return .init(
             isConfigured: self.isConfigured,
             purchases: purchases,
-            eventTracker: self.paywallEventTracker.withPurchases(purchases)
+            eventTracker: self.paywallEventTracker.withPurchases(purchases),
+            onNativeCheckoutCancelled: self.onNativeCheckoutCancelled
         )
     }
 
@@ -1429,7 +1453,8 @@ private extension PurchaseHandler {
             performPurchase: performPurchase,
             performRestore: performRestore,
             performPurchaseWithContext: performPurchaseWithContext,
-            eventTracker: .init(purchases: purchases)
+            eventTracker: .init(purchases: purchases),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
     }
 

@@ -59,6 +59,15 @@ protocol PaywallPurchasesType: Sendable {
         presentationContext: PresentationContext?
     ) async throws -> PurchaseResultData
 
+    @Sendable
+    func purchase(
+        package: Package,
+        promotionalOffer: PromotionalOffer?,
+        paywallEvent: PaywallEvent?,
+        presentationContext: PresentationContext?,
+        onStoreKit2UserCancelled: (@MainActor @Sendable () -> Void)?
+    ) async throws -> PurchaseResultData
+
     /// Only to be called when the customer has deliberately asked to buy: Apple's disclosure notice is shown
     /// and an external purchase token may be minted, which Apple expects a report for.
     @Sendable
@@ -114,3 +123,23 @@ protocol PaywallPurchasesType: Sendable {
 }
 
 extension Purchases: PaywallPurchasesType {}
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+extension PaywallPurchasesType {
+
+    func purchase(
+        package: Package,
+        promotionalOffer: PromotionalOffer?,
+        paywallEvent: PaywallEvent?,
+        presentationContext: PresentationContext?,
+        onStoreKit2UserCancelled: (@MainActor @Sendable () -> Void)?
+    ) async throws -> PurchaseResultData {
+        return try await self.purchase(
+            package: package,
+            promotionalOffer: promotionalOffer,
+            paywallEvent: paywallEvent,
+            presentationContext: presentationContext
+        )
+    }
+
+}

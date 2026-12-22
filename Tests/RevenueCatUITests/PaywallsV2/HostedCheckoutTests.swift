@@ -1174,7 +1174,8 @@ private extension HostedCheckoutTests {
         return PurchaseHandler(
             purchases: purchases,
             eventTracker: .init(purchases: purchases,
-                                eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+                                eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
     }
 

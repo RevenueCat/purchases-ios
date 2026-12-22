@@ -161,16 +161,20 @@ private final class RestoreWorkflowEventRecorder {
         purchases.trackWorkflowEventBlock = { [events] event in
             if let id = RestoreEventDispatchContext.id { events.modify { $0.append((id, event)) } }
         }
-        self.handler = PurchaseHandler(purchases: purchases, eventTracker: .init(
+        self.handler = PurchaseHandler(
             purchases: purchases,
-            eventDispatcher: { [dispatches, tasks] work in
-                let id = UUID()
-                dispatches.modify { $0.insert(id) }
-                tasks.modify { $0.append(Task {
-                    await RestoreEventDispatchContext.$id.withValue(id) { await work() }
-                }) }
-            }
-        ))
+            eventTracker: .init(
+                purchases: purchases,
+                eventDispatcher: { [dispatches, tasks] work in
+                    let id = UUID()
+                    dispatches.modify { $0.insert(id) }
+                    tasks.modify { $0.append(Task {
+                        await RestoreEventDispatchContext.$id.withValue(id) { await work() }
+                    }) }
+                }
+            ),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
+        )
     }
 
     func captureDispatchesAtDismissal() {

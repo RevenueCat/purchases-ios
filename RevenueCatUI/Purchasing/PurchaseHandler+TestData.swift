@@ -76,7 +76,8 @@ extension PurchaseHandler {
             performRestore: performRestore,
             performPurchaseWithContext: performPurchaseWithContext,
             purchaseResultPublisher: purchaseResultPublisher,
-            eventTracker: .init(purchases: purchases, eventDispatcher: paywallEventMockDispatcher)
+            eventTracker: .init(purchases: purchases, eventDispatcher: paywallEventMockDispatcher),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
     }
 
@@ -113,7 +114,8 @@ extension PurchaseHandler {
         }
         return self.init(
             purchases: purchases,
-            eventTracker: .init(purchases: purchases, eventDispatcher: paywallEventMockDispatcher)
+            eventTracker: .init(purchases: purchases, eventDispatcher: paywallEventMockDispatcher),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
     }
 

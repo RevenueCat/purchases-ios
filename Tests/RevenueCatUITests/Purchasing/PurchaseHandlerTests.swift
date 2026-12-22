@@ -47,7 +47,8 @@ class PurchaseHandlerTests: TestCase {
         purchases.appUserIDProvider = { appUserID.value }
         let handler = PurchaseHandler(
             purchases: purchases,
-            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
         let mappedHandlers = [
             handler.map(purchase: { $0 }, restore: { $0 }),
@@ -97,7 +98,8 @@ class PurchaseHandlerTests: TestCase {
         let handler = PurchaseHandler(
             purchases: purchases,
             performPurchase: { _ in (false, nil) },
-            eventTracker: .init(purchases: purchases)
+            eventTracker: .init(purchases: purchases),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
 
         do {
@@ -250,7 +252,8 @@ class PurchaseHandlerTests: TestCase {
         }
         let handler = PurchaseHandler(
             purchases: purchases,
-            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
         let window = MockPresentationWindow()
         window.presentationScene = scene
@@ -307,6 +310,136 @@ class PurchaseHandlerTests: TestCase {
         )
 
         XCTAssertTrue(purchases.lastPresentationContext?.scene === scene)
+    }
+    #endif
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    func testMappedHandlersPreserveNativeCheckoutCancellationCallback() async throws {
+        let purchases = MockPurchases { _, _, _ in
+            return (transaction: nil, customerInfo: TestData.customerInfo, userCancelled: true)
+        } restorePurchases: {
+            return TestData.customerInfo
+        } trackEvent: { _ in
+        } customerInfo: {
+            return TestData.customerInfo
+        }
+        var cancellationUserIDs: [String] = []
+        let handler = PurchaseHandler(
+            purchases: purchases,
+            eventTracker: .init(purchases: purchases),
+            onNativeCheckoutCancelled: { _, appUserID, _, _ in
+                cancellationUserIDs.append(appUserID)
+            }
+        )
+        let mappedHandlers = [
+            handler.map(purchase: { $0 }, restore: { $0 }),
+            handler.map(trackEvent: { $0 })
+        ]
+
+        for (index, mappedHandler) in mappedHandlers.enumerated() {
+            try await mappedHandler.purchase(package: TestData.packageWithIntroOffer)
+            XCTAssertEqual(cancellationUserIDs, Array(repeating: handler.appUserID, count: index + 1))
+        }
+    }
+
+    func testStandardCheckoutCancellationOnlyFiresForExplicitNativeCancellation() async throws {
+        let purchaseError = NSError(domain: "test-checkout", code: 1)
+        let outcomes: [Result<Bool, NSError>] = [.success(true), .success(false), .failure(purchaseError)]
+        for outcome in outcomes {
+            let purchases = MockPurchases { _, _, _ in
+                return (transaction: nil, customerInfo: TestData.customerInfo, userCancelled: try outcome.get())
+            } restorePurchases: {
+                return TestData.customerInfo
+            } trackEvent: { _ in
+            } customerInfo: {
+                return TestData.customerInfo
+            }
+            var observations: [Bool] = []
+            let handler = PurchaseHandler(
+                purchases: purchases,
+                eventTracker: .init(purchases: purchases),
+                onNativeCheckoutCancelled: { _, _, _, isPaywallVisible in
+                    observations.append(isPaywallVisible)
+                }
+            )
+            let window = UIWindow()
+            window.isHidden = false
+            let owner = NSObject()
+            handler.updatePresentationWindow(window, reportedBy: owner)
+
+            do {
+                try await handler.purchase(package: TestData.packageWithIntroOffer)
+                XCTAssertNotNil(try? outcome.get())
+            } catch {
+                XCTAssertNil(try? outcome.get())
+                XCTAssertEqual(error as NSError, purchaseError)
+            }
+
+            XCTAssertEqual(observations, (try? outcome.get()) == true ? [true] : [])
+            handler.handleHostedCheckoutDismissal(package: TestData.packageWithIntroOffer)
+            XCTAssertEqual(observations, (try? outcome.get()) == true ? [true] : [])
+            withExtendedLifetime((window, owner)) {}
+        }
+    }
+
+    func testThrownPurchaseCancellationFiresCheckpointOnceAndPropagatesError() async {
+        let cancellationError = NSError(domain: ErrorCode.errorDomain, code: ErrorCode.purchaseCancelledError.rawValue)
+        let purchases = MockPurchases { _, _, _ in
+            throw cancellationError
+        } restorePurchases: {
+            return TestData.customerInfo
+        } trackEvent: { _ in
+        } customerInfo: {
+            return TestData.customerInfo
+        }
+        var cancellationCount = 0
+        let handler = PurchaseHandler(
+            purchases: purchases,
+            eventTracker: .init(purchases: purchases),
+            onNativeCheckoutCancelled: { _, _, _, _ in
+                cancellationCount += 1
+            }
+        )
+
+        do {
+            try await handler.purchase(package: TestData.packageWithIntroOffer)
+            XCTFail("Expected the purchase cancellation error to propagate")
+        } catch {
+            XCTAssertTrue((error as NSError) === cancellationError)
+        }
+
+        XCTAssertEqual(cancellationCount, 1)
+    }
+
+    func testStoreKit2CancellationFiresCheckpointOnceAndPropagatesCustomerInfoError() async {
+        let fetchError = NSError(domain: ErrorCode.errorDomain, code: ErrorCode.networkError.rawValue)
+        let purchases = MockPurchases(
+            purchasesAreCompletedBy: .revenueCat,
+            preferredLocales: ["en_US"],
+            preferredLocaleOverride: nil,
+            purchaseWithContext: { _, _, _, _, onStoreKit2UserCancelled in
+                await onStoreKit2UserCancelled?()
+                throw fetchError
+            },
+            restorePurchases: { TestData.customerInfo },
+            trackEvent: { _ in },
+            customerInfo: { TestData.customerInfo }
+        )
+        var cancellationCount = 0
+        let handler = PurchaseHandler(
+            purchases: purchases,
+            eventTracker: .init(purchases: purchases),
+            onNativeCheckoutCancelled: { _, _, _, _ in cancellationCount += 1 }
+        )
+
+        do {
+            try await handler.purchase(package: TestData.packageWithIntroOffer)
+            XCTFail("Expected the customer info error to propagate")
+        } catch {
+            XCTAssertTrue((error as NSError) === fetchError)
+        }
+
+        XCTAssertEqual(cancellationCount, 1)
     }
     #endif
 
@@ -416,7 +549,8 @@ class PurchaseHandlerTests: TestCase {
         }
         let handler = PurchaseHandler(
             purchases: purchases,
-            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
 
         let eventData = PaywallEvent.Data(
@@ -463,7 +597,8 @@ class PurchaseHandlerTests: TestCase {
             purchases: purchases,
             performPurchase: { _ in (userCancelled: true, error: nil) },
             performRestore: { (success: true, error: nil) },
-            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
 
         let eventData = PaywallEvent.Data(
@@ -676,7 +811,8 @@ class PurchaseHandlerTests: TestCase {
         }
         let handler = PurchaseHandler(
             purchases: purchases,
-            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
 
         let eventData = PaywallEvent.Data(
@@ -727,7 +863,8 @@ class PurchaseHandlerTests: TestCase {
             purchases: purchases,
             performPurchase: { _ in (userCancelled: false, error: purchaseError) },
             performRestore: { (success: true, error: nil) },
-            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
 
         let eventData = PaywallEvent.Data(
@@ -771,7 +908,8 @@ class PurchaseHandlerTests: TestCase {
 
         let handler = PurchaseHandler(
             purchases: mockPurchases,
-            eventTracker: .init(purchases: mockPurchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: mockPurchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
 
         let eventData = PaywallEvent.Data(
@@ -809,7 +947,8 @@ class PurchaseHandlerTests: TestCase {
             purchases: mockPurchases,
             performPurchase: { _ in (userCancelled: false, error: nil) },
             performRestore: { (success: true, error: nil) },
-            eventTracker: .init(purchases: mockPurchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: mockPurchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
 
         let eventData = PaywallEvent.Data(
@@ -1077,7 +1216,8 @@ class PurchaseHandlerTests: TestCase {
         })
         let handler = PurchaseHandler(
             purchases: purchases,
-            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
 
         let eventData = PaywallEvent.Data(
@@ -1173,7 +1313,8 @@ class PurchaseHandlerTests: TestCase {
 
             let handler = PurchaseHandler(
                 purchases: purchases,
-                eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+                eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+                onNativeCheckoutCancelled: { _, _, _, _ in }
             )
 
             var publishedRequestIDs: [UUID?] = []
@@ -1244,7 +1385,8 @@ private final class AsyncPurchaseHandler {
         }
         self.purchaseHandler = .init(
             purchases: purchases,
-            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
     }
 
@@ -1356,7 +1498,8 @@ private extension PurchaseHandlerTests {
         return PurchaseHandler(
             purchases: purchases,
             performPurchase: performPurchase,
-            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
     }
 
@@ -1412,7 +1555,8 @@ final class PurchaseHandlerMacOSTests: TestCase {
         }
         let handler = PurchaseHandler(
             purchases: purchases,
-            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
         handler.updatePresentationWindow(window, reportedBy: self)
 
@@ -1467,7 +1611,8 @@ final class PurchaseHandlerMacOSTests: TestCase {
                 purchases: purchases,
                 eventDispatcher: PaywallEventTrackerTestDispatcher.value
             ),
-            keyWindowFocusResigner: focusResigner
+            keyWindowFocusResigner: focusResigner,
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
         let cancellable = handler.$actionTypeInProgress
             .dropFirst()
@@ -1571,7 +1716,8 @@ final class CustomPurchaseCompatibilityTests: TestCase {
                 purchases: purchases,
                 performPurchase: usesContext ? nil : callback,
                 performPurchaseWithContext: usesContext ? contextCallback : nil,
-                eventTracker: .init(purchases: purchases)
+                eventTracker: .init(purchases: purchases),
+                onNativeCheckoutCancelled: { _, _, _, _ in }
             )
 
             do {
@@ -1839,7 +1985,8 @@ final class CustomPurchaseCompatibilityTests: TestCase {
                 XCTFail("The context custom handler must not run")
                 return (false, nil)
             },
-            eventTracker: .init(purchases: purchases)
+            eventTracker: .init(purchases: purchases),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
 
         try await handler.purchase(package: TestData.packageWithIntroOffer, promotionalOffer: offer)
@@ -1885,7 +2032,8 @@ fileprivate extension CustomPurchaseCompatibilityTests {
                 purchases: purchases,
                 performPurchase: usesContext ? nil : legacyCallback,
                 performPurchaseWithContext: usesContext ? callback : nil,
-                eventTracker: .init(purchases: purchases)
+                eventTracker: .init(purchases: purchases),
+                onNativeCheckoutCancelled: { _, _, _, _ in }
             )
             handlerReference = handler
             handler.trackPaywallImpression(.init(

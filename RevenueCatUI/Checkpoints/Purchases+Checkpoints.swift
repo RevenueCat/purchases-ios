@@ -234,6 +234,15 @@ extension Purchases {
         )
     }
 
+    @MainActor
+    func checkoutCancelled(_ cancellation: StandardCheckpointCoordinator.CheckoutCancellation) async {
+        guard self.isCurrentInstance, self.remoteConfigEnabled else { return }
+        self.startStandardCheckpoints()
+        await self.checkpointsManager.checkoutCancelled(cancellation) { [weak self] in
+            return self?.isCurrentInstance == true
+        }
+    }
+
 }
 
 @available(iOS 15.0, *)

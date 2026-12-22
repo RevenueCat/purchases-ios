@@ -316,7 +316,7 @@ final class CheckpointCallParams: @unchecked Sendable {
         )
     }
 
-    convenience init(standardCheckpointAt date: Date, presentationContext: PresentationContext, appUserID: String) {
+    convenience init(standardCheckpointAt date: Date, presentationContext: PresentationContext?, appUserID: String) {
         self.init(
             customVariables: [:],
             presentationMode: .default,

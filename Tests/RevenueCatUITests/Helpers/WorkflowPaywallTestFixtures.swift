@@ -435,7 +435,8 @@ final class WorkflowGateHarness: @unchecked Sendable {
         self.purchaseHandler = PurchaseHandler(
             purchases: purchases,
             resolveBranch: { branch, _, _ in branch.fallbackStepId },
-            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
     }
 

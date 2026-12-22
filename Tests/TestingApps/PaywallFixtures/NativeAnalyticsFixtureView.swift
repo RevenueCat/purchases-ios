@@ -75,7 +75,8 @@ private final class NativeAnalyticsRecorder: ObservableObject {
         purchases.trackWorkflowEventBlock = { event in workflowEvents.modify { $0.append(event) } }
         self.purchaseHandler = PurchaseHandler(
             purchases: purchases,
-            eventTracker: .init(purchases: purchases, eventDispatcher: self.dispatcher)
+            eventTracker: .init(purchases: purchases, eventDispatcher: self.dispatcher),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
     }
 

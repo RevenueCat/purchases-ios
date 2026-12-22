@@ -248,7 +248,8 @@ final class WorkflowPaywallViewDismissalEventTests: TestCase, WorkflowPaywallTes
         }
         let purchaseHandler = PurchaseHandler(
             purchases: purchases,
-            eventTracker: .init(purchases: purchases, eventDispatcher: eventDispatcher)
+            eventTracker: .init(purchases: purchases, eventDispatcher: eventDispatcher),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
         return (purchases, purchaseHandler)
     }

@@ -275,6 +275,49 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
         expect(self.backend.invokedPostReceiptData) == false
     }
 
+    @available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, *)
+    func testReturnedSK2CancellationStillSignalsWhenCustomerInfoFetchFails() async throws {
+        try await self.verifySK2CancellationWhenCustomerInfoFetchFails(purchaseResult: .success(.userCancelled))
+    }
+
+    @available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, *)
+    func testThrownSK2CancellationStillSignalsWhenCustomerInfoFetchFails() async throws {
+        try await self.verifySK2CancellationWhenCustomerInfoFetchFails(
+            purchaseResult: .failure(StoreKitError.userCancelled)
+        )
+    }
+
+    @MainActor
+    @available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, *)
+    private func verifySK2CancellationWhenCustomerInfoFetchFails(
+        purchaseResult: Result<Product.PurchaseResult, Error>
+    ) async throws {
+        try AvailabilityChecks.iOS17APIAvailableOrSkipTest()
+
+        self.mockStoreKit2ProductPurchaser = MockStoreKit2ProductPurchaser()
+        self.mockStoreKit2ProductPurchaser.stubbedPurchaseResult = .init(purchaseResult)
+        self.setUpOrchestrator(storeKit2ProductPurchaser: self.mockStoreKit2ProductPurchaser)
+        self.setUpStoreKit2Listener()
+        self.customerInfoManager.stubbedCustomerInfoResult = .failure(
+            .networkError(NetworkError.networkError(NSError(domain: "test-customer-info", code: 1)))
+        )
+
+        let product = StoreProduct(sk2Product: try await self.fetchSk2Product())
+        var cancellationCount = 0
+        let error = await withCheckedContinuation { continuation in
+            self.orchestrator.purchase(
+                product: product,
+                package: nil,
+                trackDiagnostics: false,
+                onStoreKit2UserCancelled: { cancellationCount += 1 },
+                completion: { _, _, error, _ in continuation.resume(returning: error) }
+            )
+        }
+
+        XCTAssertEqual(cancellationCount, 1)
+        expect(error).to(matchError(ErrorCode.networkError))
+    }
+
     #endif
 
     // MARK: - Purchasing, StoreKit 2 only

@@ -720,6 +720,169 @@ final class CheckpointsManagerTests: TestCase {
         XCTAssertEqual(presenter.presentations.map(\.checkpointIdentifier), ["$app_foregrounded"])
     }
 
+    func testCheckoutCancellationResolvesWhileOriginatingPaywallPreventsPresentation() async {
+        let presenter = MockWorkflowPresenter()
+        let date = Date(timeIntervalSince1970: 10_000)
+        var resolvedIdentifiers: [String] = []
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { identifier, params in
+                resolvedIdentifiers.append(identifier)
+                XCTAssertEqual(params.checkpointType, .standard)
+                XCTAssertEqual(params.coreParams.triggerDate, date)
+                XCTAssertEqual(params.coreParams.expectedAppUserID, "test-user")
+                return .matchedWorkflow(Self.workflow())
+            },
+            workflowPresenter: presenter,
+            customerInfoProvider: {
+                XCTFail("The visible paywall should prevent presentation work")
+                throw CancellationError()
+            }
+        )
+
+        await manager.executeCheckoutCancellation(
+            .init(date: date, appUserID: "test-user", presentationContext: nil, isOriginatingPaywallVisible: true),
+            isPurchasesCurrent: { true },
+            canPresentInScene: { _ in true }
+        )
+
+        XCTAssertEqual(resolvedIdentifiers, ["$checkout_cancelled"])
+        XCTAssertTrue(presenter.presentations.isEmpty)
+    }
+
+    func testCheckoutCancellationWithoutSourceSceneRecordsHitWithoutUsingAnotherScene() async throws {
+        let suiteName = "checkout-no-scene-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        Purchases.clearSingleton()
+        defer {
+            Purchases.clearSingleton()
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let settings = DangerousSettings(
+            autoSyncPurchases: false,
+            customEntitlementComputation: true,
+            internalSettings: DangerousSettings.Internal.default,
+            uiPreviewMode: true
+        )
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_checkout_no_scene")
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: settings))
+        let listener = CheckpointHitRecorder()
+        purchases.eventsListener = listener
+        let sceneClass = try XCTUnwrap(NSClassFromString("UIWindowScene") as? NSObject.Type)
+        let otherScene = try XCTUnwrap(sceneClass.init() as? UIWindowScene)
+        var fallbackLookups = 0
+        let presenter = MockWorkflowPresenter()
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { identifier, params in
+                XCTAssertNil(params.presentationContext)
+                _ = try await purchases.resolveCheckpoint(
+                    identifier: identifier, params: params.coreParams, traceID: params.traceID
+                )
+                // Supply a match to exercise the presentation gate without a configured workflow.
+                return .matchedWorkflow(Self.workflow())
+            },
+            workflowPresenter: presenter,
+            customerInfoProvider: {
+                XCTFail("A checkout without a source scene should skip presentation work")
+                throw CancellationError()
+            },
+            currentAppUserID: { purchases.appUserID }
+        )
+        let coordinator = StandardCheckpointCoordinator(
+            loadBackgroundDate: { nil },
+            saveBackgroundDate: { _ in },
+            notificationCenter: NotificationCenter(),
+            isInBackground: true,
+            presentationContext: {
+                fallbackLookups += 1
+                return PresentationContext(scene: otherScene)
+            },
+            onCheckoutCancelled: { cancellation, isPurchasesCurrent in
+                await manager.executeCheckoutCancellation(
+                    cancellation, isPurchasesCurrent: isPurchasesCurrent, canPresentInScene: { _ in true }
+                )
+            },
+            onForeground: { _, _ in XCTFail("Expected only checkout cancellation") }
+        )
+
+        await coordinator.checkoutCancelled(.init(
+            date: Date(), appUserID: purchases.appUserID, presentationContext: nil, isOriginatingPaywallVisible: false
+        ), isPurchasesCurrent: { true })
+
+        XCTAssertEqual(listener.hits.map(\.identifier), ["$checkout_cancelled"])
+        XCTAssertEqual(fallbackLookups, 0)
+        XCTAssertTrue(presenter.presentations.isEmpty)
+    }
+
+    func testCheckoutCancellationCannotPresentAfterPurchasesReplacementWithSameUser() async throws {
+        let suiteName = "checkout-replaced-purchases-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let originalProxyURL = Purchases.proxyURL
+        Purchases.clearSingleton()
+        Purchases.proxyURL = try XCTUnwrap(URL(string: "http://127.0.0.1:1"))
+        defer {
+            Purchases.clearSingleton()
+            Purchases.proxyURL = originalProxyURL
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let appUserID = "checkout-user"
+        let settings = DangerousSettings(uiPreviewMode: true)
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_checkout_original")
+            .with(appUserID: appUserID)
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: settings))
+        let sceneClass = try XCTUnwrap(NSClassFromString("UIWindowScene") as? NSObject.Type)
+        let scene = try XCTUnwrap(sceneClass.init() as? UIWindowScene)
+        let cancellation = StandardCheckpointCoordinator.CheckoutCancellation(
+            date: Date(),
+            appUserID: purchases.appUserID,
+            presentationContext: PresentationContext(scene: scene),
+            isOriginatingPaywallVisible: false
+        )
+        let presenter = MockWorkflowPresenter()
+        let resolutionStarted = expectation(description: "Checkout cancellation resolution started")
+        var resumeResolution: CheckedContinuation<Void, Never>?
+        var checkoutResolutions = 0
+        let manager = purchases.getOrCreateCheckpointsManager {
+            CheckpointsManager(
+                resolveCheckpoint: { identifier, _ in
+                    guard identifier == "$checkout_cancelled" else { return .noAction(.noMatch) }
+                    checkoutResolutions += 1
+                    if checkoutResolutions == 1 {
+                        await withCheckedContinuation { continuation in
+                            resumeResolution = continuation
+                            resolutionStarted.fulfill()
+                        }
+                    }
+                    return .matchedWorkflow(Self.workflow())
+                },
+                workflowPresenter: presenter,
+                currentAppUserID: { [weak purchases] in purchases?.appUserID }
+            )
+        }
+        manager.startStandardCheckpoints(
+            loadBackgroundDate: { nil }, saveBackgroundDate: { _ in }, canPresentInScene: { _ in true }
+        )
+
+        let checkout = Task { await purchases.checkoutCancelled(cancellation) }
+        await fulfillment(of: [resolutionStarted], timeout: 1)
+        Purchases.clearSingleton()
+        let replacement = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_checkout_replacement")
+            .with(appUserID: appUserID)
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: settings))
+        XCTAssertFalse(purchases === replacement)
+        XCTAssertEqual(purchases.appUserID, replacement.appUserID)
+        try XCTUnwrap(resumeResolution).resume()
+        await checkout.value
+        XCTAssertTrue(presenter.presentations.isEmpty)
+
+        await purchases.checkoutCancelled(cancellation)
+        XCTAssertEqual(checkoutResolutions, 1)
+        XCTAssertTrue(presenter.presentations.isEmpty)
+    }
+
     func testAutomaticCheckpointPassesStartingUserWhenUserChangesBeforeResolution() async throws {
         let sceneClass = try XCTUnwrap(NSClassFromString("UIScene") as? NSObject.Type)
         let scene = try XCTUnwrap(sceneClass.init() as? UIScene)

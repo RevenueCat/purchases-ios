@@ -825,7 +825,8 @@ private extension PaywallEventTrackerTests {
                 trackEvent: { _ in },
                 customerInfo: { TestData.customerInfo }
             ),
-            eventTracker: tracker
+            eventTracker: tracker,
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
     }
 

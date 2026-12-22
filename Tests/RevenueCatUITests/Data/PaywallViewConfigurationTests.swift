@@ -866,7 +866,8 @@ private extension PaywallViewConfigurationTests {
     static func createPurchaseHandler(purchases: MockPurchases = createMockPurchases()) -> PurchaseHandler {
         return PurchaseHandler(
             purchases: purchases,
-            eventTracker: .init(purchases: purchases)
+            eventTracker: .init(purchases: purchases),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
         )
     }
 

@@ -82,6 +82,9 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
     /// or one of is overloads.
     @objc public static var isConfigured: Bool { Self.purchases.value != nil }
 
+    /// Whether this instance is the currently configured SDK.
+    @_spi(Internal) public var isCurrentInstance: Bool { Self.purchases.value === self }
+
     /**
      * The delegate for ``Purchases`` responsible for handling updating your app's state in response to updated
      * customer info or promotional product purchases.
@@ -3043,6 +3046,23 @@ extension Purchases {
         paywallEvent: PaywallEvent?,
         presentationContext: PresentationContext?
     ) async throws -> PurchaseResultData {
+        return try await self.purchase(
+            package: package,
+            promotionalOffer: promotionalOffer,
+            paywallEvent: paywallEvent,
+            presentationContext: presentationContext,
+            onStoreKit2UserCancelled: nil
+        )
+    }
+
+    /// Purchases a package and reports an explicit StoreKit 2 cancellation before fetching customer info.
+    @_spi(Internal) public func purchase(
+        package: Package,
+        promotionalOffer: PromotionalOffer?,
+        paywallEvent: PaywallEvent?,
+        presentationContext: PresentationContext?,
+        onStoreKit2UserCancelled: (@MainActor @Sendable () -> Void)?
+    ) async throws -> PurchaseResultData {
         return try await withUnsafeThrowingContinuation { continuation in
             self.purchasesOrchestrator.purchase(
                 product: package.storeProduct,
@@ -3051,7 +3071,8 @@ extension Purchases {
                 presentationContext: presentationContext,
                 metadata: nil,
                 paywallEvent: paywallEvent,
-                trackDiagnostics: true
+                trackDiagnostics: true,
+                onStoreKit2UserCancelled: onStoreKit2UserCancelled
             ) { transaction, customerInfo, error, userCancelled in
                 continuation.resume(
                     with: Result(customerInfo, error)

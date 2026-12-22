@@ -28,7 +28,11 @@ final class CustomerCenterPreviewPaywallTests: TestCase {
             customerInfo: { TestData.customerInfo }
         )
         purchases.isUIPreviewMode = true
-        let handler = PurchaseHandler(purchases: purchases, eventTracker: .init(purchases: purchases))
+        let handler = PurchaseHandler(
+            purchases: purchases,
+            eventTracker: .init(purchases: purchases),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
+        )
 
         XCTAssertTrue(handler.isUIPreviewMode)
         XCTAssertFalse(handler.isCustomerCenterPreview)

@@ -145,6 +145,9 @@ extension CheckpointValue {
     /// A new app session, after the required time in the background.
     case appSessionStarted = "$app_session_started"
 
+    /// A native checkout that the customer cancelled.
+    case checkoutCancelled = "$checkout_cancelled"
+
     /// The event classification for SDK-triggered checkpoints.
     public var checkpointType: CheckpointType { .standard }
 

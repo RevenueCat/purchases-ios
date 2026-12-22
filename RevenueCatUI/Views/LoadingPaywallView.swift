@@ -75,7 +75,11 @@ private extension LoadingPaywallView {
         )
     })
     static let purchases = LoadingPaywallPurchases()
-    static let purchaseHandler: PurchaseHandler = .init(purchases: purchases, eventTracker: .init(purchases: purchases))
+    static let purchaseHandler: PurchaseHandler = .init(
+        purchases: purchases,
+        eventTracker: .init(purchases: purchases),
+        onNativeCheckoutCancelled: { _, _, _, _ in }
+    )
 
     static let offeringIdentifier = "offering"
     static let weeklyPackage = Package(

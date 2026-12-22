@@ -710,31 +710,75 @@ extension CheckpointsManager {
 
     func startStandardCheckpoints(
         loadBackgroundDate: @escaping @MainActor () -> Date?,
-        saveBackgroundDate: @escaping @MainActor (Date) -> Void
+        saveBackgroundDate: @escaping @MainActor (Date) -> Void,
+        canPresentInScene: @escaping @MainActor (PresentationContext) -> Bool = { context in
+            StandardCheckpointCoordinator.canPresent(in: context)
+        }
     ) {
         guard self.standardCheckpointCoordinator == nil else { return }
         self.standardCheckpointCoordinator = StandardCheckpointCoordinator(
             loadBackgroundDate: loadBackgroundDate,
-            saveBackgroundDate: saveBackgroundDate
-        ) { [weak self] foreground, scene in
-            let identifiers: [StandardCheckpointIdentifier] = foreground.startsSession
-                ? [.appForegrounded, .appSessionStarted]
-                : [.appForegrounded]
-            try? await self?.executeAutomaticCheckpoints(
-                identifiers,
-                makeParams: { appUserID in
-                    CheckpointCallParams(
-                        standardCheckpointAt: foreground.date, presentationContext: scene, appUserID: appUserID
-                    )
-                },
-                canPresent: { StandardCheckpointCoordinator.canPresent(in: scene) }
-            )
-        }
+            saveBackgroundDate: saveBackgroundDate,
+            onCheckoutCancelled: { [weak self] cancellation, isPurchasesCurrent in
+                await self?.executeCheckoutCancellation(
+                    cancellation, isPurchasesCurrent: isPurchasesCurrent, canPresentInScene: canPresentInScene
+                )
+            },
+            onForeground: { [weak self] foreground, scene in
+                let identifiers: [StandardCheckpointIdentifier] = foreground.startsSession
+                    ? [.appForegrounded, .appSessionStarted]
+                    : [.appForegrounded]
+                try? await self?.executeAutomaticCheckpoints(
+                    identifiers,
+                    makeParams: { appUserID in
+                        CheckpointCallParams(
+                            standardCheckpointAt: foreground.date, presentationContext: scene, appUserID: appUserID
+                        )
+                    },
+                    canPresent: { canPresentInScene(scene) }
+                )
+            }
+        )
+    }
+
+    func checkoutCancelled(
+        _ cancellation: StandardCheckpointCoordinator.CheckoutCancellation,
+        isPurchasesCurrent: @escaping @MainActor () -> Bool
+    ) async {
+        await self.standardCheckpointCoordinator?.checkoutCancelled(
+            cancellation, isPurchasesCurrent: isPurchasesCurrent
+        )
+    }
+
+    func executeCheckoutCancellation(
+        _ cancellation: StandardCheckpointCoordinator.CheckoutCancellation,
+        isPurchasesCurrent: @escaping @MainActor () -> Bool,
+        canPresentInScene: @escaping @MainActor (PresentationContext) -> Bool
+    ) async {
+        guard isPurchasesCurrent(),
+              self.appUserIDProvider() == cancellation.appUserID else { return }
+        let presentationContext = cancellation.presentationContext
+        try? await self.executeAutomaticCheckpoints(
+            [.checkoutCancelled],
+            makeParams: { appUserID in
+                CheckpointCallParams(
+                    standardCheckpointAt: cancellation.date,
+                    presentationContext: presentationContext,
+                    appUserID: appUserID
+                )
+            },
+            allowsPresentation: !cancellation.isOriginatingPaywallVisible && presentationContext != nil,
+            canPresent: {
+                guard isPurchasesCurrent(), let presentationContext else { return false }
+                return canPresentInScene(presentationContext)
+            }
+        )
     }
 
     func executeAutomaticCheckpoints(
         _ identifiers: [StandardCheckpointIdentifier],
         makeParams: (String) -> CheckpointCallParams,
+        allowsPresentation: Bool = true,
         canPresent: @escaping @MainActor () -> Bool
     ) async throws {
         guard let appUserID = self.appUserIDProvider() else { return }
@@ -748,7 +792,7 @@ extension CheckpointsManager {
                 let invocation = CheckpointInvocation(identifier: identifier.rawValue, params: makeParams(appUserID))
                 guard let resolution = try? await self.resolveInvocation(invocation) else { continue }
                 if case .noAction = resolution { continue }
-                guard !selectedPresentation else { continue }
+                guard allowsPresentation, !selectedPresentation else { continue }
                 selectedPresentation = true
                 group.addTask { @MainActor in
                     try await self.presentAutomaticCheckpoint(

@@ -1343,10 +1343,14 @@ final class WorkflowPresenterTests: TestCase, WorkflowPresenterTestFixtures {
             customerInfo: { TestData.customerInfo }
         )
         purchases.trackWorkflowEventBlock = { event in events.modify { $0.append(event) } }
-        return PurchaseHandler(purchases: purchases, eventTracker: .init(
+        return PurchaseHandler(
             purchases: purchases,
-            eventDispatcher: { work in tasks.modify { $0.append(Task { await work() }) } }
-        ))
+            eventTracker: .init(
+                purchases: purchases,
+                eventDispatcher: { work in tasks.modify { $0.append(Task { await work() }) } }
+            ),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
+        )
     }
 
     private static func hardGateStep() -> WorkflowStep {
@@ -1810,7 +1814,8 @@ final class DefaultPaywallPresenterTests: TestCase {
             }
             let handler = PurchaseHandler(
                 purchases: purchases,
-                eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value)
+                eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+                onNativeCheckoutCancelled: { _, _, _, _ in }
             )
             let view = DefaultPaywallView(handler: handler, offering: makeRestoreOffering())
 
