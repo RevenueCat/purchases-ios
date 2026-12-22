@@ -1606,7 +1606,7 @@ class GetCustomerInfoTrackingTests: BaseCustomerInfoManagerTests {
     func testTrackDiagnosticsGetCustomerInfoFetchCurrentPolicyWithUnfinishedVerifiedTransactions() async throws {
         self.mockTransationFetcher.stubbedUnfinishedTransactions = [Self.createTransaction()]
 
-        self.mockTransactionPoster.stubbedHandlePurchasedTransactionResult.value = .success(self.mockCustomerInfo)
+        self.mockTransactionPoster.stubbedHandlePurchasedTransactionResult.set(.success(self.mockCustomerInfo))
 
         _ = try await self.customerInfoManager.customerInfo(appUserID: Self.appUserID,
                                                             trackDiagnostics: true,
@@ -1656,7 +1656,7 @@ class GetCustomerInfoTrackingTests: BaseCustomerInfoManagerTests {
         self.mockTransationFetcher.stubbedUnfinishedTransactions = [Self.createTransaction()]
 
         let backendError = BackendError.missingReceiptFile(URL(string: "file://receipt"))
-        self.mockTransactionPoster.stubbedHandlePurchasedTransactionResult.value = .failure(backendError)
+        self.mockTransactionPoster.stubbedHandlePurchasedTransactionResult.set(.failure(backendError))
         self.mockBackend.stubbedGetCustomerInfoResult = .failure(backendError)
 
         do {

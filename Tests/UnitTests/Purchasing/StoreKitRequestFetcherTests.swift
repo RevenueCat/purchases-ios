@@ -107,12 +107,12 @@ private extension StoreKitRequestFetcherTests {
 
         var startCalled: Bool {
             get { self._startCalled.value }
-            set { self._startCalled.value = newValue }
+            set { self._startCalled.set(newValue) }
         }
 
         var fails: Bool {
             get { self._fails.value }
-            set { self._fails.value = newValue }
+            set { self._fails.set(newValue) }
         }
 
         override func start() {

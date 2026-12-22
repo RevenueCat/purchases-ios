@@ -322,7 +322,7 @@ struct LocalRulesEvaluatorTests {
     func appUserChangeWhileDimensionsAreCollectedThrows() async {
         let currentAppUserID = Atomic("user-a")
         let provider = ClosureDimensionProvider(name: "identity_flipper") { _ in
-            currentAppUserID.value = "user-b"
+            currentAppUserID.set("user-b")
             return [:]
         }
         let resolver = DimensionResolver(
@@ -344,11 +344,11 @@ struct LocalRulesEvaluatorTests {
     func appUserChangingBackBeforeCollectionFinishesDoesNotFailTheSnapshot() async throws {
         let currentAppUserID = Atomic("user-a")
         let changeAppUser = ClosureDimensionProvider(name: "identity_flipper") { _ in
-            currentAppUserID.value = "user-b"
+            currentAppUserID.set("user-b")
             return [:]
         }
         let restoreAppUser = ClosureDimensionProvider(name: "identity_flipper_back") { _ in
-            currentAppUserID.value = "user-a"
+            currentAppUserID.set("user-a")
             return [:]
         }
         let resolver = DimensionResolver(
@@ -363,7 +363,7 @@ struct LocalRulesEvaluatorTests {
     func appUserChangeDuringSnapshotFailsRuleEvaluation() async {
         let currentAppUserID = Atomic("user-a")
         let provider = ClosureDimensionProvider(name: "identity_flipper") { _ in
-            currentAppUserID.value = "user-b"
+            currentAppUserID.set("user-b")
             return [:]
         }
         let evaluator = Self.evaluator(
@@ -653,7 +653,7 @@ struct LocalRulesEvaluatorTests {
                 in: ["first", "second"], customVariables: [:], entryCheckpointIdentifier: nil
             ) { rule in
                 resolved.modify { $0.append(rule) }
-                lookupStarted.value = true
+                lookupStarted.set(true)
                 // Stands in for an audience read that suspends while the task is cancelled. Nothing on this
                 // path throws on its own, so the walk only stops if the evaluator checks cancellation itself.
                 while !cancelled.value {
@@ -667,7 +667,7 @@ struct LocalRulesEvaluatorTests {
             await Task.yield()
         }
         task.cancel()
-        cancelled.value = true
+        cancelled.set(true)
 
         do {
             _ = try await task.value

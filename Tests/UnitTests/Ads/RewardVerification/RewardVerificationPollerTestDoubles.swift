@@ -81,7 +81,7 @@ final class CancelThenSucceedStatusPoller: RewardVerificationStatusPolling, @unc
 
     func pollStatus(clientTransactionID: String, appUserID: String) async throws -> RewardVerificationPollStatus {
         self.callCount += 1
-        self.started.value = true
+        self.started.set(true)
         // Wait for cancellation cooperatively *without* throwing, then resolve successfully.
         while !Task.isCancelled {
             await Task.yield()

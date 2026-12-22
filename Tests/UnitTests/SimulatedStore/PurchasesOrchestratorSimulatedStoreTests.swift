@@ -177,7 +177,7 @@ class PurchasesOrchestratorSimulatedStoreTests: TestCase {
         let testProduct = self.createTestStoreProduct()
 
         let mockTransaction = Self.createMockSimulatedStoreTransaction()
-        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.value = .success(StoreTransaction(mockTransaction))
+        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.set(.success(StoreTransaction(mockTransaction)))
 
         await waitUntil { completion in
             orchestrator.purchase(
@@ -276,7 +276,7 @@ class PurchasesOrchestratorSimulatedStoreTests: TestCase {
         )
 
         let mockTransaction = Self.createMockSimulatedStoreTransaction()
-        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.value = .success(StoreTransaction(mockTransaction))
+        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.set(.success(StoreTransaction(mockTransaction)))
 
         await waitUntil { completion in
             orchestrator.purchase(
@@ -298,7 +298,7 @@ class PurchasesOrchestratorSimulatedStoreTests: TestCase {
     func testSuccessfulPurchaseOfTestStoreProductReturnsCorrectValues() async throws {
         self.backend.stubbedPostReceiptResult = .success(Self.mockCustomerInfo)
         let mockTransaction = Self.createMockSimulatedStoreTransaction()
-        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.value = .success(StoreTransaction(mockTransaction))
+        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.set(.success(StoreTransaction(mockTransaction)))
 
         let orchestrator = self.createOrchestrator()
         let testProduct = self.createTestStoreProduct()
@@ -320,7 +320,7 @@ class PurchasesOrchestratorSimulatedStoreTests: TestCase {
 
     func testCancelledPurchaseOfTestStoreProductReturnsCorrectValues() async throws {
         self.customerInfoManager.stubbedCustomerInfoResult = .success(Self.mockCustomerInfo)
-        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.value = .cancel
+        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.set(.cancel)
 
         let orchestrator = self.createOrchestrator()
         let testProduct = self.createTestStoreProduct()
@@ -342,7 +342,7 @@ class PurchasesOrchestratorSimulatedStoreTests: TestCase {
 
     func testFailedPurchaseOfTestStoreProductReturnsCorrectValues() async throws {
         self.customerInfoManager.stubbedCustomerInfoResult = .success(Self.mockCustomerInfo)
-        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.value = .failure(ErrorUtils.ineligibleError())
+        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.set(.failure(ErrorUtils.ineligibleError()))
 
         let orchestrator = self.createOrchestrator()
         let testProduct = self.createTestStoreProduct()
@@ -365,7 +365,7 @@ class PurchasesOrchestratorSimulatedStoreTests: TestCase {
     func testSuccessfulPurchaseOfTestStoreProductPostsReceipt() async throws {
         self.backend.stubbedPostReceiptResult = .success(Self.mockCustomerInfo)
         let mockTransaction = Self.createMockSimulatedStoreTransaction()
-        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.value = .success(StoreTransaction(mockTransaction))
+        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.set(.success(StoreTransaction(mockTransaction)))
 
         let orchestrator = self.createOrchestrator()
         let testProduct = self.createTestStoreProduct()
@@ -422,7 +422,7 @@ class PurchasesOrchestratorSimulatedStoreTests: TestCase {
         let mockedBackendError = BackendError.networkError(NetworkError.serverDown())
         self.backend.stubbedPostReceiptResult = .failure(mockedBackendError)
         let mockTransaction = Self.createMockSimulatedStoreTransaction()
-        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.value = .success(StoreTransaction(mockTransaction))
+        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.set(.success(StoreTransaction(mockTransaction)))
 
         let orchestrator = self.createOrchestrator()
         let testProduct = self.createTestStoreProduct()
@@ -448,7 +448,7 @@ class PurchasesOrchestratorSimulatedStoreTests: TestCase {
 
     func testCancelledPurchaseOfTestStoreProductDoesNotPostReceipt() async throws {
         self.customerInfoManager.stubbedCustomerInfoResult = .success(Self.mockCustomerInfo)
-        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.value = .cancel
+        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.set(.cancel)
 
         let orchestrator = self.createOrchestrator()
         let testProduct = self.createTestStoreProduct()
@@ -468,7 +468,7 @@ class PurchasesOrchestratorSimulatedStoreTests: TestCase {
 
     func testFailedPurchaseOfTestStoreProductDoesNotPostReceipt() async throws {
         self.customerInfoManager.stubbedCustomerInfoResult = .success(Self.mockCustomerInfo)
-        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.value = .failure(ErrorUtils.ineligibleError())
+        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.set(.failure(ErrorUtils.ineligibleError()))
 
         let orchestrator = self.createOrchestrator()
         let testProduct = self.createTestStoreProduct()
@@ -590,9 +590,9 @@ class PurchasesOrchestratorSimulatedStoreTests: TestCase {
         paywallEvent: PaywallEvent? = nil
     ) async throws -> PurchasedTransactionData {
         self.backend.stubbedPostReceiptResult = .success(Self.mockCustomerInfo)
-        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.value = .success(
+        self.simulatedStorePurchaseHandler.stubbedPurchaseResult.set(.success(
             StoreTransaction(Self.createMockSimulatedStoreTransaction())
-        )
+        ))
         let product = self.createTestStoreProduct()
         let package = presentedOfferingContext.map {
             Package(identifier: "test_package", packageType: .monthly, storeProduct: product,

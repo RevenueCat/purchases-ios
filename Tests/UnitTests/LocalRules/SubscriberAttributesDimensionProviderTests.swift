@@ -138,7 +138,7 @@ struct SubscriberAttributesProviderTests {
         }
 
         let first = try await provider.dimensions(at: Self.evaluationDate)
-        attributes.value = ["goal": Self.attribute("goal", value: "gain_muscle")]
+        attributes.set(["goal": Self.attribute("goal", value: "gain_muscle")])
         let second = try await provider.dimensions(at: Self.evaluationDate)
 
         #expect(Self.value(of: "goal", in: first) == .string("lose_weight"))

@@ -52,9 +52,9 @@ final class MockLocalTransactionMetadataStore: LocalTransactionMetadataStoreType
     // MARK: - LocalTransactionMetadataStoreType
 
     func storeMetadata(_ metadata: LocalTransactionMetadata, forTransactionId transactionId: String) {
-        self.invokedStoreMetadata.value = true
+        self.invokedStoreMetadata.set(true)
         self.invokedStoreMetadataCount.modify { $0 += 1 }
-        self.invokedStoreMetadataParameters.value = (metadata, transactionId)
+        self.invokedStoreMetadataParameters.set((metadata, transactionId))
         self.invokedStoreMetadataParametersList.modify {
             $0.append((metadata, transactionId))
         }
@@ -65,9 +65,9 @@ final class MockLocalTransactionMetadataStore: LocalTransactionMetadataStoreType
     }
 
     func getMetadata(forTransactionId transactionId: String) -> LocalTransactionMetadata? {
-        self.invokedGetMetadata.value = true
+        self.invokedGetMetadata.set(true)
         self.invokedGetMetadataCount.modify { $0 += 1 }
-        self.invokedGetMetadataTransactionId.value = transactionId
+        self.invokedGetMetadataTransactionId.set(transactionId)
         self.invokedGetMetadataTransactionIdList.modify {
             $0.append(transactionId)
         }
@@ -76,9 +76,9 @@ final class MockLocalTransactionMetadataStore: LocalTransactionMetadataStoreType
     }
 
     func removeMetadata(forTransactionId transactionId: String) {
-        self.invokedRemoveMetadata.value = true
+        self.invokedRemoveMetadata.set(true)
         self.invokedRemoveMetadataCount.modify { $0 += 1 }
-        self.invokedRemoveMetadataTransactionId.value = transactionId
+        self.invokedRemoveMetadataTransactionId.set(transactionId)
         self.invokedRemoveMetadataTransactionIdList.modify {
             $0.append(transactionId)
         }
@@ -89,7 +89,7 @@ final class MockLocalTransactionMetadataStore: LocalTransactionMetadataStoreType
     }
 
     func getAllStoredMetadata() -> [LocalTransactionMetadata] {
-        self.invokedGetAllStoredMetadata.value = true
+        self.invokedGetAllStoredMetadata.set(true)
         self.invokedGetAllStoredMetadataCount.modify { $0 += 1 }
 
         return Array(self.storedMetadata.value.values)

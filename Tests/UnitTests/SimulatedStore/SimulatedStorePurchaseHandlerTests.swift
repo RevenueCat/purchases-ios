@@ -178,7 +178,7 @@ class SimulatedStorePurchaseHandlerTests: TestCase {
         let canProceed = Atomic<Bool>(false)
         #endif
 
-        mockSimulatedStorePurchaseUI.stubbedPurchaseResult.value = {
+        mockSimulatedStorePurchaseUI.stubbedPurchaseResult.set {
             #if compiler(>=5.9)
             await self.fulfillment(of: [expectation])
             #else
@@ -202,7 +202,7 @@ class SimulatedStorePurchaseHandlerTests: TestCase {
         #if compiler(>=5.9)
         expectation.fulfill()
         #else
-        canProceed.value = true
+        canProceed.set(true)
         #endif
 
         let results = await (result0, result1, result2)
@@ -230,7 +230,7 @@ class SimulatedStorePurchaseHandlerTests: TestCase {
     }
 
     func testPurchaseProductWithSimulatedSuccess() async {
-        mockSimulatedStorePurchaseUI.stubbedPurchaseResult.value = { return .simulateSuccess }
+        mockSimulatedStorePurchaseUI.stubbedPurchaseResult.set { return .simulateSuccess }
         let hander = SimulatedStorePurchaseHandler(purchaseUI: mockSimulatedStorePurchaseUI,
                                                    dateProvider: self.mockDateProvider)
 
@@ -247,7 +247,7 @@ class SimulatedStorePurchaseHandlerTests: TestCase {
     }
 
     func testPurchaseProductWithSimulatedFailure() async {
-        mockSimulatedStorePurchaseUI.stubbedPurchaseResult.value = { return .simulateFailure }
+        mockSimulatedStorePurchaseUI.stubbedPurchaseResult.set { return .simulateFailure }
         let hander = SimulatedStorePurchaseHandler(purchaseUI: mockSimulatedStorePurchaseUI,
                                                    dateProvider: self.mockDateProvider)
 
@@ -264,7 +264,7 @@ class SimulatedStorePurchaseHandlerTests: TestCase {
     }
 
     func testPurchaseProductWithSimulatedCancel() async {
-        mockSimulatedStorePurchaseUI.stubbedPurchaseResult.value = { return .cancel }
+        mockSimulatedStorePurchaseUI.stubbedPurchaseResult.set { return .cancel }
         let hander = SimulatedStorePurchaseHandler(purchaseUI: mockSimulatedStorePurchaseUI,
                                                    dateProvider: self.mockDateProvider)
 
@@ -281,7 +281,7 @@ class SimulatedStorePurchaseHandlerTests: TestCase {
     }
 
     func testPurchaseProductWithUIError() async {
-        mockSimulatedStorePurchaseUI.stubbedPurchaseResult.value = { return .error(ErrorUtils.unknownError()) }
+        mockSimulatedStorePurchaseUI.stubbedPurchaseResult.set { return .error(ErrorUtils.unknownError()) }
         let hander = SimulatedStorePurchaseHandler(purchaseUI: mockSimulatedStorePurchaseUI,
                                                    dateProvider: self.mockDateProvider)
 
@@ -298,7 +298,7 @@ class SimulatedStorePurchaseHandlerTests: TestCase {
     }
 
     func testStoreTransactionWhenPurchasingProduct() async throws {
-        mockSimulatedStorePurchaseUI.stubbedPurchaseResult.value = { return .simulateSuccess }
+        mockSimulatedStorePurchaseUI.stubbedPurchaseResult.set { return .simulateSuccess }
         let hander = SimulatedStorePurchaseHandler(purchaseUI: mockSimulatedStorePurchaseUI,
                                                    dateProvider: self.mockDateProvider)
 

@@ -35,7 +35,7 @@ final class HeldSubscriptionGroupEligibilityCheck: Sendable {
             }
             if completedAll { continuation.resume(returning: false) }
         }
-        self.wasCancelled.value = Task.isCancelled
+        self.wasCancelled.set(Task.isCancelled)
         return result
     }
 
@@ -67,11 +67,11 @@ final class PriorityRecordingGroupCheck: Sendable {
 
     func call(_ groupID: String) async -> Bool {
         self.invocations.modify { $0 += 1 }
-        self.initialPriority.value = Task.currentPriority
+        self.initialPriority.set(Task.currentPriority)
         while true {
-            self.currentPriority.value = Task.currentPriority
+            self.currentPriority.set(Task.currentPriority)
             if let result = self.result.value {
-                self.wasCancelled.value = Task.isCancelled
+                self.wasCancelled.set(Task.isCancelled)
                 return result
             }
             try? await Task.sleep(nanoseconds: 1_000_000)
@@ -79,7 +79,7 @@ final class PriorityRecordingGroupCheck: Sendable {
     }
 
     func release(eligible: Bool = true) {
-        self.result.value = eligible
+        self.result.set(eligible)
     }
 
 }

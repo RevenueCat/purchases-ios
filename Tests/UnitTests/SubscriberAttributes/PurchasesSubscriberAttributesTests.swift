@@ -380,7 +380,7 @@ class PurchasesSubscriberAttributesTests: TestCase {
         expect(self.mockDeviceCache.cacheCustomerInfoCount).toEventually(equal(1))
 
         self.mockDeviceCache.stubbedIsCustomerInfoCacheStale = true
-        self.mockBackend.deferredGetCustomerInfoCompletionGate.value = customerInfoResponseGate
+        self.mockBackend.deferredGetCustomerInfoCompletionGate.set(customerInfoResponseGate)
         self.mockSubscriberAttributesManager.invokedSyncAttributesForAllUsersCount = 0
 
         self.mockNotificationCenter.fireApplicationWillEnterForegroundNotification()
@@ -429,7 +429,7 @@ class PurchasesSubscriberAttributesTests: TestCase {
         self.setupPurchases()
         expect(self.mockBackend.completedGetCustomerInfoCount.value).toEventually(equal(1))
 
-        self.mockBackend.deferredGetCustomerInfoCompletionGate.value = customerInfoResponseGate
+        self.mockBackend.deferredGetCustomerInfoCompletionGate.set(customerInfoResponseGate)
         self.mockSubscriberAttributesManager.invokedSyncAttributesForAllUsersCount = 0
 
         self.mockNotificationCenter.fireApplicationWillEnterForegroundNotification()
@@ -468,7 +468,7 @@ class PurchasesSubscriberAttributesTests: TestCase {
             systemInfo: self.systemInfo
         )
         self.mockBackend.stubbedGetCustomerInfoResult = .success(.emptyInfo)
-        self.mockBackend.deferredGetCustomerInfoCompletionGate.value = customerInfoResponseGate
+        self.mockBackend.deferredGetCustomerInfoCompletionGate.set(customerInfoResponseGate)
         self.mockAttributionFetcher.stubbedAuthorizationStatus = .authorized
         self.mockDeviceCache.onStoreSubscriberAttribute = { [weak self] attribute, appUserID in
             self?.mockDeviceCache.stubbedUnsyncedAttributesForAllUsersResult = [
@@ -498,7 +498,7 @@ class PurchasesSubscriberAttributesTests: TestCase {
     func testColdBootForegroundDoesNotSyncSubscriberAttributesAfterAppUserIDChanges() {
         let customerInfoResponseGate = MockAsyncGate()
         self.mockBackend.stubbedGetCustomerInfoResult = .success(.emptyInfo)
-        self.mockBackend.deferredGetCustomerInfoCompletionGate.value = customerInfoResponseGate
+        self.mockBackend.deferredGetCustomerInfoCompletionGate.set(customerInfoResponseGate)
 
         self.setupPurchases(isAnonymous: true)
         let originalAppUserID = self.purchases.appUserID

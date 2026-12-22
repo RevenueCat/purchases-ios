@@ -19,7 +19,7 @@ actor MockEventsManager: EventsManagerType {
 
     nonisolated var eventsListener: EventsListener? {
         get { self._eventsListener.value }
-        set { self._eventsListener.value = newValue }
+        set { self._eventsListener.set(newValue) }
     }
     private let _eventsListener = Atomic<EventsListener?>(nil)
 
@@ -27,7 +27,7 @@ actor MockEventsManager: EventsManagerType {
     let invokedFlushAllEventsCountWithBackgroundTask: Atomic<Int> = .init(0)
 
     nonisolated func flushAllEventsWithBackgroundTask(batchSize: Int) {
-        invokedFlushAllEventsWithBackgroundTask.value = true
+        invokedFlushAllEventsWithBackgroundTask.set(true)
         invokedFlushAllEventsCountWithBackgroundTask.increment()
     }
 
@@ -35,7 +35,7 @@ actor MockEventsManager: EventsManagerType {
     let invokedFlushFeatureEventsCountWithBackgroundTask: Atomic<Int> = .init(0)
 
     nonisolated func flushFeatureEventsWithBackgroundTask(batchSize: Int) {
-        invokedFlushFeatureEventsWithBackgroundTask.value = true
+        invokedFlushFeatureEventsWithBackgroundTask.set(true)
         invokedFlushFeatureEventsCountWithBackgroundTask.increment()
     }
 

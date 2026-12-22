@@ -96,7 +96,7 @@ final class WorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked Sen
         }
 
         let map = self.buildOfferingIdMap(from: topic)
-        self.cachedOfferingIdMap.value = (topic: topic, map: map)
+        self.cachedOfferingIdMap.set((topic: topic, map: map))
         return map[offeringId]
     }
 

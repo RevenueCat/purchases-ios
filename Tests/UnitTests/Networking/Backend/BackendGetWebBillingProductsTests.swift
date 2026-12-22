@@ -135,7 +135,7 @@ class BackendGetWebBillingProductsTests: BaseBackendTests {
 
         let result: Atomic<Result<WebBillingProductsResponse, BackendError>?> = nil
         self.webBilling.getWebBillingProducts(appUserID: Self.userID, productIds: self.productIds) {
-            result.value = $0
+            result.set($0)
         }
 
         expect(result.value).toEventuallyNot(beNil())

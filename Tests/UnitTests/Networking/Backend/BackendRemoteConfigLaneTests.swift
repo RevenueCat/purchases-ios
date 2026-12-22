@@ -169,7 +169,7 @@ final class BackendRemoteConfigLaneParallelTests: TestCase {
         let offeringsCompleted: Atomic<Bool> = false
 
         stub(condition: pathEndsWith("/offerings")) { _ in
-            offeringsDispatched.value = true
+            offeringsDispatched.set(true)
             return HTTPStubsResponse(data: Data("{}".utf8), statusCode: 200, headers: nil)
                 .responseTime(10)
         }
@@ -178,7 +178,7 @@ final class BackendRemoteConfigLaneParallelTests: TestCase {
         }
 
         backend.offerings.getOfferings(appUserID: Self.userID, isAppBackgrounded: false) { _ in
-            offeringsCompleted.value = true
+            offeringsCompleted.set(true)
         }
 
         let configResult: Result<RemoteConfigFetchResult, BackendError>? = waitUntilValue(
@@ -230,7 +230,7 @@ final class BackendRemoteConfigLaneParallelTests: TestCase {
 
         let remoteConfigTimeout: Atomic<TimeInterval?> = nil
         stub(condition: pathEndsWith("/config/app")) { request in
-            remoteConfigTimeout.value = request.timeoutInterval
+            remoteConfigTimeout.set(request.timeoutInterval)
             return HTTPStubsResponse(data: Data(), statusCode: 204, headers: nil)
         }
 

@@ -1112,7 +1112,7 @@ extension OfferingsManagerTests {
         self.mockOfferings.stubbedGetOfferingsCompletionResult = .success(MockData.anyBackendOfferingsContents)
 
         let delivered: Atomic<Bool> = false
-        manager.offerings(appUserID: MockData.anyAppUserID) { _ in delivered.value = true }
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in delivered.set(true) }
 
         // The topic was awaited, but its completion is held, so offerings must wait.
         expect(mockRemoteConfigManager.invokedTopicCount).toEventually(beGreaterThan(0))
@@ -1132,7 +1132,7 @@ extension OfferingsManagerTests {
         self.mockOfferings.stubbedGetOfferingsCompletionResult = .success(MockData.anyBackendOfferingsContents)
 
         let delivered: Atomic<Bool> = false
-        manager.offerings(appUserID: MockData.anyAppUserID) { _ in delivered.value = true }
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in delivered.set(true) }
 
         // The ui_config read was started but is held, so offerings must wait.
         expect(mockRemoteConfigManager.invokedBlobDataParameters).toEventuallyNot(beEmpty())
@@ -1158,7 +1158,7 @@ extension OfferingsManagerTests {
         let deliveredLocales: Atomic<[String]?> = nil
         let systemInfo = self.mockSystemInfo!
         manager.offerings(appUserID: MockData.anyAppUserID) { _ in
-            deliveredLocales.value = systemInfo.preferredLocales
+            deliveredLocales.set(systemInfo.preferredLocales)
         }
 
         expect(mockRemoteConfigManager.invokedTopicCount).toEventually(beGreaterThan(0))
@@ -1231,7 +1231,7 @@ extension OfferingsManagerTests {
         self.mockOfferings.stubbedGetOfferingsCompletionResult = .success(MockData.anyBackendOfferingsContents)
 
         let delivered: Atomic<Bool> = false
-        manager.offerings(appUserID: MockData.anyAppUserID) { _ in delivered.value = true }
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in delivered.set(true) }
 
         expect(mockRemoteConfigManager.invokedTopicCount).toEventually(beGreaterThan(0))
         expect(mockRemoteConfigManager.invokedBlobDataParameters).toEventuallyNot(beEmpty())
@@ -1265,7 +1265,7 @@ extension OfferingsManagerTests {
         self.mockDeviceCache.stubbedOfferingCacheStatus = .valid
 
         let delivered: Atomic<Bool> = false
-        manager.offerings(appUserID: MockData.anyAppUserID) { _ in delivered.value = true }
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in delivered.set(true) }
 
         // Even on the cached path, the topic is awaited before offerings are delivered.
         expect(mockRemoteConfigManager.invokedTopicCount).toEventually(beGreaterThan(0))
@@ -1285,7 +1285,7 @@ extension OfferingsManagerTests {
         self.mockOfferings.stubbedGetOfferingsCompletionResult = .success(MockData.anyBackendOfferingsContents)
 
         let delivered: Atomic<Bool> = false
-        manager.offerings(appUserID: MockData.anyAppUserID) { _ in delivered.value = true }
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in delivered.set(true) }
 
         // The background refresh starts regardless of the gate...
         expect(self.mockOfferings.invokedGetOfferingsForAppUserID).toEventually(beTrue())
@@ -1306,7 +1306,7 @@ extension OfferingsManagerTests {
         self.mockDeviceCache.stubbedOfferingCacheStatus = .valid
 
         let delivered: Atomic<Offerings?> = .init(nil)
-        manager.offerings(appUserID: MockData.anyAppUserID) { result in delivered.value = result.value }
+        manager.offerings(appUserID: MockData.anyAppUserID) { result in delivered.set(result.value) }
 
         // While delivery waits on the gate, an unrelated write (identity change, another
         // request) repopulates the shared cache slot. It must not leak into this request.
@@ -1327,7 +1327,7 @@ extension OfferingsManagerTests {
         self.mockOfferings.stubbedGetOfferingsCompletionResult = .success(MockData.anyBackendOfferingsContents)
 
         let delivered: Atomic<Offerings?> = .init(nil)
-        manager.offerings(appUserID: MockData.anyAppUserID) { result in delivered.value = result.value }
+        manager.offerings(appUserID: MockData.anyAppUserID) { result in delivered.set(result.value) }
 
         // While delivery waits on the gate, the background refresh writes a new slot value.
         expect(mockRemoteConfigManager.invokedTopicCount).toEventually(beGreaterThan(0))

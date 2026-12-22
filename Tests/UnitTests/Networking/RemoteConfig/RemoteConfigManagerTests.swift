@@ -609,7 +609,7 @@ final class RemoteConfigManagerTests: TestCase {
 
         let topic = Task {
             let result = await self.manager.committedTopicAfterInFlightRefresh(.sources)
-            completed.value = true
+            completed.set(true)
             return result
         }
         await self.waitForRemoteConfigRequestCount(1)
@@ -3102,7 +3102,7 @@ final class RemoteConfigManagerTests: TestCase {
         let container = try Self.container(config: response)
         self.diskCache.writeHandler = { _ in
             writeStarted.signal()
-            writeReleaseResult.value = releaseWrite.wait(timeout: .now() + .seconds(5))
+            writeReleaseResult.set(releaseWrite.wait(timeout: .now() + .seconds(5)))
             return true
         }
         self.diskCache.clearHandler = {

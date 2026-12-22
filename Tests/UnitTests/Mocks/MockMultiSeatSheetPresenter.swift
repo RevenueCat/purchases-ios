@@ -38,7 +38,7 @@ final class MockMultiSeatSheetPresenter: MultiSeatSheetPresenterType {
     /// The error thrown by ``presentMultiSeatInvitationSheet(from:originalTransactionID:)``, if any.
     var stubbedInvitationSheetError: Error? {
         get { self._stubbedInvitationSheetError.value }
-        set { self._stubbedInvitationSheetError.value = newValue }
+        set { self._stubbedInvitationSheetError.set(newValue) }
     }
 
     var invitationSheetInvocations: [InvitationSheetInvocation] {
@@ -70,7 +70,7 @@ final class MockMultiSeatSheetPresenter: MultiSeatSheetPresenterType {
     /// The error thrown by ``presentMultiSeatDataSharingConsentSheet(from:originalTransactionID:)``, if any.
     var stubbedDataSharingConsentSheetError: Error? {
         get { self._stubbedDataSharingConsentSheetError.value }
-        set { self._stubbedDataSharingConsentSheetError.value = newValue }
+        set { self._stubbedDataSharingConsentSheetError.set(newValue) }
     }
 
     var dataSharingConsentSheetInvocations: [DataSharingConsentSheetInvocation] {
@@ -108,7 +108,7 @@ final class MockMultiSeatSheetPresenter: MultiSeatSheetPresenterType {
     /// The error thrown by ``presentMultiSeatInvitationSheet(from:originalTransactionID:)``, if any.
     var stubbedInvitationSheetError: Error? {
         get { self._stubbedInvitationSheetError.value }
-        set { self._stubbedInvitationSheetError.value = newValue }
+        set { self._stubbedInvitationSheetError.set(newValue) }
     }
 
     var invitationSheetInvocations: [InvitationSheetInvocation] {
@@ -140,7 +140,7 @@ final class MockMultiSeatSheetPresenter: MultiSeatSheetPresenterType {
     /// The error thrown by ``presentMultiSeatDataSharingConsentSheet(from:originalTransactionID:)``, if any.
     var stubbedDataSharingConsentSheetError: Error? {
         get { self._stubbedDataSharingConsentSheetError.value }
-        set { self._stubbedDataSharingConsentSheetError.value = newValue }
+        set { self._stubbedDataSharingConsentSheetError.set(newValue) }
     }
 
     var dataSharingConsentSheetInvocations: [DataSharingConsentSheetInvocation] {

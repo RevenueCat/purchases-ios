@@ -71,7 +71,7 @@ actor EventsManager: EventsManagerType {
 
     nonisolated var eventsListener: EventsListener? {
         get { self._eventsListener.value }
-        set { self._eventsListener.value = newValue }
+        set { self._eventsListener.set(newValue) }
     }
 
     private let adEventStore: AdEventStoreType?
@@ -366,13 +366,13 @@ private extension EventsManager {
         }
 
         let backgroundTaskID: Atomic<UIBackgroundTaskIdentifier?> = .init(nil)
-        backgroundTaskID.value   = application.beginBackgroundTask(withName: taskName) {
+        backgroundTaskID.set(application.beginBackgroundTask(withName: taskName) {
             Logger.warn(EventsManagerStrings.background_task_expired(taskName))
             if let taskID = backgroundTaskID.value {
                 application.endBackgroundTask(taskID)
-                backgroundTaskID.value = .invalid
+                backgroundTaskID.set(.invalid)
             }
-        }
+        })
 
         if backgroundTaskID.value == .invalid {
             Logger.warn(EventsManagerStrings.background_task_failed(taskName))

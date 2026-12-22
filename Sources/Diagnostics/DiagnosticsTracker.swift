@@ -225,7 +225,7 @@ final class DiagnosticsTracker: DiagnosticsTrackerType, Sendable {
 
     /// Updates the collection decision. Disabling collection discards every persisted diagnostics event.
     func setCollectionDecision(_ decision: DiagnosticsCollectionDecision) {
-        self.collectionDecision.value = decision
+        self.collectionDecision.set(decision)
         if decision == .disabled {
             self.discardPersistedEvents()
         }

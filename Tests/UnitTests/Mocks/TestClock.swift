@@ -21,11 +21,11 @@ final class TestClock: ClockType {
 
     var now: Date {
         get { self._now.value }
-        set { self._now.value = newValue }
+        set { self._now.set(newValue) }
     }
     var currentTime: DispatchTime {
         get { self._currentTime.value }
-        set { self._currentTime.value = newValue }
+        set { self._currentTime.set(newValue) }
     }
 
     private let _now: Atomic<Date>

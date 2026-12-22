@@ -51,7 +51,7 @@ struct StoreDimensionProviderTests {
         )
 
         let first = try await provider.dimensions(at: Date())
-        storefrontCountryCode.value = "NLD"
+        storefrontCountryCode.set("NLD")
         let second = try await provider.dimensions(at: Date())
 
         #expect(first["storefront"] == .string("USA"))

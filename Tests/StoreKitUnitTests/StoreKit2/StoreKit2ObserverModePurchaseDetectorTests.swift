@@ -256,7 +256,7 @@ class StoreKit2ObserverModePurchaseDetectorTests: StoreKitConfigTestCase {
             let result: Atomic<StoreKit.VerificationResult<StoreKit.Transaction>?> = .init(nil)
             try await asyncWait(description: "Fixture transaction did not become available to StoreKit") {
                 let latest = await StoreKit.Transaction.latest(for: Self.productID)
-                result.value = latest
+                result.set(latest)
                 return latest?.verifiedTransaction?.id == transaction.id
             }
             await transaction.finish()

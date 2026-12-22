@@ -2129,7 +2129,7 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
 
         // Defer the purchase-initiated receipt post so it stays in flight while we trigger the queue post.
         let gate = MockAsyncGate()
-        self.backend.deferredPostReceiptCompletionGate.value = gate
+        self.backend.deferredPostReceiptCompletionGate.set(gate)
 
         let purchaseTask = Task {
             try await self.orchestrator.purchase(
@@ -2197,7 +2197,7 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
 
         // Keep the purchase-initiated receipt post in flight for the whole test.
         let gate = MockAsyncGate()
-        self.backend.deferredPostReceiptCompletionGate.value = gate
+        self.backend.deferredPostReceiptCompletionGate.set(gate)
 
         let purchaseTask = Task {
             try await self.orchestrator.purchase(
@@ -2256,7 +2256,7 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
 
         // Keep the purchase-initiated receipt post in flight for the whole test.
         let gate = MockAsyncGate()
-        self.backend.deferredPostReceiptCompletionGate.value = gate
+        self.backend.deferredPostReceiptCompletionGate.set(gate)
 
         let purchaseTask = Task {
             try await self.orchestrator.purchase(
@@ -2311,7 +2311,7 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
         )
 
         let gate = MockAsyncGate()
-        self.backend.deferredPostReceiptCompletionGate.value = gate
+        self.backend.deferredPostReceiptCompletionGate.set(gate)
 
         let purchaseTask = Task {
             try await self.orchestrator.purchase(
@@ -2375,7 +2375,7 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
         )
 
         let gate = MockAsyncGate()
-        self.backend.deferredPostReceiptCompletionGate.value = gate
+        self.backend.deferredPostReceiptCompletionGate.set(gate)
 
         let purchaseTask = Task {
             try await self.orchestrator.purchase(
@@ -2452,7 +2452,7 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
         )
 
         let gate = MockAsyncGate()
-        self.backend.deferredPostReceiptCompletionGate.value = gate
+        self.backend.deferredPostReceiptCompletionGate.set(gate)
 
         let purchaseTask = Task {
             try await self.orchestrator.purchase(
@@ -2527,13 +2527,13 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
         }
 
         let firstGate = MockAsyncGate()
-        self.backend.deferredPostReceiptCompletionGate.value = firstGate
+        self.backend.deferredPostReceiptCompletionGate.set(firstGate)
         let firstPurchase = startPurchase()
         await expect(self.backend.invokedPostReceiptDataCount).toEventually(equal(1))
 
         // A second purchase of the same product overwrites the first one in the in-flight registry.
         let secondGate = MockAsyncGate()
-        self.backend.deferredPostReceiptCompletionGate.value = secondGate
+        self.backend.deferredPostReceiptCompletionGate.set(secondGate)
         let secondPurchase = startPurchase()
         await expect(self.backend.invokedPostReceiptDataCount).toEventually(equal(2))
 

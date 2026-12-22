@@ -48,7 +48,7 @@ class ATTConsentStatusIntegrationTests: BaseStoreKitIntegrationTests {
         let firstSyncCount = self.attSyncCount(forUserID: self.userID)
         expect(firstSyncCount) >= 1
 
-        self.syncedAttributes.value = []
+        self.syncedAttributes.set([])
 
         // Second sync: ATT should not sync again (value unchanged)
         _ = try await self.syncAttributes()
@@ -58,7 +58,7 @@ class ATTConsentStatusIntegrationTests: BaseStoreKitIntegrationTests {
     func testATTConsentStatusIsSyncedForNewUserAfterLogIn() async throws {
         // Flush ATT for initial user
         _ = try await self.syncAttributes()
-        self.syncedAttributes.value = []
+        self.syncedAttributes.set([])
 
         let newUserID = UUID().uuidString
         _ = try await self.purchases.logIn(newUserID)
@@ -74,7 +74,7 @@ class ATTConsentStatusIntegrationTests: BaseStoreKitIntegrationTests {
 
         // Flush ATT for logged-in user
         _ = try await self.syncAttributes()
-        self.syncedAttributes.value = []
+        self.syncedAttributes.set([])
 
         _ = try await self.purchases.logOut()
 
@@ -90,7 +90,7 @@ class ATTConsentStatusIntegrationTests: BaseStoreKitIntegrationTests {
 
         // Flush ATT for user1
         _ = try await self.syncAttributes()
-        self.syncedAttributes.value = []
+        self.syncedAttributes.set([])
 
         let user2 = UUID().uuidString
         _ = try await self.purchases.logIn(user2)

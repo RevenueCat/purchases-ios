@@ -55,10 +55,10 @@ class AtomicTests: TestCase {
         expect(result) == 20
     }
 
-    func testModifyValueDirectly() {
+    func testSetAndModifyDictionary() {
         let atomic: Atomic<[String: Int]> = .init([:])
 
-        atomic.value = ["0": 0]
+        atomic.set(["0": 0])
         expect(atomic.value) == ["0": 0]
 
         atomic.modify { $0 += ["1": 1, "2": 2] }

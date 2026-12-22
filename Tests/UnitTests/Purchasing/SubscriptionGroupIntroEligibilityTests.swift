@@ -181,7 +181,7 @@ class SubscriptionGroupIntroEligibilityTests: TestCase {
         let firstFinished = Atomic(false)
         let first = Task {
             let result = await cache.eligibility(for: "first", log: IntroEligibilityLog(), check: check.call)
-            firstFinished.value = true
+            firstFinished.set(true)
             return result
         }
         try await asyncWait { check.invocations == ["first"] }

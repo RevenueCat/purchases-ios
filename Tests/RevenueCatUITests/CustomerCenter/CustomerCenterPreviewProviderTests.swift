@@ -305,7 +305,7 @@ final class CustomerCenterPreviewProviderTests: TestCase {
         provider.beforeLoadingProducts = {
             if !didSuspend.getAndSet(true) {
                 await withCheckedContinuation { continuation in
-                    resumeProducts.value = continuation
+                    resumeProducts.set(continuation)
                     requestedProducts.fulfill()
                 }
             }

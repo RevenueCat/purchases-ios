@@ -295,11 +295,11 @@ class WorkflowPrewarmingCoordinatorTests: TestCase {
         let assetPrewarmingStarted: Atomic<Bool> = false
         let assetPrewarmingCancelled: Atomic<Bool> = false
         let paywallCache = MockPaywallCacheWarming(workflowAssetPrewarmingHandler: { _ in
-            assetPrewarmingStarted.value = true
+            assetPrewarmingStarted.set(true)
             await withTaskCancellationHandler {
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
             } onCancel: {
-                assetPrewarmingCancelled.value = true
+                assetPrewarmingCancelled.set(true)
             }
         })
         let coordinator = WorkflowPrewarmingCoordinator(
@@ -941,7 +941,7 @@ private final class BlockingWorkflowPrewarmingDecodeProvider: WorkflowsConfigPro
     var maxConcurrentDecodeCount: Int { self.maximumActiveDecodeCounter.value }
     var configGeneration: Int {
         get { self.generation.value }
-        set { self.generation.value = newValue }
+        set { self.generation.set(newValue) }
     }
 
     init(result: WorkflowDataResult, workflowIdByOfferingId: [String: String]? = nil) {

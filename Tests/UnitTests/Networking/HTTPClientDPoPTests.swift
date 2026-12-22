@@ -84,7 +84,7 @@ final class HTTPClientDPoPTests: BaseHTTPClientTests<MockETagManager, HTTPReques
         let host = try XCTUnwrap(SystemInfo.apiBaseURL.host)
 
         stub(condition: isHost(host)) { _ in
-            requestWasSent.value = true
+            requestWasSent.set(true)
             return .emptySuccessResponse()
         }
 

@@ -417,7 +417,7 @@ class ExternalPurchaseManagerTests: TestCase {
         let secondResult: Atomic<ExternalPurchasePreparationResult?> = nil
 
         self.customLink.whileShowingNotice = {
-            secondResult.value = await manager.prepareExternalPurchase(flow: .linkOut)
+            secondResult.set(await manager.prepareExternalPurchase(flow: .linkOut))
         }
 
         let firstResult = await manager.prepareExternalPurchase(flow: .linkOut)

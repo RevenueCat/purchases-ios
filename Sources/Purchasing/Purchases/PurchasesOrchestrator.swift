@@ -37,7 +37,7 @@ final class PurchasesOrchestrator {
 
     var allowSharingAppStoreAccount: Bool {
         get { self._allowSharingAppStoreAccount.value ?? self.currentUserProvider.currentUserIsAnonymous }
-        set { self._allowSharingAppStoreAccount.value = newValue }
+        set { self._allowSharingAppStoreAccount.set(newValue) }
     }
 
     /// - Note: this is not thread-safe

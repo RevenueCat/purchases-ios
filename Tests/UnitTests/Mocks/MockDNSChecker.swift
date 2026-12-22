@@ -19,43 +19,43 @@ enum MockDNSChecker: DNSCheckerType {
     static let invokedIsBlockedAPIError: Atomic<Bool> = false
     static let stubbedIsBlockedAPIErrorResult: Atomic<Bool> = false
     static func isBlockedAPIError(_ error: Error?) -> Bool {
-        Self.invokedIsBlockedAPIError.value = true
+        Self.invokedIsBlockedAPIError.set(true)
         return Self.stubbedIsBlockedAPIErrorResult.value
     }
 
     static let invokedErrorWithBlockedHostFromError: Atomic<Bool> = false
     static let stubbedErrorWithBlockedHostFromErrorResult: Atomic<NetworkError?> = nil
     static func errorWithBlockedHostFromError(_ error: Error?) -> NetworkError? {
-        Self.invokedErrorWithBlockedHostFromError.value = true
+        Self.invokedErrorWithBlockedHostFromError.set(true)
         return Self.stubbedErrorWithBlockedHostFromErrorResult.value
     }
 
     static let invokedIsBlockedURL: Atomic<Bool> = false
     static let stubbedIsBlockedURLResult: Atomic<Bool> = false
     static func isBlockedURL(_ url: URL) -> Bool {
-        Self.invokedIsBlockedURL.value = true
+        Self.invokedIsBlockedURL.set(true)
         return Self.stubbedIsBlockedURLResult.value
     }
 
     static let invokedResolvedHostFromURL: Atomic<Bool> = false
     static let stubbedResolvedHostFromURLResult: Atomic<String?> = nil
     static func resolvedHost(fromURL url: URL) -> String? {
-        Self.invokedResolvedHostFromURL.value = true
+        Self.invokedResolvedHostFromURL.set(true)
         return Self.stubbedResolvedHostFromURLResult.value
     }
 
     static func resetData() {
-        Self.invokedIsBlockedAPIError.value = false
-        Self.stubbedIsBlockedAPIErrorResult.value = false
+        Self.invokedIsBlockedAPIError.set(false)
+        Self.stubbedIsBlockedAPIErrorResult.set(false)
 
-        Self.invokedErrorWithBlockedHostFromError.value = false
-        Self.stubbedErrorWithBlockedHostFromErrorResult.value = nil
+        Self.invokedErrorWithBlockedHostFromError.set(false)
+        Self.stubbedErrorWithBlockedHostFromErrorResult.set(nil)
 
-        Self.invokedIsBlockedURL.value = false
-        Self.stubbedIsBlockedURLResult.value = false
+        Self.invokedIsBlockedURL.set(false)
+        Self.stubbedIsBlockedURLResult.set(false)
 
-        Self.invokedResolvedHostFromURL.value = false
-        Self.stubbedResolvedHostFromURLResult.value = nil
+        Self.invokedResolvedHostFromURL.set(false)
+        Self.stubbedResolvedHostFromURLResult.set(nil)
     }
 
 }

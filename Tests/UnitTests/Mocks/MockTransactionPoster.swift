@@ -54,10 +54,10 @@ final class MockTransactionPoster: TransactionPosterType {
         let result = self.resultsByTransactionID.value[transaction.transactionIdentifier]
             ?? self.stubbedHandlePurchasedTransactionResult.value
 
-        self.invokedHandlePurchasedTransaction.value = true
+        self.invokedHandlePurchasedTransaction.set(true)
         self.invokedHandlePurchasedTransactionCount.modify { $0 += 1 }
         self.invokedHandlePurchasedTransactionPriorities.modify { $0.append(Task.currentPriority) }
-        self.invokedHandlePurchasedTransactionParameters.value = (transaction, data, postReceiptSource, currentUserID)
+        self.invokedHandlePurchasedTransactionParameters.set((transaction, data, postReceiptSource, currentUserID))
         self.invokedHandlePurchasedTransactionParameterList.modify {
             $0.append((transaction, data, postReceiptSource))
         }
@@ -75,9 +75,9 @@ final class MockTransactionPoster: TransactionPosterType {
         _ transaction: StoreTransactionType,
         completion: @escaping @Sendable @MainActor () -> Void
     ) {
-        self.invokedFinishTransactionIfNeeded.value = true
+        self.invokedFinishTransactionIfNeeded.set(true)
         self.invokedFinishTransactionIfNeededCount.increment()
-        self.invokedFinishTransactionIfNeededTransaction.value = transaction
+        self.invokedFinishTransactionIfNeededTransaction.set(transaction)
 
         self.operationDispatcher.dispatchOnMainActor {
             completion()
@@ -111,16 +111,16 @@ final class MockTransactionPoster: TransactionPosterType {
         currentUserID: String,
         completion: @escaping CustomerAPI.CustomerInfoResponseHandler
     ) {
-        self.invokedPostReceiptFromSyncedSK2Transaction.value = true
+        self.invokedPostReceiptFromSyncedSK2Transaction.set(true)
         self.invokedPostReceiptFromSyncedSK2TransactionCount.modify { $0 += 1 }
-        self.invokedPostReceiptFromSyncedSK2TransactionParameters.value = (
+        self.invokedPostReceiptFromSyncedSK2TransactionParameters.set((
             transaction,
             data,
             receipt,
             postReceiptSource,
             appTransactionJWS,
             currentUserID
-        )
+        ))
 
         self.operationDispatcher.dispatchOnMainActor {
             completion(self.stubbedPostReceiptFromSyncedSK2TransactionResult.value)
@@ -140,10 +140,10 @@ final class MockTransactionPoster: TransactionPosterType {
         appUserID: String,
         isRestore: Bool
     ) -> AsyncStream<CachedTransactionMetadataPostResult> {
-        self.invokedPostRemainingCachedTransactionMetadata.value = true
+        self.invokedPostRemainingCachedTransactionMetadata.set(true)
         self.invokedPostRemainingCachedTransactionMetadataCount.modify { $0 += 1 }
-        self.invokedPostRemainingCachedTransactionMetadataAppUserID.value = appUserID
-        self.invokedPostRemainingCachedTransactionMetadataIsRestore.value = isRestore
+        self.invokedPostRemainingCachedTransactionMetadataAppUserID.set(appUserID)
+        self.invokedPostRemainingCachedTransactionMetadataIsRestore.set(isRestore)
 
         let results = self.stubbedPostRemainingCachedTransactionMetadataResults
         let delayNanoseconds = self.postRemainingCachedTransactionMetadataDelayNanoseconds

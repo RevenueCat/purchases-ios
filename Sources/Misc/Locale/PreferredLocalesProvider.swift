@@ -69,7 +69,7 @@ final class PreferredLocalesProvider {
     }
 
     func setPreferApplicationLocale(_ enabled: Bool) {
-        self.preferApplicationLocale.value = enabled
+        self.preferApplicationLocale.set(enabled)
     }
 
     /// Sets a new preferred locale override that will take precedence over the system's preferred languages.

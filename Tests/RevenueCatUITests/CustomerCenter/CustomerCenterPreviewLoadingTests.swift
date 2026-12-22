@@ -40,7 +40,7 @@ final class CustomerCenterPreviewLoadingTests: TestCase {
         provider.beforeReturningConfiguration = {
             if !didSuspend.getAndSet(true) {
                 await withCheckedContinuation { continuation in
-                    resumeOlderLoad.value = continuation
+                    resumeOlderLoad.set(continuation)
                     olderLoadSuspended.fulfill()
                 }
                 if failingOlderLoad {

@@ -249,7 +249,7 @@ final class SourceHealthCheckerTests: TestCase {
         let group = DispatchGroup()
         group.enter()
         (checker ?? self.checker).checkHealth(ofSourceBaseURL: url) { isHealthy in
-            result.value = isHealthy
+            result.set(isHealthy)
             group.leave()
         }
         guard group.wait(timeout: .now() + 5) == .success else { return nil }

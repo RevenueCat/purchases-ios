@@ -134,7 +134,7 @@ final class SimulatedHostFailuresTests: TestCase {
 
         expect(strategy.healthCheckAction(url)) == .performHealthCheck
 
-        failures.value = SimulatedHostFailures(serverErrorHosts: [], unreachableHosts: ["down.rc-test.com"])
+        failures.set(SimulatedHostFailures(serverErrorHosts: [], unreachableHosts: ["down.rc-test.com"]))
 
         expect(strategy.healthCheckAction(url)) == .fakeUnhealthy
     }

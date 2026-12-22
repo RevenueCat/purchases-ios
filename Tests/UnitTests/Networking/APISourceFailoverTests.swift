@@ -97,7 +97,7 @@ final class APISourceFailoverTests: TestCase {
     func testOnRequestFailureDoesNotFailOverWhenTheSourcesHealthCheckPasses() throws {
         let provider = RecordingSourceProvider(urls: ["https://a.revenuecat.com/", "https://b.revenuecat.com/"])
         let healthChecker = MockSourceHealthChecker()
-        healthChecker.stubbedIsHealthy.value = true
+        healthChecker.stubbedIsHealthy.set(true)
         let failover = Self.failover(provider, healthChecker: healthChecker)
 
         let source = try XCTUnwrap(failover.currentSource(for: Self.eligiblePath, isFallbackAttempt: false))
@@ -113,7 +113,7 @@ final class APISourceFailoverTests: TestCase {
     func testOnRequestFailureFailsOverWhenTheHealthCheckFails() throws {
         let provider = RecordingSourceProvider(urls: ["https://a.revenuecat.com/", "https://b.revenuecat.com/"])
         let healthChecker = MockSourceHealthChecker()
-        healthChecker.stubbedIsHealthy.value = false
+        healthChecker.stubbedIsHealthy.set(false)
         let failover = Self.failover(provider, healthChecker: healthChecker)
 
         let source = try XCTUnwrap(failover.currentSource(for: Self.eligiblePath, isFallbackAttempt: false))
@@ -130,7 +130,7 @@ final class APISourceFailoverTests: TestCase {
     func testOnRequestFailureReportsExhaustionOnceTheLastSourceFailsItsHealthCheck() throws {
         let provider = RecordingSourceProvider(urls: ["https://a.revenuecat.com/"])
         let healthChecker = MockSourceHealthChecker()
-        healthChecker.stubbedIsHealthy.value = false
+        healthChecker.stubbedIsHealthy.set(false)
         let failover = Self.failover(provider, healthChecker: healthChecker)
 
         let source = try XCTUnwrap(failover.currentSource(for: Self.eligiblePath, isFallbackAttempt: false))
@@ -172,7 +172,7 @@ final class APISourceFailoverTests: TestCase {
         for source: APISourceFailover.ResolvedSource
     ) -> APISourceFailover.FailureDecision? {
         let decision: Atomic<APISourceFailover.FailureDecision?> = .init(nil)
-        failover.onRequestFailure(source) { decision.value = $0 }
+        failover.onRequestFailure(source) { decision.set($0) }
         return decision.value
     }
 

@@ -2892,7 +2892,7 @@ extension WorkflowPaywallViewTests {
         let pendingRead = Atomic<CheckedContinuation<CustomerInfo, Never>?>(nil)
         let customerInfo = try CheckpointTestFixtures.customerInfo(activeEntitlements: ["pro"])
         let harness = try WorkflowGateHarness(activeEntitlements: [], gateRead: {
-            await withCheckedContinuation { pendingRead.value = $0 }
+            await withCheckedContinuation { pendingRead.set($0) }
         })
         let dispose = try harness.host(Self.makeGatedContext(firstGating: Self.hardGating("pro")))
             .addToHierarchy()
@@ -2905,7 +2905,7 @@ extension WorkflowPaywallViewTests {
         let entryTask = try XCTUnwrap(harness.gateController.entryTask)
         harness.gateController.cancelEntry()
         try XCTUnwrap(pendingRead.value).resume(returning: customerInfo)
-        pendingRead.value = nil
+        pendingRead.set(nil)
         await entryTask.value
 
         expect(harness.gateController.status) == .notPassed
@@ -2954,7 +2954,7 @@ extension WorkflowPaywallViewTests {
         try await harness.purchaseHandler.purchase(package: TestData.annualPackage)
         await expect(completions.value).toEventually(equal(1))
         expect(harness.dismissals.value) == 0
-        harness.operationCustomerInfo.value = try CheckpointTestFixtures.customerInfo(activeEntitlements: ["pro"])
+        harness.operationCustomerInfo.set(try CheckpointTestFixtures.customerInfo(activeEntitlements: ["pro"]))
         try await harness.purchaseHandler.purchase(package: TestData.monthlyPackage)
 
         await expect(harness.dismissals.value).toEventually(equal(1))
@@ -2981,7 +2981,7 @@ extension WorkflowPaywallViewTests {
         let read = AsyncStream<CustomerInfo>.makeStream()
         let started = Atomic(false)
         let harness = try WorkflowGateHarness(activeEntitlements: [], operationEntitlements: ["unrelated"], gateRead: {
-            started.value = true
+            started.set(true)
             for await info in read.stream { return info }
             throw CancellationError()
         })
@@ -3004,7 +3004,7 @@ extension WorkflowPaywallViewTests {
         let read = AsyncStream<CustomerInfo>.makeStream()
         let started = Atomic(false)
         let harness = try WorkflowGateHarness(activeEntitlements: [], gateRead: {
-            started.value = true
+            started.set(true)
             for await info in read.stream { return info }
             throw CancellationError()
         })
@@ -3059,7 +3059,7 @@ extension WorkflowPaywallViewTests {
                 isActiveWorkflowPage: isActiveWorkflowPage,
                 onDismiss: { callbacks.modify { $0.append("dismiss") } }
             )
-            .onAppear { appeared.value = true }
+            .onAppear { appeared.set(true) }
             .onPurchaseCompleted { _ in callbacks.modify { $0.append("purchase") } }
             .addToHierarchy()
             defer { dispose() }

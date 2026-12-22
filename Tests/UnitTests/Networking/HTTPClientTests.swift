@@ -115,7 +115,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
 
         let host = try XCTUnwrap(SystemInfo.apiBaseURL.host)
         stub(condition: isHost(host)) { _ in
-            hostCorrect.value = true
+            hostCorrect.set(true)
             return .emptySuccessResponse()
         }
 
@@ -137,7 +137,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
 
         let hostCorrect: Atomic<Bool> = false
         stub(condition: isHost(apiSourceHost)) { _ in
-            hostCorrect.value = true
+            hostCorrect.set(true)
             return .emptySuccessResponse()
         }
 
@@ -154,7 +154,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let hostCorrect: Atomic<Bool> = false
         let host = try XCTUnwrap(SystemInfo.apiBaseURL.host)
         stub(condition: isHost(host)) { _ in
-            hostCorrect.value = true
+            hostCorrect.set(true)
             return .emptySuccessResponse()
         }
 
@@ -178,7 +178,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
 
         let hostCorrect: Atomic<Bool> = false
         stub(condition: isHost("proxy.rc-test.com")) { _ in
-            hostCorrect.value = true
+            hostCorrect.set(true)
             return .emptySuccessResponse()
         }
 
@@ -202,7 +202,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
 
         let hostCorrect: Atomic<Bool> = false
         stub(condition: isHost(overriddenHost)) { _ in
-            hostCorrect.value = true
+            hostCorrect.set(true)
             return .emptySuccessResponse()
         }
 
@@ -440,7 +440,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
             client.perform(.init(method: .get, path: .mockPath)) { completion($0) }
         }
 
-        failures.value = SimulatedHostFailures.none
+        failures.set(SimulatedHostFailures.none)
 
         let succeededResult: EmptyResponse? = waitUntilValue { completion in
             client.perform(.init(method: .get, path: .mockPath)) { completion($0) }
@@ -591,7 +591,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let first = self.stubHost(firstHost, healthStatusCode: 500) { .serverDownResponse() }
         let secondHostBodyCorrect: Atomic<Bool> = false
         stub(condition: isHost(secondHost) && hasBody(bodyData)) { _ in
-            secondHostBodyCorrect.value = true
+            secondHostBodyCorrect.set(true)
             return .emptySuccessResponse()
         }
 
@@ -658,7 +658,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
 
         let firstRequestCompleted: Atomic<Bool> = false
         client.perform(.init(method: .get, path: .mockPath)) { (_: EmptyResponse) in
-            firstRequestCompleted.value = true
+            firstRequestCompleted.set(true)
         }
         // Enqueued while the first request's attempt/probe is in flight.
         let queuedResult: EmptyResponse? = waitUntilValue(timeout: .seconds(5)) { completion in
@@ -713,7 +713,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool> = false
 
         stub(condition: hasHeaderNamed("Authorization")) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -797,7 +797,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool> = false
 
         stub(condition: hasHeaderNamed("content-type", value: "application/json")) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -814,7 +814,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool> = false
 
         stub(condition: hasHeaderNamed("X-Platform", value: SystemInfo.platformHeader)) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -831,7 +831,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool> = false
 
         stub(condition: hasHeaderNamed("X-Version", value: Purchases.frameworkVersion)) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -848,7 +848,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool> = false
 
         stub(condition: hasHeaderNamed("X-Platform-Version", value: ProcessInfo().operatingSystemVersionString)) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -868,7 +868,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let header: Atomic<String?> = nil
 
         stub(condition: hasHeaderNamed(headerName)) { request in
-            header.value = request.value(forHTTPHeaderField: headerName)
+            header.set(request.value(forHTTPHeaderField: headerName))
             return .emptySuccessResponse()
         }
 
@@ -888,7 +888,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let header: Atomic<String?> = nil
 
         stub(condition: hasHeaderNamed(headerName)) { request in
-            header.value = request.value(forHTTPHeaderField: headerName)
+            header.set(request.value(forHTTPHeaderField: headerName))
             return .emptySuccessResponse()
         }
 
@@ -909,7 +909,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let header: Atomic<String?> = nil
 
         stub(condition: hasHeaderNamed(headerName)) { request in
-            header.value = request.value(forHTTPHeaderField: headerName)
+            header.set(request.value(forHTTPHeaderField: headerName))
             return .emptySuccessResponse()
         }
 
@@ -929,7 +929,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let header: Atomic<String?> = nil
 
         stub(condition: hasHeaderNamed(headerName)) { request in
-            header.value = request.value(forHTTPHeaderField: headerName)
+            header.set(request.value(forHTTPHeaderField: headerName))
             return .emptySuccessResponse()
         }
 
@@ -949,7 +949,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let header: Atomic<String?> = nil
 
         stub(condition: hasHeaderNamed(headerName)) { request in
-            header.value = request.value(forHTTPHeaderField: headerName)
+            header.set(request.value(forHTTPHeaderField: headerName))
             return .emptySuccessResponse()
         }
 
@@ -966,7 +966,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool> = false
 
         stub(condition: hasHeaderNamed("X-Is-Backgrounded")) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -986,7 +986,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let header: Atomic<String?> = nil
 
         stub(condition: hasHeaderNamed(headerName)) { request in
-            header.value = request.value(forHTTPHeaderField: headerName)
+            header.set(request.value(forHTTPHeaderField: headerName))
             return .emptySuccessResponse()
         }
 
@@ -1008,7 +1008,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let header: Atomic<(value: String?, set: Bool)> = .init((nil, false))
 
         stub(condition: isPath(request.path)) { request in
-            header.value = (value: request.value(forHTTPHeaderField: headerName), set: true)
+            header.set((value: request.value(forHTTPHeaderField: headerName), set: true))
             return .emptySuccessResponse()
         }
 
@@ -1025,7 +1025,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let pathHit: Atomic<Bool> = false
 
         stub(condition: isPath(request.path)) { _ in
-            pathHit.value = true
+            pathHit.set(true)
             return .emptySuccessResponse()
         }
 
@@ -1043,7 +1043,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let bodyData = try JSONEncoder.default.encode(body)
 
         stub(condition: hasBody(bodyData)) { _ in
-            pathHit.value = true
+            pathHit.set(true)
             return .emptySuccessResponse()
         }
         let request = HTTPRequest(method: .post(body), path: .mockPath)
@@ -1746,7 +1746,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         self.eTagManager.stubResponseEtag(eTag)
 
         stub(condition: isPath(request.path)) { request in
-            headerPresent.value = request.allHTTPHeaderFields?[ETagManager.eTagRequestHeader.rawValue] == eTag
+            headerPresent.set(request.allHTTPHeaderFields?[ETagManager.eTagRequestHeader.rawValue] == eTag)
             return .emptySuccessResponse()
         }
 
@@ -1763,9 +1763,9 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool?> = nil
 
         stub(condition: isPath(request.path)) { request in
-            headerPresent.value = request.allHTTPHeaderFields?.keys.contains(
+            headerPresent.set(request.allHTTPHeaderFields?.keys.contains(
                 ETagManager.eTagRequestHeader.rawValue
-            ) == true
+            ) == true)
             return .emptySuccessResponse()
         }
 
@@ -1785,9 +1785,9 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool?> = nil
 
         stub(condition: isPath(request.path)) { request in
-            headerPresent.value = request.allHTTPHeaderFields?.keys.contains(
+            headerPresent.set(request.allHTTPHeaderFields?.keys.contains(
                 ETagManager.eTagRequestHeader.rawValue
-            ) == true
+            ) == true)
             return HTTPStubsResponse(
                 data: Data(),
                 statusCode: .success,
@@ -1812,7 +1812,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let version = SystemInfo.appVersion
 
         stub(condition: hasHeaderNamed("X-Client-Version", value: version)) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -1831,7 +1831,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let version = try XCTUnwrap(Bundle.main.infoDictionary!["CFBundleVersion"] as? String)
 
         stub(condition: hasHeaderNamed("X-Client-Build-Version", value: version )) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -1850,7 +1850,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let bundleID = try XCTUnwrap(Bundle.main.bundleIdentifier)
 
         stub(condition: hasHeaderNamed("X-Client-Bundle-ID", value: bundleID)) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -1870,7 +1870,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
 
         stub(condition: hasHeaderNamed("X-StoreKit2-Enabled",
                                        value: enabled)) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -1890,7 +1890,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
 
         stub(condition: hasHeaderNamed("X-StoreKit-Version",
                                        value: version)) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -2382,7 +2382,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let idfv = systemInfo.identifierForVendor!
 
         stub(condition: hasHeaderNamed("X-Apple-Device-Identifier", value: idfv )) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -2409,7 +2409,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let idfv = try XCTUnwrap(self.systemInfo.identifierForVendor)
 
         stub(condition: hasHeaderNamed("X-Apple-Device-Identifier", value: idfv )) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -2427,7 +2427,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool> = false
 
         stub(condition: hasHeaderNamed("X-Platform-Flavor", value: "native")) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -2444,7 +2444,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool> = false
 
         stub(condition: hasHeaderNamed("X-Platform-Flavor", value: "react-native")) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
         let platformInfo = Purchases.PlatformInfo(flavor: "react-native", version: "3.2.1")
@@ -2506,7 +2506,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool> = false
 
         stub(condition: hasHeaderNamed("X-Platform-Device", value: SystemInfo.deviceVersion)) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -2523,7 +2523,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool> = false
 
         stub(condition: hasHeaderNamed("X-Platform-Flavor-Version", value: "1.2.3")) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
         let platformInfo = Purchases.PlatformInfo(flavor: "react-native", version: "1.2.3")
@@ -2548,7 +2548,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
 
         stub(condition: hasHeaderNamed("X-Installation-Method",
                                        value: SystemInfo.installationMethod)) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
 
@@ -2565,7 +2565,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool> = false
 
         stub(condition: hasHeaderNamed("X-Observer-Mode-Enabled", value: "false")) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
         self.client = self.createClient(SystemInfo(platformInfo: nil,
@@ -2596,7 +2596,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let request = HTTPRequest(method: .post([:]), path: .mockPath)
 
         stub(condition: hasHeaderNamed(headerName)) { request in
-            header.value = request.value(forHTTPHeaderField: headerName)
+            header.set(request.value(forHTTPHeaderField: headerName))
             return .emptySuccessResponse()
         }
 
@@ -2622,7 +2622,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let request = HTTPRequest(method: .post([:]), path: .mockPath)
 
         stub(condition: isPath(request.path)) { request in
-            header.value = request.value(forHTTPHeaderField: headerName)
+            header.set(request.value(forHTTPHeaderField: headerName))
             return .emptySuccessResponse()
         }
 
@@ -2680,7 +2680,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let headerPresent: Atomic<Bool> = false
 
         stub(condition: hasHeaderNamed("X-Observer-Mode-Enabled", value: "true")) { _ in
-            headerPresent.value = true
+            headerPresent.set(true)
             return .emptySuccessResponse()
         }
         self.client = self.createClient(SystemInfo(platformInfo: nil,
@@ -2752,12 +2752,12 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         ]
 
         self.client.perform(.init(method: .requestNumber(1), path: path)) { (_: DataResponse) in
-            firstRequestFinished.value = true
+            firstRequestFinished.set(true)
             expectations[0].fulfill()
         }
 
         self.client.perform(.init(method: .requestNumber(2), path: path)) { (_: DataResponse) in
-            secondRequestFinished.value = true
+            secondRequestFinished.set(true)
             expectations[1].fulfill()
         }
 
@@ -2804,17 +2804,17 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         ]
 
         self.client.perform(.init(method: .requestNumber(1), path: path)) { (_: DataResponse) in
-            firstRequestFinished.value = true
+            firstRequestFinished.set(true)
             expectations[0].fulfill()
         }
 
         self.client.perform(.init(method: .requestNumber(2), path: path)) { (_: DataResponse) in
-            secondRequestFinished.value = true
+            secondRequestFinished.set(true)
             expectations[1].fulfill()
         }
 
         self.client.perform(.init(method: .requestNumber(3), path: path)) { (_: DataResponse) in
-            thirdRequestFinished.value = true
+            thirdRequestFinished.set(true)
             expectations[2].fulfill()
         }
 
@@ -2842,7 +2842,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let httpCallMade: Atomic<Bool> = false
 
         stub(condition: isPath(path)) { _ in
-            httpCallMade.value = true
+            httpCallMade.set(true)
             return .emptySuccessResponse()
         }
 
@@ -2938,7 +2938,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let path: HTTPRequest.Path = .mockPath
 
         let error = NSError(domain: NSURLErrorDomain, code: NSURLErrorUnknown, userInfo: nil)
-        MockDNSChecker.stubbedIsBlockedAPIErrorResult.value = false
+        MockDNSChecker.stubbedIsBlockedAPIErrorResult.set(false)
 
         stub(condition: isPath(path)) { _ in
             let response = HTTPStubsResponse.emptySuccessResponse()
@@ -2960,7 +2960,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let path: HTTPRequest.Path = .mockPath
 
         let error = NSError(domain: NSURLErrorDomain, code: NSURLErrorUnknown, userInfo: nil)
-        MockDNSChecker.stubbedIsBlockedAPIErrorResult.value = false
+        MockDNSChecker.stubbedIsBlockedAPIErrorResult.set(false)
 
         stub(condition: isPath(path)) { _ in
             let response = HTTPStubsResponse.emptySuccessResponse()
@@ -2986,7 +2986,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let nsErrorWithUserInfo = NSError(domain: NSURLErrorDomain,
                                           code: NSURLErrorCannotConnectToHost,
                                           userInfo: userInfo as [String: Any])
-        MockDNSChecker.stubbedIsBlockedAPIErrorResult.value = true
+        MockDNSChecker.stubbedIsBlockedAPIErrorResult.set(true)
 
         stub(condition: isPath(path)) { _ in
             let response = HTTPStubsResponse.emptySuccessResponse()
@@ -3012,7 +3012,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         let nsErrorWithUserInfo = NSError(domain: NSURLErrorDomain,
                                           code: NSURLErrorCannotConnectToHost,
                                           userInfo: userInfo as [String: Any])
-        MockDNSChecker.stubbedIsBlockedAPIErrorResult.value = true
+        MockDNSChecker.stubbedIsBlockedAPIErrorResult.set(true)
 
         stub(condition: isPath(path)) { _ in
             let response = HTTPStubsResponse.emptySuccessResponse()
@@ -3060,8 +3060,8 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
             failedURL: URL(string: "https://0.0.0.0/subscribers")!,
             resolvedHost: "0.0.0.0"
         )
-        MockDNSChecker.stubbedIsBlockedAPIErrorResult.value = true
-        MockDNSChecker.stubbedErrorWithBlockedHostFromErrorResult.value = expectedDNSError
+        MockDNSChecker.stubbedIsBlockedAPIErrorResult.set(true)
+        MockDNSChecker.stubbedErrorWithBlockedHostFromErrorResult.set(expectedDNSError)
         let expectedMessage = "\(LogIntent.rcError.prefix) \(expectedDNSError.description)"
 
         stub(condition: isPath(path)) { _ in
@@ -3091,7 +3091,7 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
             failedURL: URL(string: "https://0.0.0.0/subscribers")!,
             resolvedHost: "0.0.0.0"
         )
-        MockDNSChecker.stubbedIsBlockedAPIErrorResult.value = false
+        MockDNSChecker.stubbedIsBlockedAPIErrorResult.set(false)
 
         stub(condition: isPath(path)) { _ in
             let response = HTTPStubsResponse.emptySuccessResponse()
@@ -3624,7 +3624,7 @@ private extension HTTPClientTests {
 
         let sentRequest: Atomic<URLRequest?> = nil
         stub(condition: isPath(request.path)) { urlRequest in
-            sentRequest.value = urlRequest
+            sentRequest.set(urlRequest)
             return .emptySuccessResponse()
         }
 
@@ -4549,7 +4549,7 @@ extension HTTPClientTests {
 
         let hostCorrect: Atomic<Bool> = false
         stub(condition: isHost(defaultHost)) { _ in
-            hostCorrect.value = true
+            hostCorrect.set(true)
             return .emptySuccessResponse()
         }
 
@@ -4572,7 +4572,7 @@ extension HTTPClientTests {
 
         let hostCorrect: Atomic<Bool> = false
         stub(condition: isHost(customHost)) { _ in
-            hostCorrect.value = true
+            hostCorrect.set(true)
             return .emptySuccessResponse()
         }
 
@@ -4847,7 +4847,7 @@ final class HTTPClientTimeoutManagerTests: BaseHTTPClientTests<MockETagManager, 
         let firstHost = "first-api.rc-test.com"
         let secondHost = "second-api.rc-test.com"
         let healthChecker = MockSourceHealthChecker()
-        healthChecker.stubbedIsHealthy.value = false
+        healthChecker.stubbedIsHealthy.set(false)
         let sourceProvider = RemoteConfigSourceProvider(
             topicStore: APISourceTopicStore(urls: [
                 "https://\(firstHost)/",
@@ -5167,9 +5167,9 @@ final class HTTPClientTokenRefreshTests: BaseHTTPClientTests<MockETagManager, HT
 
         // the customer request is in flight, so the refresh is queued behind it
         self.client.perform(HTTPRequest(method: .get, path: .getCustomerInfo(appUserID: "user-a"))) {
-            customerResult.value = $0
+            customerResult.set($0)
         }
-        self.client.refreshTokens(for: "user-a") { refreshCompleted.value = true }
+        self.client.refreshTokens(for: "user-a") { refreshCompleted.set(true) }
 
         expect(refreshCompleted.value).toEventually(beTrue())
         expect(customerResult.value).toEventuallyNot(beNil())

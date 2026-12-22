@@ -85,11 +85,11 @@ class BackendGetOfferingsTests: BaseBackendTests {
         self.offerings.getOfferings(
             appUserID: Self.userID,
             isAppBackgrounded: false
-        ) { firstResult.value = $0 }
+        ) { firstResult.set($0) }
         self.offerings.getOfferings(
             appUserID: Self.userID,
             isAppBackgrounded: false
-        ) { secondResult.value = $0 }
+        ) { secondResult.set($0) }
 
         expect(firstResult.value).toEventuallyNot(beNil())
         expect(secondResult.value).toEventuallyNot(beNil())
@@ -118,11 +118,11 @@ class BackendGetOfferingsTests: BaseBackendTests {
         self.offerings.getOfferings(
             appUserID: Self.userID,
             isAppBackgrounded: false
-        ) { firstResult.value = $0 }
+        ) { firstResult.set($0) }
         self.offerings.getOfferings(
             appUserID: Self.userID,
             isAppBackgrounded: false
-        ) { secondResult.value = $0 }
+        ) { secondResult.set($0) }
 
         expect(firstResult.value).toEventually(beFailure())
         expect(secondResult.value).toEventually(beFailure())
@@ -179,7 +179,7 @@ class BackendGetOfferingsTests: BaseBackendTests {
 
         let result: Atomic<Result<OfferingsFetchResult, BackendError>?> = nil
         self.offerings.getOfferings(appUserID: Self.userID, isAppBackgrounded: false) {
-            result.value = $0
+            result.set($0)
         }
 
         expect(result.value).toEventuallyNot(beNil())
@@ -219,7 +219,7 @@ class BackendGetOfferingsTests: BaseBackendTests {
 
         let result: Atomic<Result<OfferingsFetchResult, BackendError>?> = nil
         self.offerings.getOfferings(appUserID: Self.userID, isAppBackgrounded: false) {
-            result.value = $0
+            result.set($0)
         }
 
         expect(result.value).toEventuallyNot(beNil())
@@ -241,7 +241,7 @@ class BackendGetOfferingsTests: BaseBackendTests {
 
         let result: Atomic<Result<OfferingsFetchResult, BackendError>?> = nil
         self.offerings.getOfferings(appUserID: Self.userID, isAppBackgrounded: false) {
-            result.value = $0
+            result.set($0)
         }
 
         expect(result.value).toEventuallyNot(beNil())
@@ -263,7 +263,7 @@ class BackendGetOfferingsTests: BaseBackendTests {
 
         let result: Atomic<Result<OfferingsFetchResult, BackendError>?> = nil
         self.offerings.getOfferings(appUserID: Self.userID, isAppBackgrounded: false) {
-            result.value = $0
+            result.set($0)
         }
 
         expect(result.value).toEventuallyNot(beNil())
@@ -286,7 +286,7 @@ class BackendGetOfferingsTests: BaseBackendTests {
 
         let result: Atomic<Result<OfferingsFetchResult, BackendError>?> = nil
         self.offerings.getOfferings(appUserID: Self.userID, isAppBackgrounded: false) {
-            result.value = $0
+            result.set($0)
         }
 
         expect(result.value).toEventuallyNot(beNil())

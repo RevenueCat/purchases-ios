@@ -156,7 +156,7 @@ final class WebBundleCacheCoordinatorTests: TestCase {
         await bus.clearCache()
 
         await self.fulfillment(of: [sweepStartedTooEarly], timeout: 0.05)
-        observingEarlySweep.value = false
+        observingEarlySweep.set(false)
         await gate.open()
 
         await self.fulfillment(of: [sweepFinished], timeout: 1)
@@ -251,7 +251,7 @@ final class WebBundleCacheCoordinatorTests: TestCase {
             case Self.urls[0].url:
                 firstStarted.fulfill()
                 await gate.wait()
-                firstFinished.value = true
+                firstFinished.set(true)
             case Self.urls[1].url:
                 if firstFinished.value {
                     secondStarted.fulfill()

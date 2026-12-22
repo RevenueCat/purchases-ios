@@ -403,7 +403,7 @@ class FileRepositoryTests: TestCase {
     func test_urlSessionCheckAvailability_requestsOnlyTheFirstByte() async throws {
         let rangeHeader = Atomic<String?>(nil)
         MockFileDownloadURLProtocol.handler = { request in
-            rangeHeader.value = request.value(forHTTPHeaderField: "Range")
+            rangeHeader.set(request.value(forHTTPHeaderField: "Range"))
             return (try Self.response(for: request, statusCode: 206), Data("x".utf8))
         }
         let session = self.fileDownloadSession()

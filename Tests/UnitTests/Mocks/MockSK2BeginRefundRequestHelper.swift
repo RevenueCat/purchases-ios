@@ -31,25 +31,25 @@ final class MockSK2BeginRefundRequestHelper: SK2BeginRefundRequestHelperType {
 
     var mockSK2Error: Error? {
         get { self._mockSK2Error.value }
-        set { self._mockSK2Error.value = newValue }
+        set { self._mockSK2Error.set(newValue) }
     }
 
     var mockSK2Status: StoreKit.Transaction.RefundRequestStatus? {
         get { return self._sk2Status.value }
-        set { self._sk2Status.value = newValue }
+        set { self._sk2Status.set(newValue) }
     }
 
     var refundRequestCalled: Bool {
         get { return self._refundRequestCalled.value }
-        set { self._refundRequestCalled.value = newValue }
+        set { self._refundRequestCalled.set(newValue) }
     }
     var transactionVerified: Bool {
         get { return self._transactionVerified.value }
-        set { self._transactionVerified.value = newValue }
+        set { self._transactionVerified.set(newValue) }
     }
     var verifyTransactionCalled: Bool {
         get { return self._verifyTransactionCalled.value }
-        set { self._verifyTransactionCalled.value = newValue }
+        set { self._verifyTransactionCalled.set(newValue) }
     }
 
     func initiateSK2RefundRequest(

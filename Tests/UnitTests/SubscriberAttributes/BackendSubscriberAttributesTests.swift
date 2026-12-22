@@ -161,7 +161,7 @@ class BackendSubscriberAttributesTests: TestCase {
                      sdkOriginated: false,
                      appUserID: self.appUserID,
                      containsAttributionData: false) {
-            receivedResult.value = $0
+            receivedResult.set($0)
         }
 
         expect(receivedResult.value).toEventuallyNot(beNil())

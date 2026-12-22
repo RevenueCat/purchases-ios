@@ -59,28 +59,28 @@ class MockDeviceCache: DeviceCache {
     private let _cacheCustomerInfoCount: Atomic<Int> = .init(0)
     var cacheCustomerInfoCount: Int {
         get { self._cacheCustomerInfoCount.value }
-        set { self._cacheCustomerInfoCount.value = newValue }
+        set { self._cacheCustomerInfoCount.set(newValue) }
     }
     private let _cachedCustomerInfoCount: Atomic<Int> = .init(0)
     var cachedCustomerInfoCount: Int {
         get { self._cachedCustomerInfoCount.value }
-        set { self._cachedCustomerInfoCount.value = newValue }
+        set { self._cachedCustomerInfoCount.set(newValue) }
     }
     private let _clearCustomerInfoCacheTimestampCount: Atomic<Int> = .init(0)
     var clearCustomerInfoCacheTimestampCount: Int {
         get { self._clearCustomerInfoCacheTimestampCount.value }
-        set { self._clearCustomerInfoCacheTimestampCount.value = newValue }
+        set { self._clearCustomerInfoCacheTimestampCount.set(newValue) }
     }
     private let _setCustomerInfoCacheTimestampToNowCount: Atomic<Int> = .init(0)
     var setCustomerInfoCacheTimestampToNowCount: Int {
         get { self._setCustomerInfoCacheTimestampToNowCount.value }
-        set { self._setCustomerInfoCacheTimestampToNowCount.value = newValue }
+        set { self._setCustomerInfoCacheTimestampToNowCount.set(newValue) }
     }
     var stubbedIsCustomerInfoCacheStale = false
     private let _cachedCustomerInfo: Atomic<[String: Data]> = .init([:])
     var cachedCustomerInfo: [String: Data] {
         get { self._cachedCustomerInfo.value }
-        set { self._cachedCustomerInfo.value = newValue }
+        set { self._cachedCustomerInfo.set(newValue) }
     }
 
     override func cache(customerInfo: Data, appUserID: String) {

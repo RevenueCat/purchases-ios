@@ -250,7 +250,7 @@ class HostedCheckoutManagerTests: TestCase {
         let secondResult: Atomic<HostedCheckoutStartResult?> = nil
 
         self.customLink.whileShowingNotice = {
-            secondResult.value = await manager.startCheckout(package: Self.package, paywall: nil, previousSession: nil)
+            secondResult.set(await manager.startCheckout(package: Self.package, paywall: nil, previousSession: nil))
         }
 
         let firstResult = await manager.startCheckout(package: Self.package, paywall: nil, previousSession: nil)
@@ -268,7 +268,7 @@ class HostedCheckoutManagerTests: TestCase {
         let secondResult: Atomic<HostedCheckoutStartResult?> = nil
 
         self.customLink.whileResolvingAvailability = {
-            secondResult.value = await manager.startCheckout(package: Self.package, paywall: nil, previousSession: nil)
+            secondResult.set(await manager.startCheckout(package: Self.package, paywall: nil, previousSession: nil))
         }
 
         let firstResult = await manager.startCheckout(package: Self.package, paywall: nil, previousSession: nil)

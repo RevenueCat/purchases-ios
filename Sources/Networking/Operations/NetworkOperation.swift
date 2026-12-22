@@ -73,7 +73,7 @@ class NetworkOperation: Operation {
         }
         set {
             self.willChangeValue(forKey: #keyPath(NetworkOperation.isExecuting))
-            self._isExecuting.value = newValue
+            self._isExecuting.set(newValue)
             self.didChangeValue(forKey: #keyPath(NetworkOperation.isExecuting))
         }
     }
@@ -85,7 +85,7 @@ class NetworkOperation: Operation {
         }
         set {
             self.willChangeValue(forKey: #keyPath(NetworkOperation.isFinished))
-            self._isFinished.value = newValue
+            self._isFinished.set(newValue)
             self.didChangeValue(forKey: #keyPath(NetworkOperation.isFinished))
         }
     }
@@ -97,7 +97,7 @@ class NetworkOperation: Operation {
         }
         set {
             self.willChangeValue(forKey: #keyPath(NetworkOperation.isCancelled))
-            self._isCancelled.value = newValue
+            self._isCancelled.set(newValue)
             self.didChangeValue(forKey: #keyPath(NetworkOperation.isCancelled))
 
         }
@@ -122,7 +122,7 @@ class NetworkOperation: Operation {
     }
 
     override final func main() {
-        self._didStart.value = true
+        self._didStart.set(true)
 
         if self.isCancelled {
             self.isFinished = true

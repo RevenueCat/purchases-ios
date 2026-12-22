@@ -21,9 +21,9 @@ extension XCTestCase {
         let result = Atomic<Result<Value, Error>?>(nil)
         let task = Task {
             do {
-                result.value = .success(try await operation())
+                result.set(.success(try await operation()))
             } catch {
-                result.value = .failure(error)
+                result.set(.failure(error))
             }
             completed.fulfill()
         }

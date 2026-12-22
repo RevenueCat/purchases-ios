@@ -36,7 +36,7 @@ final class MockMultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     /// The error thrown by ``presentMultiSeatInvitationSheet(for:from:)``, if any.
     var stubbedInvitationSheetError: Error? {
         get { self._stubbedInvitationSheetError.value }
-        set { self._stubbedInvitationSheetError.value = newValue }
+        set { self._stubbedInvitationSheetError.set(newValue) }
     }
 
     var invitationSheetInvocations: [InvitationSheetInvocation] {
@@ -72,7 +72,7 @@ final class MockMultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     /// The error thrown by ``presentMultiSeatDataSharingConsentSheet(for:from:)``, if any.
     var stubbedDataSharingConsentSheetError: Error? {
         get { self._stubbedDataSharingConsentSheetError.value }
-        set { self._stubbedDataSharingConsentSheetError.value = newValue }
+        set { self._stubbedDataSharingConsentSheetError.set(newValue) }
     }
 
     var dataSharingConsentSheetInvocations: [DataSharingConsentSheetInvocation] {
@@ -112,7 +112,7 @@ final class MockMultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     /// The error thrown by ``presentMultiSeatInvitationSheet(for:from:)``, if any.
     var stubbedInvitationSheetError: Error? {
         get { self._stubbedInvitationSheetError.value }
-        set { self._stubbedInvitationSheetError.value = newValue }
+        set { self._stubbedInvitationSheetError.set(newValue) }
     }
 
     var invitationSheetInvocations: [InvitationSheetInvocation] {
@@ -148,7 +148,7 @@ final class MockMultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     /// The error thrown by ``presentMultiSeatDataSharingConsentSheet(for:from:)``, if any.
     var stubbedDataSharingConsentSheetError: Error? {
         get { self._stubbedDataSharingConsentSheetError.value }
-        set { self._stubbedDataSharingConsentSheetError.value = newValue }
+        set { self._stubbedDataSharingConsentSheetError.set(newValue) }
     }
 
     var dataSharingConsentSheetInvocations: [DataSharingConsentSheetInvocation] {
@@ -185,7 +185,7 @@ final class MockMultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     /// The result of ``multiSeatDataSharingConsentEligibility(for:)``. Defaults to `.eligible`.
     var stubbedDataSharingConsentEligibilityResult: Result<MultiSeatDataSharingConsentEligibility, Error> {
         get { self._stubbedDataSharingConsentEligibilityResult.value }
-        set { self._stubbedDataSharingConsentEligibilityResult.value = newValue }
+        set { self._stubbedDataSharingConsentEligibilityResult.set(newValue) }
     }
 
     var dataSharingConsentEligibilityInvocations: [StoreProduct] {
@@ -209,7 +209,7 @@ final class MockMultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     /// replace it to return a different result per product, or to suspend the lookup.
     var stubbedDataSharingConsentOriginalTransactionIDHandler: OriginalTransactionIDHandler {
         get { self._stubbedDataSharingConsentOriginalTransactionIDHandler.value }
-        set { self._stubbedDataSharingConsentOriginalTransactionIDHandler.value = newValue }
+        set { self._stubbedDataSharingConsentOriginalTransactionIDHandler.set(newValue) }
     }
 
     var dataSharingConsentOriginalTransactionIDInvocations: [StoreProduct] {
@@ -235,7 +235,7 @@ final class MockMultiSeatSheetsHelper: MultiSeatSheetsHelperType {
     /// a different result per product, or to suspend the lookup.
     var stubbedOriginalTransactionIDHandler: OriginalTransactionIDHandler {
         get { self._stubbedOriginalTransactionIDHandler.value }
-        set { self._stubbedOriginalTransactionIDHandler.value = newValue }
+        set { self._stubbedOriginalTransactionIDHandler.set(newValue) }
     }
 
     var originalTransactionIDInvocations: [StoreProduct] {

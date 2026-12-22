@@ -22,7 +22,7 @@ final class MockSubscriberDimensionsStore: SubscriberDimensionsStoreType, @unche
     let stubbedDimensions: Atomic<[String: SubscriberDimensions]> = .init([:])
 
     func store(_ customerInfo: CustomerInfo, appUserID: String) {
-        self.invokedStoreParameters.value = (customerInfo, appUserID)
+        self.invokedStoreParameters.set((customerInfo, appUserID))
     }
 
     func dimensions(appUserID: String) -> SubscriberDimensions? {
@@ -30,7 +30,7 @@ final class MockSubscriberDimensionsStore: SubscriberDimensionsStoreType, @unche
     }
 
     func discard(appUserID: String, ifNotNewerThan supersededAt: UInt64) {
-        self.invokedDiscardParameters.value = (appUserID, supersededAt)
+        self.invokedDiscardParameters.set((appUserID, supersededAt))
     }
 
 }

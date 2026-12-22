@@ -58,7 +58,7 @@ class BackendGetCustomerInfoTests: BaseBackendTests {
 
         self.postReceipt(appUserID: Self.userID)
         self.backend.getCustomerInfo(appUserID: Self.userID, isAppBackgrounded: false) { _ in
-            getCustomerInfoCompleted.value = true
+            getCustomerInfoCompleted.set(true)
         }
 
         expect(getCustomerInfoCompleted.value).toEventually(beTrue())
@@ -205,11 +205,11 @@ class BackendGetCustomerInfoTests: BaseBackendTests {
         let secondResult: Atomic<Result<CustomerInfo, BackendError>?> = nil
 
         backend.getCustomerInfo(appUserID: Self.userID, isAppBackgrounded: false) {
-            firstResult.value = $0
+            firstResult.set($0)
         }
 
         backend.getCustomerInfo(appUserID: Self.userID, isAppBackgrounded: false) {
-            secondResult.value = $0
+            secondResult.set($0)
         }
 
         expect(firstResult.value).toEventuallyNot(beNil())

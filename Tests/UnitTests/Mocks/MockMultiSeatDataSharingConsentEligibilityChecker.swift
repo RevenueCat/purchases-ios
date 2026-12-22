@@ -33,7 +33,7 @@ final class MockMultiSeatDataSharingConsentEligibilityChecker: MultiSeatDataShar
     /// The result of ``multiSeatDataSharingConsentEligibility(originalTransactionID:)``. Defaults to `.eligible`.
     var stubbedResult: Result<MultiSeatDataSharingConsentEligibility, Error> {
         get { self._stubbedResult.value }
-        set { self._stubbedResult.value = newValue }
+        set { self._stubbedResult.set(newValue) }
     }
 
     @available(iOS 27.3, macOS 27.3, *)

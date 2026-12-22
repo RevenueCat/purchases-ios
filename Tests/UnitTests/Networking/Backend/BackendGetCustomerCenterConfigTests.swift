@@ -154,7 +154,7 @@ final class BackendGetCustomerCenterConfigTests: BaseBackendTests {
 
         let result: Atomic<Result<CustomerCenterConfigResponse, BackendError>?> = nil
         self.customerCenterConfig.getCustomerCenterConfig(appUserID: Self.userID, isAppBackgrounded: false) {
-            result.value = $0
+            result.set($0)
         }
 
         expect(result.value).toEventuallyNot(beNil())

@@ -381,9 +381,9 @@ class CachingTrialOrIntroPriceEligibilityCheckerTests: TestCase {
         let wasCancelled = Atomic(false)
         let checker = MockTrialOrIntroPriceEligibilityChecker()
         checker.asyncCheckEligibility = { productIDs in
-            started.value = true
+            started.set(true)
             await gate.wait()
-            wasCancelled.value = Task.isCancelled
+            wasCancelled.set(Task.isCancelled)
             return productIDs.dictionaryWithValues { _ in IntroEligibility(eligibilityStatus: .eligible) }
         }
         let caching = CachingTrialOrIntroPriceEligibilityChecker(checker: checker)

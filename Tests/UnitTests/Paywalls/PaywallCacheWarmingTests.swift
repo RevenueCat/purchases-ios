@@ -1642,7 +1642,7 @@ private extension PaywallCacheWarmingTests {
             screens: ["screen": screen]
         )
         for preferredLocale in preferredLocales {
-            locales.value = preferredLocale
+            locales.set(preferredLocale)
             await cache.prewarmWorkflowAssets(workflow: workflow, uiConfig: Self.emptyUIConfig)
         }
         return await fileRepository.requests

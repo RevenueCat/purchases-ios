@@ -56,7 +56,7 @@ class PurchaseHandlerTests: TestCase {
         ]
 
         XCTAssertEqual(mappedHandlers.map(\.appUserID), ["customer-a", "customer-a"])
-        appUserID.value = "customer-b"
+        appUserID.set("customer-b")
         XCTAssertEqual(mappedHandlers.map(\.appUserID), ["customer-b", "customer-b"])
     }
 
@@ -1418,7 +1418,7 @@ class PurchaseHandlerTests: TestCase {
                 .sink { publishedRequestIDs.append($0) }
 
             if let currentResultState {
-                purchaseResult.value = currentResultState
+                purchaseResult.set(currentResultState)
                 try await handler.purchase(package: TestData.packageWithIntroOffer)
             }
 
@@ -1426,7 +1426,7 @@ class PurchaseHandlerTests: TestCase {
 
             // WHEN
             if let nextResultState {
-                purchaseResult.value = nextResultState
+                purchaseResult.set(nextResultState)
                 try await handler.purchase(package: TestData.packageWithIntroOffer)
             } else {
                 handler.resetForNewSession()
@@ -2067,7 +2067,7 @@ final class CustomPurchaseCompatibilityTests: TestCase {
         let received = Atomic<PaywallPurchaseContext?>(nil)
         let offer = Self.offer(identifier: "native")
         let purchases = Self.purchases(purchasesAreCompletedBy: .revenueCat, purchase: { package, offer, _ in
-            received.value = .init(package: package, promotionalOffer: offer)
+            received.set(.init(package: package, promotionalOffer: offer))
             return (nil, TestData.customerInfo, false)
         })
         let handler = PurchaseHandler(

@@ -274,7 +274,7 @@ final class CustomerCenterActionWrapperTests: TestCase {
             let testView = Text("test")
                 .modifier(CustomerCenterActionViewModifier(actionWrapper: actionWrapper))
                 .onCustomerCenterPromotionalOfferSucceeded { _, _, offerId in
-                    receivedOfferId.value = offerId
+                    receivedOfferId.set(offerId)
                     expectation.fulfill()
                 }
 

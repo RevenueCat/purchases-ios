@@ -133,6 +133,12 @@ The SDK is heavily concurrent — StoreKit callbacks, delegate calls, caching, a
 
 When modifying internal state, use these primitives. Don't introduce bare property access to shared mutable state without synchronization.
 
+#### Updating `Atomic<T>`
+
+- Read with `.value`. Use `.set(_:)` only when the replacement is independent of the current value.
+- If an update depends on the current value, keep the read and write under one lock with `.modify`, `.increment()` or `.decrement()`.
+- During review, flag `count.set(count.value + 1)` and equivalent updates through intermediate variables. Another thread can change the value between the read and the write.
+
 ### Logging
 
 When logging to the debug console, follow the pattern with the strings in RevenueCatUI/Data/Strings.swift

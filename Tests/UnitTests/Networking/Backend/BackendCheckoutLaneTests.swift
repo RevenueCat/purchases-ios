@@ -214,8 +214,8 @@ final class BackendCheckoutLaneTests: BaseBackendTests {
         ) { result in
             // The operation invokes this closure before calling its internal completion, which is
             // what frees the lane's single queue slot, so hosted checkout cannot have started yet.
-            callsAtTokenCompletion.value = laneClient.calls.map(\.request.path.relativePath)
-            tokenResult.value = result
+            callsAtTokenCompletion.set(laneClient.calls.map(\.request.path.relativePath))
+            tokenResult.set(result)
         }
 
         backend.webBilling.postHostedCheckout(
@@ -225,7 +225,7 @@ final class BackendCheckoutLaneTests: BaseBackendTests {
             paywall: nil,
             externalPurchaseTokenID: Self.tokenID,
             previousOperationSessionID: nil
-        ) { checkoutResult.value = $0 }
+        ) { checkoutResult.set($0) }
 
         expect(tokenResult.value).toEventuallyNot(beNil(), timeout: .seconds(5))
         expect(checkoutResult.value).toEventuallyNot(beNil(), timeout: .seconds(5))
@@ -345,7 +345,7 @@ final class BackendCheckoutLaneParallelTests: TestCase {
         let offeringsCompleted: Atomic<Bool> = false
 
         stub(condition: pathEndsWith("/offerings")) { _ in
-            offeringsDispatched.value = true
+            offeringsDispatched.set(true)
             return HTTPStubsResponse(data: Data("{}".utf8), statusCode: 200, headers: nil)
                 .responseTime(10)
         }
@@ -357,7 +357,7 @@ final class BackendCheckoutLaneParallelTests: TestCase {
         }
 
         backend.offerings.getOfferings(appUserID: Self.userID, isAppBackgrounded: false) { _ in
-            offeringsCompleted.value = true
+            offeringsCompleted.set(true)
         }
 
         let tokenResult: Result<ExternalPurchaseTokenResponse, BackendError>? = waitUntilValue(
@@ -444,7 +444,7 @@ final class BackendCheckoutLaneParallelTests: TestCase {
         let checkoutResult: Atomic<Result<HostedCheckoutResponse, BackendError>?> = nil
 
         backend.offerings.getOfferings(appUserID: Self.userID, isAppBackgrounded: false) { result in
-            offeringsResult.value = result
+            offeringsResult.set(result)
         }
         backend.webBilling.postHostedCheckout(
             appUserID: Self.userID,
@@ -454,7 +454,7 @@ final class BackendCheckoutLaneParallelTests: TestCase {
             externalPurchaseTokenID: nil,
             previousOperationSessionID: nil
         ) { result in
-            checkoutResult.value = result
+            checkoutResult.set(result)
         }
 
         expect(offeringsResult.value).toEventuallyNot(beNil(), timeout: .seconds(10))

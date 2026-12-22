@@ -21,7 +21,7 @@ final class MockStoreKit2TransactionListenerDelegate: StoreKit2TransactionListen
     var updatedTransactions: [StoreTransactionType] { return self._updatedTransactions.value }
     var fakeHandlingDelay: DispatchTimeInterval {
         get { return self._fakeHandlingDelay.value }
-        set { self._fakeHandlingDelay.value = newValue }
+        set { self._fakeHandlingDelay.set(newValue) }
     }
     var receivedConcurrentRequest: Bool {
         return self._receivedConcurrentRequest.value
@@ -40,12 +40,12 @@ final class MockStoreKit2TransactionListenerDelegate: StoreKit2TransactionListen
         updatedTransaction transaction: StoreTransactionType
     ) async throws {
         if self.activeRequests.increment() > 1 {
-            self._receivedConcurrentRequest.value = true
+            self._receivedConcurrentRequest.set(true)
         }
 
         defer { self.activeRequests.decrement() }
 
-        self._invokedTransactionUpdated.value = true
+        self._invokedTransactionUpdated.set(true)
         self._updatedTransactions.modify { $0.append(transaction) }
 
         try await Task.sleep(nanoseconds: self.fakeHandlingDelay.nanoseconds)

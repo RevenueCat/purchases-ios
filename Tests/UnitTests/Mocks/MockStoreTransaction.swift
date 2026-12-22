@@ -52,13 +52,13 @@ final class MockStoreTransaction: StoreTransactionType {
     private let _hasKnownPurchaseDate: Atomic<Bool> = true
     var hasKnownPurchaseDate: Bool {
         get { return self._hasKnownPurchaseDate.value }
-        set { self._hasKnownPurchaseDate.value = newValue }
+        set { self._hasKnownPurchaseDate.set(newValue) }
     }
 
     private let _hasKnownTransactionIdentifier: Atomic<Bool> = true
     var hasKnownTransactionIdentifier: Bool {
         get { return self._hasKnownTransactionIdentifier.value }
-        set { self._hasKnownTransactionIdentifier.value = newValue }
+        set { self._hasKnownTransactionIdentifier.set(newValue) }
     }
 
     private let _finishInvoked: Atomic<Bool> = false
@@ -67,11 +67,11 @@ final class MockStoreTransaction: StoreTransactionType {
     private let _onFinishInvoked: Atomic<(() -> Void)?> = nil
     var onFinishInvoked: (() -> Void)? {
         get { return self._onFinishInvoked.value }
-        set { self._onFinishInvoked.value = newValue }
+        set { self._onFinishInvoked.set(newValue) }
     }
 
     func finish(_ wrapper: PaymentQueueWrapperType, completion: @escaping @Sendable () -> Void) {
-        self._finishInvoked.value = true
+        self._finishInvoked.set(true)
         self.onFinishInvoked?()
 
         completion()

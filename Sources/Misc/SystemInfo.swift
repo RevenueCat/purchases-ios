@@ -31,7 +31,7 @@ class SystemInfo {
 
     static var forceUniversalAppStore: Bool {
         get { self._forceUniversalAppStore.value }
-        set { self._forceUniversalAppStore.value = newValue }
+        set { self._forceUniversalAppStore.set(newValue) }
     }
 
     let storeKitVersion: StoreKitVersion
@@ -70,12 +70,12 @@ class SystemInfo {
 
     var finishTransactions: Bool {
         get { return self._finishTransactions.value }
-        set { self._finishTransactions.value = newValue }
+        set { self._finishTransactions.set(newValue) }
     }
 
     var isAppBackgroundedState: Bool {
         get { self._isAppBackgroundedState.value }
-        set { self._isAppBackgroundedState.value = newValue }
+        set { self._isAppBackgroundedState.set(newValue) }
     }
 
     var bundle: Bundle { return self._bundle.value }
@@ -204,7 +204,7 @@ class SystemInfo {
     static var proxyURL: URL? {
         get { return self._proxyURL.value }
         set {
-            self._proxyURL.value = newValue
+            self._proxyURL.set(newValue)
 
             if let privateProxyURLString = newValue?.absoluteString {
                 Logger.info(Strings.configure.configuring_purchases_proxy_url_set(url: privateProxyURLString))
@@ -223,7 +223,7 @@ class SystemInfo {
     static var apiBaseURL: URL {
         get { return self._apiBaseURL.value }
         set {
-            self._apiBaseURL.value = newValue
+            self._apiBaseURL.set(newValue)
         }
     }
 

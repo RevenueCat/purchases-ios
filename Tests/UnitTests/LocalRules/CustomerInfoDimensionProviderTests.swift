@@ -168,7 +168,7 @@ struct CustomerInfoDimensionProviderTests {
         let provider = CustomerInfoDimensionProvider(
             currentAppUserIDProvider: { currentAppUserID.value },
             customerInfoProvider: { _ in
-                currentAppUserID.value = "another_user"
+                currentAppUserID.set("another_user")
                 return try Self.customerInfo()
             }
         )
@@ -188,7 +188,7 @@ struct CustomerInfoDimensionProviderTests {
         let provider = CustomerInfoDimensionProvider(
             currentAppUserIDProvider: { currentAppUserID.value },
             customerInfoProvider: { _ in
-                currentAppUserID.value = "another_user"
+                currentAppUserID.set("another_user")
                 throw TestError.customerInfoUnavailable
             }
         )

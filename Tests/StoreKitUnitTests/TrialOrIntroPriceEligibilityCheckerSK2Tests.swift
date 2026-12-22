@@ -439,9 +439,9 @@ extension TrialOrIntroPriceEligibilityCheckerSK2Tests {
             caching.checkEligibility(product: monthly) { status in
                 expect(Thread.isMainThread) == false
                 expect(returned.value) == false
-                received.value = status
+                received.set(status)
             }
-            returned.value = true
+            returned.set(true)
             expect(received.value) == .eligible
             finished.fulfill()
         }

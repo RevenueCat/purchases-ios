@@ -168,7 +168,7 @@ private final class MockStoreMessage: StoreMessage {
 
     @MainActor
     func display(in scene: UIWindowScene) throws {
-        self._displayCalled.value = true
+        self._displayCalled.set(true)
         self._displayCallCount.modify { $0 += 1 }
     }
 }
@@ -179,7 +179,7 @@ private final class MockStoreMessagesProvider: StoreMessagesProviderType {
     private let _stubbedMessages: Atomic<[StoreMessage]> = .init([])
     var stubbedMessages: [StoreMessage] {
         get { return self._stubbedMessages.value }
-        set { self._stubbedMessages.value = newValue }
+        set { self._stubbedMessages.set(newValue) }
     }
 
     var messages: AsyncStream<StoreMessage> {

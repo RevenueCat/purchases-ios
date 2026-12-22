@@ -86,7 +86,7 @@ final class OnURLOpenedModifierTests: TestCase {
         let disappeared: Atomic<Bool> = .init(false)
         let view = Self.probe(handler)
             .onURLOpened({ url in received.modify { $0.append(url) } })
-            .onDisappear { disappeared.value = true }
+            .onDisappear { disappeared.set(true) }
         let window = Self.host(view)
         defer { Self.unhost(window) }
         let controller = try XCTUnwrap(window.rootViewController)

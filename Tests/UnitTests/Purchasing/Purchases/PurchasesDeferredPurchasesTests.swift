@@ -67,7 +67,7 @@ class PurchaseDeferredPurchasesTests: BasePurchasesTests {
         let makeDeferredPurchase = try XCTUnwrap(self.purchasesDelegate.makeDeferredPurchase)
 
         makeDeferredPurchase { (_, _, _, _) in
-            completionCalled.value = true
+            completionCalled.set(true)
         }
 
         let transaction = MockTransaction()
@@ -211,8 +211,8 @@ class PurchaseDeferredPurchasesTests: BasePurchasesTests {
         let completionCalled: Atomic<Bool> = false
 
         self.purchases.purchase(product: StoreProduct(sk1Product: self.product)) { transaction, _, _, _ in
-            completedTransactionID.value = transaction?.transactionIdentifier
-            completionCalled.value = true
+            completedTransactionID.set(transaction?.transactionIdentifier)
+            completionCalled.set(true)
         }
 
         let payment = try XCTUnwrap(self.storeKit1Wrapper.payment)
@@ -286,8 +286,7 @@ private final class StateChangingMockTransaction: SKPaymentTransaction, @uncheck
     var initialState: SKPaymentTransactionState = .purchasing
     private let reads: Atomic<Int> = .init(0)
     override var transactionState: SKPaymentTransactionState {
-        defer { self.reads.value += 1 }
-        return self.reads.value == 0 ? self.initialState : .purchased
+        self.reads.increment() == 1 ? self.initialState : .purchased
     }
 
     var mockTransactionIdentifier: String?

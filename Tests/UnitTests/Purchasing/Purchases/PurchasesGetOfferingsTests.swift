@@ -304,9 +304,9 @@ class PurchasesGetOfferingsTests: BasePurchasesTests {
         let barrierStarted: Atomic<Bool> = false
         let barrierFinished: Atomic<Bool> = false
         let barrier = Task { @MainActor in
-            barrierStarted.value = true
+            barrierStarted.set(true)
             try await warmups.waitForCompletion(timeout: .seconds(2))
-            barrierFinished.value = true
+            barrierFinished.set(true)
         }
         await expect { checker.requests.value }.toEventually(equal([["current"]]))
         weak var observedPurchases = self.purchases
@@ -385,7 +385,7 @@ class PurchasesGetOfferingsTests: BasePurchasesTests {
         let finished: Atomic<Bool> = false
         let barrier = Task { @MainActor in
             try await warmups.waitForCompletion(timeout: .seconds(2))
-            finished.value = true
+            finished.set(true)
         }
 
         expect(warmups.pendingCount) == 2
@@ -405,13 +405,13 @@ class PurchasesGetOfferingsTests: BasePurchasesTests {
         let finish = warmups.start()
         let released: Atomic<Bool> = false
         let priority: Atomic<TaskPriority> = .init(.background)
-        defer { released.value = true }
+        defer { released.set(true) }
         let task = OperationDispatcher().dispatchOnWorkerThread {
             defer { finish() }
             while Task.currentPriority < .userInitiated && !released.value {
                 try? await Task.sleep(nanoseconds: 1_000_000)
             }
-            priority.value = Task.currentPriority
+            priority.set(Task.currentPriority)
         }
         try XCTUnwrap(Purchases.eligibilityCacheWarmupTaskCreated.value)(task)
 

@@ -116,7 +116,7 @@ final class CustomerCenterPreviewPaywallTests: TestCase {
         provider.urlAction = { receivedURL in
             XCTAssertEqual(receivedURL, url)
             await withCheckedContinuation { continuation in
-                resumeAction.value = continuation
+                resumeAction.set(continuation)
                 started.fulfill()
             }
         }

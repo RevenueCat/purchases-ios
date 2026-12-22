@@ -128,7 +128,7 @@ class DeviceCache {
         self.userDefaults.write {
             $0.set(appUserID, forKey: CacheKeys.appUserDefaults)
         }
-        self._cachedAppUserID.value = appUserID
+        self._cachedAppUserID.set(appUserID)
     }
 
     func clearCaches(oldAppUserID: String, andSaveWithNewUserID newUserID: String) {
@@ -162,8 +162,8 @@ class DeviceCache {
 
             // Cache new appUserID.
             userDefaults.set(newUserID, forKey: CacheKeys.appUserDefaults)
-            self._cachedAppUserID.value = newUserID
-            self._cachedLegacyAppUserID.value = nil
+            self._cachedAppUserID.set(newUserID)
+            self._cachedLegacyAppUserID.set(nil)
         }
 
         // Clear offerings cache from large item cache
@@ -266,7 +266,7 @@ class DeviceCache {
         // during the get offerings request, before this cache method gets called.
         // For the cache we need the preferred locales that were used in the request.
         self.cacheInMemory(offerings: offerings)
-        self.offeringsCachePreferredLocales.value = preferredLocales
+        self.offeringsCachePreferredLocales.set(preferredLocales)
 
         let key = CacheKey.offerings(appUserID).rawValue
         let contents = fetchResult?.contents ?? offerings.contents
@@ -303,7 +303,7 @@ class DeviceCache {
 
     func clearOfferingsCache(appUserID: String) {
         self.offeringsCachedObject.clearCache()
-        self.offeringsCachePreferredLocales.value = []
+        self.offeringsCachePreferredLocales.set([])
         self.largeItemCache.removeObject(forKey: CacheKey.offerings(appUserID).rawValue)
 
         // Delete old offerings file from documents directory if it exists
@@ -321,7 +321,7 @@ class DeviceCache {
 
     func forceOfferingsCacheStale() {
         self.offeringsCachedObject.clearCacheTimestamp()
-        self.offeringsCachePreferredLocales.value = []
+        self.offeringsCachePreferredLocales.set([])
     }
 
     func offeringsCacheStatus(isAppBackgrounded: Bool) -> CacheStatus {

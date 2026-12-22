@@ -83,7 +83,7 @@ public final class AdTracker: NSObject {
     /// Purchases and ad presentation are unaffected.
     public var isEnabled: Bool {
         get { self.enabled.value }
-        set { self.enabled.value = newValue }
+        set { self.enabled.set(newValue) }
     }
 
     /**

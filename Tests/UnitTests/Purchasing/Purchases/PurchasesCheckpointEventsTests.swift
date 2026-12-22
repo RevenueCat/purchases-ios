@@ -152,7 +152,7 @@ class PurchasesCheckpointEventsTests: BasePurchasesTests {
         let pendingResolution: Atomic<CheckedContinuation<Void, Never>?> = .init(nil)
         let resolver = MatchingCheckpointWorkflowResolver {
             await withCheckedContinuation { continuation in
-                pendingResolution.value = continuation
+                pendingResolution.set(continuation)
                 resolutionStarted.fulfill()
             }
         }

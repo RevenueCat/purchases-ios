@@ -27,7 +27,7 @@ final class TestPurchaseDelegate: NSObject, PurchasesDelegate, Sendable {
     private let _receivedCustomerInfos: Atomic<[CustomerInfo]> = .init([])
 
     func purchases(_ purchases: Purchases, receivedUpdated customerInfo: CustomerInfo) {
-        self._customerInfo.value = customerInfo
+        self._customerInfo.set(customerInfo)
         self._customerInfoUpdateCount.increment()
         self._receivedCustomerInfos.modify { $0.append(customerInfo) }
     }
@@ -58,7 +58,7 @@ class BaseBackendIntegrationTests: TestCase {
 
     nonisolated var forceServerErrorStrategy: ForceServerErrorStrategy? {
         get { self._forceServerErrorStrategy.value }
-        set { self._forceServerErrorStrategy.value = newValue }
+        set { self._forceServerErrorStrategy.set(newValue) }
     }
 
     static var isSandbox: Bool = true {
@@ -76,7 +76,7 @@ class BaseBackendIntegrationTests: TestCase {
     }
     nonisolated var enableReceiptFetchRetry: Bool {
         get { self._enableReceiptFetchRetry.value }
-        set { self._enableReceiptFetchRetry.value = newValue }
+        set { self._enableReceiptFetchRetry.set(newValue) }
     }
 
     var apiKey: String { return Constants.apiKey }

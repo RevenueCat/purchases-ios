@@ -26,9 +26,9 @@ actor MockSimulatedStorePurchaseHandler: SimulatedStorePurchaseHandlerType {
         product: TestStoreProduct,
         presentationContext: PresentationContext?
     ) async -> TestPurchaseResult {
-        self.invokedPurchase.value = true
-        self.invokedPurchaseProduct.value = product
-        self.invokedPresentationContext.value = presentationContext
+        self.invokedPurchase.set(true)
+        self.invokedPurchaseProduct.set(product)
+        self.invokedPresentationContext.set(presentationContext)
         return self.stubbedPurchaseResult.value
     }
 

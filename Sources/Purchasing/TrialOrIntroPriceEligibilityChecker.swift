@@ -95,7 +95,7 @@ class TrialOrIntroPriceEligibilityChecker: TrialOrIntroPriceEligibilityCheckerTy
             storeKitVersion = .storeKit2
             do {
                 result = try await self.sk2CheckEligibility(productIdentifiers) { groupID in
-                    didCheckStoreKit.value = true
+                    didCheckStoreKit.set(true)
                     return await SK2Product.SubscriptionInfo.isEligibleForIntroOffer(for: groupID)
                 }
                 checkError = nil

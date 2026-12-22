@@ -123,7 +123,7 @@ struct DeviceDimensionProviderTests {
         )
 
         let first = try await provider.dimensions(at: Date())
-        locale.value = "nl_NL"
+        locale.set("nl_NL")
         let second = try await provider.dimensions(at: Date())
 
         #expect(first["locale"] == .string("en_us"))

@@ -52,7 +52,7 @@ class Data {
 
 If what needs to be synchronized is a piece of data, this can be more easily accomplished using `Atomic`. It serves the same purpose as `Lock`, but makes handling data in a thread-safe manner easier.
 
-It encapsulates a type `T`, and guarantees no read or write to that value can result in race conditions:
+Read the current value with `value` and replace it with `set(_:)`. When an update depends on the current value, use `modify`, `increment()` or `decrement()` so the read and write share one lock.
 
 ```swift
 class Data {

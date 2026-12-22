@@ -43,7 +43,7 @@ import Foundation
  * Or for single-line read/writes:
  * ```swift
  * let currentX = foo.value.x
- * foo.value = MyClass()
+ * foo.set(MyClass())
  * ```
  **/
 internal final class Atomic<T> {
@@ -51,14 +51,17 @@ internal final class Atomic<T> {
     private let lock: Lock
     private var _value: T
 
-    var value: T {
-        get { withValue { $0 } }
-        set { modify { $0 = newValue } }
-    }
+    /// Read-only to prevent a mutation from becoming a separate read and write.
+    var value: T { self.withValue { $0 } }
 
     init(_ value: T) {
         self._value = value
         self.lock = Lock()
+    }
+
+    /// Replaces the stored value. Use `modify` when the update depends on the current value.
+    func set(_ newValue: T) {
+        self.modify { $0 = newValue }
     }
 
     @discardableResult

@@ -554,11 +554,11 @@ extension WorkflowPaywallTestFixtures {
         window.rootViewController = controller
         window.makeKeyAndVisible()
         defer {
-            hidePresentation.value = nil
+            hidePresentation.set(nil)
             window.isHidden = true
             window.rootViewController = nil
         }
-        hidePresentation.value = {
+        hidePresentation.set {
             controller.beginAppearanceTransition(false, animated: false)
             controller.view.removeFromSuperview()
             controller.endAppearanceTransition()

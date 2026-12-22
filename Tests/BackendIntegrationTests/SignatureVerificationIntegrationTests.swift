@@ -114,7 +114,7 @@ class InformationalSignatureVerificationIntegrationTests: BaseSignatureVerificat
 
                 stored.eTag = otherETag
                 cache.set(codable: stored, forKey: key)
-                changedCacheKey.value = key
+                changedCacheKey.set(key)
 
                 return false
             },

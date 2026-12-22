@@ -84,7 +84,7 @@ final class OnWebCheckoutOpenedModifierTests: TestCase {
         let disappeared: Atomic<Bool> = .init(false)
         let view = Self.probe(handler)
             .onWebCheckoutOpened({ received.modify { $0 += 1 } })
-            .onDisappear { disappeared.value = true }
+            .onDisappear { disappeared.set(true) }
         let window = Self.host(view)
         defer { Self.unhost(window) }
         let controller = try XCTUnwrap(window.rootViewController)

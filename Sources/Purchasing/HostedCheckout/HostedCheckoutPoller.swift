@@ -209,7 +209,7 @@ private extension HostedCheckoutPoller {
 
         return await withTaskCancellationHandler {
             await withUnsafeContinuation { continuation in
-                pending.value = continuation
+                pending.set(continuation)
 
                 // The handler below runs straight away for a task cancelled before this point, when there
                 // was no continuation yet for it to resume.

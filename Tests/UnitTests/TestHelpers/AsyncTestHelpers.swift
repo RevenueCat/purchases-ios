@@ -52,7 +52,7 @@ func waitUntilValue<Value>(
 
     waitUntil(timeout: timeout, file: file, line: line) { completed in
         action {
-            result.value = $0
+            result.set($0)
             completed()
         }
     }
@@ -77,8 +77,8 @@ final class EligibilityWarmupTracker: Sendable {
     }
 
     func uninstall() {
-        Purchases.eligibilityCacheWarmupStarted.value = nil
-        Purchases.eligibilityCacheWarmupTaskCreated.value = nil
+        Purchases.eligibilityCacheWarmupStarted.set(nil)
+        Purchases.eligibilityCacheWarmupTaskCreated.set(nil)
     }
 
     func start() -> @Sendable () -> Void {

@@ -818,7 +818,7 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                                postResponse: Bool,
                                updatedGet: Bool)> = .init((false, false, false))
         self.backend.getCustomerInfo(appUserID: Self.userID, isAppBackgrounded: false) { result in
-            originalSubscriberInfo.value = result.value
+            originalSubscriberInfo.set(result.value)
             callOrder.modify { $0.initialGet = true }
 
             self.httpClient.mocks.removeValue(forKey: getCustomerInfoPath.url(preferIAMPath: false)!)
@@ -839,12 +839,12 @@ class BackendPostReceiptDataTests: BaseBackendPostReceiptDataTests {
                      containsAttributionData: false) { result in
             self.httpClient.mock(requestPath: getCustomerInfoPath, response: updatedCustomerInfoResponse)
             callOrder.modify { $0.postResponse = true }
-            postSubscriberInfo.value = result.value
+            postSubscriberInfo.set(result.value)
         }
 
         backend.getCustomerInfo(appUserID: Self.userID, isAppBackgrounded: false) { result in
             expect(callOrder.value) == (true, true, false)
-            updatedSubscriberInfo.value = result.value
+            updatedSubscriberInfo.set(result.value)
             callOrder.modify { $0.updatedGet = true }
         }
 

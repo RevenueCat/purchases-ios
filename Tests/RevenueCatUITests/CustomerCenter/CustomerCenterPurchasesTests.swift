@@ -24,7 +24,7 @@ final class CustomerCenterPurchasesTests: TestCase {
     func testPackagePurchaseUsesPresentationContext() async throws {
         let capturedParams: Atomic<PurchaseParams?> = nil
         let purchases = CustomerCenterPurchases { params in
-            capturedParams.value = params
+            capturedParams.set(params)
             return (nil, TestData.customerInfo, false)
         }
         let owner = NSObject()
@@ -79,7 +79,7 @@ final class CustomerCenterPurchasesTests: TestCase {
         capturedParams: Atomic<PurchaseParams?>
     ) -> CustomerCenterPurchases {
         return CustomerCenterPurchases { params in
-            capturedParams.value = params
+            capturedParams.set(params)
             return (nil, TestData.customerInfo, false)
         }
     }

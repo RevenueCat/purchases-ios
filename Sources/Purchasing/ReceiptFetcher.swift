@@ -149,7 +149,7 @@ private extension ReceiptFetcher {
     }
 
     func refreshReceipt(_ completion: @escaping (Data, URL?) -> Void) {
-        self.lastReceiptRefreshRequest.value = self.systemInfo.clock.now
+        self.lastReceiptRefreshRequest.set(self.systemInfo.clock.now)
 
         self.requestFetcher.fetchReceiptData {
             completion(self.receiptData() ?? Data(), self.receiptURL)

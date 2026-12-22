@@ -26,32 +26,32 @@ final class MockStoreKit2TransactionFetcher: StoreKit2TransactionFetcherType {
 
     var stubbedUnfinishedTransactions: [StoreTransaction] {
         get { return self._stubbedUnfinishedTransactions.value }
-        set { self._stubbedUnfinishedTransactions.value = newValue }
+        set { self._stubbedUnfinishedTransactions.set(newValue) }
     }
 
     var stubbedFirstVerifiedTransaction: StoreTransaction? {
         get { return self._stubbedFirstVerifiedTransaction.value }
-        set { self._stubbedFirstVerifiedTransaction.value = newValue }
+        set { self._stubbedFirstVerifiedTransaction.set(newValue) }
     }
 
     var stubbedOldestVerifiedTransaction: StoreTransaction? {
         get { return self._stubbedOldestVerifiedTransaction.value }
-        set { self._stubbedOldestVerifiedTransaction.value = newValue }
+        set { self._stubbedOldestVerifiedTransaction.set(newValue) }
     }
 
     var stubbedReceipt: StoreKit2Receipt? {
         get { return self._stubbedReceipt.value }
-        set { self._stubbedReceipt.value = newValue }
+        set { self._stubbedReceipt.set(newValue) }
     }
 
     var stubbedFirstVerifiedAutoRenewableTransaction: StoreTransaction? {
         get { return self._stubbedFirstVerifiedAutoRenewableTransaction.value }
-        set { self._stubbedFirstVerifiedAutoRenewableTransaction.value = newValue }
+        set { self._stubbedFirstVerifiedAutoRenewableTransaction.set(newValue) }
     }
 
     var stubbedAppTransactionJWS: String? {
         get { return self._stubbedAppTransactionJWS.value }
-        set { self._stubbedAppTransactionJWS.value = newValue }
+        set { self._stubbedAppTransactionJWS.set(newValue) }
     }
 
     let invokedUnfinishedVerifiedTransactions = Atomic<Bool>(false)
@@ -60,7 +60,7 @@ final class MockStoreKit2TransactionFetcher: StoreKit2TransactionFetcherType {
     @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
     var unfinishedVerifiedTransactions: [StoreTransaction] {
         get async {
-            self.invokedUnfinishedVerifiedTransactions.value = true
+            self.invokedUnfinishedVerifiedTransactions.set(true)
             self.invokedUnfinishedVerifiedTransactionsCount.modify { $0 += 1 }
             return self.stubbedUnfinishedTransactions
         }
@@ -95,7 +95,7 @@ final class MockStoreKit2TransactionFetcher: StoreKit2TransactionFetcherType {
     private let _stubbedOriginalTransactionIDForActiveSubscription: Atomic<UInt64?> = .init(nil)
     var stubbedOriginalTransactionIDForActiveSubscription: UInt64? {
         get { return self._stubbedOriginalTransactionIDForActiveSubscription.value }
-        set { self._stubbedOriginalTransactionIDForActiveSubscription.value = newValue }
+        set { self._stubbedOriginalTransactionIDForActiveSubscription.set(newValue) }
     }
 
     let invokedOriginalTransactionIDForActiveSubscriptionGroupIDs = Atomic<[String]>([])
@@ -109,13 +109,13 @@ final class MockStoreKit2TransactionFetcher: StoreKit2TransactionFetcherType {
     let appTransactionJWSCalled = Atomic<Bool>(false)
     var appTransactionJWS: String? {
         get async {
-            self.appTransactionJWSCalled.value = true
+            self.appTransactionJWSCalled.set(true)
             return self.stubbedAppTransactionJWS
         }
     }
 
     func appTransactionJWS(_ completion: @escaping (String?) -> Void) {
-        self.appTransactionJWSCalled.value = true
+        self.appTransactionJWSCalled.set(true)
         completion(self.stubbedAppTransactionJWS)
     }
 
@@ -123,7 +123,7 @@ final class MockStoreKit2TransactionFetcher: StoreKit2TransactionFetcherType {
 
     var stubbedHasPendingConsumablePurchase: Bool {
         get { return self._stubbedHasPendingConsumablePurchase.value }
-        set { self._stubbedHasPendingConsumablePurchase.value = newValue }
+        set { self._stubbedHasPendingConsumablePurchase.set(newValue) }
     }
 
     var hasPendingConsumablePurchase: Bool {

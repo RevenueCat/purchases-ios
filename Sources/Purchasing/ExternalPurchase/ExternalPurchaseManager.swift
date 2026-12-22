@@ -78,7 +78,7 @@ final class ExternalPurchaseManager {
             return .stopped(.alreadyPreparing)
         }
 
-        defer { self.isPreparing.value = false }
+        defer { self.isPreparing.set(false) }
 
         switch await self.externalPurchaseAvailability() {
         case .available:

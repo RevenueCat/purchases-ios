@@ -586,7 +586,7 @@ private final class LookupGate: @unchecked Sendable {
 
     func wait() async {
         await withCheckedContinuation { continuation in
-            self.continuation.value = continuation
+            self.continuation.set(continuation)
         }
     }
 

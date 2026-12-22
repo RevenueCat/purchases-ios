@@ -65,7 +65,7 @@ final class TransactionMetadataSyncHelper {
             Logger.debug(Strings.purchase.cached_transaction_metadata_sync_already_in_progress)
             return
         }
-        defer { self.isSyncing.value = false }
+        defer { self.isSyncing.set(false) }
 
         let currentAppUserID = self.appUserID
         let isRestore = allowSharingAppStoreAccount

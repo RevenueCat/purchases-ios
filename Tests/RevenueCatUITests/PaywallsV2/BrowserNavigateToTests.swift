@@ -134,7 +134,7 @@ private extension BrowserNavigateToTests {
             method: method,
             openURL: OpenURLAction { _ in openSucceeds ? .handled : .discarded },
             inAppBrowserURL: Binding(get: { inAppBrowserURL.value },
-                                     set: { inAppBrowserURL.value = $0 }),
+                                     set: { inAppBrowserURL.set($0) }),
             onURLOpened: { url in urls.modify { $0.append(url) } }
         )
 

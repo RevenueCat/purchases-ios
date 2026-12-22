@@ -685,12 +685,12 @@ final class HostedCheckoutTests: TestCase {
         handler.keptHostedCheckout = kept
         let confirmation: Atomic<Task<HostedCheckout.Resolution?, Never>?> = .init(nil)
         purchases.hostedCheckoutBlock = { _, _, _ in
-            confirmation.value = Task { @MainActor in
+            confirmation.set(Task { @MainActor in
                 await HostedCheckout.resolve(Self.session.id,
                                              settling: kept,
                                              package: TestData.annualPackage,
                                              purchaseHandler: handler)
-            }
+            })
             await pollStarted.wait()
             return .resumed(Self.session)
         }
@@ -798,12 +798,12 @@ final class HostedCheckoutTests: TestCase {
         let confirmation: Atomic<Task<HostedCheckout.Resolution?, Never>?> = .init(nil)
         let interceptor = PurchaseInitiatedAction { _, resume in
             Task { @MainActor in
-                confirmation.value = Task { @MainActor in
+                confirmation.set(Task { @MainActor in
                     await HostedCheckout.resolve(Self.session.id,
                                                  settling: kept,
                                                  package: TestData.annualPackage,
                                                  purchaseHandler: handler)
-                }
+                })
                 await pollStarted.wait()
                 resume(shouldProceed: true)
             }

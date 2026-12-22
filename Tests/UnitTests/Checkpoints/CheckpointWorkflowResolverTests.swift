@@ -443,8 +443,8 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
             )
             self.audiencesProvider.rulesByAudienceID["miss"] = "false"
             self.workflowsProvider.stubbedGetWorkflowResult["next"] = Self.workflowDataResult(id: "next")
-            collections.value = 0
-            targetChecks.value = 0
+            collections.set(0)
+            targetChecks.set(0)
             let result = try await resolver.resolve(identifier: self.checkpointIdentifier,
                                                     params: self.params, traceID: self.traceID)
             XCTAssertEqual(result.checkpointRuleID, expected)
@@ -1502,7 +1502,7 @@ final class DefaultCheckpointWorkflowResolverTests: TestCase {
         let provider = CheckpointTestDimensionProvider(name: "identity_flipper") { _ in
             let count = evaluationCount.modify { $0 += 1; return $0 }
             if count == 1 {
-                currentAppUserID.value = "user-b"
+                currentAppUserID.set("user-b")
                 self.checkpointsProvider.configGeneration += 1
                 self.audiencesProvider.configGeneration += 1
             }

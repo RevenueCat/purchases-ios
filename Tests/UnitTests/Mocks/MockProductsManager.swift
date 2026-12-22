@@ -95,7 +95,7 @@ class MockProductsManager: ProductsManager {
         self.invokedProductsParametersList = []
         self.stubbedProductsCompletionResult = nil
         self.shouldDeferProductsCompletion = false
-        self.deferredProductsCompletions.value = []
+        self.deferredProductsCompletions.set([])
         self.invokedCacheProduct = false
         self.invokedCacheProductCount = 0
         self.invokedCacheProductParameter = nil

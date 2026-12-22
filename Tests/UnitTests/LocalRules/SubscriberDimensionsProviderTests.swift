@@ -408,7 +408,7 @@ private final class SuspendingConfigProvider: SubscriberDimensionsConfigProvider
     }
 
     func dimensions() async throws -> SubscriberDimensionsResolution {
-        self.invoked.value = true
+        self.invoked.set(true)
         await self.gate.wait()
         return self.resolution
     }

@@ -1518,12 +1518,11 @@ class EventsManagerTests: TestCase {
 
         self.api.stubbedPostPaywallEventsCallback = { completion in
             Task {
-                let count = apiCallCount.value
-                apiCallCount.value = count + 1
+                let count = apiCallCount.increment()
 
-                if count == 0 {
+                if count == 1 {
                     await firstCallContinuation.stream.first { _ in true }
-                } else if count == 1 {
+                } else if count == 2 {
                     await secondCallContinuation.stream.first { _ in true }
                 }
                 completion(nil)
@@ -1553,7 +1552,7 @@ class EventsManagerTests: TestCase {
         let concurrentResult: Atomic<Int?> = .init(nil)
         Task {
             let result = try await manager.flushFeatureEvents(batchSize: 50)
-            concurrentResult.value = result
+            concurrentResult.set(result)
         }
 
         // Give the concurrent task time to enqueue on the actor
@@ -1596,10 +1595,7 @@ class EventsManagerTests: TestCase {
 
         self.api.stubbedPostPaywallEventsCallback = { completion in
             Task {
-                let count = callCount.value
-                callCount.value = count + 1
-
-                if count == 0 {
+                if callCount.increment() == 1 {
                     // Only delay the first call
                     await continuation.stream.first { _ in true }
                 }
@@ -1671,10 +1667,7 @@ class EventsManagerTests: TestCase {
 
         self.api.stubbedPostPaywallEventsCallback = { completion in
             Task {
-                let count = callCount.value
-                callCount.value = count + 1
-
-                if count == 0 {
+                if callCount.increment() == 1 {
                     await continuation.stream.first { _ in true }
                 }
                 completion(nil)
@@ -1732,10 +1725,7 @@ class EventsManagerTests: TestCase {
 
         self.api.stubbedPostPaywallEventsCallback = { completion in
             Task {
-                let count = callCount.value
-                callCount.value = count + 1
-
-                if count == 0 {
+                if callCount.increment() == 1 {
                     await continuation.stream.first { _ in true }
                     // First call fails with a non-synced error
                     completion(.networkError(.offlineConnection()))

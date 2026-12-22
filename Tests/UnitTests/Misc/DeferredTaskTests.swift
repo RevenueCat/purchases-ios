@@ -23,7 +23,7 @@ class DeferredTaskTests: TestCase {
         let didRun: Atomic<Bool> = false
 
         let task = DeferredTask {
-            didRun.value = true
+            didRun.set(true)
         }
 
         await expect(didRun.value).toNever(beTrue(), until: .milliseconds(300))
@@ -82,7 +82,7 @@ class DeferredTaskTests: TestCase {
         let didRun: Atomic<Bool> = false
 
         let task = DeferredTask {
-            didRun.value = true
+            didRun.set(true)
         }
 
         task.cancel()

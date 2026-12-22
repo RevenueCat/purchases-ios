@@ -123,7 +123,7 @@ class PurchasesAdEventsTests: BasePurchasesTests {
         let started = expectation(description: "event entered the pipeline")
         let gate = MockAsyncGate()
         defer { gate.open() }
-        try self.mockEventsManager.beforeTrackingAdEvent.value = {
+        try self.mockEventsManager.beforeTrackingAdEvent.set {
             started.fulfill()
             await gate.wait()
         }
