@@ -1430,6 +1430,32 @@ extension PurchaseHandler {
 
 #endif
 
+#if os(iOS) && !targetEnvironment(macCatalyst)
+@available(iOS 15.0, *)
+extension PurchaseHandler {
+
+    @MainActor
+    func makeFlowDismissalHandler(
+        presentationContext: PresentationContext?,
+        dismissedFromPaywall: Bool
+    ) -> (@MainActor () -> Void)? {
+        guard let purchases = self.purchases as? Purchases else { return nil }
+        let dismissal = StandardCheckpointCoordinator.FlowDismissal(
+            date: Date(),
+            appUserID: self.appUserID,
+            presentationContext: presentationContext,
+            dismissedFromPaywall: dismissedFromPaywall
+        )
+        return { [weak purchases] in
+            _ = Task<Void, Never> { @MainActor in
+                await purchases?.flowDismissed(dismissal)
+            }
+        }
+    }
+
+}
+#endif
+
 // MARK: - Private
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)

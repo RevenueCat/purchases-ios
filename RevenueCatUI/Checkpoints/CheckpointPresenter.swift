@@ -56,8 +56,15 @@ final class CheckpointPresenter: CheckpointPresenterType {
         guard let token = self.slot.claim() else {
             throw CheckpointError.operationAlreadyInProgress
         }
-        defer { self.slot.release(token) }
+        // UIKit reports dismissal before the workflow continuation returns ownership of this slot.
+        var dismissalWork: (@MainActor () -> Void)?
+        defer {
+            self.slot.release(token)
+            dismissalWork?()
+        }
 
+        var presentation = presentation
+        presentation.afterPresentationSlotRelease = { dismissalWork = $0 }
         do {
             return try await self.workflowPresenter.present(presentation)
         } catch CheckpointError.operationAlreadyInProgress {

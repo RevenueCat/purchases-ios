@@ -9,6 +9,9 @@ import Combine
 import Foundation
 
 @_spi(Internal) import RevenueCat
+#if os(iOS) && !targetEnvironment(macCatalyst)
+import UIKit
+#endif
 
 enum WorkflowPresentationErrorBehavior: Equatable {
     case endFlow
@@ -93,6 +96,41 @@ final class PaywallPresentationBridge: ObservableObject {
     private var workflowCompletionHandler: (@MainActor () -> Void)?
     private var workflowDismissalHandler: (@MainActor () -> Void)?
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    @MainActor weak var workflowSourceScene: UIWindowScene?
+    @MainActor var isHostedByPaywallViewController = false
+    @MainActor var afterWorkflowPresentationSlotRelease: (@MainActor (@escaping @MainActor () -> Void) -> Void)?
+    @MainActor private var pendingWorkflowDismissal: (@MainActor () -> Void)?
+    @MainActor private var didConfirmWorkflowDismissal = false
+    @MainActor private var didCompleteWorkflowDismissal = false
+
+    @MainActor
+    func stageWorkflowDismissal(_ work: @escaping @MainActor () -> Void) {
+        guard !self.didCompleteWorkflowDismissal, self.pendingWorkflowDismissal == nil else { return }
+        self.pendingWorkflowDismissal = work
+        self.commitWorkflowDismissalIfReady()
+    }
+
+    @MainActor
+    func workflowDismissalDidComplete() {
+        self.didConfirmWorkflowDismissal = true
+        self.commitWorkflowDismissalIfReady()
+    }
+
+    @MainActor
+    private func commitWorkflowDismissalIfReady() {
+        // The host can confirm dismissal before SwiftUI calls onDisappear.
+        guard self.didConfirmWorkflowDismissal, let work = self.pendingWorkflowDismissal else { return }
+        self.pendingWorkflowDismissal = nil
+        self.didCompleteWorkflowDismissal = true
+        if let afterRelease = self.afterWorkflowPresentationSlotRelease {
+            afterRelease(work)
+        } else {
+            work()
+        }
+    }
+    #endif
+
     var hasActiveWorkflow: Bool { self.workflowCompletionHandler != nil }
 
     @MainActor
@@ -110,10 +148,16 @@ final class PaywallPresentationBridge: ObservableObject {
         self.offeringProvider = nil
     }
 
+    @MainActor
     func workflowDidAppear(onCompletion: @escaping @MainActor () -> Void,
                            onDismissal: @escaping @MainActor () -> Void) {
         self.workflowCompletionHandler = onCompletion
         self.workflowDismissalHandler = onDismissal
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // A covered Flow can reappear without having been dismissed.
+        self.pendingWorkflowDismissal = nil
+        self.didConfirmWorkflowDismissal = false
+        #endif
     }
 
     @MainActor

@@ -148,6 +148,9 @@ extension CheckpointValue {
     /// A native checkout that the customer cancelled.
     case checkoutCancelled = "$checkout_cancelled"
 
+    /// A flow dismissed by the customer.
+    case flowClosed = "$flow_closed"
+
     /// The event classification for SDK-triggered checkpoints.
     public var checkpointType: CheckpointType { .standard }
 

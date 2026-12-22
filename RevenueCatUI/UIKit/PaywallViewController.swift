@@ -114,6 +114,10 @@ public class PaywallViewController: UIViewController {
     /// The prefetched exit offer, loaded while the main paywall is showing.
     private var exitOfferOffering: Offering?
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    private final var confirmDismissalBeforeExitOffer: (@MainActor () -> Void)?
+    #endif
+
     /// Whether this controller resolves and presents exit offers.
     private var shouldDisplayExitOffers = true
 
@@ -217,6 +221,14 @@ public class PaywallViewController: UIViewController {
         get { self.purchaseHandler.checkpointFlowEventHandler }
         set { self.purchaseHandler.checkpointFlowEventHandler = newValue }
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    final func setAfterWorkflowPresentationSlotRelease(
+        _ schedule: (@MainActor (@escaping @MainActor () -> Void) -> Void)?
+    ) {
+        self.configuration.presentationBridge.afterWorkflowPresentationSlotRelease = schedule
+    }
+    #endif
 
     /// The offering on the currently rendered paywall, or nil while no offering is displayed.
     var displayedOffering: Offering? {
@@ -610,6 +622,9 @@ public class PaywallViewController: UIViewController {
 
         if self.isBeingDismissed && !self.isDismissingForExitOffer {
             self.configuration.presentationBridge.trackWorkflowDismissal()
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            self.takeWorkflowDismissalConfirmation()()
+            #endif
             _ = self.purchaseHandler.trackPaywallClose()
             self.purchaseHandler.resetForNewSession()
 
@@ -618,6 +633,13 @@ public class PaywallViewController: UIViewController {
             DispatchQueue.main.async {
                 self.delegate?.paywallViewControllerWasDismissed?(self)
             }
+        } else if self.isBeingDismissed || self.isMovingFromParent {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            self.configuration.presentationBridge.trackWorkflowDismissal()
+            if !self.isDismissingForExitOffer {
+                self.takeWorkflowDismissalConfirmation()()
+            }
+            #endif
         }
         super.viewDidDisappear(animated)
     }
@@ -753,6 +775,9 @@ public class PaywallViewController: UIViewController {
 
     /// Handles dismissal requests, checking for exit offers before calling the original handler.
     private func handleDismissalRequest() {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        self.discardExitOfferHandoffIfCompleted()
+        #endif
         // If purchased, dismiss immediately without showing exit offer
         guard !self.purchaseHandler.hasPurchasedInSession else {
             _ = self.purchaseHandler.trackPaywallClose()
@@ -815,13 +840,21 @@ public class PaywallViewController: UIViewController {
         let shouldBlock = self.shouldBlockTouchEvents
         let performPurchaseWithContext = self.purchaseHandler.performPurchaseWithContext
         let performRestore = self.purchaseHandler.performRestore
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let confirmWorkflowDismissal = self.takeWorkflowDismissalConfirmation()
+        #endif
 
         // Mark that we're dismissing to show exit offer (skip dismissal notification)
         self.isDismissingForExitOffer = true
 
         // Dismiss the main paywall first
         self.dismiss(animated: true) { [weak self, weak presenter] in
-            guard let self else { return }
+            guard let self else {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                confirmWorkflowDismissal()
+                #endif
+                return
+            }
 
             self.configuration.presentationBridge.trackWorkflowDismissal()
             _ = self.purchaseHandler.trackPaywallClose()
@@ -840,28 +873,70 @@ public class PaywallViewController: UIViewController {
                 promoOfferCache: self.promoOfferCache
             )
 
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            exitOfferVC.confirmDismissalBeforeExitOffer = confirmWorkflowDismissal
+            #endif
+
             // Flow callbacks are already queued on main. Deliver them before the
             // handoff moves the presentation-scoped listener to the exit offer.
             DispatchQueue.main.async {
-                guard let presenter,
-                      presenter.viewIfLoaded?.window != nil,
-                      presenter.presentedViewController == nil else {
-                    // A close callback can replace the presenter or present another modal.
-                    // Resolve the original dismissal while it still owns the listener.
-                    self.purchaseHandler.resetForNewSession()
-                    originalDelegate?.paywallViewControllerWasDismissed?(self)
-                    return
-                }
-                self.purchaseHandler.trackExitOffer(
-                    exitOfferType: .dismiss,
-                    exitOfferingIdentifier: offering.identifier
-                )
-                exitOfferVC.delegate = originalDelegate
-                originalDelegate?.paywallViewController?(self, willPresentExitOfferController: exitOfferVC)
-                presenter.present(exitOfferVC, animated: true)
+                self.presentExitOfferController(exitOfferVC, from: presenter, delegate: originalDelegate,
+                                                offeringIdentifier: offering.identifier)
             }
         }
     }
+
+    private final func presentExitOfferController(
+        _ controller: PaywallViewController,
+        from presenter: UIViewController?,
+        delegate: PaywallViewControllerDelegate?,
+        offeringIdentifier: String
+    ) {
+        guard let presenter,
+              presenter.viewIfLoaded?.window != nil,
+              presenter.presentedViewController == nil else {
+            // A close callback can replace the presenter or present another modal.
+            // Resolve the original dismissal while it still owns the listener.
+            self.purchaseHandler.resetForNewSession()
+            delegate?.paywallViewControllerWasDismissed?(self)
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            controller.takeWorkflowDismissalConfirmation()()
+            #endif
+            return
+        }
+
+        self.purchaseHandler.trackExitOffer(exitOfferType: .dismiss, exitOfferingIdentifier: offeringIdentifier)
+        controller.delegate = delegate
+        // Let the original delegate associate the replacement with its result tracking.
+        controller.delegate?.paywallViewController?(self, willPresentExitOfferController: controller)
+        presenter.present(controller, animated: true)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if controller.presentingViewController == nil {
+            controller.takeWorkflowDismissalConfirmation()()
+        }
+        #endif
+    }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    /// Carries the original Flow's bridge through the exit offer without retaining its controller.
+    private final func takeWorkflowDismissalConfirmation() -> @MainActor () -> Void {
+        self.discardExitOfferHandoffIfCompleted()
+        let previousConfirmation = self.confirmDismissalBeforeExitOffer
+        self.confirmDismissalBeforeExitOffer = nil
+        let bridge = self.configuration.presentationBridge
+        return {
+            previousConfirmation?()
+            bridge.workflowDismissalDidComplete()
+        }
+    }
+
+    private final func discardExitOfferHandoffIfCompleted() {
+        // An exit offer that converts the customer completes the original presentation.
+        if self.purchaseHandler.hasPurchasedInSession || self.purchaseHandler.restoredCustomerInfo?.success == true {
+            self.confirmDismissalBeforeExitOffer = nil
+        }
+    }
+    #endif
 
     // MARK: - Private
 
@@ -942,6 +1017,9 @@ extension PaywallViewController: UIAdaptivePresentationControllerDelegate {
 
     // swiftlint:disable:next missing_docs
     public func presentationControllerWillDismiss(_ presentationController: UIPresentationController) {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        self.discardExitOfferHandoffIfCompleted()
+        #endif
         // Dismissal is happening (we allowed it) - clean up
         _ = self.purchaseHandler.trackPaywallClose()
         self.purchaseHandler.resetForNewSession()
@@ -1082,6 +1160,9 @@ private extension PaywallViewController {
 
     // swiftlint:disable:next function_body_length
     func createHostingController() -> UIHostingController<PaywallContainerView> {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        self.configuration.presentationBridge.isHostedByPaywallViewController = true
+        #endif
         // Always route close button through exit offer handling
         let onRequestedDismissal: () -> Void = { [weak self] in
             guard let self = self else { return }

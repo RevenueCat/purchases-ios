@@ -128,9 +128,23 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
             WorkflowScreenMapper.toPaywallComponents(screen: screen, uiConfig: fixture.uiConfig)
         )
         let customer = try CheckpointTestFixtures.customerInfo(activeEntitlements: [])
+        let sheet = presentsOverSheet ? UIViewController() : nil
+        let checkpointPresenter = sheet ?? host
+
         var resolverTraceID: String?
+        var dismissalTraces: [String] = []
+        let flowClosed = self.expectation(description: "Standard Flow dismissal")
+        flowClosed.isInverted = !usesFlow
         let _: CheckpointsManager = purchases.getOrCreateCheckpointsManager {
-            CheckpointsManager(appUserIDProvider: { "test-user" }, resolveCheckpoint: { identifier, params in
+            CheckpointsManager(appUserIDProvider: { [weak purchases] in purchases?.appUserID },
+                               resolveCheckpoint: { identifier, params in
+                if identifier == "$flow_closed" {
+                    XCTAssertNil(checkpointPresenter.presentedViewController)
+                    XCTAssertTrue(params.presentationContext?.windowScene === scene)
+                    dismissalTraces.append(params.traceID)
+                    flowClosed.fulfill()
+                    return .noAction(.noMatch)
+                }
                 guard identifier == "onboarding" else { return .noAction(.noMatch) }
                 resolverTraceID = params.traceID
                 if usesFlow {
@@ -148,7 +162,6 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         let listener = CheckpointFlowRecorder()
         purchases.addCheckpointListener(listener)
 
-        let sheet = presentsOverSheet ? UIViewController() : nil
         if let sheet {
             sheet.modalPresentationStyle = .pageSheet
             sheet.sheetPresentationController?.detents = [.medium()]
@@ -156,7 +169,6 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
                 host.present(sheet, animated: false) { continuation.resume() }
             }
         }
-        let checkpointPresenter = sheet ?? host
 
         purchases.checkpoint(
             "Onboarding",
@@ -197,6 +209,8 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         presentedPaywall.dismiss(animated: false)
         await self.fulfillment(of: [ended], timeout: 3)
         await expect(presentedPaywall.displayedOffering).toEventually(beNil())
+        await self.fulfillment(of: [flowClosed], timeout: usesFlow ? 3 : 0.1)
+        XCTAssertEqual(dismissalTraces.count, usesFlow ? 1 : 0)
 
         let sourceTypes = listener.flowEvents.compactMap { $0.property(for: FlowEvent.Keys.eventType) }
         XCTAssertFalse(sourceTypes.contains(FlowEvent.EventTypes.paywallImpression))
@@ -208,6 +222,7 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         XCTAssertEqual(paywallEvents.map { $0.property(for: FlowEvent.Keys.eventType) },
                        [FlowEvent.EventTypes.paywallClose])
         let traceID = try XCTUnwrap(resolverTraceID)
+        XCTAssertFalse(dismissalTraces.contains(traceID))
         XCTAssertEqual(listener.traceID, traceID)
         for event in paywallEvents {
             XCTAssertEqual(event.checkpoint.traceID, traceID)

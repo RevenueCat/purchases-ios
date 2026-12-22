@@ -32,6 +32,17 @@ final class StandardCheckpointCoordinator: NSObject {
 
     }
 
+    struct FlowDismissal {
+
+        let date: Date
+        let appUserID: String
+        let presentationContext: PresentationContext?
+        let dismissedFromPaywall: Bool
+
+    }
+
+    typealias FlowDismissalHandler = @MainActor (FlowDismissal, @escaping @MainActor () -> Bool) async -> Void
+
     typealias CheckoutCancellationHandler =
         @MainActor (CheckoutCancellation, @escaping @MainActor () -> Bool) async -> Void
 
@@ -44,6 +55,7 @@ final class StandardCheckpointCoordinator: NSObject {
     private let loadBackgroundDate: @MainActor () -> Date?
     private let saveBackgroundDate: @MainActor (Date) -> Void
     private let onCheckoutCancelled: CheckoutCancellationHandler
+    private let onFlowDismissed: FlowDismissalHandler
     private let onForeground: @MainActor (Foreground, PresentationContext) async -> Void
     private var foreground: Foreground?
     private var didFireInForeground = false
@@ -63,6 +75,7 @@ final class StandardCheckpointCoordinator: NSObject {
             try await Task.sleep(nanoseconds: nanoseconds)
         },
         onCheckoutCancelled: @escaping CheckoutCancellationHandler = { _, _ in },
+        onFlowDismissed: @escaping FlowDismissalHandler = { _, _ in },
         onForeground: @escaping @MainActor (Foreground, PresentationContext) async -> Void
     ) {
         let isInBackground = isInBackground ?? (UIApplication.extensionSafeApplication?.applicationState == .background)
@@ -73,6 +86,7 @@ final class StandardCheckpointCoordinator: NSObject {
         self.loadBackgroundDate = loadBackgroundDate
         self.saveBackgroundDate = saveBackgroundDate
         self.onCheckoutCancelled = onCheckoutCancelled
+        self.onFlowDismissed = onFlowDismissed
         self.onForeground = onForeground
         super.init()
 
@@ -97,6 +111,10 @@ final class StandardCheckpointCoordinator: NSObject {
         isPurchasesCurrent: @escaping @MainActor () -> Bool
     ) async {
         await self.onCheckoutCancelled(cancellation, isPurchasesCurrent)
+    }
+
+    func flowDismissed(_ dismissal: FlowDismissal, isPurchasesCurrent: @escaping @MainActor () -> Bool) async {
+        await self.onFlowDismissed(dismissal, isPurchasesCurrent)
     }
 
     static func canPresent(in context: PresentationContext) -> Bool {

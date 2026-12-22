@@ -27,6 +27,7 @@ struct WorkflowPresentationRequest {
     let errorPresentationHandler: ErrorPresentationHandler
     let presentationContext: PresentationContext?
     let onFlowEvent: (@MainActor (FlowEvent) -> Void)?
+    var afterPresentationSlotRelease: (@MainActor (@escaping @MainActor () -> Void) -> Void)?
 
     init(
         checkpointIdentifier: String,

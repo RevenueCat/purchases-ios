@@ -708,6 +708,14 @@ private enum CheckpointOutcome {
 @available(iOS 15.0, *)
 extension CheckpointsManager {
 
+    private struct StandardTriggerContext {
+
+        let date: Date
+        let appUserID: String
+        let presentationContext: PresentationContext?
+
+    }
+
     func startStandardCheckpoints(
         loadBackgroundDate: @escaping @MainActor () -> Date?,
         saveBackgroundDate: @escaping @MainActor (Date) -> Void,
@@ -722,6 +730,19 @@ extension CheckpointsManager {
             onCheckoutCancelled: { [weak self] cancellation, isPurchasesCurrent in
                 await self?.executeCheckoutCancellation(
                     cancellation, isPurchasesCurrent: isPurchasesCurrent, canPresentInScene: canPresentInScene
+                )
+            },
+            onFlowDismissed: { [weak self] dismissal, isPurchasesCurrent in
+                await self?.executeStandardCheckpoints(
+                    [.flowClosed],
+                    context: .init(
+                        date: dismissal.date,
+                        appUserID: dismissal.appUserID,
+                        presentationContext: dismissal.presentationContext
+                    ),
+                    allowsPresentation: true,
+                    isPurchasesCurrent: isPurchasesCurrent,
+                    canPresentInScene: canPresentInScene
                 )
             },
             onForeground: { [weak self] foreground, scene in
@@ -750,24 +771,52 @@ extension CheckpointsManager {
         )
     }
 
+    func flowDismissed(
+        _ dismissal: StandardCheckpointCoordinator.FlowDismissal,
+        isPurchasesCurrent: @escaping @MainActor () -> Bool
+    ) async {
+        await self.standardCheckpointCoordinator?.flowDismissed(dismissal, isPurchasesCurrent: isPurchasesCurrent)
+    }
+
     func executeCheckoutCancellation(
         _ cancellation: StandardCheckpointCoordinator.CheckoutCancellation,
         isPurchasesCurrent: @escaping @MainActor () -> Bool,
         canPresentInScene: @escaping @MainActor (PresentationContext) -> Bool
     ) async {
-        guard isPurchasesCurrent(),
-              self.appUserIDProvider() == cancellation.appUserID else { return }
-        let presentationContext = cancellation.presentationContext
-        try? await self.executeAutomaticCheckpoints(
+        await self.executeStandardCheckpoints(
             [.checkoutCancelled],
+            context: .init(
+                date: cancellation.date,
+                appUserID: cancellation.appUserID,
+                presentationContext: cancellation.presentationContext
+            ),
+            allowsPresentation: !cancellation.isOriginatingPaywallVisible,
+            isPurchasesCurrent: isPurchasesCurrent,
+            canPresentInScene: canPresentInScene
+        )
+    }
+
+    private func executeStandardCheckpoints(
+        _ identifiers: [StandardCheckpointIdentifier],
+        context: StandardTriggerContext,
+        allowsPresentation: Bool,
+        isPurchasesCurrent: @escaping @MainActor () -> Bool,
+        canPresentInScene: @escaping @MainActor (PresentationContext) -> Bool
+    ) async {
+        guard isPurchasesCurrent(),
+              self.appUserIDProvider() == context.appUserID else { return }
+        let presentationContext = context.presentationContext
+        // Every eligible trigger records a hit. Presentation also requires a valid originating scene.
+        try? await self.executeAutomaticCheckpoints(
+            identifiers,
             makeParams: { appUserID in
                 CheckpointCallParams(
-                    standardCheckpointAt: cancellation.date,
+                    standardCheckpointAt: context.date,
                     presentationContext: presentationContext,
                     appUserID: appUserID
                 )
             },
-            allowsPresentation: !cancellation.isOriginatingPaywallVisible && presentationContext != nil,
+            allowsPresentation: allowsPresentation && presentationContext != nil,
             canPresent: {
                 guard isPurchasesCurrent(), let presentationContext else { return false }
                 return canPresentInScene(presentationContext)

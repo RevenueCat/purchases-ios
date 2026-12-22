@@ -598,6 +598,18 @@ struct WorkflowPaywallView: View {
         // since preferences don't always propagate across presentation boundaries.
         // Must use exitOfferContext(for:currentStepId:), not context.exitOfferOffering, because
         // exitOfferOffering is not step-aware — it is non-nil for any step whenever configured.
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .modifier(PresentationContextModifier(
+            onWindowChange: { window, _ in
+                if let scene = window?.windowScene {
+                    self.presentationBridge.workflowSourceScene = scene
+                }
+            },
+            onDismiss: self.presentationBridge.isHostedByPaywallViewController
+                ? nil
+                : self.presentationBridge.workflowDismissalDidComplete
+        ))
+        #endif
         .onAppear {
             self.handleAppear(pageActions: pageActions)
         }
@@ -618,7 +630,7 @@ struct WorkflowPaywallView: View {
             self.navigator.cancelDeferredBranchTrigger()
             self.checkpointGateController?.cancelEntry()
             self.nativeButtonCoordinator?.activatePage(nil)
-            self.trackCurrentWorkflowLeft()
+            self.trackWorkflowDismissal()
             self.presentationBridge.workflowDidDisappear()
         }
         .onChangeOf(self.presentationBridge.hasPendingBackNavigationRequest) { isPending in
@@ -906,8 +918,9 @@ struct WorkflowPaywallView: View {
         guard self.presentationLifecycle != .ended, !self.hasCompletedWorkflowInSession else { return }
         self.presentationLifecycle = .active
         pageActions.view = self
-        self.presentationBridge.workflowDidAppear(onCompletion: self.completeAndDismiss,
-                                                  onDismissal: self.trackCurrentWorkflowLeft)
+        self.presentationBridge.workflowDidAppear(onCompletion: self.completeAndDismiss) {
+            self.trackWorkflowDismissal()
+        }
         switch self.presentationState {
         case .displayingError(_, .endFlow):
             self.exitOfferOfferingBinding.wrappedValue = nil
@@ -991,7 +1004,8 @@ struct WorkflowPaywallView: View {
     /// Finishes the current step and, unless purchase or restore completed this presentation, records
     /// workflow abandonment. Called on natural completion, when the paywall goes away, and when a reached
     /// step is found to be unservable.
-    private func trackCurrentWorkflowLeft() {
+    @discardableResult
+    private func trackCurrentWorkflowLeft() -> Bool {
         let hasRenderedPage = self.transitionState.currentPage != nil
         let completedInSession = Self.hasCompletedInSession(
             hasPurchasedInSession: self.purchaseHandler.hasPurchasedInSession,
@@ -1008,6 +1022,25 @@ struct WorkflowPaywallView: View {
             hasRenderedPage: hasRenderedPage,
             hasCompletedInSession: completedInSession
         )
+        return completedInSession
+    }
+
+    private func trackWorkflowDismissal() {
+        let completedInSession = self.trackCurrentWorkflowLeft()
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if !completedInSession, !self.presentationState.hasFailed,
+           let page = self.transitionState.currentPage,
+           let work = self.purchaseHandler.makeFlowDismissalHandler(
+               presentationContext: self.presentationBridge.workflowSourceScene.map { PresentationContext(scene: $0) },
+               dismissedFromPaywall: PaywallsV2View.shouldTrackPaywallEvents(
+                   isActiveWorkflowPage: true,
+                   workflowScreenType: page.screenType,
+                   isSingleStepFallback: page.isSingleStepFallback
+               )
+           ) {
+            self.presentationBridge.stageWorkflowDismissal(work)
+        }
+        #endif
     }
 
     /// Whether the workflow reached a natural completion (so dismissing it is not an abandonment).

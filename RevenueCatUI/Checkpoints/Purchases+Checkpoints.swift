@@ -243,6 +243,15 @@ extension Purchases {
         }
     }
 
+    @MainActor
+    func flowDismissed(_ dismissal: StandardCheckpointCoordinator.FlowDismissal) async {
+        guard self.isCurrentInstance, self.remoteConfigEnabled else { return }
+        self.startStandardCheckpoints()
+        await self.checkpointsManager.flowDismissed(dismissal) { [weak self] in
+            return self?.isCurrentInstance == true
+        }
+    }
+
 }
 
 @available(iOS 15.0, *)

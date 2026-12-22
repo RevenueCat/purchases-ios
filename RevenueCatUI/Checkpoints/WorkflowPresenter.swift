@@ -303,6 +303,9 @@ final class WorkflowPresenter: NSObject, WorkflowPresenterType {
             checkpointGateController: gateController
         )
         viewController.checkpointFlowEventHandler = presentation.onFlowEvent
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        viewController.setAfterWorkflowPresentationSlotRelease(presentation.afterPresentationSlotRelease)
+        #endif
         self.presentedViewController = viewController
         viewController.disableExitOffers()
         return viewController

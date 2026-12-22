@@ -883,6 +883,117 @@ final class CheckpointsManagerTests: TestCase {
         XCTAssertTrue(presenter.presentations.isEmpty)
     }
 
+    func testCheckpointFlowDismissalWaitsForSlotReleaseAndPresentsFollowUpOnce() async throws {
+        let sceneClass = try XCTUnwrap(NSClassFromString("UIWindowScene") as? NSObject.Type)
+        let scene = try XCTUnwrap(sceneClass.init() as? UIWindowScene)
+        let context = PresentationContext(scene: scene)
+        let dismissedAt = Date(timeIntervalSince1970: 10_000)
+        let dismissed = StandardCheckpointCoordinator.FlowDismissal(
+            date: dismissedAt, appUserID: "test-user", presentationContext: context, dismissedFromPaywall: true
+        )
+        let presenter = MockWorkflowPresenter()
+        let originalPresented = self.expectation(description: "Original Flow presented")
+        let followUpFinished = self.expectation(description: "Follow-up finished")
+        let bridge = PaywallPresentationBridge()
+        var resolvedIdentifiers: [String] = []
+        var resumeOriginal: CheckedContinuation<Void, Never>?
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { identifier, params in
+                guard identifier == "original" || identifier == "$flow_closed" else { return .noAction(.noMatch) }
+                resolvedIdentifiers.append(identifier)
+                if identifier == "$flow_closed" {
+                    XCTAssertEqual(params.coreParams.triggerDate, dismissedAt)
+                    XCTAssertEqual(params.coreParams.expectedAppUserID, "test-user")
+                    XCTAssertEqual(params.checkpointType, .standard)
+                    XCTAssertTrue(params.presentationContext?.windowScene === scene)
+                }
+                return .matchedWorkflow(Self.workflow())
+            },
+            workflowPresenter: presenter
+        )
+        manager.startStandardCheckpoints(
+            loadBackgroundDate: { nil }, saveBackgroundDate: { _ in }, canPresentInScene: { _ in true }
+        )
+        presenter.beforeReturning = { request in
+            guard request.checkpointIdentifier == "original" else { return }
+            await withCheckedContinuation { continuation in
+                resumeOriginal = continuation
+                bridge.afterWorkflowPresentationSlotRelease = request.afterPresentationSlotRelease
+                originalPresented.fulfill()
+            }
+        }
+
+        let original = Task {
+            try await manager.executeCheckpoint(identifier: "original", params: .init())
+        }
+        await self.fulfillment(of: [originalPresented], timeout: 1)
+        let resume = try XCTUnwrap(resumeOriginal)
+        bridge.stageWorkflowDismissal {
+            _ = Task<Void, Never> { @MainActor in
+                await manager.flowDismissed(dismissed, isPurchasesCurrent: { true })
+                followUpFinished.fulfill()
+            }
+        }
+        bridge.workflowDismissalDidComplete()
+        bridge.stageWorkflowDismissal { XCTFail("Duplicate dismissal ran twice") }
+        bridge.workflowDismissalDidComplete()
+        XCTAssertEqual(resolvedIdentifiers.filter { $0 == "$flow_closed" }, [])
+        XCTAssertEqual(presenter.presentations.map(\.checkpointIdentifier), ["original"])
+
+        resume.resume()
+        _ = try await original.value
+        await self.fulfillment(of: [followUpFinished], timeout: 1)
+        XCTAssertEqual(resolvedIdentifiers.filter { $0 == "$flow_closed" }, ["$flow_closed"])
+        XCTAssertEqual(presenter.presentations.map(\.checkpointIdentifier), ["original", "$flow_closed"])
+    }
+
+    func testFlowDismissalWithoutAnOriginatingSceneRecordsAStandardHitBeforeARuleExists() async throws {
+        let suiteName = "flow-close-no-scene-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        Purchases.clearSingleton()
+        defer {
+            Purchases.clearSingleton()
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let settings = DangerousSettings(
+            autoSyncPurchases: false,
+            customEntitlementComputation: true,
+            internalSettings: DangerousSettings.Internal.default,
+            uiPreviewMode: true
+        )
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_flow_close_no_scene")
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: settings))
+        let listener = CheckpointHitRecorder()
+        purchases.eventsListener = listener
+        let presenter = MockWorkflowPresenter()
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { identifier, params in
+                guard identifier == "$flow_closed" else { return .noAction(.noMatch) }
+                XCTAssertNil(params.presentationContext)
+                _ = try await purchases.resolveCheckpoint(
+                    identifier: identifier, params: params.coreParams, traceID: params.traceID
+                )
+                // Supply a match to exercise the presentation gate without a configured workflow.
+                return .matchedWorkflow(Self.workflow())
+            },
+            workflowPresenter: presenter,
+            currentAppUserID: { purchases.appUserID }
+        )
+        manager.startStandardCheckpoints(
+            loadBackgroundDate: { nil }, saveBackgroundDate: { _ in }, canPresentInScene: { _ in true }
+        )
+
+        await manager.flowDismissed(.init(
+            date: Date(), appUserID: purchases.appUserID, presentationContext: nil, dismissedFromPaywall: false
+        ), isPurchasesCurrent: { true })
+
+        let hits = listener.hits.filter { $0.identifier == "$flow_closed" }
+        XCTAssertEqual(hits.map(\.checkpointType), ["standard"])
+        XCTAssertFalse(presenter.presentations.contains { $0.checkpointIdentifier == "$flow_closed" })
+    }
+
     func testAutomaticCheckpointPassesStartingUserWhenUserChangesBeforeResolution() async throws {
         let sceneClass = try XCTUnwrap(NSClassFromString("UIScene") as? NSObject.Type)
         let scene = try XCTUnwrap(sceneClass.init() as? UIScene)
@@ -3177,9 +3288,9 @@ extension CheckpointsManager {
 private final class CheckpointHitRecorder: EventsListener {
 
     private let lock = NSLock()
-    private var recordedHits: [(identifier: String, traceID: String?)] = []
+    private var recordedHits: [(identifier: String, traceID: String?, checkpointType: String?)] = []
 
-    var hits: [(identifier: String, traceID: String?)] {
+    var hits: [(identifier: String, traceID: String?, checkpointType: String?)] {
         self.lock.lock()
         defer { self.lock.unlock() }
         return self.recordedHits
@@ -3190,7 +3301,9 @@ private final class CheckpointHitRecorder: EventsListener {
               let identifier = event["identifier"] as? String else { return }
         self.lock.lock()
         defer { self.lock.unlock() }
-        self.recordedHits.append((identifier, event["trace_id"] as? String))
+        self.recordedHits.append((
+            identifier, event["trace_id"] as? String, event["checkpoint_type"] as? String
+        ))
     }
 
 }
@@ -3272,6 +3385,7 @@ private final class MockWorkflowPresenter: WorkflowPresenterType {
     var onPresent: ((WorkflowPresentationRequest) async throws -> Void)?
     var execution: CheckpointPresentationOutcome = .completed(customerInfo: nil)
     var error: Error?
+    var beforeReturning: ((WorkflowPresentationRequest) async -> Void)?
     private(set) var presentations: [WorkflowPresentationRequest] = []
 
     func present(
@@ -3279,6 +3393,7 @@ private final class MockWorkflowPresenter: WorkflowPresenterType {
     ) async throws -> CheckpointPresentationOutcome {
         self.presentations.append(presentation)
         try await self.onPresent?(presentation)
+        await self.beforeReturning?(presentation)
         if let error {
             throw error
         }
