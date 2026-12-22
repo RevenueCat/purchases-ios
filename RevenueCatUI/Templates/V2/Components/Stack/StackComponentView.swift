@@ -250,7 +250,7 @@ struct StackComponentView: View {
             // Header chrome belongs to its controls; descendant decoration is independent content.
             let hasDecoration = style.backgroundStyle != nil || style.border != nil || style.shadow != nil
                 || style.glass != nil
-            content.hasVisibleContent = content.hasVisibleContent || style.badge != nil
+            content.hasVisibleDecoration = content.hasVisibleDecoration || style.badge != nil
                 || (!self.isHeaderContainer && hasDecoration)
         }
     }

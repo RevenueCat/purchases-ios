@@ -52,7 +52,12 @@ struct HeaderComponentView: View {
         .environment(\.paywallHeroMediaIdentifier, self.viewModel.heroMediaIdentifier)
         .environment(\.workflowRenderingContext, self.workflowRenderingContext.markingHeader())
         .environment(\.nativePaywallHeaderCollapsed, self.collapsesNativeOnlyHeader)
-        .onPreferenceChange(NativePaywallHeaderContentKey.self) { self.contentVisibility = $0 }
+        .onPreferenceChange(NativePaywallHeaderContentKey.self) {
+            // Collapsing changes measured sizes, so keep earlier ones for content that's still rendered.
+            var next = $0
+            next.sizedContent.formUnion(self.contentVisibility.sizedContent.intersection(next.renderedContent))
+            self.contentVisibility = next
+        }
         // The paywall extends through the top safe area when it has a header. Removing native-only
         // header content must retain the inset that keeps the body below the caller's navigation bar.
         .fixedSize(horizontal: false, vertical: self.collapsesNativeOnlyHeader)
@@ -64,7 +69,9 @@ struct HeaderComponentView: View {
     }
 
     private var collapsesNativeOnlyHeader: Bool {
-        self.contentVisibility.hasNativeButtons && !self.contentVisibility.hasVisibleContent
+        self.contentVisibility.hasNativeButtons
+            && !self.contentVisibility.hasVisibleDecoration
+            && self.contentVisibility.sizedContent.isEmpty
     }
 
 }

@@ -48,9 +48,17 @@ struct NativePaywallCloseButton<Content: View>: View {
                     availabilityChanged: self.availabilityChanged
                 )
             }
-            if !self.controlsPresented && !self.registrationOnly { self.content() }
+            if !self.controlsPresented && !self.registrationOnly { self.configuredContent }
         } else if !self.registrationOnly {
-            self.content()
+            self.configuredContent
+        }
+    }
+
+    private var configuredContent: some View {
+        self.content().background {
+            if let componentIdentifier {
+                NativePaywallHeaderContentReporter(identifier: componentIdentifier)
+            }
         }
     }
 }

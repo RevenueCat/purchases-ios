@@ -738,7 +738,13 @@ final class ButtonComponentViewTests: TestCase {
 
     func testNativeHeaderTracksHiddenSiblingsAndPreservesBadgesAcrossOverrides() async throws {
         try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
-        for (hidesStack, hasBadge) in [(false, false), (true, false), (false, true), (true, true)] {
+        for (hidesStack, hasBadge, hasEmptyText) in [
+            (false, false, false), (true, false, false), (false, true, false), (true, true, false),
+            (false, false, true)
+        ] {
+            let emptyText = PaywallComponent.TextComponent(
+                text: "Empty", color: .init(light: .hex("#000000")), size: .init(width: .fit(nil), height: .fit(nil))
+            )
             let title = PaywallComponent.TextComponent(
                 visible: hidesStack, text: "Title", color: .init(light: .hex("#000000")),
                 overrides: hidesStack ? nil : [.init(conditions: [.selected], properties: .init(visible: true))]
@@ -749,7 +755,8 @@ final class ButtonComponentViewTests: TestCase {
             )) : .text(title)
             let stack = PaywallComponent.StackComponent(
                 components: [.button(.init(action: .navigateBack, stack: Self.makeButtonStack(label: "Close"),
-                                           useNativeIfPossible: true)), sibling],
+                                           useNativeIfPossible: true)), sibling]
+                    + (hasEmptyText ? [.text(emptyText)] : []),
                 size: .init(width: .fill, height: .fixed(100)),
                 backgroundColor: .init(light: .hex("#FF00FF")),
                 badge: hasBadge ? .init(style: .overlaid, alignment: .top, stack: .init(
@@ -759,7 +766,7 @@ final class ButtonComponentViewTests: TestCase {
             )
             let model = try StackComponentViewModel(component: stack, localizationProvider: .init(
                 locale: Locale(identifier: "en_US"),
-                localizedStrings: ["Title": .string("Title"), "Close": .string("Close")]
+                localizedStrings: ["Title": .string("Title"), "Close": .string("Close"), "Empty": .string("")]
             ), colorScheme: .light)
             let state = NativeRegistrationTestState()
             var height: CGFloat = -1
@@ -787,8 +794,48 @@ final class ButtonComponentViewTests: TestCase {
                     abs(height - expected) < 0.5
                 }, object: nil)
                 await fulfillment(of: [resized], timeout: 2)
-                XCTAssertEqual(height, expected, accuracy: 0.5, "selected=\(value), badge=\(hasBadge)")
+                XCTAssertEqual(height, expected, accuracy: 0.5,
+                               "selected=\(value), badge=\(hasBadge), emptyText=\(hasEmptyText)")
             }
+        }
+    }
+
+    func testNativeHeaderSameTitleBecomesEmpty() async throws {
+        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
+        let sibling = PaywallComponent.text(.init(
+            text: "Empty", color: .init(light: .hex("#000000")),
+            size: .init(width: .fit(nil), height: .fit(nil)),
+            overrides: [.init(conditions: [.selected], properties: .init(text: "Title"))]
+        ))
+        let stack = PaywallComponent.StackComponent(
+            components: [.button(.init(action: .navigateBack, stack: Self.makeButtonStack(label: "Close"),
+                                       useNativeIfPossible: true)), sibling],
+            size: .init(width: .fill, height: .fixed(100))
+        )
+        let model = try StackComponentViewModel(component: stack, localizationProvider: .init(
+            locale: Locale(identifier: "en_US"),
+            localizedStrings: ["Title": .string("Title"), "Close": .string("Close"), "Empty": .string("")]
+        ), colorScheme: .light)
+        let state = NativeRegistrationTestState()
+        var height: CGFloat = -1
+        let content = HeaderComponentView(viewModel: .init(
+            component: .init(stack: stack), stackViewModel: model, firstItemIgnoresSafeArea: false
+        ), onDismiss: {})
+            .fixedSize(horizontal: false, vertical: true)
+            .overlay(GeometryReader { proxy in
+                Color.clear.preference(key: NativeRegistrationHeightKey.self, value: proxy.size.height)
+            })
+            .onPreferenceChange(NativeRegistrationHeightKey.self) { height = $0 }
+        let view = NativeHeaderVisibilityTestView(state: state, content: content)
+        let (window, _) = Self.host(Self.nativeLayoutEnvironment(view, coordinator: NativePaywallCloseCoordinator()))
+        defer { window.isHidden = true; window.rootViewController = nil }
+        for (value, expected) in [(1, CGFloat(0)), (2, 100), (1, 0)] {
+            state.value = value
+            let resized = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                abs(height - expected) < 0.5
+            }, object: nil)
+            await fulfillment(of: [resized], timeout: 2)
+            XCTAssertEqual(height, expected, accuracy: 0.5)
         }
     }
 
@@ -1075,6 +1122,49 @@ final class ButtonComponentViewTests: TestCase {
             window.isHidden = true
             window.rootViewController = nil
         }
+    }
+
+    func testNativeHeaderDoesNotOscillateWhenPaddingLeavesNoWidthForItsTitle() async throws {
+        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
+        let button = PaywallComponent.ButtonComponent(
+            action: .navigateBack, stack: Self.makeButtonStack(label: "Close"), useNativeIfPossible: true
+        )
+        let buttonModel = try Self.makeViewModel(component: button)
+        let titleRow = PaywallComponent.StackComponent(
+            components: [], size: .init(width: .fill, height: .fixed(46)),
+            padding: .init(top: 0, bottom: 0, leading: 200, trailing: 200)
+        )
+        let uiConfigProvider = UIConfigProvider(uiConfig: PreviewUIConfig.make())
+        let titleModel = StackComponentViewModel(
+            component: titleRow, viewModels: buttonModel.stackViewModel.viewModels, badgeViewModels: [],
+            uiConfigProvider: uiConfigProvider
+        )
+        let stack = PaywallComponent.StackComponent(
+            components: [.button(button)], size: .init(width: .fill, height: .fit(nil))
+        )
+        let header = HeaderComponentViewModel(
+            component: .init(stack: stack),
+            stackViewModel: .init(component: stack, viewModels: [.stack(titleModel), .button(buttonModel)],
+                                  badgeViewModels: [], uiConfigProvider: uiConfigProvider),
+            firstItemIgnoresSafeArea: false
+        )
+        var collapsed: [Bool] = []
+        let view = HeaderComponentView(viewModel: header, onDismiss: {})
+            .onPreferenceChange(NativePaywallCollapsedHeaderKey.self) { collapsed.append($0) }
+            .environment(\.nativePaywallCloseCoordinator, NativePaywallCloseCoordinator())
+            .environmentObject(PurchaseHandler.default())
+            .environmentObject(PackageContext(package: nil, variableContext: .init(packages: [])))
+            .environmentObject(
+                IntroOfferEligibilityContext(introEligibilityChecker: .producing(eligibility: .eligible))
+            )
+            .environmentObject(PaywallPromoOfferCache(subscriptionHistoryTracker: SubscriptionHistoryTracker()))
+            .environment(\.screenCondition, .compact)
+            .environment(\.safeAreaInsets, EdgeInsets(top: 62, leading: 0, bottom: 0, trailing: 0))
+        let (window, _) = Self.host(view)
+        defer { window.isHidden = true; window.rootViewController = nil }
+        XCTAssertEqual(collapsed.last, false)
+        // Initial state, one collapse while the title has no width, then expanded for good.
+        XCTAssertLessThanOrEqual(collapsed.count, 3)
     }
 
     func testDecodedNativePreferenceOverridesUpdateBodyAndHeaderWithoutDuplicates() async throws {

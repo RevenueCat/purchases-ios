@@ -87,15 +87,10 @@ struct ComponentsView: View {
                 .applyIf(self.workflowRenderingContext.isHeader) { view in
                     view.background {
                         switch item {
-                        case .stack, .root:
+                        case .stack, .root, .button, .text:
                             EmptyView() // Descendants report their own rendered content.
                         default:
-                            GeometryReader { geometry in
-                                Color.clear.preference(
-                                    key: NativePaywallHeaderContentKey.self,
-                                    value: .init(hasVisibleContent: geometry.size.width > 0 && geometry.size.height > 0)
-                                )
-                            }
+                            NativePaywallHeaderContentReporter(identifier: item.identifier)
                         }
                     }
                 }

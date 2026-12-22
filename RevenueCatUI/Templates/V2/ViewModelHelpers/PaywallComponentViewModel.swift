@@ -64,6 +64,29 @@ extension Array where Element == PaywallComponentViewModel {
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 extension PaywallComponentViewModel {
+    var identifier: ObjectIdentifier {
+        switch self {
+        case .root(let model): return ObjectIdentifier(model)
+        case .text(let model): return ObjectIdentifier(model)
+        case .image(let model): return ObjectIdentifier(model)
+        case .icon(let model): return ObjectIdentifier(model)
+        case .stack(let model): return ObjectIdentifier(model)
+        case .button(let model): return ObjectIdentifier(model)
+        case .package(let model): return ObjectIdentifier(model)
+        case .purchaseButton(let model): return ObjectIdentifier(model)
+        case .stickyFooter(let model): return ObjectIdentifier(model)
+        case .timeline(let model): return ObjectIdentifier(model)
+        case .tabs(let model): return ObjectIdentifier(model)
+        case .tabControl(let model): return ObjectIdentifier(model)
+        case .tabControlButton(let model): return ObjectIdentifier(model)
+        case .tabControlToggle(let model): return ObjectIdentifier(model)
+        case .carousel(let model): return ObjectIdentifier(model)
+        case .video(let model): return ObjectIdentifier(model)
+        case .countdown(let model): return ObjectIdentifier(model)
+        case .webView(let model): return ObjectIdentifier(model)
+        }
+    }
+
     var nativeMediaIdentifier: ObjectIdentifier? {
         switch self {
         case .image(let model): return ObjectIdentifier(model)

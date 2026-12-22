@@ -115,6 +115,8 @@ private struct PackageDependentTextComponentView<Content: View>: View {
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 private struct TextComponentContent: View {
 
+    @Environment(\.workflowRenderingContext) private var workflowRenderingContext
+
     @Environment(\.screenCondition)
     private var screenCondition
 
@@ -258,6 +260,13 @@ private extension TextComponentContent {
                           horizontalAlignment: style.horizontalAlignment)
                     .backgroundStyle(style.backgroundStyle)
                     .padding(style.margin)
+                    .background {
+                        // Empty text can still have a size, so it must not keep the header expanded.
+                        if self.workflowRenderingContext.isHeader,
+                           !style.text.isEmpty || style.backgroundStyle != nil {
+                            NativePaywallHeaderContentReporter(identifier: ObjectIdentifier(self.viewModel))
+                        }
+                    }
             }
         }
     }
