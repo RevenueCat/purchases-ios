@@ -53,6 +53,7 @@ class SystemInfo {
     let operationDispatcher: OperationDispatcher
     let platformFlavor: String
     let platformFlavorVersion: String?
+    let platformAdditionalHeaders: [String: String]
     let responseVerificationMode: Signing.ResponseVerificationMode
     let dangerousSettings: DangerousSettings
 
@@ -247,6 +248,7 @@ class SystemInfo {
          preferredLocalesProvider: PreferredLocalesProvider) {
         self.platformFlavor = platformInfo?.flavor ?? "native"
         self.platformFlavorVersion = platformInfo?.version
+        self.platformAdditionalHeaders = HTTPClient.validAdditionalHeaders(platformInfo?.additionalHeaders ?? [:])
         self._bundle = .init(bundle)
 
         self._finishTransactions = .init(finishTransactions)

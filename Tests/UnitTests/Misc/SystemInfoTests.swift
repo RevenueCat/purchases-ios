@@ -35,6 +35,66 @@ class SystemInfoTests: TestCase {
         expect(systemInfo.platformFlavorVersion) == flavorVersion
     }
 
+    func testPlatformAdditionalHeaders() {
+        let headers = ["X-Dart-Version": "3.11.0 (stable)", "X-Flutter-Version": "3.41.0"]
+        let systemInfo = SystemInfo.withPlatformInfo(.init(flavor: "flutter",
+                                                           version: "1.0",
+                                                           additionalHeaders: headers))
+
+        expect(systemInfo.platformAdditionalHeaders) == headers
+    }
+
+    func testPlatformAdditionalHeadersAreEmptyWithoutPlatformInfo() {
+        let systemInfo = SystemInfo.withPlatformInfo(nil)
+
+        expect(systemInfo.platformAdditionalHeaders).to(beEmpty())
+    }
+
+    func testPlatformAdditionalHeadersIgnoreInvalidHeaders() {
+        let invalidHeaders = [
+            "": "empty-name",
+            "X Space": "1",
+            "X-Colon:": "1",
+            "X-Ñ": "1",
+            "X-New-Line": "1\r\nX-Injected: 1",
+            "X-Non-ASCII": "ñ",
+            "X-Delete": "\u{7F}"
+        ]
+        let validHeaders = ["X-Valid!#$%&'*+-.^_`|~": "Tab\tand visible ASCII !\"#~"]
+        let systemInfo = SystemInfo.withPlatformInfo(.init(
+            flavor: "flutter",
+            version: "1.0",
+            additionalHeaders: invalidHeaders.merging(validHeaders) { $1 }
+        ))
+
+        expect(systemInfo.platformAdditionalHeaders) == validHeaders
+        for name in invalidHeaders.keys {
+            self.logger.verifyMessageWasLogged(Strings.configure.ignoring_invalid_additional_header(name: name),
+                                               level: .warn,
+                                               expectedCount: 1)
+        }
+    }
+
+    func testPlatformAdditionalHeadersIgnoreNamesRepeatedWithDifferentCase() {
+        let systemInfo = SystemInfo.withPlatformInfo(.init(
+            flavor: "flutter",
+            version: "1.0",
+            additionalHeaders: [
+                "X-Flutter-Version": "3.41.0",
+                "x-flutter-version": "3.42.0",
+                "x-dart-version": "invalid\nvalue",
+                "X-Dart-Version": "3.11.0 (stable)"
+            ]
+        ))
+
+        expect(systemInfo.platformAdditionalHeaders) == ["X-Dart-Version": "3.11.0 (stable)"]
+        for name in ["X-Flutter-Version", "x-flutter-version"] {
+            self.logger.verifyMessageWasLogged(Strings.configure.ignoring_duplicate_additional_header(name: name),
+                                               level: .warn,
+                                               expectedCount: 1)
+        }
+    }
+
     func testInstallationMethodIsNotEmpty() {
         let method = SystemInfo.installationMethod
         expect(method).toNot(beEmpty())
@@ -379,6 +439,14 @@ private extension SystemInfo {
     static var `default`: SystemInfo {
         return .init(platformInfo: nil,
                      finishTransactions: true,
+                     apiKey: "api_key",
+                     deviceIdentifierCollectionMode: .automatic,
+                     preferredLocalesProvider: .mock())
+    }
+
+    static func withPlatformInfo(_ platformInfo: Purchases.PlatformInfo?) -> SystemInfo {
+        return .init(platformInfo: platformInfo,
+                     finishTransactions: false,
                      apiKey: "api_key",
                      deviceIdentifierCollectionMode: .automatic,
                      preferredLocalesProvider: .mock())

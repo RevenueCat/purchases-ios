@@ -41,7 +41,7 @@ class Backend {
         let request = HTTPRequest(
             method: .get,
             path: .workflowPreview(appUserID: appUserID, workflowID: workflowID, selection: selection),
-            additionalHeaders: ["X-RC-Workflow-Preview-Token": token]
+            additionalHeaders: [HTTPClient.RequestHeader.workflowPreviewToken.rawValue: token]
         )
         return try await withCheckedThrowingContinuation { continuation in
             self.config.httpClient.perform(request) { (result: VerifiedHTTPResponse<WorkflowPreviewResponse>.Result) in

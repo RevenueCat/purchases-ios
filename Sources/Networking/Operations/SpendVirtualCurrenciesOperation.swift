@@ -37,7 +37,7 @@ final class SpendVirtualCurrenciesOperation: NetworkOperation {
         let httpRequest = HTTPRequest(method: .post(body),
                                       path: .spendVirtualCurrencies,
                                       additionalHeaders: [
-                                        "Idempotency-Key": self.idempotencyKey
+                                        HTTPClient.RequestHeader.idempotencyKey.rawValue: self.idempotencyKey
                                       ])
 
         self.httpClient.perform(httpRequest) { (response: VerifiedHTTPResponse<VirtualCurrenciesResponse>.Result) in

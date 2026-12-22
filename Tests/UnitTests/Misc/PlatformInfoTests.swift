@@ -15,7 +15,7 @@ import Foundation
 import Nimble
 import XCTest
 
-@testable import RevenueCat
+@_spi(Internal) @testable import RevenueCat
 
 final class PlatformInfoTests: TestCase {
 
@@ -43,9 +43,38 @@ final class PlatformInfoTests: TestCase {
         expect(lhs) != rhs
     }
 
+    func testDifferentAdditionalHeadersAreNotEqual() {
+        let lhs = Purchases.PlatformInfo(flavor: "flutter", version: "1.2.3", additionalHeaders: ["X-A": "1"])
+        let rhs = Purchases.PlatformInfo(flavor: "flutter", version: "1.2.3", additionalHeaders: ["X-A": "2"])
+
+        expect(lhs) != rhs
+    }
+
     func testIsNotEqualToOtherTypes() {
         let info = Purchases.PlatformInfo(flavor: "flutter", version: "1.2.3")
         expect(info.isEqual("flutter")) == false
+    }
+
+    // MARK: - Additional headers
+
+    func testAdditionalHeadersAreEmptyByDefault() {
+        let info = Purchases.PlatformInfo(flavor: "flutter", version: "1.2.3")
+
+        expect(info.additionalHeaders).to(beEmpty())
+    }
+
+    func testMutatingAdditionalHeadersAfterInitDoesNotChangeThem() throws {
+        let headers = NSMutableDictionary(dictionary: ["X-A": "1"])
+        let info = Purchases.PlatformInfo(
+            flavor: "flutter",
+            version: "1.2.3",
+            additionalHeaders: try XCTUnwrap(headers as? [String: String])
+        )
+
+        headers["X-A"] = "2"
+        headers["X-B"] = "3"
+
+        expect(info.additionalHeaders) == ["X-A": "1"]
     }
 
 }

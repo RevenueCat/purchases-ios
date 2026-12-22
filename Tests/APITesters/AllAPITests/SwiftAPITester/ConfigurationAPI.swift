@@ -20,6 +20,7 @@ func checkConfigurationAPI() {
         .with(networkTimeout: 1)
         .with(storeKit1Timeout: 1)
         .with(platformInfo: Purchases.PlatformInfo(flavor: "", version: ""))
+        .with(platformInfo: Purchases.PlatformInfo(flavor: "", version: "", additionalHeaders: [:]))
         .with(storeKitVersion: .default)
         .with(introEligibilityWarmupPriority: .userInitiated)
         .with(entitlementVerificationMode: .informational)

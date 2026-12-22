@@ -2463,6 +2463,43 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
         expect(headerPresent.value) == true
     }
 
+    func testPassesAdditionalPlatformHeaders() throws {
+        let request = try self.performRequest(
+            additionalPlatformHeaders: ["X-Flutter-Version": "3.41.0", "X-Dart-Version": "3.11.0 (stable)"]
+        )
+
+        expect(request.value(forHTTPHeaderField: "X-Flutter-Version")) == "3.41.0"
+        expect(request.value(forHTTPHeaderField: "X-Dart-Version")) == "3.11.0 (stable)"
+    }
+
+    func testAdditionalPlatformHeadersDoNotReplaceSDKHeadersRegardlessOfCase() throws {
+        let request = try self.performRequest(additionalPlatformHeaders: [
+            "x-platform-flavor": "overridden",
+            "X-VERSION": "overridden",
+            "authorization": "overridden",
+            "X-Is-Sandbox": "overridden"
+        ])
+
+        expect(request.value(forHTTPHeaderField: "X-Platform-Flavor")) == "react-native"
+        expect(request.allHTTPHeaderFields?.values).toNot(contain("overridden"))
+    }
+
+    func testAdditionalPlatformHeadersCannotAddSDKHeadersThatTheRequestDoesNotSend() throws {
+        let request = try self.performRequest(additionalPlatformHeaders: [
+            "x-ui-preview-mode": "true",
+            "X-CUSTOM-ENTITLEMENTS-COMPUTATION": "true",
+            "x-revenuecat-etag": "fake-etag",
+            "x-rc-workflow-preview-token": "fake-token",
+            "idempotency-key": "fake-key"
+        ])
+
+        expect(request.value(forHTTPHeaderField: "X-UI-Preview-Mode")).to(beNil())
+        expect(request.value(forHTTPHeaderField: "X-Custom-Entitlements-Computation")).to(beNil())
+        expect(request.value(forHTTPHeaderField: "X-RevenueCat-ETag")).to(beNil())
+        expect(request.value(forHTTPHeaderField: "X-RC-Workflow-Preview-Token")).to(beNil())
+        expect(request.value(forHTTPHeaderField: "Idempotency-Key")).to(beNil())
+    }
+
     func testPassesPlatformDeviceHeader() {
         let request = HTTPRequest(method: .post([:]), path: .mockPath)
 
@@ -3568,6 +3605,34 @@ final class HTTPClientTests: BaseHTTPClientTests<MockETagManager, HTTPRequestTim
             false,
             nil
         )))
+    }
+
+}
+
+private extension HTTPClientTests {
+
+    func performRequest(additionalPlatformHeaders: [String: String]) throws -> URLRequest {
+        let request = HTTPRequest(method: .post([:]), path: .mockPath)
+        let platformInfo = Purchases.PlatformInfo(flavor: "react-native",
+                                                  version: "3.2.1",
+                                                  additionalHeaders: additionalPlatformHeaders)
+        self.client = self.createClient(SystemInfo(platformInfo: platformInfo,
+                                                   finishTransactions: true,
+                                                   apiKey: "api_key",
+                                                   deviceIdentifierCollectionMode: .automatic,
+                                                   preferredLocalesProvider: .mock()))
+
+        let sentRequest: Atomic<URLRequest?> = nil
+        stub(condition: isPath(request.path)) { urlRequest in
+            sentRequest.value = urlRequest
+            return .emptySuccessResponse()
+        }
+
+        waitUntil { completion in
+            self.client.perform(request) { (_: EmptyResponse) in completion() }
+        }
+
+        return try XCTUnwrap(sentRequest.value)
     }
 
 }

@@ -23,15 +23,24 @@ extension Purchases {
         internal struct Storage: Hashable {
             let flavor: String
             let version: String
+            let additionalHeaders: [String: String]
         }
 
         internal let storage: Storage
 
         var flavor: String { self.storage.flavor }
         var version: String { self.storage.version }
+        var additionalHeaders: [String: String] { self.storage.additionalHeaders }
 
         @objc public init(flavor: String, version: String) {
-            self.storage = Storage(flavor: flavor, version: version)
+            self.storage = Storage(flavor: flavor, version: version, additionalHeaders: [:])
+        }
+
+        /// - Parameter additionalHeaders: sent with every request to RevenueCat.
+        /// Headers that the SDK sets take precedence regardless of case. Headers with an invalid name or value,
+        /// or whose name appears more than once regardless of case, are ignored.
+        @_spi(Internal) @objc public init(flavor: String, version: String, additionalHeaders: [String: String]) {
+            self.storage = Storage(flavor: flavor, version: version, additionalHeaders: additionalHeaders)
         }
 
         public override func isEqual(_ object: Any?) -> Bool {

@@ -82,6 +82,10 @@ enum ConfigureStrings {
     case sk2_required
 
     case sk2_invalid_inapp_purchase_key
+
+    case ignoring_invalid_additional_header(name: String)
+
+    case ignoring_duplicate_additional_header(name: String)
 }
 
 extension ConfigureStrings: LogMessage {
@@ -221,6 +225,14 @@ extension ConfigureStrings: LogMessage {
             "invalid or not present. This error is thrown only in debug builds; in production, it will fail " +
             "silently. You must configure an In-App Purchase Key. Please see " +
             "https://rev.cat/in-app-purchase-key-configuration for more info."
+
+        case let .ignoring_invalid_additional_header(name):
+            return "Ignoring additional header '\(name)'. Its name must be an HTTP token, and its value can only " +
+            "contain visible ASCII characters, spaces and tabs."
+
+        case let .ignoring_duplicate_additional_header(name):
+            return "Ignoring additional header '\(name)'. Another additional header has the same name with " +
+            "different letter case."
         }
     }
 

@@ -163,23 +163,23 @@ class HTTPClient {
         ]
 
         if let storefront = self.systemInfo.storefront {
-            headers["X-Storefront"] = storefront.countryCode
+            headers[RequestHeader.storefront.rawValue] = storefront.countryCode
         }
 
         if let platformFlavorVersion = self.systemInfo.platformFlavorVersion {
-            headers["X-Platform-Flavor-Version"] = platformFlavorVersion
+            headers[RequestHeader.platformFlavorVersion.rawValue] = platformFlavorVersion
         }
 
         if self.systemInfo.deviceIdentifierCollectionMode.sendsHeader, let idfv = self.systemInfo.identifierForVendor {
-            headers["X-Apple-Device-Identifier"] = idfv
+            headers[RequestHeader.appleDeviceIdentifier.rawValue] = idfv
         }
 
         if self.systemInfo.dangerousSettings.customEntitlementComputation {
-            headers["X-Custom-Entitlements-Computation"] = "\(true)"
+            headers[RequestHeader.customEntitlementsComputation.rawValue] = "\(true)"
         }
 
         if self.systemInfo.dangerousSettings.uiPreviewMode {
-            headers["X-UI-Preview-Mode"] = "\(true)"
+            headers[RequestHeader.uiPreviewMode.rawValue] = "\(true)"
         }
 
         return headers
@@ -224,7 +224,54 @@ extension HTTPClient {
         }
     }
 
-    enum RequestHeader: String {
+    /// Drops the headers that can't be sent, logging a warning for each one. A header is dropped when:
+    /// - Its name isn't a valid HTTP header name.
+    /// - Its value has characters other than visible ASCII, spaces and tabs.
+    /// - Another header has the same name with different letter case, like `X-Version` and `x-version`.
+    static func validAdditionalHeaders(_ headers: RequestHeaders) -> RequestHeaders {
+        let validHeaders = headers.filter { name, value in
+            let isValid = !name.isEmpty
+                && name.unicodeScalars.allSatisfy(Self.headerNameCharacters.contains)
+                && value.unicodeScalars.allSatisfy(Self.headerValueCharacters.contains)
+            if !isValid {
+                Logger.warn(Strings.configure.ignoring_invalid_additional_header(name: name))
+            }
+            return isValid
+        }
+        let nameCounts = Dictionary(validHeaders.keys.map { ($0.lowercased(), 1) }, uniquingKeysWith: +)
+
+        return validHeaders.filter { name, _ in
+            let isUnique = nameCounts[name.lowercased()] == 1
+            if !isUnique {
+                Logger.warn(Strings.configure.ignoring_duplicate_additional_header(name: name))
+            }
+            return isUnique
+        }
+    }
+
+    /// - Returns: `headers` plus the `additionalHeaders` whose name, regardless of case, the SDK doesn't use.
+    static func headers(
+        _ headers: RequestHeaders,
+        addingAdditionalHeaders additionalHeaders: RequestHeaders
+    ) -> RequestHeaders {
+        guard !additionalHeaders.isEmpty else { return headers }
+
+        let reservedNames = Set(headers.keys.map { $0.lowercased() })
+            .union(RequestHeader.allCases.map { $0.rawValue.lowercased() })
+        let allowedHeaders = additionalHeaders.filter { !reservedNames.contains($0.key.lowercased()) }
+
+        return headers.merging(allowedHeaders) { sdkValue, _ in sdkValue }
+    }
+
+    private static let headerNameCharacters = CharacterSet(
+        charactersIn: "!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    )
+    private static let headerValueCharacters = CharacterSet(charactersIn: " "..."~")
+        .union(CharacterSet(charactersIn: "\t"))
+
+    /// Additional platform headers can't use these names, so a header that the SDK only sends in some requests
+    /// must be listed here.
+    enum RequestHeader: String, CaseIterable {
 
         case authorization = "Authorization"
         case accept = "Accept"
@@ -237,6 +284,13 @@ extension HTTPClient {
         case sandbox = "X-Is-Sandbox"
         case retryCount = "X-Retry-Count"
         case dpop = "DPoP"
+        case storefront = "X-Storefront"
+        case platformFlavorVersion = "X-Platform-Flavor-Version"
+        case appleDeviceIdentifier = "X-Apple-Device-Identifier"
+        case customEntitlementsComputation = "X-Custom-Entitlements-Computation"
+        case uiPreviewMode = "X-UI-Preview-Mode"
+        case workflowPreviewToken = "X-RC-Workflow-Preview-Token"
+        case idempotencyKey = "Idempotency-Key"
 
     }
 
@@ -976,7 +1030,7 @@ private extension HTTPClient {
             headers = headers.merging(authorization)
         }
 
-        return headers
+        return Self.headers(headers, addingAdditionalHeaders: self.systemInfo.platformAdditionalHeaders)
     }
 
     private func signing(for request: HTTPRequest) -> SigningType {
