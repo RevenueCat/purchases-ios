@@ -75,6 +75,37 @@ final class PaywallDismissalCheckpointTests: TestCase {
         try await self.assertRestoreDismissal(restoredEntitlement: "unrelated", expectedCloseHits: 1)
     }
 
+    func testPresentPaywallSheetReportsEachDismissal() async throws {
+        try await self.assertPresentPaywallReportsEachDismissal(presentationMode: .sheet)
+    }
+
+    func testPresentPaywallFullScreenReportsEachDismissal() async throws {
+        try await self.assertPresentPaywallReportsEachDismissal(presentationMode: .fullScreen)
+    }
+
+    private func assertPresentPaywallReportsEachDismissal(
+        presentationMode: PaywallPresentationMode
+    ) async throws {
+        try await self.withHostedPurchases { _, host, recorder in
+            let state = PresentPaywallState()
+            let paywall = UIHostingController(rootView: PresentPaywallHost(
+                state: state,
+                presentationMode: presentationMode
+            ))
+            await host.present(paywall, animated: false)
+
+            // The modifier reuses its presenter, so a second presentation has to be reported too.
+            for presentation in 1...2 {
+                state.offering = TestData.offeringWithMultiPackagePaywall
+                await expect(paywall.presentedViewController?.isBeingPresented)
+                    .toEventually(equal(false), timeout: .seconds(5))
+                state.offering = nil
+                await expect(state.dismissalCount).toEventually(equal(presentation))
+                await self.assertCloseCount(presentation, recorder: recorder)
+            }
+        }
+    }
+
     private func assertRestoreDismissal(restoredEntitlement: String, expectedCloseHits: Int) async throws {
         try await self.withHostedPurchases { purchases, host, recorder in
             let handler = PurchaseHandler(purchases: purchases)
@@ -199,6 +230,31 @@ final class PaywallDismissalCheckpointTests: TestCase {
         let recorder = CheckpointHitRecorder()
         purchases.eventsListener = recorder
         try await test(purchases, host, recorder)
+    }
+
+}
+
+@MainActor
+private final class PresentPaywallState: ObservableObject {
+
+    @Published var offering: Offering?
+    var dismissalCount = 0
+
+}
+
+@available(iOS 15.0, *)
+@MainActor
+private struct PresentPaywallHost: View {
+
+    @ObservedObject var state: PresentPaywallState
+    let presentationMode: PaywallPresentationMode
+
+    var body: some View {
+        Color.white.presentPaywall(
+            offering: self.$state.offering,
+            presentationMode: self.presentationMode,
+            onDismiss: { self.state.dismissalCount += 1 }
+        )
     }
 
 }

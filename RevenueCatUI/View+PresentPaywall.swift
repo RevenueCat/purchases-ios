@@ -1174,13 +1174,11 @@ private struct PresentingPaywallBindingModifier: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let presentationID = self.exitOfferPresenter.workflowPresentationID
-        let onMainDismiss = { self.handleMainPaywallDismiss(presentationID: presentationID) }
-        return Group {
+        Group {
             switch presentationMode {
             case .sheet:
                 content
-                    .sheet(item: self.$offering, onDismiss: onMainDismiss) { offering in
+                    .sheet(item: self.$offering, onDismiss: self.handleMainPaywallDismiss) { offering in
                         self.paywallView(for: offering)
                         #if targetEnvironment(macCatalyst) || os(macOS)
                             .frame(minHeight: 667)
@@ -1189,7 +1187,7 @@ private struct PresentingPaywallBindingModifier: ViewModifier {
             #if !os(macOS)
             case .fullScreen:
                 content
-                    .fullScreenCover(item: self.$offering, onDismiss: onMainDismiss) { offering in
+                    .fullScreenCover(item: self.$offering, onDismiss: self.handleMainPaywallDismiss) { offering in
                         self.paywallView(for: offering)
                     }
             #endif
@@ -1334,8 +1332,10 @@ private struct PresentingPaywallBindingModifier: ViewModifier {
     /// We check `purchaseHandler.hasPurchasedInSession` instead of fetching `CustomerInfo` because:
     /// - `sessionPurchaseResult` is set immediately when purchase completes, with no timing issues
     /// - Fetching `CustomerInfo` may return cached data that hasn't been updated yet
-    private func handleMainPaywallDismiss(presentationID: UUID) {
-        guard presentationID == self.exitOfferPresenter.workflowPresentationID else { return }
+    private func handleMainPaywallDismiss() {
+        // Read the ID here instead of capturing it in `body`: SwiftUI calls the `onDismiss` it received when it
+        // presented the paywall, and `onAppear` renews the ID after that.
+        let presentationID = self.exitOfferPresenter.workflowPresentationID
         // Prevent double processing
         guard !self.exitOfferPresenter.isPresentingExitOffer else { return }
 
