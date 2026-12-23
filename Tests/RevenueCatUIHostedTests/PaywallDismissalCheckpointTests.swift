@@ -18,6 +18,20 @@ import XCTest
 @MainActor
 final class PaywallDismissalCheckpointTests: TestCase {
 
+    func testPoppingPushedPaywallRecordsOnePaywallClose() async throws {
+        try await self.withHostedPurchases { _, host, recorder in
+            let navigationController = UINavigationController(rootViewController: UIViewController())
+            await host.present(navigationController, animated: false)
+            let offering = TestData.offeringWithMultiPackagePaywall
+            let controller = PaywallViewController(offering: offering)
+            navigationController.pushViewController(controller, animated: false)
+            await expect(controller.displayedOffering?.identifier).toEventually(equal(offering.identifier))
+
+            navigationController.popViewController(animated: true)
+            await self.assertCloseCount(1, recorder: recorder)
+        }
+    }
+
     func testUIKitExitOfferDismissalRecordsOnePaywallClose() async throws {
         try await self.assertUIKitExitOffer(completed: false)
     }

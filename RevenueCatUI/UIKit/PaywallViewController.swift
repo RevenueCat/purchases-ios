@@ -623,6 +623,15 @@ public class PaywallViewController: UIViewController {
         self.presentationController?.delegate = self
     }
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    public override func viewWillDisappear(_ animated: Bool) {
+        // Stage before SwiftUI clears the rendered paywall data. A child controller's `viewWillDisappear` is too late:
+        // UIKit has already reset `isMovingFromParent` by then.
+        self.stageUIKitWorkflowDismissal()
+        super.viewWillDisappear(animated)
+    }
+    #endif
+
     public override func viewDidDisappear(_ animated: Bool) {
         if self.isBeingDismissed {
             for presenterView in self.checkpointPresenterViewsHiddenFromAccessibility.allObjects {
@@ -1285,12 +1294,7 @@ private extension PaywallViewController {
         #if os(iOS)
         container.nativeCloseOwner = self.nativeCloseOwner
         #endif
-        #if os(iOS) && !targetEnvironment(macCatalyst)
-        let controller = PaywallHostingController(rootView: container)
-        controller.onWillDisappear = { [weak self] in self?.stageUIKitWorkflowDismissal() }
-        #else
         let controller = UIHostingController(rootView: container)
-        #endif
 
         // make the background of the container clear so that if there are cutouts, they don't get
         // overridden by the hostingController's view's background.
@@ -1448,21 +1452,6 @@ extension PaywallViewController {
     }
 
 }
-
-#if os(iOS) && !targetEnvironment(macCatalyst)
-@available(iOS 15.0, *)
-private final class PaywallHostingController: UIHostingController<PaywallContainerView> {
-
-    var onWillDisappear: (() -> Void)?
-
-    override func viewWillDisappear(_ animated: Bool) {
-        // Stage before SwiftUI clears the rendered paywall data.
-        self.onWillDisappear?()
-        super.viewWillDisappear(animated)
-    }
-
-}
-#endif
 
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, *)
 private struct PaywallContainerView: View {
