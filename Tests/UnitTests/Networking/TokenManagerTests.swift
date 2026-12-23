@@ -513,6 +513,70 @@ class TokenManagerTests: TestCase {
         expect(reportedResult?.error).toNot(beNil())
     }
 
+    func testAuthorizationHeadersKeepAndUseTokensSavedWhileCheckingThePreviousOnes() throws {
+        let manager = try self.makeManagerWithTokensBoundToAnotherKey()
+        self.onceWhileLoadingTheDPoPKey {
+            manager.saveTokens(refreshToken: "new-refresh", accessToken: "new-access", idToken: "new-id",
+                               for: "test-user")
+        }
+        var reportedResults: [Result<String?, PublicError>] = []
+        manager.reportTokenUpdate = { reportedResults.append($0) }
+
+        let headers = try manager.authorizationHeaders(for: Self.makeRequest(), url: Self.mockURL)
+
+        expect(headers) == [HTTPClient.RequestHeader.authorization.rawValue: "Bearer new-access"]
+        expect(manager.currentAccessToken) == "new-access"
+        expect(manager.currentRefreshToken) == "new-refresh"
+        expect(reportedResults.compactMap(\.error)).to(beEmpty())
+    }
+
+    func testAuthorizationHeadersKeepTheTokensOfAUserWhoLogsInWhileCheckingThePreviousOnes() throws {
+        let manager = try self.makeManagerWithTokensBoundToAnotherKey()
+        self.onceWhileLoadingTheDPoPKey {
+            manager.saveTokens(refreshToken: "new-refresh", accessToken: "new-access", idToken: "new-id",
+                               for: "new-user")
+            self.userProvider.mockAppUserID = "new-user"
+        }
+        var reportedResults: [Result<String?, PublicError>] = []
+        manager.reportTokenUpdate = { reportedResults.append($0) }
+
+        expect { try manager.authorizationHeaders(for: Self.makeRequest(), url: Self.mockURL) }.to(throwError())
+
+        expect(manager.currentAccessToken) == "new-access"
+        expect(manager.currentRefreshToken) == "new-refresh"
+        expect(manager.refreshToken(for: "test-user")).to(beNil())
+        // the new user doesn't need to authenticate again
+        expect(reportedResults.compactMap(\.error)).to(beEmpty())
+    }
+
+    func testAuthorizationHeadersNeverUseTheTokensOfAUserWhoLogsInAfterThePreviousOnesAreReplaced() throws {
+        let manager = try self.makeManagerWithTokensBoundToAnotherKey()
+        self.onceWhileLoadingTheDPoPKey {
+            manager.saveTokens(refreshToken: "refreshed", accessToken: "refreshed-access", idToken: nil,
+                               for: "test-user")
+            manager.saveTokens(refreshToken: "new-refresh", accessToken: "new-access", idToken: nil,
+                               for: "new-user")
+            self.userProvider.mockAppUserID = "new-user"
+        }
+
+        let headers = try manager.authorizationHeaders(for: Self.makeRequest(), url: Self.mockURL)
+
+        expect(headers) == [HTTPClient.RequestHeader.authorization.rawValue: "Bearer refreshed-access"]
+    }
+
+    func testAuthorizationHeadersThrowWithoutReportingWhenAnotherRequestDiscardedTheTokens() throws {
+        let manager = try self.makeManagerWithTokensBoundToAnotherKey()
+        self.onceWhileLoadingTheDPoPKey {
+            self.storage.storedItems[Self.tokensIdentifier] = nil
+        }
+        var reportedResults: [Result<String?, PublicError>] = []
+        manager.reportTokenUpdate = { reportedResults.append($0) }
+
+        expect { try manager.authorizationHeaders(for: Self.makeRequest(), url: Self.mockURL) }.to(throwError())
+
+        expect(reportedResults).to(beEmpty())
+    }
+
     // MARK: - Token storage attributes
 
     func testTokensAreStoredExcludedFromBackups() {
@@ -1370,6 +1434,25 @@ extension TokenManagerTests {
         self.storage.storedItems["RC-refresh-test-user"] = Data("legacy-refresh".utf8)
         self.storage.storedItems["RC-access-test-user"] = Data("legacy-access".utf8)
         self.storage.storedItems["RC-id-test-user"] = Data("legacy-id".utf8)
+    }
+
+    private func makeManagerWithTokensBoundToAnotherKey() throws -> TokenManager {
+        let manager = TokenManager(enabled: true, storage: self.storage)
+        manager.currentUserProvider = self.userProvider
+        manager.saveTokens(refreshToken: "refresh",
+                           accessToken: try Self.makeBoundAccessToken(),
+                           idToken: "id",
+                           for: "test-user")
+        return manager
+    }
+
+    /// Runs `action` the first time the DPoP key is read, which is while a bound token is being checked.
+    private func onceWhileLoadingTheDPoPKey(_ action: @escaping () -> Void) {
+        self.storage.onReadItem = { [storage] identifier in
+            guard Self.dpopKeyIdentifiers.contains(identifier) else { return }
+            storage?.onReadItem = nil
+            action()
+        }
     }
 
     /// An access token bound to `manager`'s DPoP key, using a thumbprint computed independently of the SDK.

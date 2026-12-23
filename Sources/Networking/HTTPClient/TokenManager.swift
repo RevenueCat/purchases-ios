@@ -162,22 +162,32 @@ class TokenManager {
             return try self.dpopHeaders(for: request, url: url, accessToken: nil)
         }
 
-        guard let currentAccessToken else { return [:] }
+        // read the user once, so the tokens of a user who logs in meanwhile are never used or discarded
+        guard let currentUser else { return [:] }
+        return try self.authorizationHeaders(for: request, url: url, user: currentUser)
+    }
+
+    private func authorizationHeaders(for request: HTTPClient.Request,
+                                      url: URL,
+                                      user: String) throws -> [String: String] {
+        guard let accessToken = tokenStorage.tokens(for: user)?.accessToken else { return [:] }
 
         // only a bound token needs a proof, and it must use the `DPoP` scheme rather than `Bearer`
-        guard (try? JWT(from: currentAccessToken))?.dpopKeyThumbprint != nil else {
+        guard (try? JWT(from: accessToken))?.dpopKeyThumbprint != nil else {
             return [
-                HTTPClient.RequestHeader.authorization.rawValue: "Bearer \(currentAccessToken)"
+                HTTPClient.RequestHeader.authorization.rawValue: "Bearer \(accessToken)"
             ]
         }
 
         // tokens bound to a different key (e.g. one that couldn't be restored and was replaced) can never be used
-        if try self.isBoundToAnotherKey(currentAccessToken) {
-            throw self.discardTokensBoundToAnotherKey()
+        if try self.isBoundToAnotherKey(accessToken) {
+            try self.discardTokensBoundToAnotherKey(accessToken, for: user)
+            // a login or refresh replaced the token while its key was being checked
+            return try self.authorizationHeaders(for: request, url: url, user: user)
         }
 
-        var headers = try self.dpopHeaders(for: request, url: url, accessToken: currentAccessToken)
-        headers[HTTPClient.RequestHeader.authorization.rawValue] = "DPoP \(currentAccessToken)"
+        var headers = try self.dpopHeaders(for: request, url: url, accessToken: accessToken)
+        headers[HTTPClient.RequestHeader.authorization.rawValue] = "DPoP \(accessToken)"
         return headers
     }
 
@@ -190,24 +200,33 @@ class TokenManager {
         return try dpop.keyThumbprint() != boundKeyThumbprint
     }
 
-    /// Deletes the current user's tokens and tells the app it needs to authenticate again.
-    private func discardTokensBoundToAnotherKey() -> PublicError {
-        Logger.error(Strings.authentication.dpopTokensBoundToAnotherKey)
-
-        if let user = self.currentUser {
-            do {
-                try tokenStorage.replaceTokens(StoredTokens(), for: user)
-            } catch {
-                // the app is told to authenticate again below, which replaces these tokens anyway
-                Logger.error(Strings.authentication.failedToSaveTokens(error))
+    /// Deletes `user`'s tokens and tells the app to authenticate again, unless `accessToken` has been replaced.
+    ///
+    /// - Throws: unless `accessToken` has been replaced. If another request already deleted the tokens, that request
+    ///   told the app.
+    private func discardTokensBoundToAnotherKey(_ accessToken: String, for user: String) throws {
+        var storedAccessToken: String? = accessToken
+        do {
+            try tokenStorage.updateTokens(for: user) { tokens in
+                storedAccessToken = tokens.accessToken
+                if tokens.accessToken == accessToken { tokens = StoredTokens() }
             }
+        } catch {
+            // the app is told to authenticate again below, which replaces these tokens anyway
+            Logger.error(Strings.authentication.failedToSaveTokens(error))
         }
+
+        if let storedAccessToken, storedAccessToken != accessToken { return }
 
         let error = ErrorUtils.unknownError(
             message: "The stored IAM tokens are bound to a DPoP key this device no longer has. Log in again."
         ).asPublicError
-        reportTokenUpdate?(.failure(error))
-        return error
+        // a user who has since logged in doesn't need to authenticate again
+        if storedAccessToken != nil, user == self.currentUser {
+            Logger.error(Strings.authentication.dpopTokensBoundToAnotherKey)
+            reportTokenUpdate?(.failure(error))
+        }
+        throw error
     }
 
     private func dpopHeaders(for request: HTTPClient.Request,

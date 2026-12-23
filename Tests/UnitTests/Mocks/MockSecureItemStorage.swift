@@ -32,6 +32,8 @@ final class MockSecureItemStorage: SecureItemStorage {
     var identifiersFailingToRead: Set<String> = []
     /// Identifiers whose `deleteItem` throws, while every other operation behaves normally.
     var identifiersFailingToDelete: Set<String> = []
+    /// Invoked with the identifier at the start of every `readItem`.
+    var onReadItem: ((String) -> Void)?
 
     private(set) var invokedReadItemIdentifiers: [String] = []
 
@@ -54,6 +56,7 @@ final class MockSecureItemStorage: SecureItemStorage {
     }
 
     func readItem(identifier: String) throws -> Data? {
+        self.onReadItem?(identifier)
         if let errorToThrow { throw errorToThrow }
         self.invokedReadItemIdentifiers.append(identifier)
         if self.identifiersFailingToRead.contains(identifier) {
