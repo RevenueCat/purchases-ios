@@ -51,7 +51,7 @@ class BaseBackendIntegrationTests: TestCase {
 
     private var mainThreadMonitor: MainThreadMonitor!
     private let eligibilityWarmups = EligibilityWarmupTracker()
-    private var purchasesInstances: [WeakBox<Purchases>] = []
+    private let purchasesInstances: Atomic<[WeakBox<Purchases>]> = .init([])
 
     private nonisolated let _enableReceiptFetchRetry: Atomic<Bool> = true
     private nonisolated let _forceServerErrorStrategy: Atomic<ForceServerErrorStrategy?> = nil
@@ -244,7 +244,7 @@ private extension BaseBackendIntegrationTests {
     func createPurchases() async {
         self.purchasesDelegate = TestPurchaseDelegate()
         self.configurePurchases()
-        self.purchasesInstances.append(WeakBox(Purchases.shared))
+        self.purchasesInstances.modify { $0.append(WeakBox(Purchases.shared)) }
         self.simulateForegroundingApp()
 
         Purchases.shared.delegate = self.purchasesDelegate
@@ -252,7 +252,8 @@ private extension BaseBackendIntegrationTests {
         await self.waitForAnonymousUser()
     }
 
-    func verifyPurchasesDoesNotLeak() {
+    // XCTest may synchronously wait for teardown while the interrupted test holds the main actor.
+    nonisolated func verifyPurchasesDoesNotLeak() {
         // See `addTeardownBlock` docs:
         // - These run *before* `tearDown`.
         // - They run in LIFO order, so the leak check below runs first.
@@ -261,7 +262,7 @@ private extension BaseBackendIntegrationTests {
         // which `Purchases` owns, so they never retain `Purchases` itself and cannot
         // make the leak check fail. They do, however, only drain once the instance is
         // torn down, so waiting on them before `clearSingleton` hangs until the timeout.
-        self.addTeardownBlock { @MainActor in
+        self.addTeardownBlock {
             // Intro eligibility is unreliable under StoreKitTest on OS 27 (see PR #7718): a warmup
             // can stay in flight past any timeout and, because the cache is an actor, block every
             // warmup queued behind it. This wait is isolation hygiene rather than a product
@@ -276,13 +277,13 @@ private extension BaseBackendIntegrationTests {
                 try await self.eligibilityWarmups.waitForCompletion(timeout: .seconds(60))
             }
         }
-        self.addTeardownBlock { @MainActor in
+        self.addTeardownBlock {
             Purchases.clearSingleton()
 
             // Note: this captures the boolean to avoid race conditions when Nimble tries
             // to print `purchases` while it's being deallocated.
             try await asyncWait(description: "Purchases has leaked") {
-                await MainActor.run { self.purchasesInstances.allSatisfy { $0.value == nil } }
+                self.purchasesInstances.value.allSatisfy { $0.value == nil }
             }
         }
     }

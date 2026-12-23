@@ -26,7 +26,8 @@ import XCTest
 @MainActor
 class BaseStoreKitIntegrationTests: BaseBackendIntegrationTests {
 
-    private(set) var testSession: SKTestSession!
+    private let session = Atomic<SKTestSession?>(nil)
+    var testSession: SKTestSession! { self.session.value }
 
     override func setUp() async throws {
         // `super.setUp()` isn't called until the end of this method,
@@ -43,8 +44,9 @@ class BaseStoreKitIntegrationTests: BaseBackendIntegrationTests {
         try await super.setUp()
     }
 
-    override func tearDown() async throws {
-        if let testSession = self.testSession {
+    // XCTest may be waiting for this method on the main actor after a failed assertion.
+    nonisolated override func tearDown() async throws {
+        if let testSession = self.session.value {
             if #available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *) {
                 await self.deleteAllTransactions(session: testSession)
             }
@@ -58,7 +60,7 @@ class BaseStoreKitIntegrationTests: BaseBackendIntegrationTests {
     func configureTestSession() async throws {
         assert(self.testSession == nil, "Attempted to configure session multiple times")
 
-        self.testSession = try SKTestSession(configurationFileNamed: Constants.storeKitConfigFileName)
+        self.session.value = try SKTestSession(configurationFileNamed: Constants.storeKitConfigFileName)
         self.testSession.resetToDefaultState()
         self.testSession.disableDialogs = true
         self.testSession.clearTransactions()
