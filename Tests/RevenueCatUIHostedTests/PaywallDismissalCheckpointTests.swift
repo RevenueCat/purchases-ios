@@ -149,7 +149,8 @@ final class PaywallDismissalCheckpointTests: TestCase {
                 await sheet.dismiss(animated: false)
             }
             await self.fulfillment(of: [dismissed], timeout: 3)
-            XCTAssertNil(paywall.presentedViewController)
+            // On iOS 15, `onDismiss` can be called before UIKit clears the presented controller.
+            await expect(paywall.presentedViewController).toEventually(beNil())
             await self.assertCloseCount(expectedCloseHits, recorder: recorder)
         }
     }
