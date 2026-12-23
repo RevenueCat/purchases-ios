@@ -60,7 +60,7 @@ class BaseStoreKitIntegrationTests: BaseBackendIntegrationTests {
     func configureTestSession() async throws {
         assert(self.testSession == nil, "Attempted to configure session multiple times")
 
-        self.session.value = try SKTestSession(configurationFileNamed: Constants.storeKitConfigFileName)
+        self.session.set(try SKTestSession(configurationFileNamed: Constants.storeKitConfigFileName))
         self.testSession.resetToDefaultState()
         self.testSession.disableDialogs = true
         self.testSession.clearTransactions()
