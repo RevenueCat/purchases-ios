@@ -21,7 +21,6 @@ import UIKit
 final class NativePaywallCloseButtonTests: NativePaywallNavigationTestCase {
 
     func testNativeBackInEveryBadgeLayoutDismissesPaywall() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let styles: [PaywallComponent.BadgeStyle] = [.overlaid, .nested, .edgeToEdge]
         let alignments: [PaywallComponent.TwoDimensionAlignment] = [
             .top, .bottom, .topLeading, .topTrailing, .bottomLeading, .bottomTrailing
@@ -86,6 +85,7 @@ final class NativePaywallCloseButtonTests: NativePaywallNavigationTestCase {
     }
 
     func testOwnedNativeNavigationDeliversPurchaseAndRestoreCallbacks() async throws {
+        try NativePaywallTestSupport.toolbarItemsAreUIKitControlsOrSkipTest()
         let data = PaywallComponentsData(
             templateName: "native-callbacks", assetBaseURL: URL(string: "https://example.com")!,
             componentsConfig: .init(base: .init(
@@ -133,7 +133,8 @@ final class NativePaywallCloseButtonTests: NativePaywallNavigationTestCase {
         await fulfillment(of: [restored], timeout: 3)
     }
 
-    func testSwiftUINavigationContainersInstallNativeClose() async {
+    func testSwiftUINavigationContainersInstallNativeClose() async throws {
+        try NativePaywallTestSupport.toolbarItemsAreUIKitControlsOrSkipTest()
         if #available(iOS 16.0, *) {
             await self.assertNativeClose { button in
                 NavigationStack { button.modifier(NativePaywallCloseHost()).navigationTitle("Paywall") }
@@ -161,6 +162,7 @@ final class NativePaywallCloseButtonTests: NativePaywallNavigationTestCase {
     }
 
     func testAutomaticDetectionDoesNotAllocateAnExtraToolbarItem() async throws {
+        try NativePaywallTestSupport.toolbarItemsAreUIKitControlsOrSkipTest()
         var referenceImages: [Int: UIImage] = [:]
         var toolbarBand: CGRect?
         var verticalToolbar = false
@@ -311,7 +313,8 @@ final class NativePaywallCloseButtonTests: NativePaywallNavigationTestCase {
         }
     }
 
-    func testOwnedPresentationInstallsExactlyOneNavigationContainer() async {
+    func testOwnedPresentationInstallsExactlyOneNavigationContainer() async throws {
+        try NativePaywallTestSupport.toolbarItemsAreUIKitControlsOrSkipTest()
         await self.assertNativeClose(expectedNavigationCount: 1) { button in
             button.modifier(NativePaywallNavigationModifier(requested: true))
                 .environment(\.nativePaywallNavigationContext, .standalone)
@@ -344,6 +347,7 @@ final class NativePaywallCloseButtonTests: NativePaywallNavigationTestCase {
     }
 
     func testOwnedNavigationHidesUnusedBarAcrossNativeOverrides() async throws {
+        try NativePaywallTestSupport.toolbarItemsAreUIKitControlsOrSkipTest()
         let state = NativeNavigationVisibilityTestState()
         let host = UIHostingController(rootView: NativeNavigationVisibilityTestView(state: state)
             .modifier(NativePaywallNavigationModifier(requested: true))

@@ -1075,15 +1075,7 @@ platform :ios do
     destination = ENV['DEVICE'] || "iPhone 14,OS=16.4"
     sdk = ENV['BUILD_SDK'] || 'iphonesimulator'
     test_plan = generate_snapshots ? "CI-Snapshots" : "CI-RevenueCatUI"
-    xcargs = if hosted
-      "-only-testing:RevenueCatUITests/NativePaywallCloseButtonTests " \
-        "-only-testing:RevenueCatUITests/NativePaywallUIKitTests " \
-        "-only-testing:RevenueCatUITests/NativePaywallWorkflowTests " \
-        "-only-testing:RevenueCatUITests/ButtonComponentViewTests " \
-        "-only-testing:RevenueCatUITests/WorkflowPresenterTests"
-    else
-      "-testPlan #{test_plan}"
-    end
+    xcargs = hosted ? "" : "-testPlan #{test_plan}"
     output_name = hosted ? 'revenuecatui-hosted' : 'revenuecatui'
     # Xcode 27 can hang in `simctl diagnose` after all tests pass, so jobs running on it
     # opt out of diagnostics collection. watchOS has always needed this.
@@ -1093,10 +1085,10 @@ platform :ios do
     begin
       # See https://forums.swift.org/t/i-made-a-little-spm-package-that-uses-uikit-how-can-i-run-tests-from-command-line/50399/2
       # Use xcodebuild because scan doesn't properly detect the SPM scheme. The hosted
-      # pass uses the existing Tuist test target to exercise real modal presentations.
+      # pass runs the Tuist-only RevenueCatUIHostedTests target inside UnitTestsHostApp.
       xcodebuild(
         workspace: hosted ? 'RevenueCat-Tuist.xcworkspace' : 'RevenueCat.xcworkspace',
-        scheme: hosted ? 'RevenueCatUITests' : 'RevenueCatUI',
+        scheme: hosted ? 'RevenueCatUIHostedTests' : 'RevenueCatUI',
         destination: platform == 'macOS' ? "platform=macOS" : "platform=" + platform + ",name=" + destination,
         sdk: sdk,
         result_bundle_path: "fastlane/test_output/#{output_name}.xcresult",

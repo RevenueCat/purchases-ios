@@ -35,6 +35,7 @@ tuist generate PurchaseTester
 
 tuist generate UnitTests
 tuist generate RevenueCatUITests
+tuist generate RevenueCatUIHostedTests
 tuist generate PurchasesUIServiceIntegrationTests
 tuist generate StoreKitUnitTests
 tuist generate BackendIntegrationTests
@@ -46,13 +47,7 @@ tuist generate tag:RevenueCatTests
 tuist generate Maestro  # Generates the Maestro example app
 ```
 
-For RevenueCatUI tests that exercise actual sheet and full-screen presentations, enable the app host:
-
-```bash
-TUIST_UI_TESTS_HOST_APP=true tuist generate RevenueCatUITests
-```
-
-These presentation tests skip in the default hostless test runner, which cannot mount modal views.
+RevenueCatUI tests that need a host app, such as tests that present sheets and full-screen modals, live in `Tests/RevenueCatUIHostedTests/`. The `RevenueCatUIHostedTests` target always runs inside `UnitTestsHostApp`, and it isn't part of `Package.swift`, because the SPM `RevenueCatUITests` target runs without a host app.
 
 When you generate a specific target (for example, `tuist generate RevenueCat`), Tuist only includes the files necessary to work on that target locally. This keeps the workspace lightweight and focused on what you need.
 

@@ -21,22 +21,20 @@ import UIKit
 final class NativePaywallWorkflowTests: NativePaywallNavigationTestCase {
 
     func testFullScreenPresentationAddsMissingNavigation() async throws {
-        try self.requireAppHost()
+        try NativePaywallTestSupport.toolbarItemsAreUIKitControlsOrSkipTest()
         await self.assertModalNativeClose(enabled: true, existingNavigation: false, style: .fullScreen)
     }
 
     func testSheetPresentationAddsMissingNavigation() async throws {
-        try self.requireAppHost()
+        try NativePaywallTestSupport.toolbarItemsAreUIKitControlsOrSkipTest()
         await self.assertModalNativeClose(enabled: true, existingNavigation: false, style: .pageSheet)
     }
 
     func testFullScreenPresentationReusesExistingNavigation() async throws {
-        try self.requireAppHost()
         await self.assertModalNativeClose(enabled: true, existingNavigation: true, style: .fullScreen)
     }
 
     func testNativeCloseDisabledDoesNotAddNavigation() async throws {
-        try self.requireAppHost()
         await self.assertModalNativeClose(enabled: false, existingNavigation: false, style: .fullScreen)
     }
 
@@ -52,7 +50,8 @@ final class NativePaywallWorkflowTests: NativePaywallNavigationTestCase {
         XCTAssertEqual(self.toolbarButtons(in: host.view).count, 0)
     }
 
-    func testMultipleEligibleCloseComponentsCreateOnlyOneNativeButton() async {
+    func testMultipleEligibleCloseComponentsCreateOnlyOneNativeButton() async throws {
+        try NativePaywallTestSupport.toolbarItemsAreUIKitControlsOrSkipTest()
         var configuredAppearances = 0
         let host = UIHostingController(rootView:
             VStack {
@@ -74,7 +73,8 @@ final class NativePaywallWorkflowTests: NativePaywallNavigationTestCase {
         XCTAssertEqual(self.navigationCount(in: host), 1)
     }
 
-    func testReturningToBackOnlyOrButtonlessPageRemovesNativeCloseFromToolbar() async {
+    func testReturningToBackOnlyOrButtonlessPageRemovesNativeCloseFromToolbar() async throws {
+        try NativePaywallTestSupport.toolbarItemsAreUIKitControlsOrSkipTest()
         let state = NativeScopedWorkflowTestState()
         let host = UIHostingController(rootView:
             NativeScopedWorkflowTestView(state: state)
@@ -143,7 +143,8 @@ final class NativePaywallWorkflowTests: NativePaywallNavigationTestCase {
         }
     }
 
-    func testSwiftUIHeaderShowsSeparateNativeBackAndClose() async {
+    func testSwiftUIHeaderShowsSeparateNativeBackAndClose() async throws {
+        try NativePaywallTestSupport.toolbarItemsAreUIKitControlsOrSkipTest()
         var backRegistered = false
         var closeRegistered = false
         let host = UIHostingController(rootView:
@@ -175,6 +176,7 @@ final class NativePaywallWorkflowTests: NativePaywallNavigationTestCase {
     }
 
     func testPushedWorkflowBackDoesNotDuplicateHostBack() async throws {
+        try NativePaywallTestSupport.toolbarItemsAreUIKitControlsOrSkipTest()
         guard #available(iOS 16.0, *) else { throw XCTSkip("NavigationStack requires iOS 16") }
         var backRegistered = false
         var closeRegistered = false
@@ -211,7 +213,6 @@ final class NativePaywallWorkflowTests: NativePaywallNavigationTestCase {
     }
 
     func testUnownedFullScreenCoverRetainsFallbackWithoutAddingNavigation() async throws {
-        try self.requireAppHost()
         var available = false
         let button = NativePaywallCloseButton(
             enabled: true, accessibilityLabel: "Close", action: {},
@@ -288,11 +289,6 @@ final class NativePaywallWorkflowTests: NativePaywallNavigationTestCase {
         attachment.name = "Workflow native navigation"
         attachment.lifetime = .keepAlways
         self.add(attachment)
-    }
-
-    private func requireAppHost() throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty,
-                      "Generate with TUIST_UI_TESTS_HOST_APP=true to test actual modal presentations.")
     }
 
 }

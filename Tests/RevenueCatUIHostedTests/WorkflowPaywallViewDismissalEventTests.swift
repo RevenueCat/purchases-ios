@@ -25,8 +25,286 @@ import UIKit
 final class WorkflowPaywallViewDismissalEventTests: TestCase, WorkflowPaywallTestFixtures {
 
     @MainActor
+    func testPoppingHostedUIKitFlowRecordsFlowClosed() async throws {
+        try await self.assertHostedUIKitFlowRecordsDismissal(usesExitOffer: false)
+    }
+
+    @MainActor
+    func testHostedUIKitFlowRecordsFlowClosedAfterExitOfferDismissal() async throws {
+        try await self.assertHostedUIKitFlowRecordsDismissal(usesExitOffer: true)
+    }
+
+    @MainActor
+    private func assertHostedUIKitFlowRecordsDismissal(usesExitOffer: Bool) async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let suiteName = "standard-uikit-flow-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let originalProxy = Purchases.proxyURL
+        Purchases.clearSingleton()
+        Purchases.proxyURL = URL(string: "http://127.0.0.1:1")
+        defer {
+            Purchases.clearSingleton()
+            Purchases.proxyURL = originalProxy
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_uikit_flow_closed")
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
+
+        let root = UIViewController()
+        let host = UINavigationController(rootViewController: root)
+        let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            host.dismiss(animated: false)
+            window.isHidden = true
+            window.rootViewController = nil
+            previousKeyWindow?.makeKeyAndVisible()
+        }
+
+        let hit = self.expectation(description: "Dismissed UIKit Flow checkpoint hit")
+        var hits = 0
+        _ = purchases.getOrCreateCheckpointsManager {
+            CheckpointsManager(
+                appUserIDProvider: { [weak purchases] in purchases?.appUserID },
+                resolveCheckpoint: { identifier, params in
+                    if identifier == "$flow_closed" {
+                        hits += 1
+                        XCTAssertNil(host.presentedViewController)
+                        XCTAssertTrue(host.topViewController === root)
+                        XCTAssertTrue(params.presentationContext?.windowScene === scene)
+                        hit.fulfill()
+                    }
+                    return .noAction(.noMatch)
+                },
+                customerInfoProvider: { throw CancellationError() }
+            )
+        }
+        let fixture = try Self.makeGatedContext()
+        let flow = PaywallViewController(
+            workflowContext: try WorkflowPreview.makeContext(
+                workflow: fixture.workflow, offerings: [fixture.initialOffering], uiConfig: fixture.uiConfig
+            ),
+            introEligibility: .producing(eligibility: .eligible),
+            purchaseHandler: PurchaseHandler(purchases: purchases)
+        )
+
+        if usesExitOffer {
+            await host.present(flow, animated: false)
+            await expect(flow.presentationBridgeForTesting.hasActiveWorkflow).toEventually(beTrue())
+            flow.remoteConfigEnabledForTesting = true
+            flow.simulateWorkflowExitOfferUpdate(Offering(
+                identifier: "exit", serverDescription: "Exit", availablePackages: [], webCheckoutUrl: nil
+            ))
+            flow.presentationControllerDidAttemptToDismiss(try XCTUnwrap(flow.presentationController))
+            await expect(host.presentedViewController).toEventuallyNot(beIdenticalTo(flow))
+            await expect(host.presentedViewController).toEventually(beAKindOf(PaywallViewController.self))
+            let exitOffer = try XCTUnwrap(host.presentedViewController as? PaywallViewController)
+            XCTAssertFalse(exitOffer === flow)
+            await expect(exitOffer.isBeingPresented).toEventually(beFalse())
+            await expect(hits).toNever(beGreaterThan(0), until: .milliseconds(200))
+            await host.dismiss(animated: true)
+            await expect(host.presentedViewController).toEventually(beNil())
+        } else {
+            host.pushViewController(flow, animated: false)
+            await expect(flow.presentationBridgeForTesting.hasActiveWorkflow).toEventually(beTrue())
+            XCTAssertTrue(host.popViewController(animated: true) === flow)
+        }
+        await self.fulfillment(of: [hit], timeout: 3)
+        await expect(hits).toAlways(equal(1), until: .milliseconds(200))
+    }
+
+    @MainActor
+    func testCoveringHostedSwiftUIFlowDoesNotFireFlowClosedUntilItIsDismissed() async throws {
+        try await self.assertCoveringHostedSwiftUIContentWaitsForDismissal(usesFlow: true)
+    }
+
+    @MainActor
+    func testCoveringStandaloneSwiftUIPaywallDoesNotFirePaywallClosedUntilItIsDismissed() async throws {
+        try await self.assertCoveringHostedSwiftUIContentWaitsForDismissal(usesFlow: false)
+    }
+
+    @MainActor
+    private func assertCoveringHostedSwiftUIContentWaitsForDismissal(usesFlow: Bool) async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let context = try Self.makeGatedContext()
+        let suiteName = "standard-flow-cover-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let originalProxy = Purchases.proxyURL
+        Purchases.clearSingleton()
+        Purchases.proxyURL = URL(string: "http://127.0.0.1:1")
+        defer {
+            Purchases.clearSingleton()
+            Purchases.proxyURL = originalProxy
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_flow_cover")
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
+
+        let host = UIViewController()
+        let window = UIWindow(windowScene: scene)
+        let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            host.dismiss(animated: false)
+            window.isHidden = true
+            window.rootViewController = nil
+            previousKeyWindow?.makeKeyAndVisible()
+        }
+
+        let identifier = usesFlow ? "$flow_closed" : "$paywall_closed"
+        let hit = self.expectation(description: "Dismissed content checkpoint hit")
+        var hits = 0
+        _ = purchases.getOrCreateCheckpointsManager {
+            CheckpointsManager(
+                appUserIDProvider: { [weak purchases] in purchases?.appUserID },
+                resolveCheckpoint: { resolvedIdentifier, _ in
+                    if resolvedIdentifier == identifier {
+                        hits += 1
+                        XCTAssertNil(host.presentedViewController)
+                        hit.fulfill()
+                    }
+                    return .noAction(.noMatch)
+                },
+                customerInfoProvider: { throw CancellationError() }
+            )
+        }
+        let bridge = PaywallPresentationBridge()
+        var appearances = 0
+        var disappearances = 0
+        let handler = PurchaseHandler(purchases: purchases)
+        var configuration = PaywallViewConfiguration(
+            content: .offering(TestData.offeringWithMultiPackagePaywall),
+            introEligibility: .producing(eligibility: .eligible),
+            purchaseHandler: handler
+        )
+        configuration.presentationBridge = bridge
+        let paywall = PaywallView(configuration: configuration)
+        let view = Group {
+            if usesFlow {
+                WorkflowPaywallView(
+                    context: context,
+                    purchaseHandler: handler,
+                    introEligibilityChecker: .producing(eligibility: .eligible),
+                    showZeroDecimalPlacePrices: false, displayCloseButton: false, promoOfferCache: nil,
+                    onDismiss: {}, presentationBridge: bridge
+                )
+            } else {
+                paywall
+            }
+        }
+        .onAppear { appearances += 1 }
+        .onDisappear { disappearances += 1 }
+        let flowHost = UIHostingController(rootView: view)
+        flowHost.modalPresentationStyle = .fullScreen
+        await host.present(flowHost, animated: false)
+        await expect(bridge.displayedOffering).toEventuallyNot(beNil())
+
+        let cover = UIViewController()
+        cover.modalPresentationStyle = .fullScreen
+        await flowHost.present(cover, animated: false)
+        await expect(disappearances).toEventually(equal(1))
+        await expect(hits).toNever(beGreaterThan(0), until: .milliseconds(200))
+
+        await cover.dismiss(animated: false)
+        await expect(appearances).toEventually(equal(2))
+        await expect(hits).toNever(beGreaterThan(0), until: .milliseconds(200))
+
+        await flowHost.dismiss(animated: true)
+        await self.fulfillment(of: [hit], timeout: 3)
+        XCTAssertEqual(hits, 1)
+        await expect(hits).toNever(beGreaterThan(1), until: .milliseconds(200))
+    }
+
+    @MainActor
+    func testDirectFlowRecordsOneCloseOnlyAfterLeavingTheFlow() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let context = try Self.makeNavigationContext(
+            nextOffering: Offering(
+                identifier: "next_offering", serverDescription: "Next", availablePackages: [], webCheckoutUrl: nil
+            ),
+            actionJSON: """
+                { "type": "branch", "routes": [{"audience_id": "aud_a", "step_id": "step_terminal"}],
+                  "fallback_step_id": "step_terminal" }
+                """
+        )
+        let suiteName = "standard-flow-dismissal-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let originalProxy = Purchases.proxyURL
+        Purchases.clearSingleton()
+        Purchases.proxyURL = URL(string: "http://127.0.0.1:1")
+        defer {
+            Purchases.clearSingleton()
+            Purchases.proxyURL = originalProxy
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let purchases = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_flow_closed")
+            .with(userDefaults: defaults)
+            .with(dangerousSettings: DangerousSettings(uiPreviewMode: true)))
+        let hit = self.expectation(description: "Direct Flow dismissal hit")
+        hit.assertForOverFulfill = true
+        var identifiers: [String] = []
+        _ = purchases.getOrCreateCheckpointsManager {
+            CheckpointsManager(
+                appUserIDProvider: { [weak purchases] in purchases?.appUserID },
+                resolveCheckpoint: { identifier, params in
+                    if identifier == "$flow_closed" || identifier == "$paywall_closed" {
+                        identifiers.append(identifier)
+                        XCTAssertEqual(params.coreParams.expectedAppUserID, purchases.appUserID)
+                        hit.fulfill()
+                    }
+                    return .noAction(.noMatch)
+                },
+                customerInfoProvider: { throw CancellationError() }
+            )
+        }
+        let bridge = PaywallPresentationBridge()
+        let coordinator = NativePaywallCloseCoordinator()
+        let view = WorkflowPaywallView(
+            context: context,
+            purchaseHandler: PurchaseHandler(purchases: purchases),
+            introEligibilityChecker: .producing(eligibility: .eligible),
+            showZeroDecimalPlacePrices: false, displayCloseButton: false, promoOfferCache: nil,
+            onDismiss: {}, presentationBridge: bridge
+        )
+        .environment(\.nativePaywallCloseEnabled, true)
+        .environment(\.nativePaywallCloseCoordinator, coordinator)
+        let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        let host = UIViewController()
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            host.dismiss(animated: false)
+            window.isHidden = true
+            window.rootViewController = nil
+            previousKeyWindow?.makeKeyAndVisible()
+        }
+        let controller = UIHostingController(rootView: view)
+        controller.modalPresentationStyle = .fullScreen
+        await host.present(controller, animated: false)
+
+        await expect(coordinator.action(for: .close)).toEventuallyNot(beNil())
+        let action = try XCTUnwrap(coordinator.action(for: .close))
+        try await action.perform()
+        await expect(bridge.displayedOffering?.internalPaywallComponents?.data.id)
+            .toEventually(equal("screen_terminal"))
+        XCTAssertTrue(bridge.navigateBack())
+        await expect(bridge.displayedOffering?.internalPaywallComponents?.data.id).toEventually(equal("screen_initial"))
+        XCTAssertTrue(identifiers.isEmpty)
+
+        await host.dismiss(animated: true)
+        await self.fulfillment(of: [hit], timeout: 3)
+        bridge.workflowDismissalDidComplete(for: bridge.workflowPresentationID)
+        XCTAssertEqual(identifiers, ["$flow_closed"])
+    }
+
+    @MainActor
     func testExitOfferDeliversBothCloseEventsExactlyOnceBeforeHandoff() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let (controller, offering, exitOfferCount) = try Self.makeExitOfferPresentation()
         let impression = self.expectation(description: "Original paywall impression")
@@ -73,7 +351,6 @@ final class WorkflowPaywallViewDismissalEventTests: TestCase, WorkflowPaywallTes
 
     @MainActor
     func testExitOfferResolvesOriginalDismissalWhenCloseCallbackPresentsModal() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let (controller, offering, exitOfferCount) = try Self.makeExitOfferPresentation()
         let impression = self.expectation(description: "Original paywall impression")
@@ -123,7 +400,6 @@ final class WorkflowPaywallViewDismissalEventTests: TestCase, WorkflowPaywallTes
 
     @MainActor
     func testExitOfferResolvesOriginalDismissalWhenCloseCallbackReplacesHost() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let (controller, offering, exitOfferCount) = try Self.makeExitOfferPresentation()
         let impression = self.expectation(description: "Original paywall impression")
@@ -260,7 +536,6 @@ final class WorkflowPaywallViewDismissalEventTests: TestCase, WorkflowPaywallTes
         readyEvent: String,
         expectedCloseEvents: [String]
     ) async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let fixture = try Self.makeContext(
             singleStepFallbackId: nil,

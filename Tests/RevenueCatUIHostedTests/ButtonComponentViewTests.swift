@@ -24,7 +24,6 @@ import UIKit
 final class ButtonComponentViewTests: TestCase {
 
     func testInlineSheetDisablesNativeActionsWithoutRemovingTheirNavigationSlots() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let coordinator = NativePaywallCloseCoordinator()
         let state = NativeRegistrationTestState()
         let sheet = PaywallComponent.ButtonComponent.Sheet(
@@ -88,7 +87,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testRenderedCarouselsOnlyPublishTheInitialActiveSlidesAction() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         for loops in [false, true] {
             let pages: [PaywallComponent.StackComponent] = (0..<3).map { index in
                 .init(components: [.button(.init(
@@ -129,7 +127,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testOnlyActiveCarouselPageRegistersAcrossLoopCopiesAndNestedCarousels() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let coordinator = NativePaywallCloseCoordinator()
         let state = NativeRegistrationTestState()
         let (window, _) = Self.host(NativeCarouselRegistrationTestView(state: state)
@@ -157,7 +154,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativeRegistrationRefreshesCallbackAndUnregistersWhenRemoved() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let coordinator = NativePaywallCloseCoordinator()
         let state = NativeRegistrationTestState()
         var height: CGFloat = 0
@@ -185,7 +181,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testInactiveWorkflowPageKeepsNativeHeaderCollapsedWithoutRegisteringActions() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let button = PaywallComponent.ButtonComponent(
             action: .navigateBack, stack: Self.makeButtonStack(label: "Close"), useNativeIfPossible: true
         )
@@ -223,7 +218,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testRegisteredNativeButtonRunsItsActionWithoutMountingFallback() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let coordinator = NativePaywallCloseCoordinator()
         var actions = 0
         var fallbackAppearances = 0
@@ -277,7 +271,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativeButtonsDoNotLeaveFlexStackSpacers() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let markers: [PaywallComponent] = ["#FF0000", "#0000FF"].map { color in
             .stack(.init(components: [], size: .init(width: .fixed(20), height: .fixed(20)),
                          backgroundColor: .init(light: .hex(color))))
@@ -332,7 +325,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNestedNativeOnlyWrappersDoNotLeaveSpacingInNormalOrFlexStacks() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let markers: [PaywallComponent] = ["#FF0000", "#0000FF"].map { color in
             .stack(.init(components: [], size: .init(width: .fixed(20), height: .fixed(20)),
                          backgroundColor: .init(light: .hex(color))))
@@ -371,7 +363,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativeWrapperTracksHiddenSecondaryButtonWithoutRemountingRegistration() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let close = PaywallComponent.button(.init(
             action: .navigateBack, stack: Self.makeButtonStack(label: "Close"), useNativeIfPossible: true
         ))
@@ -413,7 +404,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativeHeaderRestoresSafeAreaWhenBodyHeroIsHidden() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let imageURL = try Self.makeHeroImageURL()
         defer { try? FileManager.default.removeItem(at: imageURL) }
         let image = PaywallComponent.image(.init(
@@ -479,7 +469,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNestedWrapperPromotionKeepsRegistrationStableAndRestoresFallback() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let button = PaywallComponent.button(.init(
             action: .navigateBack, stack: Self.makeButtonStack(label: "Close"), useNativeIfPossible: true
         ))
@@ -519,7 +508,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativePromotionPreservesDecoratedAndConditionalWrappers() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let button = PaywallComponent.button(.init(
             action: .navigateBack, stack: Self.makeButtonStack(label: "Close"), useNativeIfPossible: true
         ))
@@ -549,7 +537,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativeHeaderPreservesDecorativeEmptyStacks() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let button = PaywallComponent.button(.init(
             action: .navigateBack, stack: Self.makeButtonStack(label: "Close"), useNativeIfPossible: true
         ))
@@ -585,7 +572,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testCollapsedHiddenHeroRestoresRootBodySafeArea() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let imageURL = try Self.makeHeroImageURL()
         defer { try? FileManager.default.removeItem(at: imageURL) }
         let image = PaywallComponent.image(.init(visible: false, source: .init(light: .init(
@@ -704,7 +690,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativeButtonsDoNotConsumeMainOrFooterStackSpacing() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let marker = PaywallComponent.stack(.init(components: [], size: .init(width: .fill, height: .fixed(20))))
         let stack = PaywallComponent.StackComponent(components: [marker, .button(.init(
             action: .navigateBack, stack: Self.makeButtonStack(label: "Close"), useNativeIfPossible: true
@@ -737,7 +722,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativeHeaderTracksHiddenSiblingsAndPreservesBadgesAcrossOverrides() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         for (hidesStack, hasBadge, hasEmptyText) in [
             (false, false, false), (true, false, false), (false, true, false), (true, true, false),
             (false, false, true)
@@ -801,7 +785,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativeHeaderSameTitleBecomesEmpty() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let sibling = PaywallComponent.text(.init(
             text: "Empty", color: .init(light: .hex("#000000")),
             size: .init(width: .fit(nil), height: .fit(nil)),
@@ -914,8 +897,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativeCloseIsDisabledDuringPurchaseAndRestore() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty,
-                      "Generate with TUIST_UI_TESTS_HOST_APP=true to test native navigation controls.")
         let handler = PurchaseHandler.default()
         let viewModel = try Self.makeViewModel(component: .init(
             name: "close", action: .navigateBack,
@@ -971,13 +952,11 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testFullScreenNativeCloseDismissesAndTracksAnalytics() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty,
-                      "Generate with TUIST_UI_TESTS_HOST_APP=true to test actual modal presentations.")
+        try NativePaywallTestSupport.toolbarItemsAreUIKitControlsOrSkipTest()
         try await self.assertNativeCloseRunsExistingDismissalAndAnalytics(fullScreen: true)
     }
 
     func testWorkflowHeaderBackAndClosePreserveActionsAndAnalytics() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let back = PaywallComponent.ButtonComponent(
             name: "workflow-back", action: .navigateBack,
             stack: Self.makeButtonStack(label: "Back"), useNativeIfPossible: true
@@ -1077,7 +1056,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativeOnlyHeaderCollapsesButDesignedHeaderRemains() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let cases: [(Bool, Bool, CGFloat, CGFloat)] = [
             (true, false, 0, 0), (true, false, 88, 88), (false, false, 0, 100), (true, true, 0, 100)
         ]
@@ -1125,7 +1103,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativeHeaderDoesNotOscillateWhenPaddingLeavesNoWidthForItsTitle() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let button = PaywallComponent.ButtonComponent(
             action: .navigateBack, stack: Self.makeButtonStack(label: "Close"), useNativeIfPossible: true
         )
@@ -1168,7 +1145,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testDecodedNativePreferenceOverridesUpdateBodyAndHeaderWithoutDuplicates() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires the existing UnitTestsHostApp")
         for action in ["navigate_back", "close_workflow"] {
             for header in [false, true] {
                 for base in [nil, false, true] as [Bool?] {
@@ -1188,7 +1164,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testConfigurationPreflightInstallsHostForWindowRevealedButtonAndAncestor() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires the existing UnitTestsHostApp")
         for hiddenAncestor in [false, true] {
             let fixture = try self.nativeOverrideFixture(
                 action: "navigate_back", header: hiddenAncestor, baseNative: true,
@@ -1449,7 +1424,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testNativeButtonInNestedStackBadgeKeepsItsActionRegistered() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let badge = PaywallComponent.Badge(
             style: .overlaid, alignment: .top,
             stack: .init(components: [.button(.init(
@@ -1498,7 +1472,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testEligibilityResolvingPreservesNativeRegistrationAndCarouselState() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         for native in [false, true] {
             let close = PaywallComponent.button(.init(
                 action: .navigateBack, stack: .init(components: [
@@ -1563,7 +1536,6 @@ final class ButtonComponentViewTests: TestCase {
     }
 
     func testPromotingNativeButtonsDoesNotRemountSiblingCarousel() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let dimensions: [PaywallComponent.Dimension] = [
             .vertical(.leading, .start), .horizontal(.center, .start), .zlayer(.center),
             .vertical(.leading, .spaceBetween), .horizontal(.center, .spaceBetween),

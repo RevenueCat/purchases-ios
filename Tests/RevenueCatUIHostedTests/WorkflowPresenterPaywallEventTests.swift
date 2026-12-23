@@ -34,7 +34,6 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
     }
 
     func testReusedPaywallViewControllerIgnoresLateSwiftUIDismissal() async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let suiteName = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -162,7 +161,6 @@ final class WorkflowPresenterPaywallEventTests: TestCase, WorkflowPresenterTestF
         expectedBackdrop: UIColor = .black,
         presentsOverSheet: Bool = false
     ) async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let suiteName = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

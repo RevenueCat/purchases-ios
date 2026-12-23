@@ -318,6 +318,31 @@ extension WorkflowPaywallTestFixtures {
     }
 
     /// Two steps: `step_a` (triggers `step_b` from `continue_button`) and `step_b`. `nil` gating means ungated.
+    static func makeNavigationContext(
+        nextOffering: Offering,
+        actionJSON: String = #"{ "type": "step", "step_id": "step_terminal" }"#,
+        entryCheckpointIdentifier: String? = nil
+    ) throws -> WorkflowContext {
+        let buttonJSON = """
+        { "type": "button", "id": "continue_button",
+          "action": { "type": "close_workflow", "use_native_if_possible": true },
+          "stack": \(Self.stackJSON(components: "[]")) }
+        """
+        let screenJSON = Self.makeScreenJSON().replacingOccurrences(
+            of: Self.stackJSON(components: "[]"), with: Self.stackJSON(components: "[\(buttonJSON)]")
+        )
+        return try Self.makeContext(
+            singleStepFallbackId: "step_terminal",
+            initialScreenJSON: screenJSON,
+            initialStepJSON: Self.workflowStepJSON(
+                id: "step_initial", screenId: "screen_initial",
+                componentId: "continue_button", actionJSON: actionJSON
+            ),
+            terminalScreenJSON: Self.makeScreenJSON(offeringId: nextOffering.identifier),
+            extraOfferings: [nextOffering], entryCheckpointIdentifier: entryCheckpointIdentifier
+        )
+    }
+
     static func makeGatedContext(
         firstGating: String? = nil,
         secondGating: String? = nil,
@@ -530,7 +555,6 @@ extension WorkflowPaywallTestFixtures {
         closesBeforeHiding: Bool = false,
         hidesInCompletionCallback: Bool = false
     ) async throws {
-        try Self.hostingControllerReappearanceWorksOrSkipTest()
         let harness = try WorkflowGateHarness(activeEntitlements: [], operationEntitlements: ["pro"])
         let coordinator = NativePaywallCloseCoordinator()
         let hidePresentation = Atomic<(@MainActor @Sendable () -> Void)?>(nil)

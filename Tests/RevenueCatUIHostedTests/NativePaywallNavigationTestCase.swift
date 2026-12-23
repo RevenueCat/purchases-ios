@@ -20,11 +20,6 @@ import UIKit
 @MainActor
 class NativePaywallNavigationTestCase: TestCase {
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
-    }
-
     func toolbarButtons(in view: UIView) -> [UIButton] {
         NativePaywallTestSupport.controls(of: UIButton.self, in: view)
     }
@@ -78,6 +73,14 @@ enum NativePaywallTestSupport {
     static func controls<T: UIControl>(of type: T.Type, in view: UIView) -> [T] {
         if let control = view as? T { return [control] }
         return view.subviews.flatMap { self.controls(of: type, in: $0) }
+    }
+
+    // Before iOS 26, SwiftUI renders toolbar items as SwiftUI-hosted views rather than UIKit buttons,
+    // so `controls(of:in:)` can't find or trigger them.
+    static func toolbarItemsAreUIKitControlsOrSkipTest() throws {
+        guard #available(iOS 26.0, *) else {
+            throw XCTSkip("SwiftUI toolbar items aren't UIKit controls before iOS 26")
+        }
     }
 }
 

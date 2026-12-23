@@ -34,7 +34,6 @@ final class WorkflowPresenterRestoreDismissalTests: TestCase, WorkflowPresenterT
     }
 
     private func assertRestoreReportsAfterTerminalAnalytics(usesDefaultPresenter: Bool) async throws {
-        try XCTSkipIf(UIApplication.shared.connectedScenes.isEmpty, "Requires UnitTestsHostApp")
         let scene = try XCTUnwrap(
             UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first,
             "Requires UnitTestsHostApp"

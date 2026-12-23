@@ -53,7 +53,6 @@ final class WorkflowPaywallViewReappearanceTests: TestCase, WorkflowPaywallTestF
 
     @MainActor
     private func assertPassedGateSurvivesReappearance(initialBranch: Bool) async throws {
-        try Self.hostingControllerReappearanceWorksOrSkipTest()
         let reads = Atomic(0)
         let info = try CheckpointTestFixtures.customerInfo(activeEntitlements: ["pro"])
         let harness = try WorkflowGateHarness(activeEntitlements: [], gateRead: {
