@@ -532,8 +532,13 @@ extension BasePurchasesTests {
 
         static let referenceDate = Date(timeIntervalSinceReferenceDate: 700000000) // 2023-03-08 20:26:40
 
+        // Atomic because the SDK's health check runs in its own `Task`, concurrently with other backend calls.
+        private let _callOrder: Atomic<[MockBackendOperation]> = .init([])
+        private let _healthReportRequests: Atomic<[String]> = .init([])
+        private let _healthReportAvailabilityRequests: Atomic<[String]> = .init([])
+
         /// Tracks the order in which backend methods are called.
-        var callOrder: [MockBackendOperation] = []
+        var callOrder: [MockBackendOperation] { self._callOrder.value }
 
         convenience init(backendConfig: BackendConfiguration,
                          attributionFetcher: AttributionFetcher,
@@ -578,7 +583,7 @@ extension BasePurchasesTests {
                                       isAppBackgrounded: Bool,
                                       allowComputingOffline: Bool,
                                       completion: @escaping CustomerAPI.CustomerInfoResponseHandler) {
-            self.callOrder.append(.getCustomerInfo)
+            self._callOrder.modify { $0.append(.getCustomerInfo) }
             self.getCustomerInfoCallCount += 1
             self.userID = appUserID
 
@@ -588,10 +593,10 @@ extension BasePurchasesTests {
             }
         }
 
-        var healthReportRequests = [String]()
+        var healthReportRequests: [String] { self._healthReportRequests.value }
         override func healthReportRequest(appUserID: String) async throws -> HealthReport {
-            self.callOrder.append(.healthReport)
-            healthReportRequests += [appUserID]
+            self._callOrder.modify { $0.append(.healthReport) }
+            self._healthReportRequests.modify { $0.append(appUserID) }
 
             return .init(
                 status: .passed,
@@ -602,10 +607,10 @@ extension BasePurchasesTests {
         }
 
         var overrideHealthReportAvailabilityResponse = HealthReportAvailability(reportLogs: true)
-        var healthReportAvailabilityRequests = [String]()
+        var healthReportAvailabilityRequests: [String] { self._healthReportAvailabilityRequests.value }
         override func healthReportAvailabilityRequest(appUserID: String) async throws -> HealthReportAvailability {
-            self.callOrder.append(.healthReportAvailability)
-            healthReportAvailabilityRequests.append(appUserID)
+            self._callOrder.modify { $0.append(.healthReportAvailability) }
+            self._healthReportAvailabilityRequests.modify { $0.append(appUserID) }
 
             return overrideHealthReportAvailabilityResponse
         }
@@ -640,7 +645,7 @@ extension BasePurchasesTests {
                            appUserID: String,
                            containsAttributionData: Bool,
                            completion: @escaping CustomerAPI.CustomerInfoResponseHandler) {
-            self.callOrder.append(.postReceipt)
+            self._callOrder.modify { $0.append(.postReceipt) }
             self.postReceiptDataCalled = true
             self.postReceiptDataCallCount += 1
             self.userID = appUserID
@@ -684,7 +689,7 @@ extension BasePurchasesTests {
                            network: AttributionNetwork,
                            appUserID: String,
                            completion: ((BackendError?) -> Void)? = nil) {
-            self.callOrder.append(.postAttribution)
+            self._callOrder.modify { $0.append(.postAttribution) }
             self.invokedPostAttributionData = true
             self.invokedPostAttributionDataCount += 1
             self.invokedPostAttributionDataParameters = (attributionData, network, appUserID)
