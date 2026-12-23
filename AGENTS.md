@@ -156,20 +156,22 @@ Choose the test that can reproduce the change. Use unit tests for SDK logic, Pay
 ### Preventing flaky tests
 
 - Prefer stable signals, such as callbacks, async results, captured requests, or resulting state, over log assertions.
-- Wait for the expected condition, not merely the first available snapshot or event. Do not use sleeps or timeout increases as synchronization; timeouts should only bound deterministic waits.
+- Wait until the expected condition is met, even if a snapshot or event arrives sooner. Do not use sleeps or timeout increases for synchronization. Use timeouts only to bound deterministic waits.
+- Before asserting that an event was absent, verify that the observer could detect it. For log assertions, check that logging was active and the matcher recognizes a real example.
 - Tests must be order-independent and safe to retry in the same process. Isolate or reset state such as `UserDefaults`, caches, application-support files, app user IDs, subscriber attributes, and singleton state.
 - Prefer structured concurrency. Background work must have clear ownership, preserve priority and cancellation, and expose observable completion.
-- Cleanup must target the exact resource created by the test, be idempotent, and complete before teardown finishes.
+- Cleanup must target the exact resource created by the test, be idempotent, and complete before teardown finishes. If XCTest can block the main thread waiting for cleanup after an interruption, keep that cleanup independent of the main actor.
 - Avoid defaults for parameters that change behavior. If requests are deduplicated, the deduplication key must include every input that can change the request or result.
+
+### Backend integration tests
+
+When adding or moving tests, verify that each concrete class and method runs in [exactly one backend CI test plan](Contributing/TESTING.md#backend-integration-test-plans).
 
 ### StoreKit tests
 
-- Establish StoreKit state before configuring `Purchases`, because configuration starts observers immediately.
-- Prefer the existing helpers in `Tests/StoreKitUnitTests/TestHelpers/StoreKitTestHelpers.swift` over custom polling. Use identity-aware helpers and conditions, such as `verifyUnfinishedTransaction(withId:)` and `waitUntilUnfinishedTransactions(matching:)`, when asserting transaction state.
-- Capture and match the exact transaction ID. For SK2 cleanup, wait for that transaction to appear in `Transaction.unfinished`, finish it, and then wait for the same ID to disappear. Do not treat an initial empty result as stable because StoreKit state can be eventually consistent.
-- For OS-specific failures, particularly on iOS 27, first check `AvailabilityChecks` in `Tests/StoreKitUnitTests/TestHelpers/AvailabilityChecks.swift`. Reuse an existing named condition instead of adding inline version checks; add a new centralized condition only after proving the failure is platform-specific.
-- Keep StoreKit preflight enabled because disabling it can produce invalid environments and unrelated timeouts.
+- Follow the [StoreKit test reliability guide](Contributing/STOREKIT_TESTING.md) when writing, running, debugging or reviewing StoreKit tests.
 - Treat SK1 and SK2 as separate synchronization models unless a helper genuinely supports both lifecycles.
+- For OS-specific failures, particularly on iOS 27, first check `AvailabilityChecks` in `Tests/StoreKitUnitTests/TestHelpers/AvailabilityChecks.swift`. Reuse an existing named condition instead of adding inline version checks; add a new centralized condition only after proving the failure is platform-specific.
 
 ### Performance tests
 
