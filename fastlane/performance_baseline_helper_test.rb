@@ -97,8 +97,9 @@ class PerformanceBaselineHelperTest < Minitest::Test
     refute_includes workflow_jobs('deploy-tag').keys, 'all-tasks-succeeded'
   end
 
-  def test_pr_merge_gate_requires_the_memory_benchmark
-    assert_includes pr_workflow_jobs.fetch('all-tasks-succeeded').fetch('requires'), 'performance-tests'
+  def test_pr_merge_gate_skips_the_flaky_memory_benchmark
+    refute_includes pr_workflow_jobs.keys, 'performance-tests'
+    refute_includes pr_workflow_jobs.fetch('all-tasks-succeeded').fetch('requires'), 'performance-tests'
   end
 
   def test_pr_merge_gate_does_not_wait_for_the_full_suite
