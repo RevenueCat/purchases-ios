@@ -47,6 +47,7 @@ git rm -rf . 2>/dev/null || true
 
 # Copy adapter sources
 cp -a "${ADAPTER_DIR}/." .
+rm -f Package.resolved
 
 # Rewrite Package.swift: replace local path dep with versioned dep
 # sed -i behaves differently on macOS (requires '') vs Linux (no argument)

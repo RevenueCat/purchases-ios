@@ -698,6 +698,7 @@ platform :ios do
     begin
       scan(
         workspace: "Tests/TestingApps/PaywallsTester/PaywallsTester.xcworkspace",
+        disable_package_automatic_updates: true,
         scheme: "PaywallsTester - Live Config",
         destination: "platform=#{platform},name=#{destination}",
         sdk: sdk,
@@ -788,7 +789,7 @@ platform :ios do
         report_formats: [:junit],
         report_path: 'fastlane/test_output/v1-snapshots/tests.xml',
         test: true,
-        xcargs: "-testPlan CI-V1-Snapshots"
+        xcargs: "-testPlan CI-V1-Snapshots -disableAutomaticPackageResolution"
       )
     rescue => e
       snapshots_path = File.expand_path("../Tests/RevenueCatUITests/Templates/__Snapshots__")
@@ -909,6 +910,7 @@ platform :ios do
 
     scan_options = {
       step_name: "scan - iPhone",
+      disable_package_automatic_updates: true,
       device: ENV['SCAN_DEVICE'] || "iPhone 12 (15.2)",
       ensure_devices_found: true,
       scheme: "RevenueCat",
@@ -978,6 +980,7 @@ platform :ios do
 
     scan_options = {
       step_name: "scan - Apple TV",
+      disable_package_automatic_updates: true,
       device: ENV['SCAN_DEVICE'] || "Apple TV",
       ensure_devices_found: true,
       scheme: "RevenueCat",
@@ -1016,6 +1019,7 @@ platform :ios do
 
     scan(
       step_name: "scan - watchOS",
+      disable_package_automatic_updates: true,
       device: ENV['SCAN_DEVICE'] || "Apple Watch Series 10 (46mm)",
       ensure_devices_found: true,
       scheme: "RevenueCat",
@@ -1045,7 +1049,8 @@ platform :ios do
       result_bundle_path: 'fastlane/test_output/revenuecat_admob.xcresult',
       report_formats: [:junit],
       report_path: 'fastlane/test_output/revenuecat_admob/tests.xml',
-      test: true
+      test: true,
+      xcargs: '-disableAutomaticPackageResolution'
     )
   end
 
@@ -1063,7 +1068,8 @@ platform :ios do
       result_bundle_path: 'fastlane/test_output/revenuecat_ads.xcresult',
       report_formats: [:junit],
       report_path: 'fastlane/test_output/revenuecat_ads/tests.xml',
-      test: true
+      test: true,
+      xcargs: '-disableAutomaticPackageResolution'
     )
   end
 
@@ -1075,7 +1081,7 @@ platform :ios do
     destination = ENV['DEVICE'] || "iPhone 14,OS=16.4"
     sdk = ENV['BUILD_SDK'] || 'iphonesimulator'
     test_plan = generate_snapshots ? "CI-Snapshots" : "CI-RevenueCatUI"
-    xcargs = hosted ? "" : "-testPlan #{test_plan}"
+    xcargs = hosted ? "" : "-testPlan #{test_plan} -disableAutomaticPackageResolution"
     output_name = hosted ? 'revenuecatui-hosted' : 'revenuecatui'
     # Xcode 27 can hang in `simctl diagnose` after all tests pass, so jobs running on it
     # opt out of diagnostics collection. watchOS has always needed this.
@@ -1119,7 +1125,7 @@ platform :ios do
       report_formats: [:junit],
       report_path: 'fastlane/test_output/purchases_ui_service_stripped/tests.xml',
       test: true,
-      xcargs: "DEAD_CODE_STRIPPING=YES STRIP_SWIFT_SYMBOLS=YES ONLY_ACTIVE_ARCH=YES"
+      xcargs: "DEAD_CODE_STRIPPING=YES STRIP_SWIFT_SYMBOLS=YES ONLY_ACTIVE_ARCH=YES -disableAutomaticPackageResolution"
     )
   end
 
@@ -1157,7 +1163,8 @@ platform :ios do
         'CODE_SIGN_IDENTITY=""',
         "CODE_SIGNING_REQUIRED=NO",
         "ONLY_ACTIVE_ARCH=YES",
-        "APPLICATION_EXTENSION_API_ONLY=YES"
+        "APPLICATION_EXTENSION_API_ONLY=YES",
+        "-disableAutomaticPackageResolution"
       ].join(" ")
     )
   end
@@ -1816,7 +1823,7 @@ platform :ios do
       scheme: scheme,
       destination: "generic/platform=#{platform}",
       configuration: 'release',
-      xcargs: "CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO ONLY_ACTIVE_ARCH=YES"
+      xcargs: "CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO ONLY_ACTIVE_ARCH=YES -disableAutomaticPackageResolution"
     )
   end
 
@@ -2011,7 +2018,8 @@ platform :ios do
         arch: arch,
         build_settings: {
           'ONLY_ACTIVE_ARCH': 'YES'
-        }
+        },
+        xcargs: '-disableAutomaticPackageResolution'
       )
 
       FileUtils.cp(
@@ -2065,7 +2073,7 @@ platform :ios do
       # Set SKIP_INSTALL and BUILD_LIBRARY_FOR_DISTRIBUTION.
       # See https://developer.apple.com/documentation/xcode/creating-a-multi-platform-binary-framework-bundle#Set-up-the-project
       override_xcargs: true,
-      xcargs: "SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) RC_XCFRAMEWORK'"
+      xcargs: "SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) RC_XCFRAMEWORK' -disableAutomaticPackageResolution"
     )
 
     project_root = File.expand_path("#{File.dirname(__FILE__)}/..")
@@ -2378,6 +2386,7 @@ platform :ios do
     begin
       scan(
         project: "./Tests/v#{major}LoadShedderIntegration/v#{major}LoadShedderIntegration.xcodeproj",
+        disable_package_automatic_updates: true,
         device: ENV['SCAN_DEVICE'] || "iPhone 16 (18.5)",
         scheme: "v#{major}LoadShedderIntegration",
         ensure_devices_found: true,
@@ -2658,6 +2667,7 @@ platform :ios do
 
     build_ios_app(
       workspace: 'RevenueCat.xcworkspace',
+      disable_package_automatic_updates: true,
       scheme: "PurchaseTester",
       destination: "generic/platform=ios",
       xcodebuild_formatter: '',
@@ -2696,6 +2706,7 @@ platform :ios do
 
     build_mac_app(
       workspace: 'RevenueCat.xcworkspace',
+      disable_package_automatic_updates: true,
       scheme: "PurchaseTester",
       destination: 'generic/platform=macOS',
       xcodebuild_formatter: '',
@@ -3363,7 +3374,7 @@ platform :mac do
       test_plan = "CI-RevenueCat"
     end
 
-    xcargs = "-testPlan #{test_plan} CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO"
+    xcargs = "-testPlan #{test_plan} CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO -disableAutomaticPackageResolution"
     # This test plan runs in a random order and some tests are timing sensitive, so an
     # individual failure is usually load on the runner rather than a real regression.
     # `scan` gives the iOS and tvOS lanes 5 retries; this lane drives xcodebuild directly,
