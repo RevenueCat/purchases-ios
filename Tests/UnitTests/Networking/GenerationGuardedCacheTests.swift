@@ -70,6 +70,25 @@ class GenerationGuardedCacheTests: TestCase {
         expect(cache.value(currentGeneration: 3)) == "new"
     }
 
+    func testUpdateOnlyMergesValuesFromTheSameSnapshot() {
+        let cache = GenerationGuardedCache<String, [String]>()
+        let snapshot = GenerationGuardedCacheSnapshot(generation: 2, key: "workflows")
+        cache.store(["current"], for: snapshot)
+
+        let merged = cache.update(for: snapshot) { ($0 ?? []) + ["placement"] }
+        expect(merged) == ["current", "placement"]
+        expect(cache.value(for: snapshot)) == merged
+
+        let changedKey = cache.update(for: .init(generation: 2, key: "other")) { ($0 ?? []) + ["other"] }
+        expect(changedKey) == ["other"]
+        let newer = cache.update(for: .init(generation: 3, key: "other")) { ($0 ?? []) + ["new"] }
+        expect(newer) == ["new"]
+
+        let stale = cache.update(for: snapshot) { _ in ["stale"] }
+        expect(stale).to(beNil())
+        expect(cache.value(currentGeneration: 3)) == ["new"]
+    }
+
     func testClearIfStaleDoesNotClearSameOrNewerGeneration() {
         let cache = GenerationGuardedCache<String, String>()
 

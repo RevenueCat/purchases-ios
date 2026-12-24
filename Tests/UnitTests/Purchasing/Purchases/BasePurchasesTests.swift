@@ -782,6 +782,7 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
     var stubbedHasCommittedConfig = true
     var cacheEpoch: Int { self.invokedClearCacheCount + self.invokedCloseCount }
     var hasInFlightRefresh = false
+    var refreshSequence: Int { self.invokedRefreshRemoteConfigCount }
 
     private(set) var invokedRefreshRemoteConfigCount = 0
     private(set) var invokedRefreshRemoteConfigIfStaleCount = 0

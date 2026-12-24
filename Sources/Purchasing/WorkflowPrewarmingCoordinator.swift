@@ -36,18 +36,30 @@ final class WorkflowPrewarmingCoordinator: Sendable {
     /// Ensures the provider has cached the selected workflows' raw body data before scheduling transient decoding,
     /// URL publication, and asset prewarming.
     /// Only body-data readiness is awaited; decoding and downloads never delay offerings delivery.
-    func schedulePrewarming(offerings: Offerings) async {
+    func schedulePrewarming(
+        offerings: Offerings,
+        additionalOfferingIDs: Set<String> = [],
+        isStillTargeted: @escaping @Sendable (String) -> Bool = { _ in true }
+    ) async {
+        let expectedGeneration = additionalOfferingIDs.isEmpty ? nil : self.workflowsConfigProvider.configGeneration
+        let offeringIDs = [offerings.current?.identifier].compactMap { $0 } + additionalOfferingIDs.sorted()
         let workflowIDsReadyForPrewarming = await self.workflowsConfigProvider.cachePrefetchedWorkflowBodyData(
-            includingOfferingId: offerings.current?.identifier
+            includingOfferingIds: offeringIDs
         )
 
+        // Normal cold starts can commit the first config while caching bodies. A recovered placement,
+        // however, belongs to the specific config that just finished downloading.
+        let generation = self.workflowsConfigProvider.configGeneration
+        if let expectedGeneration, expectedGeneration != generation { return }
         self.operationDispatcher.dispatchOnWorkerThread { [weak self] in
             guard let self else { return }
             guard #available(iOS 15.0, macOS 12.0, watchOS 8.0, tvOS 15.0, *) else { return }
             await self.backgroundPrewarmingLimiter.perform {
+                guard self.workflowsConfigProvider.configGeneration == generation else { return }
                 await self.prewarm(
                     offerings: offerings,
-                    workflowIDsForAssetPrewarming: workflowIDsReadyForPrewarming
+                    workflowIDsForAssetPrewarming: workflowIDsReadyForPrewarming,
+                    isStillTargeted: isStillTargeted
                 )
             }
         }
@@ -69,12 +81,15 @@ final class WorkflowPrewarmingCoordinator: Sendable {
 private extension WorkflowPrewarmingCoordinator {
 
     @available(iOS 15.0, macOS 12.0, watchOS 8.0, tvOS 15.0, *)
-    func prewarm(offerings: Offerings, workflowIDsForAssetPrewarming: [String]) async {
+    func prewarm(
+        offerings: Offerings,
+        workflowIDsForAssetPrewarming: [String],
+        isStillTargeted: @Sendable (String) -> Bool
+    ) async {
         let configGeneration = self.workflowsConfigProvider.configGeneration
         let assetWorkflowIDs = Set(workflowIDsForAssetPrewarming)
-        var handledAssetWorkflowIDs: Set<String> = []
         var resolvedTargetWorkflowIDs: Set<String> = []
-        var targetAssetPrewarmingRequests: [WorkflowAssetPrewarmingRequest] = []
+        var targetAssetPrewarmingRequests: [(String, WorkflowAssetPrewarmingRequest)] = []
         var webBundleBatches: [WebBundleScreenURLBatch] = []
         var publishedWorkflowIDs: [String] = []
 
@@ -83,14 +98,13 @@ private extension WorkflowPrewarmingCoordinator {
                 forOfferingId: offeringId,
                 retryOnMiss: false
             ) else { continue }
-            guard resolvedTargetWorkflowIDs.insert(workflowId).inserted else { continue }
+            // Record even removed targets so the remaining-workflows pass cannot start their downloads.
+            guard resolvedTargetWorkflowIDs.insert(workflowId).inserted,
+                  isStillTargeted(offeringId) else { continue }
 
             let shouldPrewarmAssets = assetWorkflowIDs.contains(workflowId)
                 ? await self.shouldPrepareAssetPrewarming(for: workflowId)
                 : false
-            if shouldPrewarmAssets {
-                handledAssetWorkflowIDs.insert(workflowId)
-            }
             let shouldPublishWebBundles = await self.webBundlePublicationTracker.shouldPublish(
                 workflowId,
                 configGeneration: configGeneration
@@ -106,25 +120,27 @@ private extension WorkflowPrewarmingCoordinator {
                     publishedWorkflowIDs.append(workflowId)
                 }
                 if shouldPrewarmAssets, let paywallCache = self.paywallCache {
-                    targetAssetPrewarmingRequests.append(await paywallCache.makeWorkflowAssetPrewarmingRequest(
+                    let request = await paywallCache.makeWorkflowAssetPrewarmingRequest(
                         workflow: result.workflow,
                         uiConfig: result.uiConfig
-                    ))
+                    )
+                    targetAssetPrewarmingRequests.append((offeringId, request))
                 }
             }
         }
 
+        guard self.workflowsConfigProvider.configGeneration == configGeneration else { return }
         await self.publishTargetWebBundles(
             webBundleBatches,
             workflowIDs: publishedWorkflowIDs,
             configGeneration: configGeneration
         )
 
-        await self.prewarmTargetWorkflowAssets(targetAssetPrewarmingRequests)
+        await self.prewarmTargetWorkflowAssets(targetAssetPrewarmingRequests, isStillTargeted: isStillTargeted)
 
         await self.prewarmRemainingAssetWorkflows(
             workflowIDsForAssetPrewarming,
-            excluding: handledAssetWorkflowIDs
+            excluding: resolvedTargetWorkflowIDs
         )
     }
 
@@ -163,10 +179,14 @@ private extension WorkflowPrewarmingCoordinator {
     }
 
     @available(iOS 15.0, macOS 12.0, watchOS 8.0, tvOS 15.0, *)
-    func prewarmTargetWorkflowAssets(_ requests: [WorkflowAssetPrewarmingRequest]) async {
+    func prewarmTargetWorkflowAssets(
+        _ requests: [(String, WorkflowAssetPrewarmingRequest)],
+        isStillTargeted: @Sendable (String) -> Bool
+    ) async {
         guard let paywallCache else { return }
 
-        for request in requests {
+        // Earlier downloads in this batch may have taken long enough for placements to change.
+        for (offeringID, request) in requests where isStillTargeted(offeringID) {
             guard let task = await paywallCache.startPrewarmingWorkflowAssets(request) else { continue }
             await withTaskCancellationHandler {
                 await task.value

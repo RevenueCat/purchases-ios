@@ -31,6 +31,12 @@ class OfferingsManager {
     private let uiConfigProvider: UiConfigProvider?
     private let sdkSettingsConfigProvider: SDKSettingsConfigProviderType?
     private let workflowAssetPrewarmer: WorkflowAssetPrewarmingType?
+    private let pendingWorkflowPrewarms = Atomic<Set<WorkflowPrewarmKey>>([])
+
+    private struct WorkflowPrewarmKey: Hashable {
+        let refreshSequence: Int
+        let offeringIDs: Set<String>
+    }
 
     private struct WorkflowCheckKey: Hashable {
         let epoch: Int
@@ -509,10 +515,9 @@ private extension OfferingsManager {
                     if checks[key] == check { checks[key] = nil }
                 }
             }
-            guard let deliver else { return }
             guard remoteConfigManager.cacheEpoch == epoch,
                   !Task.isCancelled else {
-                deliver()
+                deliver?()
                 return
             }
 
@@ -522,18 +527,24 @@ private extension OfferingsManager {
                 fresh: freshRequest != nil,
                 manager: remoteConfigManager
             )
-            if let sdkSettingsConfigProvider = self.sdkSettingsConfigProvider {
+            if deliver != nil, let sdkSettingsConfigProvider = self.sdkSettingsConfigProvider {
                 let settings = await sdkSettingsConfigProvider.settings(
                     policy: prewarmInBackground ? .cachedOnly : .fetchIfNeeded
                 )
                 guard remoteConfigManager.cacheEpoch == epoch else {
-                    deliver()
+                    deliver?()
                     return
                 }
                 self.systemInfo.setPreferApplicationLocale(settings.paywalls?.preferApplicationLocale == true)
             }
 
-            if prewarmInBackground { deliver() }
+            if prewarmInBackground { deliver?() }
+            if prewarmInBackground, let offeringIDs = result.offeringIDsToPrewarmAfterRefresh {
+                await self.prewarmAfterRefresh(offeringIDs: offeringIDs, manager: remoteConfigManager, epoch: epoch)
+                return
+            }
+
+            guard let deliver else { return }
             await self.prewarmPaywallData(for: offerings, manager: remoteConfigManager, epoch: epoch)
             if !prewarmInBackground { deliver() }
         }
@@ -548,6 +559,57 @@ private extension OfferingsManager {
         )
         async let uiConfigReady = uiConfigProvider.getUiConfig()
         _ = await (workflowBodyDataReady, uiConfigReady)
+    }
+
+    /// Waits for the in-flight config refresh, then schedules prewarming for previously
+    /// missing workflows that the latest offerings still target.
+    ///
+    /// - Parameters:
+    ///   - offeringIDs: The offering IDs whose workflow mappings were missing.
+    ///   - manager: The remote config manager that owns the refresh.
+    ///   - epoch: The cache epoch captured when the offerings request started.
+    ///     Skip prewarming if the user has changed.
+    private func prewarmAfterRefresh(
+        offeringIDs: Set<String>,
+        manager: RemoteConfigManagerType,
+        epoch: Int
+    ) async {
+        guard let prewarmer = self.workflowAssetPrewarmer else { return }
+        // A 204 can leave the same IDs missing in the same generation. A later repair must have its
+        // own waiter even while the previous prewarm is still caching bodies.
+        let key = WorkflowPrewarmKey(refreshSequence: manager.refreshSequence, offeringIDs: offeringIDs)
+        guard self.pendingWorkflowPrewarms.modify({ $0.insert(key).inserted }) else { return }
+        defer { self.pendingWorkflowPrewarms.modify { $0.remove(key) } }
+
+        guard await manager.committedTopicAfterInFlightRefresh(.workflows) != nil,
+              let latest = self.cachedOfferings,
+              manager.cacheEpoch == epoch else { return }
+
+        // A newer response can already see the mapping and skip recovery. Carry over only the
+        // misses that still need a workflow in the latest current offering, placements or fallback.
+        let targets = offeringIDs.intersection(Self.workflowOfferingIDs(in: latest))
+        guard !targets.isEmpty else { return }
+        await self.schedulePrewarming(prewarmer, offerings: latest, additionalOfferingIDs: targets)
+    }
+
+    /// Placements can change while a workflow body loads or the worker waits, even with the same config.
+    private func schedulePrewarming(
+        _ prewarmer: WorkflowAssetPrewarmingType,
+        offerings: Offerings,
+        additionalOfferingIDs: Set<String>
+    ) async {
+        await prewarmer.schedulePrewarming(
+            offerings: offerings,
+            additionalOfferingIDs: additionalOfferingIDs
+        ) { [deviceCache] id in
+            guard let current = deviceCache.cachedOfferings else { return false }
+            if current === offerings { return true }
+            if additionalOfferingIDs.contains(id) {
+                return Self.workflowOfferingIDs(in: current).contains(id)
+            }
+            // Regular targets can have a workflow even without a paywall marker.
+            return WebBundleURLBatcher.targetOfferingIds(from: current).contains(id)
+        }
     }
 
     private func deliverCachedOfferingsWhenConfigReady(
@@ -576,7 +638,7 @@ private extension OfferingsManager {
         offerings: Offerings
     ) async {
         if let workflowAssetPrewarmer = self.workflowAssetPrewarmer {
-            await workflowAssetPrewarmer.schedulePrewarming(offerings: offerings)
+            await self.schedulePrewarming(workflowAssetPrewarmer, offerings: offerings, additionalOfferingIDs: [])
         } else {
             _ = await remoteConfigManager.awaitTopicAndPrefetchBlobsReady(.workflows)
         }

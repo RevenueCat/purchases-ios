@@ -672,7 +672,13 @@ final class RemoteConfigManagerTests: TestCase {
 
         // A 204 just marked config fresh. Both the network result and the cached read that
         // accompanies presentation must return without waiting for the replacement config.
-        let offeringsManager = try self.makeOfferingsManager()
+        let prewarmer = MockWorkflowAssetPrewarmer()
+        let scheduled = self.expectation(description: "Network and cached reads share one prewarm")
+        prewarmer.onSchedule = { ids in
+            XCTAssertEqual(ids, ["new"])
+            scheduled.fulfill()
+        }
+        let offeringsManager = try self.makeOfferingsManager(prewarmer: prewarmer)
         for _ in 0..<2 {
             let delivered = self.expectation(description: "Offerings available before the config response")
             offeringsManager.offerings(appUserID: Self.appUserID) { result in
@@ -685,7 +691,10 @@ final class RemoteConfigManagerTests: TestCase {
         expect(self.remoteConfigAPI.invokedGetRemoteConfigParameters?.request.fetchContext) == .read
         expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 2
 
+        expect(prewarmer.invokedPrefetchedAssetPrewarmingParameters).to(beEmpty())
         self.remoteConfigAPI.complete(with: .success(.test(container: container)))
+        await self.fulfillment(of: [scheduled], timeout: 1)
+        expect(prewarmer.invokedPrefetchedAssetPrewarmingParameters) == ["new"]
         let provider = WorkflowsConfigProvider(manager: self.manager)
         let resolved = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
         expect(resolved) == "wf-new"
@@ -3830,7 +3839,7 @@ private extension RemoteConfigManagerTests {
         ))
     }
 
-    func makeOfferingsManager() throws -> OfferingsManager {
+    func makeOfferingsManager(prewarmer: WorkflowAssetPrewarmingType? = nil) throws -> OfferingsManager {
         let systemInfo = MockSystemInfo(finishTransactions: true)
         let cache = MockDeviceCache(systemInfo: systemInfo)
         cache.stubbedOfferingCacheStatus = .valid
@@ -3858,7 +3867,8 @@ private extension RemoteConfigManagerTests {
             ),
             diagnosticsTracker: nil,
             remoteConfigManager: self.manager,
-            sdkSettingsConfigProvider: SDKSettingsConfigProvider(manager: self.manager)
+            sdkSettingsConfigProvider: SDKSettingsConfigProvider(manager: self.manager),
+            workflowAssetPrewarmer: prewarmer
         )
     }
 

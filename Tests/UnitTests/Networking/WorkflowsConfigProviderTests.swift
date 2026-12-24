@@ -100,7 +100,7 @@ class WorkflowsConfigProviderTests: TestCase {
         let plain = await self.provider.getWorkflow(workflowId: "wf-plain")
         expect(plain.value?.workflowBlobRef) == "wf-plain-ref"
 
-        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingId: "basic")
+        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: ["basic"])
         async let uiConfigReady = self.uiConfigProvider.getUiConfig()
         _ = await (cachedWorkflowIDs, uiConfigReady)
 
@@ -418,7 +418,7 @@ class WorkflowsConfigProviderTests: TestCase {
             ]) { current, _ in current }
         )
 
-        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingId: "basic")
+        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: ["basic"])
         async let uiConfigReady = self.uiConfigProvider.getUiConfig()
         let (workflowIDsWithCachedBodyData, _) = await (cachedWorkflowIDs, uiConfigReady)
 
@@ -454,7 +454,7 @@ class WorkflowsConfigProviderTests: TestCase {
             ]) { current, _ in current }
         )
 
-        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingId: nil)
+        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: [])
         async let uiConfigReady = self.uiConfigProvider.getUiConfig()
         _ = await (cachedWorkflowIDs, uiConfigReady)
 
@@ -482,7 +482,7 @@ class WorkflowsConfigProviderTests: TestCase {
             ]) { current, _ in current }
         )
 
-        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingId: nil)
+        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: [])
         async let uiConfigReady = self.uiConfigProvider.getUiConfig()
         _ = await (cachedWorkflowIDs, uiConfigReady)
 
@@ -513,7 +513,7 @@ class WorkflowsConfigProviderTests: TestCase {
             ]) { current, _ in current }
         )
 
-        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingId: nil)
+        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: [])
         async let uiConfigReady = self.uiConfigProvider.getUiConfig()
         _ = await (cachedWorkflowIDs, uiConfigReady)
 
@@ -544,13 +544,15 @@ class WorkflowsConfigProviderTests: TestCase {
             ]) { current, _ in current }
         )
 
-        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingId: nil)
+        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: [])
         async let uiConfigReady = self.uiConfigProvider.getUiConfig()
         _ = await (cachedWorkflowIDs, uiConfigReady)
         let ensureAllDownloadedCountAfterFirstCache = self.blobFetcher.invokedEnsureAllDownloadedRefs.count
 
-        _ = await self.provider.cachePrefetchedWorkflowBodyData(includingOfferingId: nil)
+        // The explicitly requested workflow is also marked for prefetch.
+        let ids = await self.provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: ["premium"])
 
+        expect(ids) == ["wf-prefetch"]
         expect(self.provider.cachedWorkflow(forOfferingId: "premium")?.workflow.id) == "wf-prefetch"
         expect(self.blobFetcher.invokedEnsureAllDownloadedRefs.count) == ensureAllDownloadedCountAfterFirstCache
     }
@@ -578,17 +580,54 @@ class WorkflowsConfigProviderTests: TestCase {
             ]) { current, _ in current }
         )
 
-        _ = await self.provider.cachePrefetchedWorkflowBodyData(includingOfferingId: "first")
+        _ = await self.provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: ["first"])
         _ = await self.uiConfigProvider.getUiConfig()
         expect(self.provider.cachedWorkflow(forOfferingId: "first")?.workflow.id) == "wf-first"
         expect(decodeCount.value) == 1
         expect(self.provider.cachedWorkflow(forOfferingId: "second")).to(beNil())
 
-        _ = await self.provider.cachePrefetchedWorkflowBodyData(includingOfferingId: "second")
+        _ = await self.provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: ["second"])
 
         expect(self.provider.cachedWorkflow(forOfferingId: "first")?.workflow.id) == "wf-first"
         expect(self.provider.cachedWorkflow(forOfferingId: "second")?.workflow.id) == "wf-second"
         expect(decodeCount.value) == 2
+    }
+
+    func testConcurrentCurrentAndPlacementPreloadsKeepBothWorkflowsAvailableForAssetPrewarming() async throws {
+        let manager = MockRemoteConfigManager()
+        let provider = WorkflowsConfigProvider(manager: manager)
+        let topic: RemoteConfiguration.ConfigTopic = [
+            "wf-current": .init(blobRef: "current-ref", prefetch: false, content: ["offering_identifier": "current"]),
+            "wf-launch": .init(blobRef: "launch-ref", prefetch: false, content: ["offering_identifier": "launch"])
+        ]
+        manager.stubbedTopics[.workflows] = topic
+        manager.stubbedBlobData[.workflows] = [
+            "wf-current": try Self.workflowJSON(id: "wf-current"),
+            "wf-launch": try Self.workflowJSON(id: "wf-launch")
+        ]
+        manager.stubbedTopics[.uiConfig] = Self.uiConfigTopic
+        manager.stubbedBlobData[.uiConfig] = Self.uiConfigBlobsByItemKey
+
+        // Both callers start with an empty cache. Release their final snapshot checks together.
+        manager.shouldStoreBlobDataCompletion = true
+        async let current = provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: ["current"])
+        async let placement = provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: ["launch"])
+        await expect(manager.invokedBlobDataParameters).toEventually(haveCount(2))
+        let checks = self.expectation(description: "Both preloads are ready to write")
+        checks.expectedFulfillmentCount = 2
+        manager.onTopicReadHeld = { _ in checks.fulfill() }
+        manager.shouldStoreTopicCompletion = true
+        manager.completeStoredBlobReads()
+        await self.fulfillment(of: [checks], timeout: 1)
+        manager.completeStoredTopic(with: topic)
+
+        let (currentIDs, placementIDs) = await (current, placement)
+        expect(currentIDs) == ["wf-current"]
+        expect(placementIDs) == ["wf-launch"]
+        for id in ["wf-current", "wf-launch"] {
+            let result = await provider.decodeCachedWorkflowForAssetPrewarming(workflowId: id)
+            expect(result.value?.workflow.id) == id
+        }
     }
 
     func testCachePrefetchedWorkflowBodyDataRetriesMissingCurrentOfferingBody() async throws {
@@ -605,14 +644,14 @@ class WorkflowsConfigProviderTests: TestCase {
         )
 
         let initiallyCachedWorkflowIDs = await self.provider.cachePrefetchedWorkflowBodyData(
-            includingOfferingId: "current"
+            includingOfferingIds: ["current"]
         )
         _ = await self.uiConfigProvider.getUiConfig()
         expect(initiallyCachedWorkflowIDs).to(beEmpty())
         expect(self.provider.cachedWorkflow(forOfferingId: "current")).to(beNil())
 
         self.blobStore.stubbedData["wf-current-ref"] = try Self.workflowJSON(id: "wf-current")
-        let retriedWorkflowIDs = await self.provider.cachePrefetchedWorkflowBodyData(includingOfferingId: "current")
+        let retriedWorkflowIDs = await self.provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: ["current"])
 
         expect(retriedWorkflowIDs) == ["wf-current"]
         expect(self.provider.cachedWorkflow(forOfferingId: "current")?.workflow.id) == "wf-current"
@@ -662,7 +701,7 @@ class WorkflowsConfigProviderTests: TestCase {
                 "wf-prefetch-ref": try Self.workflowJSON(id: "wf-prefetch")
             ]) { current, _ in current }
         )
-        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingId: nil)
+        async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: [])
         async let uiConfigReady = self.uiConfigProvider.getUiConfig()
         _ = await (cachedWorkflowIDs, uiConfigReady)
     }
@@ -686,7 +725,7 @@ class WorkflowsConfigProviderTests: TestCase {
         mockManager.stubbedBlobData[.uiConfig] = Self.uiConfigBlobsByItemKey
         mockManager.shouldStoreTopicCompletion = true
 
-        async let cachedWorkflowIDs = provider.cachePrefetchedWorkflowBodyData(includingOfferingId: nil)
+        async let cachedWorkflowIDs = provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: [])
         await self.waitUntilTopicRequested(on: mockManager)
         mockManager.configGeneration += 1
         mockManager.completeStoredTopic(with: workflowsTopic)

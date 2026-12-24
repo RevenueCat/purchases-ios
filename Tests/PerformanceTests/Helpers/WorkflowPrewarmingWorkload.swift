@@ -104,7 +104,7 @@ final class WorkflowPrewarmingWorkload {
             }
         )
         for identifier in self.offeringIDs {
-            _ = await provider.cachePrefetchedWorkflowBodyData(includingOfferingId: identifier)
+            _ = await provider.cachePrefetchedWorkflowBodyData(includingOfferingIds: [identifier])
         }
         let config = await uiConfigProvider.getUiConfig()
         _ = try XCTUnwrap(config)

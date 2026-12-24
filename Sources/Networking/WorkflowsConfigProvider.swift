@@ -21,7 +21,7 @@ protocol WorkflowsConfigProviderType: Sendable {
         workflowId: String
     ) async -> Result<WorkflowDataResult, WorkflowResolutionError>
     @discardableResult
-    func cachePrefetchedWorkflowBodyData(includingOfferingId: String?) async -> [String]
+    func cachePrefetchedWorkflowBodyData(includingOfferingIds: [String]) async -> [String]
     func cachedWorkflow(forOfferingId offeringId: String) -> WorkflowDataResult?
 
 }
@@ -52,8 +52,8 @@ enum WorkflowResolutionError: Error, Equatable {
 /// name, that an item's offering id lives in its inline content under `offering_identifier`, and how to
 /// parse a ``PublishedWorkflow``. Everything else is delegated to `RemoteConfigManager`.
 ///
-/// Prefetched workflows—items marked `prefetch` plus the implicitly prefetched current offering's workflow—are
-/// cached as raw body `Data`.
+/// Caches raw body `Data` for the current offering's workflow,
+/// newly resolved placement and fallback workflows, and workflows marked `prefetch`.
 /// Normal reads decode and retain their result lazily. Asset prewarming instead uses a transient decode so it can
 /// discover referenced assets without keeping every prefetched workflow's component graph in memory.
 final class WorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked Sendable {
@@ -163,7 +163,7 @@ final class WorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked Sen
         }
     }
 
-    /// Decodes body data cached by ``cachePrefetchedWorkflowBodyData(includingOfferingId:)`` without retaining the
+    /// Decodes body data cached by ``cachePrefetchedWorkflowBodyData(includingOfferingIds:)`` without retaining the
     /// decoded workflow. The result stays alive only while the asset warmer uses it; an eventual render decodes
     /// normally.
     func decodeCachedWorkflowForAssetPrewarming(
@@ -187,23 +187,23 @@ final class WorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked Sen
         }
     }
 
-    /// Ensures raw body data is cached for workflows marked `prefetch` and for the current offering's workflow.
+    /// Ensures raw body data is cached for workflows marked `prefetch` and the explicitly selected offerings.
     ///
     /// This method never decodes a workflow. It returns only workflow IDs whose body data is available in the
-    /// current config generation, with the included offering's workflow first so `WorkflowManager` can prioritize
+    /// current config generation, with explicitly requested workflows first so `WorkflowManager` can prioritize
     /// its assets. Missing bodies are omitted so one failed download does not prevent the remaining workflows from
     /// proceeding.
-    func cachePrefetchedWorkflowBodyData(includingOfferingId: String?) async -> [String] {
+    func cachePrefetchedWorkflowBodyData(includingOfferingIds: [String]) async -> [String] {
         return await self.readConsistent(
-            { await self.cachePrefetchedWorkflowBodyDataOnce(includingOfferingId: includingOfferingId) },
+            { await self.cachePrefetchedWorkflowBodyDataOnce(includingOfferingIds: includingOfferingIds) },
             fallback: []
         )
     }
 
-    private func cachePrefetchedWorkflowBodyDataOnce(includingOfferingId: String?) async -> [String] {
+    private func cachePrefetchedWorkflowBodyDataOnce(includingOfferingIds: [String]) async -> [String] {
         if let cache = self.currentWorkflowCache(),
-           cache.containsPrefetchedWorkflowBodyData(includingOfferingId: includingOfferingId) {
-            return cache.workflowIDsWhoseBodiesShouldBeCached(includingOfferingId: includingOfferingId)
+           let ids = cache.cachedWorkflowIDsIfComplete(includingOfferingIds: includingOfferingIds) {
+            return ids
         }
         guard let topic = await self.manager.awaitTopicAndPrefetchBlobsReady(.workflows) else { return [] }
         let snapshot = GenerationGuardedCacheSnapshot(
@@ -218,7 +218,7 @@ final class WorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked Sen
         let orderedWorkflowIDsToPrefetch = workflowIDsToPrefetch(
             prefetchedWorkflowIds: prefetchedWorkflowIds,
             offeringIdMap: offeringIdMap,
-            includingOfferingId: includingOfferingId
+            includingOfferingIds: includingOfferingIds
         )
         let workflowIDsWhoseBodiesShouldBeCached = Set(orderedWorkflowIDsToPrefetch)
         let cachedWorkflows = self.prefetchedWorkflowsCache.value(for: snapshot)?.workflows ?? [:]
@@ -236,21 +236,19 @@ final class WorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked Sen
             return []
         }
 
-        // Another concurrent cache operation may have populated more entries while the missing body data was read.
-        // Preserve those entries (and any retained lazy decode results) when merging this result.
-        let latestWorkflows = self.prefetchedWorkflowsCache.value(for: snapshot)?.workflows ?? cachedWorkflows
-        let workflows = latestWorkflows.merging(newWorkflowEntries) { cached, _ in cached }
-        self.prefetchedWorkflowsCache.store(
-            .init(
+        // Current and placement preloads can finish together. Keep both sets of bodies and any retained decodes.
+        let updated = self.prefetchedWorkflowsCache.update(for: snapshot) { current in
+            let workflows = current?.workflows ?? [:]
+            return PrefetchedWorkflowCache(
                 offeringIdMap: offeringIdMap,
                 workflowBlobRefs: workflowBlobRefs,
                 prefetchedWorkflowIds: prefetchedWorkflowIds,
-                workflows: workflows
-            ),
-            for: snapshot
-        )
+                workflows: workflows.merging(newWorkflowEntries) { cached, _ in cached }
+            )
+        }
 
-        return orderedWorkflowIDsToPrefetch.filter { workflows[$0] != nil }
+        guard let updated else { return [] }
+        return orderedWorkflowIDsToPrefetch.filter { updated.workflows[$0] != nil }
     }
 
     func cachedWorkflow(forOfferingId offeringId: String) -> WorkflowDataResult? {
@@ -454,6 +452,15 @@ extension WorkflowsConfigProvider {
         case initialSync(offeringIDs: Set<String>)
         case missing(generation: Int, offeringIDs: Set<String>)
         case superseded
+
+        var offeringIDsToPrewarmAfterRefresh: Set<String>? {
+            switch self {
+            case let .initialSync(ids), let .missing(_, ids):
+                return ids
+            case .useReadinessGate, .superseded:
+                return nil
+            }
+        }
     }
 
     private static let maxMappingReads = 3
@@ -527,14 +534,10 @@ extension WorkflowsConfigProvider {
 private func workflowIDsToPrefetch(
     prefetchedWorkflowIds: [String],
     offeringIdMap: [String: String],
-    includingOfferingId: String?
+    includingOfferingIds: [String]
 ) -> [String] {
-    guard let includingOfferingId,
-          let includedWorkflowId = offeringIdMap[includingOfferingId] else {
-        return prefetchedWorkflowIds
-    }
-
-    return [includedWorkflowId] + prefetchedWorkflowIds.filter { $0 != includedWorkflowId }
+    let included = includingOfferingIds.compactMap { offeringIdMap[$0] }
+    return (included + prefetchedWorkflowIds).deduplicated()
 }
 
 private struct PrefetchedWorkflowCache {
@@ -543,17 +546,13 @@ private struct PrefetchedWorkflowCache {
     let prefetchedWorkflowIds: [String]
     let workflows: [String: LazyPublishedWorkflow]
 
-    func containsPrefetchedWorkflowBodyData(includingOfferingId: String?) -> Bool {
-        return Set(self.workflowIDsWhoseBodiesShouldBeCached(includingOfferingId: includingOfferingId))
-            .isSubset(of: self.workflows.keys)
-    }
-
-    func workflowIDsWhoseBodiesShouldBeCached(includingOfferingId: String?) -> [String] {
-        return workflowIDsToPrefetch(
+    func cachedWorkflowIDsIfComplete(includingOfferingIds: [String]) -> [String]? {
+        let ids = workflowIDsToPrefetch(
             prefetchedWorkflowIds: self.prefetchedWorkflowIds,
             offeringIdMap: self.offeringIdMap,
-            includingOfferingId: includingOfferingId
+            includingOfferingIds: includingOfferingIds
         )
+        return ids.allSatisfy { self.workflows[$0] != nil } ? ids : nil
     }
 }
 

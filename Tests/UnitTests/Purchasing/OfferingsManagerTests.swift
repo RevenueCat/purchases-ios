@@ -1409,15 +1409,25 @@ extension OfferingsManagerTests {
         expect(config.invokedTopicCount) > 0
     }
 
-    func testBackgroundOfferingUpdateRepairsMissingWorkflowWithoutPrewarming() {
+    func testBackgroundOfferingUpdatePreloadsRecoveredPlacementWithoutCompletion() {
         let config = MockRemoteConfigManager()
         config.stubbedTopics[.workflows] = [:]
-        let manager = self.makeManagerForNetworkPaywall(config: config)
-        let requested = self.expectation(description: "New offering triggered config refresh")
-        config.refreshRemoteConfigHandler = { requested.fulfill() }
+        let prewarmer = MockWorkflowAssetPrewarmer()
+        let manager = self.makeManagerForNetworkPaywall(
+            config: config, current: nil, placements: ["app_launch": "launch"], prewarmer: prewarmer
+        )
+        let scheduled = self.expectation(description: "Background refresh preloads the new placement")
+        config.committedTopicAfterInFlightRefreshHandler = { [weak config] _ in
+            config?.configGeneration += 1
+            return ["wf-launch": .init(content: ["offering_identifier": "launch"])]
+        }
+        prewarmer.onSchedule = { ids in
+            XCTAssertEqual(ids, ["launch"])
+            scheduled.fulfill()
+        }
 
         manager.updateOfferingsCache(appUserID: MockData.anyAppUserID, isAppBackgrounded: true, completion: nil)
-        self.wait(for: [requested], timeout: 1)
+        self.wait(for: [scheduled], timeout: 1)
 
         expect(self.mockDeviceCache.cacheOfferingsCount) == 1
         expect(config.invokedRefreshRemoteConfigCount) == 1
@@ -1487,12 +1497,257 @@ extension OfferingsManagerTests {
         expect(config.invokedRefreshRemoteConfigCount) == 0
     }
 
+    func testLaterRepairPreloadsPlacementWhileEarlierPrewarmIsStillCachingBodies() async {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = [:]
+        let prewarmer = MockWorkflowAssetPrewarmer()
+        let manager = self.makeManagerForNetworkPaywall(
+            config: config, current: nil, placements: ["app_launch": "launch"], prewarmer: prewarmer
+        )
+        let first = self.expectation(description: "First prewarm is still caching bodies")
+        let recovered = self.expectation(description: "The second repair preloads the placement")
+        let release = MockAsyncGate()
+        let finished = self.expectation(description: "First prewarm finished")
+        defer { release.open() }
+        config.committedTopicAfterInFlightRefreshHandler = { [weak config] _ in
+            guard let config else { return nil }
+            if config.invokedRefreshRemoteConfigCount == 2 {
+                config.stubbedTopics[.workflows] = ["wf-launch": .init(content: ["offering_identifier": "launch"])]
+                config.configGeneration += 1
+            }
+            return config.stubbedTopics[.workflows]
+        }
+        let started = Atomic(false)
+        prewarmer.onSchedule = { ids in
+            XCTAssertEqual(ids, ["launch"])
+            if !started.getAndSet(true) {
+                first.fulfill()
+                await release.wait()
+                finished.fulfill()
+            } else {
+                recovered.fulfill()
+            }
+        }
+
+        manager.updateOfferingsCache(appUserID: MockData.anyAppUserID, isAppBackgrounded: false, completion: nil)
+        await self.fulfillment(of: [first], timeout: 1)
+        manager.updateOfferingsCache(appUserID: MockData.anyAppUserID, isAppBackgrounded: false, completion: nil)
+        await self.fulfillment(of: [recovered], timeout: 1)
+        release.open()
+        await self.fulfillment(of: [finished], timeout: 1)
+        XCTAssertEqual(config.invokedRefreshRemoteConfigCount, 2)
+        XCTAssertEqual(config.invokedCommittedTopicAfterInFlightRefreshCount, 2)
+        XCTAssertEqual(config.configGeneration, 1)
+    }
+
+    func testRecoveredPlacementStillPreloadsWhenNewOfferingsAlreadySeeTheMapping() async {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = [:]
+        let prewarmer = MockWorkflowAssetPrewarmer()
+        let manager = self.makeManagerForNetworkPaywall(
+            config: config, current: nil, placements: ["app_launch": "launch", "old": "base"], prewarmer: prewarmer
+        )
+        let waiting = self.expectation(description: "First response is waiting for config")
+        let resume = MockAsyncGate()
+        defer { resume.open() }
+        config.committedTopicAfterInFlightRefreshHandler = { [weak config] _ in
+            waiting.fulfill()
+            await resume.wait()
+            return config?.stubbedTopics[.workflows]
+        }
+        let scheduled = self.expectation(description: "The recovered placement is still targeted")
+        prewarmer.onSchedule = { ids in
+            guard !ids.isEmpty else { return }
+            XCTAssertEqual(ids, ["launch"])
+            scheduled.fulfill()
+        }
+
+        manager.updateOfferingsCache(appUserID: MockData.anyAppUserID, isAppBackgrounded: false, completion: nil)
+        await self.fulfillment(of: [waiting], timeout: 1)
+        let original = self.mockDeviceCache.cachedOfferings
+        config.stubbedTopics[.workflows] = [
+            "wf-launch": .init(blobRef: "ref-launch", prefetch: false, content: ["offering_identifier": "launch"])
+        ]
+        config.configGeneration += 1
+        // Only app_launch is still targeted when the first response resumes.
+        self.stubNetworkPaywall(current: nil, placements: ["app_launch": "launch"], fallback: nil)
+        let delivered = self.expectation(description: "Replacement takes the normal mapped path")
+        manager.offerings(appUserID: MockData.anyAppUserID, fetchCurrent: true) { result in
+            XCTAssertNotNil(result.value)
+            delivered.fulfill()
+        }
+        await self.fulfillment(of: [delivered], timeout: 1)
+        XCTAssertFalse(original === self.mockDeviceCache.cachedOfferings)
+        XCTAssertEqual(config.invokedRefreshRemoteConfigCount, 1)
+        resume.open()
+        await self.fulfillment(of: [scheduled], timeout: 1)
+        XCTAssertEqual(prewarmer.invokedPrefetchedAssetPrewarmingParameters, [nil, nil])
+    }
+
+    func testPrewarmingSkipsRefreshAfterIdentityChange() async {
+        await self.checkSkippedPrewarming { config in config.clearCache(forAppUserID: "different-user") }
+    }
+
+    func testPrewarmingSkipsReplacedOfferings() async {
+        await self.checkSkippedPrewarming { [mockDeviceCache] _ in
+            mockDeviceCache?.stubbedOfferings = MockData.makeSampleOfferings()
+        }
+    }
+
+    private func checkSkippedPrewarming(invalidate: @escaping (MockRemoteConfigManager) -> Void) async {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = [:]
+        let prewarmer = MockWorkflowAssetPrewarmer()
+        let manager = self.makeManagerForNetworkPaywall(config: config, prewarmer: prewarmer)
+        let refreshed = self.expectation(description: "Refresh returns a mapping for the old offering")
+        let scheduled = self.expectation(description: "Stale offerings do not schedule downloads")
+        scheduled.isInverted = true
+        prewarmer.onSchedule = { _ in scheduled.fulfill() }
+        config.committedTopicAfterInFlightRefreshHandler = { [weak config] _ in
+            guard let config else { return nil }
+            invalidate(config)
+            config.configGeneration += 1
+            refreshed.fulfill()
+            return ["wf-base": .init(content: ["offering_identifier": "base"])]
+        }
+
+        manager.updateOfferingsCache(appUserID: MockData.anyAppUserID, isAppBackgrounded: false, completion: nil)
+        await self.fulfillment(of: [refreshed], timeout: 1)
+        await self.fulfillment(of: [scheduled], timeout: 0.1)
+    }
+
+    func testPreloadsNewCurrentPaywallAfterRefresh() async throws {
+        try await self.checkPrewarmingAfterRefresh(current: "base", expected: ["base"])
+    }
+
+    func testInitialSyncPreloadsCurrentAndPlacementPaywallsWithoutAnotherRequest() async throws {
+        try await self.checkPrewarmingAfterRefresh(
+            current: "base",
+            placements: ["app_launch": "launch"],
+            initialSync: true,
+            expected: ["base", "launch"]
+        )
+    }
+
+    func testPreloadsNewPlacementPaywallOnceEvenWithoutPrefetchFlag() async throws {
+        try await self.checkPrewarmingAfterRefresh(
+            current: "base",
+            placements: ["app_launch": "launch", "also_launch": "launch"],
+            previouslyMapped: ["base"],
+            expected: ["base", "launch"]
+        )
+    }
+
+    func testPreloadsNewFallbackPaywallWithoutCurrentOffering() async throws {
+        try await self.checkPrewarmingAfterRefresh(current: nil, fallback: "launch", expected: ["launch"])
+    }
+
+    func testDoesNotPreloadAlreadyMappedPlacementWhenCurrentPaywallAppears() async throws {
+        try await self.checkPrewarmingAfterRefresh(
+            current: "base", placements: ["app_launch": "launch"], previouslyMapped: ["launch"], expected: ["base"]
+        )
+    }
+
+    func testQueuedPrewarmSkipsRemovedPlacementAndKeepsCurrentOffering() async throws {
+        try await self.checkPrewarmingAfterRefresh(
+            current: "base",
+            placements: ["app_launch": "launch"],
+            expected: ["base"],
+            beforeWorkerRuns: {
+                self.mockDeviceCache.stubbedOfferings = MockData.makeSampleOfferings(hasPaywallComponents: true)
+            }
+        )
+    }
+
+    private func checkPrewarmingAfterRefresh(
+        current: String?,
+        placements: [String: String?] = [:],
+        fallback: String? = nil,
+        initialSync: Bool = false,
+        previouslyMapped: Set<String> = [],
+        expected: [String],
+        beforeWorkerRuns: () -> Void = {}
+    ) async throws {
+        try requireWorkflowPrewarmingAvailability()
+        let config = MockRemoteConfigManager()
+        let refreshed = RemoteConfiguration.ConfigTopic(uniqueKeysWithValues: ["base", "launch"].map { id in
+            ("wf-\(id)", .init(blobRef: "ref-\(id)", prefetch: false, content: ["offering_identifier": .string(id)]))
+        })
+        if initialSync {
+            config.stubbedHasCommittedConfig = false
+            config.hasInFlightRefresh = true
+        } else {
+            config.stubbedTopics[.workflows] = refreshed.filter {
+                previouslyMapped.contains(String($0.key.dropFirst(3)))
+            }
+        }
+        config.stubbedTopics[.uiConfig] = Self.uiConfigTopic
+        config.stubbedBlobData[.uiConfig] = Self.uiConfigBlobs
+        config.stubbedBlobData[.workflows] = refreshed.keys.reduce(into: [:]) { blobs, id in
+            blobs[id] = Data("""
+                {"id":"\(id)","display_name":"Test","initial_step_id":"step","steps":{},"screens":{}}
+                """.utf8)
+        }
+        let refresh = MockAsyncGate()
+        defer { refresh.open() }
+        config.committedTopicAfterInFlightRefreshHandler = { [weak config] topic in
+            XCTAssertEqual(topic, .workflows)
+            await refresh.wait()
+            config?.hasInFlightRefresh = false
+            config?.stubbedHasCommittedConfig = true
+            config?.stubbedTopics[.workflows] = refreshed
+            config?.configGeneration += 1
+            return refreshed
+        }
+        let queued = self.expectation(description: "Prewarming queued after refresh")
+        let dispatcher = MockOperationDispatcher()
+        dispatcher.shouldInvokeDispatchOnWorkerThreadBlock = false
+        dispatcher.onAsyncWorkerBlockQueued = { queued.fulfill() }
+        let cache = MockPaywallCacheWarming()
+        let provider = WorkflowsConfigProvider(manager: config)
+        let prewarmer = WorkflowManager(
+            workflowsConfigProvider: provider, paywallCache: cache, operationDispatcher: dispatcher,
+            webBundleURLBatcher: MockWebBundleURLBatcher()
+        )
+        let manager = self.makeManagerForNetworkPaywall(
+            config: config, current: current, placements: placements, fallback: fallback, prewarmer: prewarmer
+        )
+        let delivered = self.expectation(description: "Offerings available before refresh completes")
+        manager.offerings(appUserID: MockData.anyAppUserID) { result in
+            XCTAssertNotNil(result.value)
+            delivered.fulfill()
+        }
+        await self.fulfillment(of: [delivered], timeout: 1)
+        expect(cache.invokedPrewarmWorkflowAssetIDs).to(beEmpty())
+        refresh.open()
+        await self.fulfillment(of: [queued], timeout: 1)
+        beforeWorkerRuns()
+        await dispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+
+        expect(cache.invokedPrewarmWorkflowAssetIDs) == expected.map { "wf-\($0)" }
+        XCTAssertEqual(config.invokedRefreshRemoteConfigCount, initialSync ? 0 : 1)
+        for id in expected {
+            expect(provider.cachedWorkflow(forOfferingId: id)?.workflow.id) == "wf-\(id)"
+        }
+    }
+
     private func makeManagerForNetworkPaywall(
         config: MockRemoteConfigManager,
         current: String? = "base",
         placements: [String: String?] = [:],
-        fallback: String? = nil
+        fallback: String? = nil,
+        prewarmer: WorkflowAssetPrewarmingType? = nil
     ) -> OfferingsManager {
+        self.stubNetworkPaywall(current: current, placements: placements, fallback: fallback)
+        return self.makeOfferingsManager(
+            remoteConfigManager: config,
+            offeringsFactory: OfferingsFactory(systemInfo: self.mockSystemInfo),
+            sdkSettingsConfigProvider: SDKSettingsConfigProvider(manager: config),
+            workflowAssetPrewarmer: prewarmer
+        )
+    }
+
+    private func stubNetworkPaywall(current: String?, placements: [String: String?], fallback: String?) {
         var offering = OfferingsResponse.mockResponse.offerings[0]
         offering.hasPaywallComponents = true
         let launch = OfferingsResponse.Offering(
@@ -1512,11 +1767,24 @@ extension OfferingsManagerTests {
             ),
             httpResponseOriginalSource: .mainServer
         ))
-        return self.makeOfferingsManager(
-            remoteConfigManager: config,
-            offeringsFactory: OfferingsFactory(systemInfo: self.mockSystemInfo),
-            sdkSettingsConfigProvider: SDKSettingsConfigProvider(manager: config)
-        )
+    }
+
+    func testRegularPrewarmRechecksTargetsEvenWithoutAPaywallMarker() throws {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = ["wf-base": .init(content: ["offering_identifier": "base"])]
+        let prewarmer = MockWorkflowAssetPrewarmer()
+        let manager = self.makeManagerForNetworkPaywall(config: config, prewarmer: prewarmer)
+        let result = waitUntilValue { completed in
+            manager.offerings(appUserID: MockData.anyAppUserID) { completed($0) }
+        }
+
+        expect(result).to(beSuccess())
+        XCTAssertEqual(config.invokedRefreshRemoteConfigCount, 0)
+        let isStillTargeted = try XCTUnwrap(prewarmer.isStillTargeted.value)
+        self.mockDeviceCache.stubbedOfferings = MockData.makeSampleOfferings()
+        XCTAssertTrue(isStillTargeted("base"))
+        self.mockDeviceCache.stubbedOfferings = nil
+        XCTAssertFalse(isStillTargeted("base"))
     }
 
     func testGetOfferingsSchedulesAssetPrewarmingForCurrentOfferingWorkflow() {

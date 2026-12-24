@@ -16,7 +16,11 @@
 /// data needed to enqueue that work; image/font/video warming and URL publish are fire-and-forget.
 protocol WorkflowAssetPrewarmingType: Sendable {
 
-    func schedulePrewarming(offerings: Offerings) async
+    func schedulePrewarming(
+        offerings: Offerings,
+        additionalOfferingIDs: Set<String>,
+        isStillTargeted: @escaping @Sendable (String) -> Bool
+    ) async
 
 }
 
@@ -34,8 +38,8 @@ protocol WorkflowAssetPrewarmingType: Sendable {
 ///
 /// - **Read path:** `getWorkflow` and `cachedWorkflow` already have a decoded workflow. They schedule its asset
 ///   prewarming while returning that same decoded value to the caller.
-/// - **Body-data path:** ``schedulePrewarming(offerings:)`` first caches raw body
-///   data for workflows marked `prefetch` plus the current offering's workflow. It then transiently decodes those
+/// - **Body-data path:** ``schedulePrewarming(offerings:additionalOfferingIDs:isStillTargeted:)`` first caches raw body
+///   data for prefetch, current and newly resolved workflows. It then transiently decodes those
 ///   workflows on a background worker to discover their web bundles and assets. That decode is never retained in
 ///   `LazyPublishedWorkflow`; the graph is released after those lightweight references are extracted.
 ///
@@ -124,19 +128,27 @@ class WorkflowManager: WorkflowAssetPrewarmingType {
         return workflowId
     }
 
-    /// Ensures the provider has cached the selected workflows' raw body data before scheduling web-bundle publication
-    /// and asset prewarming in the background.
+    /// Caches workflow bodies before scheduling web bundle publication and asset prewarming.
     ///
-    /// The returned body IDs belong to the current config generation and are decoded transiently: the decoded
-    /// graphs are reduced to lightweight URL/font requests without replacing their cached raw body data. A later
-    /// presentation therefore performs the normal retained decode. Web-bundle and asset extraction share that one
-    /// transient decode. Individual failures are ignored so one malformed workflow cannot prevent sibling workflows
-    /// from prewarming or delay offerings delivery. The included offering's workflow is processed first, followed by
-    /// other targeted and prefetched workflows.
+    /// The current offering's workflow takes priority, followed by other targeted and
+    /// prefetched workflows. Decoding and asset downloads run in the background.
     ///
-    /// Only body-data readiness is awaited; decoding and downloads never delay offerings.
-    func schedulePrewarming(offerings: Offerings) async {
-        await self.prewarmingCoordinator.schedulePrewarming(offerings: offerings)
+    /// - Parameters:
+    ///   - offerings: The offerings used to identify the current and targeted workflows.
+    ///   - additionalOfferingIDs: Offering IDs to preload even if their workflows
+    ///     are not marked for prefetch.
+    ///   - isStillTargeted: Checks whether an offering is still targeted before
+    ///     starting its asset downloads.
+    func schedulePrewarming(
+        offerings: Offerings,
+        additionalOfferingIDs: Set<String> = [],
+        isStillTargeted: @escaping @Sendable (String) -> Bool = { _ in true }
+    ) async {
+        await self.prewarmingCoordinator.schedulePrewarming(
+            offerings: offerings,
+            additionalOfferingIDs: additionalOfferingIDs,
+            isStillTargeted: isStillTargeted
+        )
     }
 
 }

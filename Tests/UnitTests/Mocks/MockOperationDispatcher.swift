@@ -110,6 +110,7 @@ class MockOperationDispatcher: OperationDispatcher {
     var invokedDispatchAsyncOnWorkerThread = false
     var invokedDispatchAsyncOnWorkerThreadCount = 0
     var invokedDispatchAsyncOnWorkerThreadDelayParam: JitterableDelay?
+    var onAsyncWorkerBlockQueued: (@Sendable () -> Void)?
     private(set) var dispatchedAsyncWorkerThreadBlocks: [@Sendable () async -> Void] = []
 
     @discardableResult
@@ -126,6 +127,7 @@ class MockOperationDispatcher: OperationDispatcher {
         }
 
         self.dispatchedAsyncWorkerThreadBlocks.append(block)
+        self.onAsyncWorkerBlockQueued?()
 
         if self.shouldInvokeDispatchOnWorkerThreadBlock {
             // We want to wait for the async task to finish before leaving this function

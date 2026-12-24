@@ -32,8 +32,7 @@ final class GenerationGuardedCache<Key: Equatable, Value> {
     func value(for snapshot: GenerationGuardedCacheSnapshot<Key>) -> Value? {
         return self.lock.perform {
             guard let cached = self.cached else { return nil }
-            guard cached.generation == snapshot.generation,
-                  cached.key == snapshot.key else {
+            guard cached.matches(snapshot) else {
                 if cached.generation <= snapshot.generation {
                     self.cached = nil
                 }
@@ -44,9 +43,18 @@ final class GenerationGuardedCache<Key: Equatable, Value> {
     }
 
     func store(_ value: Value, for snapshot: GenerationGuardedCacheSnapshot<Key>) {
-        self.lock.perform {
-            guard snapshot.generation >= (self.cached?.generation ?? Int.min) else { return }
+        _ = self.update(for: snapshot) { _ in value }
+    }
+
+    /// Atomically updates the value for this exact snapshot. Returns nil if a newer generation won.
+    /// The transform runs under the cache lock and must not reenter the cache.
+    func update(for snapshot: GenerationGuardedCacheSnapshot<Key>, _ transform: (Value?) -> Value) -> Value? {
+        return self.lock.perform {
+            guard snapshot.generation >= (self.cached?.generation ?? Int.min) else { return nil }
+            let current = self.cached.flatMap { $0.matches(snapshot) ? $0.value : nil }
+            let value = transform(current)
             self.cached = .init(generation: snapshot.generation, key: snapshot.key, value: value)
+            return value
         }
     }
 
@@ -71,6 +79,10 @@ private extension GenerationGuardedCache {
         let generation: Int
         let key: Key
         let value: Value
+
+        func matches(_ snapshot: GenerationGuardedCacheSnapshot<Key>) -> Bool {
+            return self.generation == snapshot.generation && self.key == snapshot.key
+        }
     }
 
 }

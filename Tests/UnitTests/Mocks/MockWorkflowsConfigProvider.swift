@@ -64,9 +64,9 @@ final class MockWorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked
     private(set) var invokedCachePrefetchedWorkflowBodyDataParameters: [String?] = []
     var stubbedWorkflowIDsWithCachedBodyData: [String] = []
 
-    func cachePrefetchedWorkflowBodyData(includingOfferingId: String?) async -> [String] {
+    func cachePrefetchedWorkflowBodyData(includingOfferingIds: [String]) async -> [String] {
         self.invokedCachePrefetchedWorkflowBodyDataCount += 1
-        self.invokedCachePrefetchedWorkflowBodyDataParameters.append(includingOfferingId)
+        self.invokedCachePrefetchedWorkflowBodyDataParameters.append(includingOfferingIds.first)
         return self.stubbedWorkflowIDsWithCachedBodyData
     }
 
@@ -82,10 +82,19 @@ final class MockWorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked
 
 final class MockWorkflowAssetPrewarmer: WorkflowAssetPrewarmingType, @unchecked Sendable {
 
-    private(set) var invokedPrefetchedAssetPrewarmingParameters: [String?] = []
+    private let scheduled: Atomic<[String?]> = .init([])
+    var invokedPrefetchedAssetPrewarmingParameters: [String?] { self.scheduled.value }
+    var onSchedule: (@Sendable (Set<String>) async -> Void)?
+    let isStillTargeted: Atomic<(@Sendable (String) -> Bool)?> = nil
 
-    func schedulePrewarming(offerings: Offerings) async {
-        self.invokedPrefetchedAssetPrewarmingParameters.append(offerings.current?.identifier)
+    func schedulePrewarming(
+        offerings: Offerings,
+        additionalOfferingIDs: Set<String>,
+        isStillTargeted: @escaping @Sendable (String) -> Bool
+    ) async {
+        self.isStillTargeted.set(isStillTargeted)
+        self.scheduled.modify { $0.append(offerings.current?.identifier) }
+        await self.onSchedule?(additionalOfferingIDs)
     }
 
 }

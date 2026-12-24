@@ -60,6 +60,53 @@ class WorkflowPrewarmingCoordinatorTests: TestCase {
         expect(self.mockPaywallCache.invokedPrewarmWorkflowAssetsCount) == 2
     }
 
+    func testQueuedPlacementPrewarmingStopsWhenConfigChangesBeforeWorkerRuns() async throws {
+        try requireWorkflowPrewarmingAvailability()
+        self.mockProvider.stubbedWorkflowIDsWithCachedBodyData = ["wf-launch"]
+        self.mockProvider.stubbedWorkflowIdForOfferingId = ["launch": "wf-launch"]
+        self.mockProvider.stubbedGetWorkflowResult = ["wf-launch": try Self.workflowDataResult(id: "wf-launch")]
+        let offerings = Self.offerings(
+            placements: .init(fallbackOfferingId: nil, offeringIdsByPlacement: ["app_launch": "launch"])
+        )
+
+        await self.coordinator.schedulePrewarming(offerings: offerings, additionalOfferingIDs: ["launch"])
+        self.mockProvider.configGeneration += 1
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+
+        expect(self.mockProvider.invokedDecodeCachedWorkflowForAssetPrewarmingParameters).to(beEmpty())
+        expect(self.mockPaywallCache.invokedPrewarmWorkflowAssetIDs).to(beEmpty())
+    }
+
+    func testPlacementRemovedDuringFirstDownloadSkipsItsAssetsAndKeepsOtherPrefetches() async throws {
+        try requireWorkflowPrewarmingAvailability()
+        self.mockProvider.stubbedWorkflowIdForOfferingId = ["default": "current", "launch": "placement"]
+        let ids = ["current", "placement", "prefetched"]
+        self.mockProvider.stubbedWorkflowIDsWithCachedBodyData = ids
+        for id in ids {
+            self.mockProvider.stubbedGetWorkflowResult[id] = try Self.workflowDataResult(id: id)
+        }
+        let targets = Atomic<Set<String>>(["default", "launch"])
+        let cache = MockPaywallCacheWarming(onPrewarmWorkflowAssets: { id in
+            if id == "current" { targets.set(["default"]) }
+        })
+        let coordinator = WorkflowPrewarmingCoordinator(
+            workflowsConfigProvider: self.mockProvider,
+            paywallCache: cache,
+            operationDispatcher: self.mockOperationDispatcher,
+            webBundleURLBatcher: self.mockWebBundleURLBatcher
+        )
+        let offerings = Self.offerings(
+            placements: .init(fallbackOfferingId: nil, offeringIdsByPlacement: ["app_launch": "launch"])
+        )
+
+        await coordinator.schedulePrewarming(offerings: offerings, additionalOfferingIDs: ["launch"]) { id in
+            targets.value.contains(id)
+        }
+        await self.mockOperationDispatcher.invokeAllDispatchedAsyncWorkerThreadBlocks()
+
+        XCTAssertEqual(cache.invokedPrewarmWorkflowAssetIDs, ["current", "prefetched"])
+    }
+
     func testScheduleAssetPrewarmingPreservesCurrentFirstOrder() async throws {
         try requireWorkflowPrewarmingAvailability()
         let current = try Self.workflowDataResult(id: "wf_current")
@@ -903,7 +950,7 @@ private final class PriorityWorkflowPrewarmingDecodeProvider: WorkflowsConfigPro
         return .success(result)
     }
 
-    func cachePrefetchedWorkflowBodyData(includingOfferingId: String?) async -> [String] {
+    func cachePrefetchedWorkflowBodyData(includingOfferingIds: [String]) async -> [String] {
         return self.cachedWorkflowIDs
     }
 
@@ -975,7 +1022,7 @@ private final class BlockingWorkflowPrewarmingDecodeProvider: WorkflowsConfigPro
         return .success(self.result)
     }
 
-    func cachePrefetchedWorkflowBodyData(includingOfferingId: String?) async -> [String] {
+    func cachePrefetchedWorkflowBodyData(includingOfferingIds: [String]) async -> [String] {
         return [self.result.workflow.id]
     }
     func cachedWorkflow(forOfferingId offeringId: String) -> WorkflowDataResult? { nil }

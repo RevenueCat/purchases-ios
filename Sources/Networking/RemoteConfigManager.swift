@@ -26,6 +26,9 @@ protocol RemoteConfigManagerType: AnyObject {
     /// A config refresh does not change it. Reads do not require the config lock.
     var cacheEpoch: Int { get }
 
+    /// Identifies each refresh, even if a 204 leaves the config generation unchanged.
+    var refreshSequence: Int { get }
+
     /// Whether a refresh is in progress at the time of the read.
     /// The result can change immediately.
     var hasInFlightRefresh: Bool { get }
@@ -330,6 +333,7 @@ final class NoOpRemoteConfigManager: RemoteConfigManagerType {
     let configGeneration = 0
     var configGenerationIfAvailable: Int? { self.configGeneration }
     let cacheEpoch = 0
+    let refreshSequence = 0
     let hasInFlightRefresh = false
 
     func refreshRemoteConfig(
@@ -427,6 +431,7 @@ final class RemoteConfigManager: RemoteConfigManagerType {
 
     /// Tracks the single config refresh whose completion read APIs may await.
     private var isRefreshing = false
+    private var refreshCount = 0
 
     /// Forces refreshes to report `.appStart` until the session's first config is committed, regardless of the
     /// caller's context, so the backend always sees `app_start` on a fresh app open. Set under `lock` only once config
@@ -490,6 +495,10 @@ final class RemoteConfigManager: RemoteConfigManagerType {
 
     var hasInFlightRefresh: Bool {
         return self.lock.perform { self.isRefreshing }
+    }
+
+    var refreshSequence: Int {
+        return self.lock.perform { self.refreshCount }
     }
 
     var cacheEpoch: Int {
@@ -653,6 +662,7 @@ private extension RemoteConfigManager {
 
             let requestAppUserID = self.identityBoundAppUserID ?? appUserID
             self.isRefreshing = true
+            self.refreshCount += 1
             return .init(
                 epoch: self.cacheEpoch,
                 requestAppUserID: requestAppUserID,
@@ -685,6 +695,7 @@ private extension RemoteConfigManager {
 
             let requestAppUserID = self.identityBoundAppUserID ?? appUserID
             self.isRefreshing = true
+            self.refreshCount += 1
             self.lastRefreshAttemptAt = now
             return .init(
                 epoch: self.cacheEpoch,
