@@ -879,14 +879,23 @@ SWIFT_CLASS_NAMED("Authentication")
 ///
 - (void)identifyCurrentUserAsID:(NSString * _Nonnull)appUserID completion:(void (^ _Nonnull)(RCCustomerInfo * _Nullable, BOOL, NSError * _Nullable))completion;
 /// Log in to the SDK using the provided identity token
-/// warning:
-/// If the SDK is already logged in using a non-anonymous identity,
-/// then a subsequent invocation of this method will <em>link</em> the two identities together.
+/// Logging in moves from an anonymous identity to the new one: it fails if the current identity isn’t anonymous.
+/// To add an identity to the current one, use <code>linkIdentity(_:completion:)</code>. To switch to another identity,
+/// <code>logOut(completion:)</code> first.
 /// \param token The <code>Identity</code> token for the user
 ///
 /// \param completion A handler invoked after logging in has finished.
 ///
 - (void)logInUsingToken:(RCIdentity * _Nonnull)token completion:(void (^ _Nonnull)(RCCustomerInfo * _Nullable, NSError * _Nullable))completion;
+/// Log in to the SDK using the provided identity token, linking it to the current identity
+/// Use this to keep the current user’s purchases and data when they sign in with another identity,
+/// for example when an anonymous user creates an account.
+/// To replace the current identity instead, use <code>logIn(using:completion:)</code>.
+/// \param identity The <code>Identity</code> token to link to the current user. It can’t be anonymous.
+///
+/// \param completion A handler invoked after linking has finished.
+///
+- (void)linkIdentity:(RCIdentity * _Nonnull)identity completion:(void (^ _Nonnull)(RCCustomerInfo * _Nullable, NSError * _Nullable))completion;
 /// Log the current identity out
 /// Invoking this reverts the SDK to an anonymous identity
 /// \param completion A handler invoked after logging out has finished
@@ -894,6 +903,44 @@ SWIFT_CLASS_NAMED("Authentication")
 - (void)logOutWithCompletion:(void (^ _Nullable)(RCCustomerInfo * _Nullable, NSError * _Nullable))completion;
 - (nonnull instancetype)init SWIFT_UNAVAILABLE;
 + (nonnull instancetype)new SWIFT_UNAVAILABLE_MSG("-init is unavailable");
+@end
+
+/// <code>AuthenticationConfiguration</code> can be used while configuring the <code>Purchases</code> instance.
+/// Passing an <code>AuthenticationConfiguration</code> to <code>Configuration/Builder/with(authenticationConfiguration:)</code>
+/// enables token-based authentication: the SDK prefers token-based user sessions for communicating with the
+/// server, and <code>Authentication/logIn(using:completion:)</code> becomes available. Without one, token-based authentication
+/// is disabled.
+/// Create the configuration, set any properties you need, and pass it to the <code>Configuration/Builder</code>:
+/// \code
+/// let authConfiguration = AuthenticationConfiguration()
+/// authConfiguration.keychainAccessGroup = "TEAMID.com.example.shared"
+/// authConfiguration.delegate = authenticationDelegate
+///
+/// Purchases.configure(
+///     with: Configuration.Builder(withAPIKey: apiKey)
+///         .with(authenticationConfiguration: authConfiguration)
+///         .build()
+/// )
+///
+/// \endcodeAll properties are optional; a default <code>AuthenticationConfiguration()</code> is enough to enable token-based
+/// authentication.
+/// The values are copied when the configuration is passed to
+/// <code>Configuration/Builder/with(authenticationConfiguration:)</code>. Changing them afterwards has no effect.
+SWIFT_CLASS_NAMED("AuthenticationConfiguration")
+@interface RCPurchasesAuthenticationConfiguration : NSObject
+/// The Keychain Access Group to use for storing authentication tokens.
+/// Specifiying this value allows tokens to be shared between your app and its extensions.
+@property (nonatomic, copy) NSString * _Nullable keychainAccessGroup;
+/// The delegate to use for reporting authentication status.
+/// Becomes <code>Authentication/delegate</code> when <code>Purchases</code> is configured. Setting it here, instead of after
+/// configuring, means the delegate is in place before the SDK performs any authenticated requests.
+/// warning:
+/// Like <code>Authentication/delegate</code>, the delegate is not retained, so your app must retain a
+/// reference to the delegate to prevent it from being unintentionally deallocated.
+@property (nonatomic, strong) id <RCPurchasesAuthenticationDelegate> _Nullable delegate;
+- (BOOL)isEqual:(id _Nullable)object SWIFT_WARN_UNUSED_RESULT;
+@property (nonatomic, readonly) NSUInteger hash;
+- (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;
 @end
 
 /// The delegate for <code>Authentication</code>, responsible for responding to authentication errors that occur
@@ -1056,15 +1103,22 @@ SWIFT_CLASS_NAMED("Builder")
 /// <code>true</code> is equivalent to <code>DeviceIdentifierCollectionMode/automatic</code> and <code>false</code> to
 /// <code>DeviceIdentifierCollectionMode/functional</code>.
 - (RCConfigurationBuilder * _Nonnull)withAutomaticDeviceIdentifierCollectionEnabled:(BOOL)automaticDeviceIdentifierCollectionEnabled SWIFT_WARN_UNUSED_RESULT SWIFT_DEPRECATED_MSG("Use with(deviceIdentifierCollectionMode:): .automatic for true, .functional for false");
+/// Sets the authentication configuration. This is <em>disabled</em> by default.
+/// Enabling tells the SDK to prefer using token-based user sessions for communicating with the server.
+/// The <code>AuthenticationConfiguration</code> may include extra information to customize how the
+/// SDK behaves.
+- (RCConfigurationBuilder * _Nonnull)withAuthenticationConfiguration:(RCPurchasesAuthenticationConfiguration * _Nonnull)authenticationConfiguration SWIFT_WARN_UNUSED_RESULT;
 /// Set <code>iamEnabled</code>. This is <em>disabled</em> by default.
 /// Enabling tells the SDK to prefer using token-based user sessions for communicating with the server.
 /// seealso:
-/// <code>with(iamEnabled:keychainAccessGroup:)</code>
-- (RCConfigurationBuilder * _Nonnull)withIAMEnabled:(BOOL)iamEnabled SWIFT_WARN_UNUSED_RESULT;
+/// <code>with(authenticationConfiguration:)</code>
+- (RCConfigurationBuilder * _Nonnull)withIAMEnabled:(BOOL)iamEnabled SWIFT_WARN_UNUSED_RESULT SWIFT_DEPRECATED_MSG("Use `with(authenticationConfiguration:)` instead");
 /// Set <code>iamEnabled</code> with a specific keychain access group. This is <em>disabled</em> by default.
 /// Enabling tells the SDK to prefer using token-based user sessions for communicating with the server.
 /// Use the <code>keychainAccessGroup</code> parameter to share tokens between your app and its extensions.
-- (RCConfigurationBuilder * _Nonnull)withIAMEnabled:(BOOL)iamEnabled keychainAccessGroup:(NSString * _Nonnull)keychainAccessGroup SWIFT_WARN_UNUSED_RESULT;
+/// seealso:
+/// <code>with(authenticationConfiguration:)</code>
+- (RCConfigurationBuilder * _Nonnull)withIAMEnabled:(BOOL)iamEnabled keychainAccessGroup:(NSString * _Nonnull)keychainAccessGroup SWIFT_WARN_UNUSED_RESULT SWIFT_DEPRECATED_MSG("Use `with(authenticationConfiguration:)` instead");
 /// Generate a <code>Configuration</code> object given the values configured by this builder.
 - (RCConfiguration * _Nonnull)build SWIFT_WARN_UNUSED_RESULT;
 /// Overrides the preferred locale for RevenueCatUI components.
@@ -3664,6 +3718,11 @@ SWIFT_CLASS_PROPERTY(@property (nonatomic, class, strong) RCPlatformInfo * _Null
 SWIFT_CLASS_NAMED("PlatformInfo")
 @interface RCPlatformInfo : NSObject
 - (nonnull instancetype)initWithFlavor:(NSString * _Nonnull)flavor version:(NSString * _Nonnull)version OBJC_DESIGNATED_INITIALIZER;
+/// \param additionalHeaders sent with every request to RevenueCat.
+/// Headers that the SDK sets take precedence regardless of case. Headers with an invalid name or value,
+/// or whose name appears more than once regardless of case, are ignored.
+///
+- (nonnull instancetype)initWithFlavor:(NSString * _Nonnull)flavor version:(NSString * _Nonnull)version additionalHeaders:(NSDictionary<NSString *, NSString *> * _Nonnull)additionalHeaders OBJC_DESIGNATED_INITIALIZER;
 - (BOOL)isEqual:(id _Nullable)object SWIFT_WARN_UNUSED_RESULT;
 @property (nonatomic, readonly) NSUInteger hash;
 - (nonnull instancetype)init SWIFT_UNAVAILABLE;
@@ -4974,6 +5033,8 @@ SWIFT_CLASS_NAMED("VirtualCurrencies")
 SWIFT_CLASS_NAMED("VirtualCurrency")
 @interface RCVirtualCurrency : NSObject
 /// The customer’s current balance of the virtual currency.
+/// The maximum supported balance is 2,000,000,000 (two billion).
+/// Negative balances are not supported.
 @property (nonatomic, readonly) NSInteger balance;
 /// The virtual currency’s name defined in the RevenueCat dashboard.
 @property (nonatomic, readonly, copy) NSString * _Nonnull name;
