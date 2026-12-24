@@ -99,14 +99,6 @@ final class PaywallPresentationBridge: ObservableObject {
     @MainActor @Published private(set) var workflowPresentationID = UUID()
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
-    private enum DismissalPresentationDecision {
-
-        case pending
-        case allowed
-        case suppressed
-
-    }
-
     @MainActor weak var workflowSourceScene: UIWindowScene?
     @MainActor var isHostedByPaywallViewController = false
     @MainActor var isExitOffer = false
@@ -114,23 +106,21 @@ final class PaywallPresentationBridge: ObservableObject {
     @MainActor var afterWorkflowPresentationSlotRelease: (@MainActor (@escaping @MainActor () -> Void) -> Void)?
     @MainActor
     private var workflowDismissalSource: (@MainActor () -> StandardCheckpointCoordinator.FlowDismissalSource?)?
-    @MainActor private var pendingWorkflowDismissal: (@MainActor (Bool) -> Void)?
-    @MainActor private var dismissalPresentationDecision: DismissalPresentationDecision = .pending
-    @MainActor private var didCompleteWorkflowDismissal = false
+    @MainActor private lazy var dismissalCoordinator = PaywallDismissalCoordinator(
+        presentationID: self.workflowPresentationID
+    )
 
     @MainActor
     func beginWorkflowPresentation() {
         self.clearRenderedWorkflowDismissalSource()
-        self.workflowPresentationID = UUID()
-        self.resetUnconfirmedWorkflowDismissal(for: self.workflowPresentationID)
-        self.didCompleteWorkflowDismissal = false
+        let presentationID = UUID()
+        self.dismissalCoordinator.beginPresentation(presentationID)
+        self.workflowPresentationID = presentationID
     }
 
     @MainActor
     func resetUnconfirmedWorkflowDismissal(for presentationID: UUID) {
-        guard presentationID == self.workflowPresentationID else { return }
-        self.pendingWorkflowDismissal = nil
-        self.dismissalPresentationDecision = .pending
+        self.dismissalCoordinator.reset(for: presentationID)
     }
 
     @MainActor
@@ -163,27 +153,22 @@ final class PaywallPresentationBridge: ObservableObject {
 
     @MainActor
     func stageWorkflowDismissal(for presentationID: UUID, _ work: @escaping @MainActor (Bool) -> Void) {
-        guard presentationID == self.workflowPresentationID,
-              !self.isExitOffer,
-              !self.didCompleteWorkflowDismissal,
-              self.pendingWorkflowDismissal == nil else { return }
-        self.pendingWorkflowDismissal = work
-        self.commitWorkflowDismissalIfReady()
+        guard !self.isExitOffer else { return }
+        self.scheduleWorkflowDismissal(self.dismissalCoordinator.stage(for: presentationID, work))
     }
 
     @MainActor
     func workflowDismissalDidComplete(for presentationID: UUID, allowsPresentation: Bool = true) {
-        guard presentationID == self.workflowPresentationID,
-              self.dismissalPresentationDecision == .pending else { return }
-        self.dismissalPresentationDecision = allowsPresentation ? .allowed : .suppressed
-        self.commitWorkflowDismissalIfReady()
+        let work = self.dismissalCoordinator.confirm(
+            for: presentationID,
+            presentation: allowsPresentation ? .allowed : .suppressed
+        )
+        self.scheduleWorkflowDismissal(work)
     }
 
     @MainActor
     func discardWorkflowDismissal(for presentationID: UUID) {
-        guard presentationID == self.workflowPresentationID else { return }
-        self.resetUnconfirmedWorkflowDismissal(for: presentationID)
-        self.didCompleteWorkflowDismissal = true
+        self.dismissalCoordinator.discard(for: presentationID)
     }
 
     @MainActor
@@ -192,14 +177,8 @@ final class PaywallPresentationBridge: ObservableObject {
     }
 
     @MainActor
-    private func commitWorkflowDismissalIfReady() {
-        // The host can confirm dismissal before SwiftUI calls onDisappear.
-        guard self.dismissalPresentationDecision != .pending,
-              let dismissal = self.pendingWorkflowDismissal else { return }
-        let allowsPresentation = self.dismissalPresentationDecision == .allowed
-        let work = { @MainActor in dismissal(allowsPresentation) }
-        self.pendingWorkflowDismissal = nil
-        self.didCompleteWorkflowDismissal = true
+    private func scheduleWorkflowDismissal(_ work: PaywallDismissalCoordinator.ReadyWork?) {
+        guard let work else { return }
         if let afterRelease = self.afterWorkflowPresentationSlotRelease {
             afterRelease(work)
         } else {
