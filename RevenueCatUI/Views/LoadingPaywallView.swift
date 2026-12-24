@@ -173,7 +173,11 @@ private final class LoadingPaywallPurchases: PaywallPurchasesType {
     )
 
 #if !os(tvOS)
-    func workflow(forOfferingIdentifier offeringID: String) async throws -> WorkflowDataResult {
+    func workflowIDForPresentation(offeringID: String) async throws -> String {
+        throw ErrorCode.configurationError
+    }
+
+    func workflow(forWorkflowIdentifier workflowID: String) async throws -> WorkflowDataResult {
         throw ErrorCode.configurationError
     }
 

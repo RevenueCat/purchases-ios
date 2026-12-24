@@ -48,23 +48,83 @@ class PurchasesWorkflowTests: BasePurchasesTests {
         expect(requestedWorkflowKeys).to(beEmpty())
     }
 
+    func testPresentationResolvesMappingAfterRefreshWithoutLoadingBody() async throws {
+        self.setupPurchases()
+        let config = try XCTUnwrap(self.mockRemoteConfigManager)
+        config.hasInFlightRefresh = true
+        config.stubbedTopics[.workflows] = ["wf-old": .init(content: ["offering_identifier": "old"])]
+        let waits = Atomic<Int>(0)
+        config.onInFlightRefreshWait = { [weak config] in
+            waits.modify { $0 += 1 }
+            config?.stubbedTopics[.workflows]?["wf-new"] = .init(
+                blobRef: "new-ref", content: ["offering_identifier": "new"]
+            )
+            config?.configGeneration += 1
+        }
+
+        let first = try await self.purchases.workflowIDForPresentation(offeringID: "new")
+        XCTAssertEqual(first, "wf-new")
+        XCTAssertEqual(waits.value, 1)
+        XCTAssertFalse(config.invokedBlobDataParameters.contains { $0.topic == .workflows })
+
+        let next = try await self.purchases.workflowIDForPresentation(offeringID: "new")
+        XCTAssertEqual(next, first)
+        XCTAssertEqual(waits.value, 1)
+    }
+
+    func testMissingMappingOnlyWaitsForPresentationAndOnlyOnce() async throws {
+        self.setupPurchases()
+        let config = try XCTUnwrap(self.mockRemoteConfigManager)
+        config.stubbedTopics[.workflows] = [:]
+        let waits = Atomic<Int>(0)
+        config.onInFlightRefreshWait = { waits.modify { $0 += 1 } }
+
+        config.hasInFlightRefresh = true
+        do {
+            _ = try await self.purchases.workflow(forOfferingIdentifier: "missing")
+            XCTFail("Expected an unmapped offering")
+        } catch {
+            XCTAssertTrue(error.isOfferingWithoutWorkflowError)
+        }
+        expect(waits.value) == 0
+
+        do {
+            _ = try await self.purchases.workflowIDForPresentation(offeringID: "missing")
+            XCTFail("Expected an unmapped offering")
+        } catch {
+            XCTAssertTrue(error.isOfferingWithoutWorkflowError)
+        }
+        expect(waits.value) == 1
+    }
+
+    func testCancelledWorkflowLookupDoesNotFallBackToDefaultPaywall() async throws {
+        self.setupPurchases()
+        let config = try XCTUnwrap(self.mockRemoteConfigManager)
+        config.stubbedTopics[.workflows] = [:]
+        let started = self.expectation(description: "Reading the workflow mapping")
+        let read: Atomic<CheckedContinuation<Void, Never>?> = nil
+        config.onCachedTopicRead = { topic in
+            guard topic == .workflows else { return }
+            await withCheckedContinuation { continuation in
+                read.set(continuation)
+                started.fulfill()
+            }
+        }
+        let lookup = Task {
+            try await self.purchases.workflowIDForPresentation(offeringID: "missing")
+        }
+        await self.fulfillment(of: [started], timeout: 1)
+        lookup.cancel()
+        read.value?.resume()
+        do {
+            _ = try await lookup.value
+            XCTFail("Expected cancellation")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+    }
+
     // MARK: - Helpers
-
-    private static let uiConfigTopic: [String: RemoteConfiguration.ConfigItem] = [
-        "app": .init(blobRef: "app-ref", content: [:]),
-        "localizations": .init(blobRef: "localizations-ref", content: [:]),
-        "variable_config": .init(blobRef: "variable-config-ref", content: [:]),
-        "custom_variables": .init(blobRef: "custom-variables-ref", content: [:])
-    ]
-
-    private static let uiConfigBlobs: [String: Data] = [
-        "app": Data(#"{"colors": {}, "fonts": {}}"#.utf8),
-        "localizations": Data(#"{}"#.utf8),
-        "variable_config": Data(
-            #"{"variable_compatibility_map": {}, "function_compatibility_map": {}}"#.utf8
-        ),
-        "custom_variables": Data(#"{}"#.utf8)
-    ]
 
     private static func workflowJSON(id: String) throws -> Data {
         let json = """

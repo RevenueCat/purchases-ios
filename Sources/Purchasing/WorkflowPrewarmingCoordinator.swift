@@ -79,9 +79,10 @@ private extension WorkflowPrewarmingCoordinator {
         var publishedWorkflowIDs: [String] = []
 
         for offeringId in WebBundleURLBatcher.targetOfferingIds(from: offerings) {
-            guard let workflowId = await self.workflowsConfigProvider.workflowId(forOfferingId: offeringId) else {
-                continue
-            }
+            guard let workflowId = await self.workflowsConfigProvider.workflowId(
+                forOfferingId: offeringId,
+                retryOnMiss: false
+            ) else { continue }
             guard resolvedTargetWorkflowIDs.insert(workflowId).inserted else { continue }
 
             let shouldPrewarmAssets = assetWorkflowIDs.contains(workflowId)

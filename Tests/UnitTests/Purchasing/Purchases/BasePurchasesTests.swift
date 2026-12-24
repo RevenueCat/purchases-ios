@@ -735,10 +735,11 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
         let isAppBackgrounded: Bool
     }
 
-    private let stateLock = Lock()
+    private let stateLock: Lock
     private var isDisabledStorage = false
     private var isClosed = false
     private var configGenerationStorage = 0
+    var workflowLookupEpoch: Int { self.invokedClearCacheCount + self.invokedCloseCount }
 
     var isDisabled: Bool {
         get {
@@ -770,7 +771,17 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
             }
         }
     }
+
+    var configGenerationIfAvailable: Int? {
+        guard let generation = self.stateLock.performIfAvailable({ self.configGenerationStorage }) else {
+            return nil
+        }
+        self.onConfigGenerationRead?()
+        return generation
+    }
+
     var stubbedHasCommittedConfig = true
+    var hasInFlightRefresh = false
 
     private(set) var invokedRefreshRemoteConfigCount = 0
     private(set) var invokedRefreshRemoteConfigIfStaleCount = 0
@@ -782,6 +793,10 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
     private(set) var invokedClearCacheAppUserIDs: [String] = []
     var refreshRemoteConfigHandler: (() -> Void)?
     var refreshRemoteConfigIfStaleHandler: (() -> Void)?
+
+    init(stateLock: Lock = Lock()) {
+        self.stateLock = stateLock
+    }
 
     func refreshRemoteConfig(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool) {
         self.refreshRemoteConfigHandler?()
@@ -913,6 +928,15 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
 
     var committedTopicAfterInFlightRefreshHandler:
     ((RemoteConfigTopic) -> RemoteConfiguration.ConfigTopic?)?
+
+    var onInFlightRefreshWait: (() -> Void)?
+
+    func waitForInFlightRefresh(epoch: Int, expectedGeneration: Int) async {
+        guard self.hasInFlightRefresh,
+              self.workflowLookupEpoch == epoch,
+              self.configGeneration == expectedGeneration else { return }
+        self.onInFlightRefreshWait?()
+    }
 
     func committedTopicAfterInFlightRefresh(_ topic: RemoteConfigTopic) async
     -> RemoteConfiguration.ConfigTopic? {

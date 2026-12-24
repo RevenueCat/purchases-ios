@@ -19,6 +19,17 @@ protocol RemoteConfigManagerType: AnyObject {
     /// Monotonically increases whenever committed remote config state is replaced or invalidated.
     var configGeneration: Int { get }
 
+    /// Changes when the manager clears the cache or closes.
+    /// A config refresh does not change it. Reads do not require the config lock.
+    var workflowLookupEpoch: Int { get }
+
+    /// The current config generation, or `nil` if the config lock is unavailable.
+    var configGenerationIfAvailable: Int? { get }
+
+    /// Whether a refresh is in progress at the time of the read.
+    /// The result can change immediately.
+    var hasInFlightRefresh: Bool { get }
+
     /// Whether a remote configuration has been committed and is available to read.
     func hasCommittedConfig() async -> Bool
 
@@ -34,8 +45,12 @@ protocol RemoteConfigManagerType: AnyObject {
     /// reading again. Returns `nil` when the topic is still unavailable after refresh.
     func topic(_ topic: RemoteConfigTopic, policy: RemoteConfigReadPolicy) async -> RemoteConfiguration.ConfigTopic?
 
-    /// Waits for the refresh currently in flight, if any, then returns the latest committed topic.
-    /// Unlike `topic(_:)`, this never starts a refresh.
+    /// Waits for the active refresh only if the initial lookup's identity and config are still current.
+    /// This never starts a refresh. Cancelling the wait leaves the shared refresh running.
+    func waitForInFlightRefresh(epoch: Int, expectedGeneration: Int) async
+
+    /// Returns the latest committed topic after any active refresh, or `nil` if unavailable or cancelled.
+    /// This method never starts a refresh.
     func committedTopicAfterInFlightRefresh(_ topic: RemoteConfigTopic) async
     -> RemoteConfiguration.ConfigTopic?
 
@@ -93,6 +108,7 @@ enum RemoteConfigConsistencyError: Error, Equatable {
 }
 
 extension RemoteConfigManagerType {
+
     func topic(_ topic: RemoteConfigTopic) async -> RemoteConfiguration.ConfigTopic? {
         return await self.topic(topic, policy: .fetchIfNeeded)
     }
@@ -146,10 +162,23 @@ extension RemoteConfigManagerType {
         return nil
     }
 
-    func withCurrentConfigGeneration<T>(_ operation: (Int) -> T?) -> T? {
-        let generation = self.configGeneration
-        guard let value = operation(generation),
-              self.configGeneration == generation else {
+    /// Runs an operation and returns its result if the config generation remains unchanged.
+    /// The operation runs outside the config lock.
+    ///
+    /// - Parameters:
+    ///   - waitForLock: If `true`, wait for the config lock before each generation read.
+    ///     If `false`, return `nil` if either read cannot acquire the lock.
+    ///   - operation: The operation to run with the current config generation.
+    /// - Returns: The operation's result, or `nil` if the generation changes,
+    ///   the lock is unavailable, or the operation returns `nil`.
+    func withCurrentConfigGeneration<T>(waitForLock: Bool = true, _ operation: (Int) -> T?) -> T? {
+        func readGeneration() -> Int? {
+            return waitForLock ? self.configGeneration : self.configGenerationIfAvailable
+        }
+
+        guard let generation = readGeneration(),
+              let value = operation(generation),
+              readGeneration() == generation else {
             return nil
         }
 
@@ -279,6 +308,9 @@ extension RemoteConfigManagerType {
 final class NoOpRemoteConfigManager: RemoteConfigManagerType {
 
     let configGeneration = 0
+    var configGenerationIfAvailable: Int? { self.configGeneration }
+    let workflowLookupEpoch = 0
+    let hasInFlightRefresh = false
 
     func refreshRemoteConfig(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool) {}
 
@@ -291,6 +323,8 @@ final class NoOpRemoteConfigManager: RemoteConfigManagerType {
     func topic(_ topic: RemoteConfigTopic, policy: RemoteConfigReadPolicy) async -> RemoteConfiguration.ConfigTopic? {
         return nil
     }
+
+    func waitForInFlightRefresh(epoch: Int, expectedGeneration: Int) async {}
 
     func committedTopicAfterInFlightRefresh(_ topic: RemoteConfigTopic) async
     -> RemoteConfiguration.ConfigTopic? {
@@ -351,6 +385,7 @@ final class RemoteConfigManager: RemoteConfigManagerType {
     private let blobFetcher: RemoteConfigBlobFetcherType
     private let currentUserProvider: CurrentUserProvider
     private let dateProvider: DateProvider
+    private let onRefreshWaitRegistered: (@Sendable () -> Void)?
     private let cacheDurationInSeconds: (Bool) -> TimeInterval
 
     /// Immutable per-request snapshot chosen under `lock`.
@@ -378,8 +413,10 @@ final class RemoteConfigManager: RemoteConfigManagerType {
     /// Teardown guard that prevents new refresh work after `close()`.
     private var isClosed = false
 
-    /// Incremented when local state is invalidated so late responses from older users/sessions are dropped.
-    private var epoch = 0
+    /// Presentation must capture the current identity without blocking on a config write.
+    private let epochStorage = Atomic(0)
+    private var epoch: Int { self.epochStorage.value }
+    var workflowLookupEpoch: Int { self.epoch }
 
     /// Incremented whenever committed config changes or becomes invalid. Async cache warmers use this
     /// as a stale-write guard so older work cannot repopulate memory after a newer config is active.
@@ -403,11 +440,9 @@ final class RemoteConfigManager: RemoteConfigManagerType {
     /// time separately for refresh requests.
     private var lastRefreshAttemptAt: Date?
 
-    /// Read callers waiting for the current refresh to finish before rereading committed config state.
-    ///
-    /// These continuations carry no result because callers decide what to do by rereading disk state after the
-    /// refresh, clear, close, or failure completes.
-    private var refreshContinuations: [CheckedContinuation<Void, Never>] = []
+    /// Registration and draining happen under the config lock. Cancellation must be able to remove a
+    /// single reader without waiting for a disk write holding that lock.
+    private let refreshContinuationsByID = Atomic<[UUID: CheckedContinuation<Void, Never>]>([:])
     private var configLifecycleObservers: [(RemoteConfigLifecycleEvent) -> Void] = []
 
     init(
@@ -417,6 +452,7 @@ final class RemoteConfigManager: RemoteConfigManagerType {
         blobFetcher: RemoteConfigBlobFetcherType,
         currentUserProvider: CurrentUserProvider,
         dateProvider: DateProvider = DateProvider(),
+        onRefreshWaitRegistered: (@Sendable () -> Void)? = nil,
         cacheDurationInSeconds: @escaping (Bool) -> TimeInterval = { _ in 60 * 5.0 }
     ) {
         self.remoteConfigAPI = remoteConfigAPI
@@ -425,13 +461,22 @@ final class RemoteConfigManager: RemoteConfigManagerType {
         self.blobFetcher = blobFetcher
         self.currentUserProvider = currentUserProvider
         self.dateProvider = dateProvider
+        self.onRefreshWaitRegistered = onRefreshWaitRegistered
         self.cacheDurationInSeconds = cacheDurationInSeconds
+    }
+
+    var hasInFlightRefresh: Bool {
+        return self.lock.perform { self.isRefreshing }
     }
 
     var configGeneration: Int {
         return self.lock.perform {
             self.generation
         }
+    }
+
+    var configGenerationIfAvailable: Int? {
+        return self.lock.performIfAvailable { self.generation }
     }
 
     func topic(_ topic: RemoteConfigTopic, policy: RemoteConfigReadPolicy) async -> RemoteConfiguration.ConfigTopic? {
@@ -492,10 +537,16 @@ final class RemoteConfigManager: RemoteConfigManagerType {
         self.startRefresh(isAppBackgrounded: isAppBackgrounded, requestContext: requestContext)
     }
 
+    func waitForInFlightRefresh(epoch: Int, expectedGeneration: Int) async {
+        _ = await self.awaitInFlightRefresh(.committed(epoch: epoch, expectedGeneration: expectedGeneration))
+    }
+
     func committedTopicAfterInFlightRefresh(_ topic: RemoteConfigTopic) async
     -> RemoteConfiguration.ConfigTopic? {
-        _ = await self.awaitInFlightRefresh()
-        return await self.readCommittedState {
+        guard let epoch = self.currentReadableEpoch() else { return nil }
+        _ = await self.awaitInFlightRefresh(.committed(epoch: epoch, expectedGeneration: nil))
+        guard !Task.isCancelled else { return nil }
+        return await self.readCommittedState(epoch: epoch) {
             await self.committedTopic(topic)
         }
     }
@@ -524,7 +575,7 @@ final class RemoteConfigManager: RemoteConfigManagerType {
 
     func clearCache(forAppUserID appUserID: String) {
         let continuations = self.lock.perform {
-            self.epoch += 1
+            self.epochStorage.increment()
             self.generation += 1
             self.identityBoundAppUserID = appUserID
             self.isRefreshing = false
@@ -539,7 +590,7 @@ final class RemoteConfigManager: RemoteConfigManagerType {
 
     func close() {
         let continuations = self.lock.perform {
-            self.epoch += 1
+            self.epochStorage.increment()
             self.generation += 1
             self.isClosed = true
             self.isRefreshing = false
@@ -884,7 +935,7 @@ private extension RemoteConfigManager {
             return
         }
 
-        if await self.awaitInFlightRefresh() {
+        if await self.awaitInFlightRefresh(.regular) {
             return
         }
 
@@ -903,36 +954,59 @@ private extension RemoteConfigManager {
         ) {
             self.startRefresh(isAppBackgrounded: false, requestContext: requestContext)
         }
-        _ = await self.awaitInFlightRefresh()
+        _ = await self.awaitInFlightRefresh(.regular)
     }
 
-    /// Joins the current refresh if one is active.
-    ///
-    /// Returns `true` only when the caller actually waited on refresh completion. Returning `false` lets callers
-    /// decide whether to start a new refresh attempt.
-    func awaitInFlightRefresh() async -> Bool {
-        var didRegisterWaiter = false
-        await withCheckedContinuation { continuation in
-            didRegisterWaiter = self.lock.perform {
-                guard self.isRefreshing else { return false }
+    enum RefreshReadMode: Sendable {
 
-                self.refreshContinuations.append(continuation)
-                return true
-            }
+        case regular
+        case committed(epoch: Int, expectedGeneration: Int?)
 
-            if !didRegisterWaiter {
-                continuation.resume()
-            }
+    }
+
+    /// Returns whether the reader joined the refresh. Only committed reads can stop waiting independently.
+    func awaitInFlightRefresh(_ mode: RefreshReadMode) async -> Bool {
+        let id = UUID()
+        let cancelWait: @Sendable () -> Void = { [refreshContinuationsByID] in
+            guard case .committed = mode else { return }
+            refreshContinuationsByID.modify { $0.removeValue(forKey: id) }?.resume()
         }
 
-        return didRegisterWaiter
+        var registered = false
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                registered = self.lock.perform {
+                    guard self.isRefreshing else { return false }
+                    if case let .committed(epoch, expectedGeneration) = mode {
+                        guard self.epoch == epoch else { return false }
+                        // A newer config may have been saved between the cache miss and this wait.
+                        if let expectedGeneration, self.generation != expectedGeneration { return false }
+                    }
+                    self.refreshContinuationsByID.modify { $0[id] = continuation }
+                    return true
+                }
+
+                guard registered else {
+                    continuation.resume()
+                    return
+                }
+
+                self.onRefreshWaitRegistered?()
+
+                // Cancellation can precede registration. Only the caller that removes the waiter resumes it.
+                if Task.isCancelled {
+                    cancelWait()
+                }
+            }
+        } onCancel: {
+            cancelWait()
+        }
+        return registered
     }
 
     /// Removes and returns all read waiters so they can be resumed outside the lock.
     func drainRefreshContinuations() -> [CheckedContinuation<Void, Never>] {
-        defer { self.refreshContinuations = [] }
-
-        return self.refreshContinuations
+        return Array(self.refreshContinuationsByID.getAndSet([:]).values)
     }
 
     /// Reads committed state only if the manager remains on the same epoch for the whole operation.
@@ -1078,6 +1152,7 @@ private extension RemoteConfigManager {
             lastRefreshTimeMilliseconds: lastRefreshTime?.millisecondsSince1970
         )
 
+        // A failed write leaves the previous mapping valid for both waiting and future lookups.
         guard self.diskCache.write(persistedConfiguration) else { return false }
 
         if let container {

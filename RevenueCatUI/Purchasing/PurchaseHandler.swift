@@ -799,8 +799,7 @@ extension PurchaseHandler {
 
         do {
             let context = try await self.resolveWorkflowContext(
-                identifier: offering.identifier,
-                presentedOfferingContext: offering.presentedOfferingContext,
+                offering: offering,
                 offerings: offerings,
                 developerProvidedOffering: developerProvidedOffering
             )
@@ -829,18 +828,17 @@ extension PurchaseHandler {
     // Callers gate on remoteConfigEnabled before reaching this point, so this assumes
     // workflows are enabled and always resolves against the workflow endpoint.
     func resolveWorkflowContext(
-        identifier: String,
-        presentedOfferingContext: PresentedOfferingContext?,
+        offering: Offering,
         offerings: Offerings?,
         developerProvidedOffering: Offering?
     ) async throws -> WorkflowContext {
         do {
-            async let fetchResultTask = self.purchases.workflow(forOfferingIdentifier: identifier)
-
-            // Reuse the caller's snapshot if provided; otherwise fetch concurrently with the workflow above.
+            let presentedOfferingContext = offering.presentedOfferingContext
+            // A missing mapping can fall back without waiting for offerings to finish their first config sync.
+            let workflowID = try await self.purchases.workflowIDForPresentation(offeringID: offering.identifier)
+            async let workflow = self.purchases.workflow(forWorkflowIdentifier: workflowID)
             let allOfferings = try await self.resolveOfferings(offerings)
-
-            let fetchResult = try await fetchResultTask
+            let fetchResult = try await workflow
 
             return try Self.makeWorkflowContext(
                 workflow: fetchResult.workflow,
@@ -1563,7 +1561,11 @@ private final class NotConfiguredPurchases: PaywallPurchasesType {
     let configuredStoreEnvironment: ConfiguredStoreEnvironment
 
 #if !os(tvOS)
-    func workflow(forOfferingIdentifier offeringID: String) async throws -> WorkflowDataResult {
+    func workflowIDForPresentation(offeringID: String) async throws -> String {
+        throw ErrorCode.configurationError
+    }
+
+    func workflow(forWorkflowIdentifier workflowID: String) async throws -> WorkflowDataResult {
         throw ErrorCode.configurationError
     }
 

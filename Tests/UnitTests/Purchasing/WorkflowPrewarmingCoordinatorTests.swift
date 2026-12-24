@@ -881,7 +881,7 @@ private final class PriorityWorkflowPrewarmingDecodeProvider: WorkflowsConfigPro
         self.eventLog = eventLog
     }
 
-    func workflowId(forOfferingId offeringId: String) async -> String? {
+    func workflowId(forOfferingId offeringId: String, retryOnMiss: Bool) async -> String? {
         return self.workflowIdByOfferingId[offeringId]
     }
 
@@ -949,7 +949,7 @@ private final class BlockingWorkflowPrewarmingDecodeProvider: WorkflowsConfigPro
         self.workflowIdByOfferingId = workflowIdByOfferingId
     }
 
-    func workflowId(forOfferingId offeringId: String) async -> String? {
+    func workflowId(forOfferingId offeringId: String, retryOnMiss: Bool) async -> String? {
         if let workflowIdByOfferingId {
             return workflowIdByOfferingId[offeringId]
         }

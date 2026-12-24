@@ -215,6 +215,13 @@ public struct PaywallView: View {
         self.entryCheckpointIdentifier = configuration.entryCheckpointIdentifier
     }
 
+    /// SwiftUI cancels the loading task when the paywall disappears. A dependency may still
+    /// return a network error after dismissal, even if it did not throw CancellationError.
+    static func loadingErrorToDisplay(_ error: Error) -> NSError? {
+        guard !Task.isCancelled, !(error is CancellationError) else { return nil }
+        return error as NSError
+    }
+
     // swiftlint:disable:next missing_docs
     public var body: some View {
         // The same offering can open from different checkpoints. A new entry checkpoint needs a fresh navigator.
@@ -458,10 +465,12 @@ private struct PaywallPresentationView: View {
                                 }
 
                                 let paywallData = try await self.loadPaywallData()
+                                guard !Task.isCancelled else { return }
                                 self.offering = paywallData.offering
                                 self.workflowContext = paywallData.workflowContext
-                            } catch let error as NSError {
-                                self.error = error
+                            } catch {
+                                guard let alert = PaywallView.loadingErrorToDisplay(error) else { return }
+                                self.error = alert
                             }
                         }
                 }

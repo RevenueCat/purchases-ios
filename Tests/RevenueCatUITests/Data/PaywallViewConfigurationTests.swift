@@ -197,8 +197,11 @@ final class PaywallViewConfigurationTests: TestCase {
         purchases.offeringsBlock = {
             Self.createOfferings([initialOffering, workflowOffering])
         }
-        purchases.workflowBlock = { offeringIdentifier in
-            expect(offeringIdentifier) == initialOffering.identifier
+        purchases.workflowIDBlock = { offeringID in
+            XCTAssertEqual(offeringID, initialOffering.identifier)
+            return "wf_test"
+        }
+        purchases.workflowBlock = { _ in
             return try Self.createWorkflowDataResult(offeringIdentifier: workflowOffering.identifier)
         }
 
@@ -431,8 +434,11 @@ final class PaywallViewConfigurationTests: TestCase {
                 targeting: .init(revision: 7, ruleId: "targeting_rule_offering_a")
             )
         }
-        purchases.workflowBlock = { offeringIdentifier in
-            expect(offeringIdentifier) == initialOffering.identifier
+        purchases.workflowIDBlock = { offeringID in
+            XCTAssertEqual(offeringID, initialOffering.identifier)
+            return "wf_test"
+        }
+        purchases.workflowBlock = { _ in
             return try Self.createWorkflowDataResult(offeringIdentifier: workflowOffering.identifier)
         }
 
@@ -462,8 +468,11 @@ final class PaywallViewConfigurationTests: TestCase {
         purchases.offeringsBlock = {
             Self.createOfferings([initialOffering, workflowOffering])
         }
-        purchases.workflowBlock = { offeringIdentifier in
-            expect(offeringIdentifier) == initialOffering.identifier
+        purchases.workflowIDBlock = { offeringID in
+            XCTAssertEqual(offeringID, initialOffering.identifier)
+            return "wf_test"
+        }
+        purchases.workflowBlock = { _ in
             return try Self.createWorkflowDataResult(offeringIdentifier: workflowOffering.identifier)
         }
 
@@ -507,8 +516,9 @@ final class PaywallViewConfigurationTests: TestCase {
         purchases.offeringsBlock = {
             Self.createOfferings([initialOffering, workflowOffering])
         }
-        purchases.workflowBlock = { offeringIdentifier in
-            expect(offeringIdentifier) == initialOffering.identifier
+        XCTAssertTrue(initialOffering.hasPaywall)
+        purchases.workflowBlock = { workflowID in
+            XCTAssertEqual(workflowID, "wf_test")
             return try Self.createWorkflowDataResult(offeringIdentifier: workflowOffering.identifier)
         }
 
@@ -633,6 +643,28 @@ final class PaywallViewConfigurationTests: TestCase {
         }
     }
 
+    @MainActor
+    func testPaywallLoadingCancellationDoesNotProduceAnAlert() {
+        XCTAssertNil(PaywallView.loadingErrorToDisplay(CancellationError()))
+    }
+
+    @MainActor
+    func testDismissedPaywallIgnoresLateLoadingErrors() async {
+        let task = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return PaywallView.loadingErrorToDisplay(ErrorCode.networkError)
+        }
+
+        let alert = await task.value
+        XCTAssertNil(alert)
+    }
+
+    @MainActor
+    func testActivePaywallStillDisplaysLoadingErrors() {
+        let error = NSError(domain: "test", code: 123)
+        XCTAssertIdentical(PaywallView.loadingErrorToDisplay(error), error)
+    }
+
     func testResolvePaywallViewDataThrowsOnCancellation() async throws {
         let offering = Self.createOffering(identifier: "offering_a", paywall: nil)
         let purchases = Self.createMockPurchases()
@@ -680,6 +712,33 @@ final class PaywallViewConfigurationTests: TestCase {
         }
     }
 
+    func testMappedWorkflowAndOfferingsLoadConcurrently() async throws {
+        let offering = Self.createOffering(identifier: "offering_a", paywall: nil)
+        let purchases = Self.createMockPurchases()
+        let handler = Self.createPurchaseHandler(purchases: purchases)
+        let started = self.expectation(description: "Both loads started before either finished")
+        started.expectedFulfillmentCount = 2
+        let release = DeferredTask<Void> { }
+
+        purchases.workflowBlock = { workflowID in
+            XCTAssertEqual(workflowID, "wf_test")
+            started.fulfill()
+            try await release.value
+            return try Self.createWorkflowDataResult(offeringIdentifier: offering.identifier)
+        }
+        purchases.offeringsBlock = {
+            started.fulfill()
+            try await release.value
+            return Self.createOfferings(offering)
+        }
+
+        async let result = handler.resolvePaywallViewData(for: .offering(offering), remoteConfigEnabled: true)
+        await self.fulfillment(of: [started], timeout: 1)
+        release.start()
+        let resolved = try await result
+        XCTAssertEqual(resolved.workflowContext?.workflow.id, "wf_test")
+    }
+
     func testResolvePaywallViewDataFallsBackToDefaultPaywallWhenOfferingHasNoWorkflow() async throws {
         // An offering with neither a legacy paywall nor components, whose workflow lookup reports the
         // offering simply has no workflow attached, must fall back to the default paywall (matching
@@ -688,11 +747,16 @@ final class PaywallViewConfigurationTests: TestCase {
         let purchases = Self.createMockPurchases()
         let handler = Self.createPurchaseHandler(purchases: purchases)
 
+        purchases.workflowIDBlock = { offeringID in
+            throw BackendError.offeringHasNoWorkflow(offeringId: offeringID)
+        }
         purchases.offeringsBlock = {
-            Self.createOfferings([offering], currentOfferingID: offering.identifier)
+            XCTFail("A mapping miss must not wait for offerings")
+            throw ErrorCode.configurationError
         }
         purchases.workflowBlock = { _ in
-            throw BackendError.offeringHasNoWorkflow(offeringId: "offering_a")
+            XCTFail("A mapping miss must not load a workflow body")
+            throw ErrorCode.configurationError
         }
 
         let result = try await handler.resolvePaywallViewData(
@@ -872,7 +936,7 @@ private extension PaywallViewConfigurationTests {
     }
 
     static func createMockPurchases() -> MockPurchases {
-        return MockPurchases { _, _, _ in
+        let purchases = MockPurchases { _, _, _ in
             (
                 transaction: nil,
                 customerInfo: TestData.customerInfo,
@@ -884,6 +948,10 @@ private extension PaywallViewConfigurationTests {
         } customerInfo: {
             TestData.customerInfo
         }
+        #if !os(tvOS)
+        purchases.workflowIDBlock = { _ in "wf_test" }
+        #endif
+        return purchases
     }
 
     static func createOfferings(_ offering: Offering) -> Offerings {

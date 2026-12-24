@@ -70,7 +70,7 @@ class WorkflowsConfigProviderTests: TestCase {
             ]
         )
 
-        let workflowId = await self.provider.workflowId(forOfferingId: "premium_annual")
+        let workflowId = await self.provider.workflowId(forOfferingId: "premium_annual", retryOnMiss: false)
         expect(workflowId) == "wf-1"
 
         let result = await self.provider.getWorkflow(workflowId: "wf-1")
@@ -302,7 +302,7 @@ class WorkflowsConfigProviderTests: TestCase {
     func testReturnsNilOfferingMappingWhenNoItemMatches() async {
         self.commit(workflows: ["wf-1": .init(blobRef: "wf-1-ref", content: ["offering_identifier": "other"])])
 
-        let workflowId = await self.provider.workflowId(forOfferingId: "premium_annual")
+        let workflowId = await self.provider.workflowId(forOfferingId: "premium_annual", retryOnMiss: false)
 
         expect(workflowId).to(beNil())
     }
@@ -328,7 +328,7 @@ class WorkflowsConfigProviderTests: TestCase {
             topics: topics
         )
 
-        let workflowId = await self.provider.workflowId(forOfferingId: "premium_annual")
+        let workflowId = await self.provider.workflowId(forOfferingId: "premium_annual", retryOnMiss: false)
 
         expect(workflowId) == "wf-1"
     }
@@ -353,7 +353,7 @@ class WorkflowsConfigProviderTests: TestCase {
             topics: topics
         )
 
-        let result = await self.provider.workflowId(forOfferingId: "shared")
+        let result = await self.provider.workflowId(forOfferingId: "shared", retryOnMiss: false)
         let workflowId = try XCTUnwrap(result)
 
         // Matches Android's last-wins duplicate handling, using stable workflow-id ordering on iOS.
@@ -375,16 +375,16 @@ class WorkflowsConfigProviderTests: TestCase {
     }
 
     func testOfferingIdMapReflectsATopicChangeInsteadOfServingAStaleCachedMap() async throws {
-        // Regression: workflowId(forOfferingId:) caches its offeringId -> workflowId map keyed by the
+        // Regression: workflowId(forOfferingId:retryOnMiss:) caches its offeringId -> workflowId map keyed by the
         // topic snapshot it was built from, to avoid rescanning content on every call. This proves a
         // changed topic (e.g. a resync remapping an offering to a new workflow) invalidates that cache
         // instead of serving the map built from the previous snapshot.
         self.commit(workflows: ["wf-1": .init(blobRef: "wf-1-ref", content: ["offering_identifier": "premium"])])
-        let firstWorkflowId = await self.provider.workflowId(forOfferingId: "premium")
+        let firstWorkflowId = await self.provider.workflowId(forOfferingId: "premium", retryOnMiss: false)
         expect(firstWorkflowId) == "wf-1"
 
         self.commit(workflows: ["wf-2": .init(blobRef: "wf-2-ref", content: ["offering_identifier": "premium"])])
-        let secondWorkflowId = await self.provider.workflowId(forOfferingId: "premium")
+        let secondWorkflowId = await self.provider.workflowId(forOfferingId: "premium", retryOnMiss: false)
         expect(secondWorkflowId) == "wf-2"
     }
 
@@ -425,7 +425,7 @@ class WorkflowsConfigProviderTests: TestCase {
         let cachedPrefetched = self.provider.cachedWorkflow(forOfferingId: "premium")
         let cachedCurrent = self.provider.cachedWorkflow(forOfferingId: "basic")
         let cachedOther = self.provider.cachedWorkflow(forOfferingId: "other")
-        let mappedOther = await self.provider.workflowId(forOfferingId: "other")
+        let mappedOther = await self.provider.workflowId(forOfferingId: "other", retryOnMiss: false)
 
         expect(cachedPrefetched?.workflow.id) == "wf-prefetch"
         expect(cachedCurrent?.workflow.id) == "wf-current"
@@ -620,6 +620,35 @@ class WorkflowsConfigProviderTests: TestCase {
     }
 
     func testCachedPrefetchedWorkflowMissesAfterGenerationInvalidates() async throws {
+        try await self.cachePremiumWorkflow()
+        expect(self.provider.cachedWorkflow(forOfferingId: "premium")).toNot(beNil())
+
+        self.manager.clearCache()
+
+        expect(self.provider.cachedWorkflow(forOfferingId: "premium")).to(beNil())
+    }
+
+    func testCachedWorkflowRejectsGenerationChangeDuringDecoding() async throws {
+        let manager = try XCTUnwrap(self.manager)
+        self.provider = WorkflowsConfigProvider(
+            manager: manager,
+            uiConfigProvider: self.uiConfigProvider,
+            workflowDecoder: { data in
+                let workflow = try JSONDecoder.default.decode(PublishedWorkflow.self, from: data)
+                manager.clearCache()
+                return workflow
+            }
+        )
+        try await self.cachePremiumWorkflow()
+        let generation = manager.configGeneration
+
+        let cached = self.provider.cachedWorkflow(forOfferingId: "premium")
+
+        expect(manager.configGeneration) == generation + 1
+        expect(cached).to(beNil())
+    }
+
+    private func cachePremiumWorkflow() async throws {
         self.commit(
             workflows: [
                 "wf-prefetch": .init(
@@ -636,11 +665,6 @@ class WorkflowsConfigProviderTests: TestCase {
         async let cachedWorkflowIDs = self.provider.cachePrefetchedWorkflowBodyData(includingOfferingId: nil)
         async let uiConfigReady = self.uiConfigProvider.getUiConfig()
         _ = await (cachedWorkflowIDs, uiConfigReady)
-        expect(self.provider.cachedWorkflow(forOfferingId: "premium")).toNot(beNil())
-
-        self.manager.clearCache()
-
-        expect(self.provider.cachedWorkflow(forOfferingId: "premium")).to(beNil())
     }
 
     func testCachePrefetchedWorkflowBodyDataStoresCacheWhenGenerationChangesDuringInitialTopicRead() async throws {

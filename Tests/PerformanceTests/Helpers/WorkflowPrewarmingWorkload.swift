@@ -66,7 +66,7 @@ final class WorkflowPrewarmingWorkload {
         let provider = WorkflowsConfigProvider(manager: self.manager)
         var fingerprint = SHA256()
         for offeringID in self.offeringIDs {
-            let mappedID = await provider.workflowId(forOfferingId: offeringID)
+            let mappedID = await provider.workflowId(forOfferingId: offeringID, retryOnMiss: false)
             let workflowID = try XCTUnwrap(mappedID)
             let body = await self.manager.blobData(for: .workflows, itemKey: workflowID)
             let data = try XCTUnwrap(body)

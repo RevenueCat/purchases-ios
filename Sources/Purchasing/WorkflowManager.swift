@@ -94,7 +94,7 @@ class WorkflowManager: WorkflowAssetPrewarmingType {
     }
 
     func workflowId(forOfferingId offeringId: String) async -> String? {
-        return await self.workflowsConfigProvider.workflowId(forOfferingId: offeringId)
+        return await self.workflowsConfigProvider.workflowId(forOfferingId: offeringId, retryOnMiss: false)
     }
 
     func cachedWorkflow(forOfferingId offeringId: String) -> WorkflowDataResult? {
@@ -106,18 +106,22 @@ class WorkflowManager: WorkflowAssetPrewarmingType {
         return result
     }
 
-    /// Resolves `offeringId` to its workflow for `Purchases.workflow(forOfferingIdentifier:)`. Fails
-    /// fast when the offering has no mapped workflow: the config path has no lazy offering→workflow
-    /// conversion, so a missing mapping means the offering simply has no workflow attached. It surfaces
-    /// a distinct `offeringHasNoWorkflow` error (instead of a guaranteed-miss fetch by offering id) so
-    /// the paywall can fall back to the offering's own paywall / the default paywall. A mapped workflow
-    /// that fails to resolve still throws `workflowNotFound` and surfaces. Mirrors purchases-android's
-    /// `presentWorkflow` (#3760).
     func getWorkflow(forOfferingId offeringId: String) async throws -> WorkflowDataResult {
-        guard let workflowId = await self.workflowId(forOfferingId: offeringId) else {
+        let workflowId = try await self.resolveWorkflowID(forOfferingId: offeringId, retryOnMiss: false)
+        return try await self.getWorkflow(workflowId: workflowId)
+    }
+
+    /// Only a missing mapping allows the default paywall. Failures loading a mapped workflow still surface.
+    func resolveWorkflowID(forOfferingId offeringId: String, retryOnMiss: Bool) async throws -> String {
+        let workflowId = await self.workflowsConfigProvider.workflowId(
+            forOfferingId: offeringId,
+            retryOnMiss: retryOnMiss
+        )
+        try Task.checkCancellation()
+        guard let workflowId else {
             throw BackendError.offeringHasNoWorkflow(offeringId: offeringId)
         }
-        return try await self.getWorkflow(workflowId: workflowId)
+        return workflowId
     }
 
     /// Ensures the provider has cached the selected workflows' raw body data before scheduling web-bundle publication

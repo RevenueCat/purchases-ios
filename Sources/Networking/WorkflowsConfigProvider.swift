@@ -13,7 +13,8 @@ protocol WorkflowsConfigProviderType: Sendable {
 
     var configGeneration: Int { get }
 
-    func workflowId(forOfferingId offeringId: String) async -> String?
+    /// Presentation retries a missing mapping after an in-flight refresh. Other callers pass `false`.
+    func workflowId(forOfferingId offeringId: String, retryOnMiss: Bool) async -> String?
     func workflowIds() async -> [String]
     func getWorkflow(workflowId: String) async -> Result<WorkflowDataResult, WorkflowResolutionError>
     func decodeCachedWorkflowForAssetPrewarming(
@@ -72,25 +73,35 @@ final class WorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked Sen
         PrefetchedWorkflowCache
     >()
 
+    private let timeoutScheduler: RefreshTimeoutScheduler
+
     var configGeneration: Int { self.manager.configGeneration }
 
     init(
         manager: RemoteConfigManagerType,
         uiConfigProvider: UiConfigProvider? = nil,
+        timeoutScheduler: RefreshTimeoutScheduler = .live,
         workflowDecoder: @escaping WorkflowDecoder = WorkflowsConfigProvider.decodeWorkflow
     ) {
         self.manager = manager
         self.uiConfigProvider = uiConfigProvider ?? UiConfigProvider(manager: manager)
+        self.timeoutScheduler = timeoutScheduler
         self.workflowDecoder = workflowDecoder
     }
 
     /// Resolves `offeringId` to its workflow id via an offeringId → workflowId map built from the
     /// `workflows` topic's inline content, rebuilt only when the topic itself has changed.
-    /// `content` keys go through `JSONDecoder`'s `.convertFromSnakeCase`, so the wire field
-    /// Topic metadata keys are kept in their snake_case wire format.
-    func workflowId(forOfferingId offeringId: String) async -> String? {
-        guard let topic = await self.manager.topic(.workflows) else { return nil }
+    func workflowId(forOfferingId offeringId: String, retryOnMiss: Bool) async -> String? {
+        guard retryOnMiss else {
+            let policy: RemoteConfigReadPolicy = self.manager.hasInFlightRefresh ? .cachedOnly : .fetchIfNeeded
+            let topic = await self.manager.topic(.workflows, policy: policy)
+            return topic.flatMap { self.workflowId(forOfferingId: offeringId, in: $0) }
+        }
 
+        return await self.workflowIdBeforeDeadline(forOfferingId: offeringId)
+    }
+
+    private func workflowId(forOfferingId offeringId: String, in topic: RemoteConfiguration.ConfigTopic) -> String? {
         if let cached = self.cachedOfferingIdMap.value, cached.topic == topic {
             return cached.map[offeringId]
         }
@@ -101,7 +112,7 @@ final class WorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked Sen
     }
 
     /// Every workflow in the `workflows` topic, including ones that claim no offering and so are
-    /// unreachable through ``workflowId(forOfferingId:)``.
+    /// unreachable through ``workflowId(forOfferingId:retryOnMiss:)``.
     func workflowIds() async -> [String] {
         return await self.manager.topic(.workflows)?.keys.sorted() ?? []
     }
@@ -243,7 +254,8 @@ final class WorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked Sen
     }
 
     func cachedWorkflow(forOfferingId offeringId: String) -> WorkflowDataResult? {
-        return self.manager.withCurrentConfigGeneration { generation in
+        // The first frame runs on the main thread. A busy cache falls back to async loading.
+        return self.manager.withCurrentConfigGeneration(waitForLock: false) { generation in
             guard let cache = self.currentWorkflowCache(currentGeneration: generation) else { return nil }
             let workflowId = self.resolvedWorkflowId(forOfferingId: offeringId, in: cache)
             guard let uiConfig = self.uiConfigProvider.cachedUiConfig(currentGeneration: generation),
@@ -371,6 +383,62 @@ final class WorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked Sen
 }
 
 extension WorkflowsConfigProvider {
+
+    /// Keep the monotonic clock and the queue that interprets its deadlines together.
+    struct RefreshTimeoutScheduler: Sendable {
+        let clock: ClockType
+        let schedule: @Sendable (DispatchTime, @escaping @Sendable () -> Void) -> Void
+
+        static let live = Self(clock: Clock.default) { deadline, action in
+            DispatchQueue.global().asyncAfter(deadline: deadline, execute: action)
+        }
+    }
+
+    private func workflowIdBeforeDeadline(forOfferingId offeringId: String) async -> String? {
+        // Even the first cache read can block behind a write. End this reader at the deadline without
+        // waiting for a blocked task to unwind or cancelling the shared refresh.
+        let deadline = self.timeoutScheduler.clock.currentTime + Self.mappingRefreshTimeout
+        let epoch = self.manager.workflowLookupEpoch
+        let result = AsyncStream<String> { continuation in
+            let lookup = Task {
+                defer { continuation.finish() }
+                if let id = await self.presentationWorkflowId(forOfferingId: offeringId, epoch: epoch),
+                   self.manager.workflowLookupEpoch == epoch,
+                   self.timeoutScheduler.clock.currentTime < deadline {
+                    continuation.yield(id)
+                }
+            }
+            continuation.onTermination = { _ in lookup.cancel() }
+            self.timeoutScheduler.schedule(deadline) { continuation.finish() }
+        }
+        var iterator = result.makeAsyncIterator()
+        return await iterator.next()
+    }
+
+    private func presentationWorkflowId(forOfferingId offeringId: String, epoch: Int) async -> String? {
+        // A write can start during the read. Only use the cached mapping if it still belongs to this config.
+        let generation = self.manager.configGeneration
+        guard !Task.isCancelled else { return nil }
+        if let topic = await self.manager.topic(.workflows, policy: .cachedOnly),
+           let id = self.workflowId(forOfferingId: offeringId, in: topic),
+           self.manager.configGeneration == generation {
+            return id
+        }
+
+        guard !Task.isCancelled else { return nil }
+        // Wait once. A later commit can invalidate the mapping while we read it, so retry only the
+        // local lookup within the original presentation deadline.
+        await self.manager.waitForInFlightRefresh(epoch: epoch, expectedGeneration: generation)
+        return try? await self.manager.readConsistent {
+            guard self.manager.workflowLookupEpoch == epoch,
+                  let topic = await self.manager.topic(.workflows, policy: .cachedOnly) else {
+                return nil
+            }
+            return self.workflowId(forOfferingId: offeringId, in: topic)
+        }
+    }
+
+    private static let mappingRefreshTimeout: TimeInterval = 5
 
     private func readConsistent<Value>(
         _ operation: () async -> Value?,

@@ -21,7 +21,7 @@ final class MockWorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked
     var stubbedWorkflowIdForOfferingId: [String: String] = [:]
     private(set) var invokedWorkflowIdForOfferingIdParameters: [String] = []
 
-    func workflowId(forOfferingId offeringId: String) async -> String? {
+    func workflowId(forOfferingId offeringId: String, retryOnMiss: Bool) async -> String? {
         self.invokedWorkflowIdForOfferingIdParameters.append(offeringId)
         return self.stubbedWorkflowIdForOfferingId[offeringId]
     }

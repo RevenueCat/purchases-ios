@@ -625,6 +625,401 @@ final class RemoteConfigManagerTests: TestCase {
         expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 1
     }
 
+    func testMockGenerationReadReturnsNilWhileTheStateLockIsBusy() async {
+        let lock = Lock()
+        let manager = MockRemoteConfigManager(stateLock: lock)
+        manager.configGeneration = 7
+        let locked = self.expectation(description: "State lock held")
+        let unlocked = self.expectation(description: "State lock released")
+        let release = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            lock.perform {
+                locked.fulfill()
+                XCTAssertEqual(release.wait(timeout: .now() + .seconds(3)), .success)
+            }
+            unlocked.fulfill()
+        }
+        await self.fulfillment(of: [locked], timeout: 2)
+
+        XCTAssertNil(manager.configGenerationIfAvailable)
+        release.signal()
+        await self.fulfillment(of: [unlocked], timeout: 2)
+        XCTAssertEqual(manager.configGenerationIfAvailable, 7)
+    }
+
+    @MainActor
+    func testCachedWorkflowLookupReturnsWhileConfigWriteIsBlocked() async throws {
+        let container = try self.prepareWorkflowUpdate()
+        let provider = WorkflowsConfigProvider(manager: self.manager)
+        let writeStarted = self.expectation(description: "Persist holds the config lock")
+        let refreshFinished = self.expectation(description: "Refresh finished")
+        let releaseWrite = DispatchSemaphore(value: 0)
+        let writeReleaseResult: Atomic<DispatchTimeoutResult?> = nil
+        self.diskCache.writeHandler = { [weak diskCache] configuration in
+            writeStarted.fulfill()
+            writeReleaseResult.set(releaseWrite.wait(timeout: .now() + .seconds(3)))
+            diskCache?.stubbedRead = configuration
+            return true
+        }
+
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let complete = try XCTUnwrap(self.remoteConfigAPI.completions.last)
+        DispatchQueue.global().async {
+            complete(.success(.test(container: container)))
+            refreshFinished.fulfill()
+        }
+        await self.fulfillment(of: [writeStarted], timeout: 2)
+
+        // The first frame must be able to fall back to async loading before the write finishes.
+        XCTAssertNil(self.manager.configGenerationIfAvailable)
+        let cached = provider.cachedWorkflow(forOfferingId: "new")
+        releaseWrite.signal()
+        await self.fulfillment(of: [refreshFinished], timeout: 5)
+
+        expect(cached).to(beNil())
+        expect(writeReleaseResult.value) == .success
+        XCTAssertEqual(self.manager.configGenerationIfAvailable, self.manager.configGeneration)
+        let resolved = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+        expect(resolved) == "wf-new"
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 1
+    }
+
+    func testPresentationUsesSavedMappingWhenReplacementWriteFails() async throws {
+        try await self.checkPresentationAfterFailedWrite(savedWorkflowID: "wf-old")
+    }
+
+    func testPresentationFallsBackForUnmappedOfferingWhenReplacementWriteFails() async throws {
+        try await self.checkPresentationAfterFailedWrite(savedWorkflowID: nil)
+    }
+
+    private func checkPresentationAfterFailedWrite(savedWorkflowID: String?) async throws {
+        let container = try self.prepareWorkflowUpdate()
+        let manager = try XCTUnwrap(self.manager)
+        if let savedWorkflowID {
+            self.diskCache.stubbedRead = Self.persisted(
+                manifest: "v1.1710000100.workflows:old",
+                topics: .init(entries: ["workflows": [savedWorkflowID: .init(content: ["offering_identifier": "new"])]])
+            )
+        }
+        let started = self.expectation(description: "Saving B")
+        let release = DispatchSemaphore(value: 0)
+        self.diskCache.writeHandler = { _ in
+            started.fulfill()
+            XCTAssertEqual(release.wait(timeout: .now() + .seconds(4)), .success)
+            return false
+        }
+        let provider = WorkflowsConfigProvider(
+            manager: manager,
+            timeoutScheduler: .init(clock: TestClock()) { _, _ in
+                // The lookup has started while the write is still holding the config lock.
+                release.signal()
+            }
+        )
+        manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let complete = try XCTUnwrap(self.remoteConfigAPI.completions.last)
+        DispatchQueue.global().async { complete(.success(.test(container: container))) }
+        await self.fulfillment(of: [started], timeout: 2)
+        let resolved = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+        XCTAssertEqual(resolved, savedWorkflowID)
+        let next = await WorkflowsConfigProvider(manager: manager).workflowId(forOfferingId: "new", retryOnMiss: true)
+        XCTAssertEqual(next, savedWorkflowID)
+        XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, 1)
+    }
+
+    func testPresentationDoesNotSwitchAccountsBetweenTopicReads() async throws {
+        _ = try self.prepareWorkflowUpdate()
+        let manager = try XCTUnwrap(self.manager)
+        let other = Self.persisted(
+            manifest: "v1.1710000200.workflows:new",
+            topics: .init(entries: ["workflows": ["wf-other-user": .init(content: ["offering_identifier": "new"])]])
+        )
+        self.diskCache.readHandler = { [weak diskCache] in
+            diskCache?.readHandler = nil
+            manager.clearCache(forAppUserID: "different-user")
+            diskCache?.stubbedRead = other
+            return nil
+        }
+        let provider = WorkflowsConfigProvider(manager: manager)
+        let resolved = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+        XCTAssertNil(resolved)
+    }
+
+    func testPresentationTimesOutWhileTheReplacementIsBeingSaved() async throws {
+        let clock = TestClock()
+        let manager = try XCTUnwrap(self.manager)
+        let provider = WorkflowsConfigProvider(
+            manager: manager,
+            timeoutScheduler: .init(clock: clock) { deadline, expire in
+                XCTAssertEqual(deadline, clock.currentTime + .seconds(5))
+                clock.advance(by: .seconds(5))
+                expire()
+            }
+        )
+        let container = try self.prepareWorkflowUpdate()
+        self.diskCache.stubbedRead = Self.persisted(
+            manifest: "v1.1710000100.workflows:old",
+            topics: .init(entries: ["workflows": ["wf-old": .init(content: ["offering_identifier": "new"])]])
+        )
+        let writeStarted = self.expectation(description: "Saving the replacement")
+        let finished = self.expectation(description: "Presentation timed out before the write finished")
+        let refreshFinished = self.expectation(description: "The shared refresh completed")
+        let releaseWrite = DispatchSemaphore(value: 0)
+        self.diskCache.writeHandler = { [weak diskCache] configuration in
+            writeStarted.fulfill()
+            XCTAssertEqual(releaseWrite.wait(timeout: .now() + .seconds(5)), .success)
+            diskCache?.stubbedRead = configuration
+            return true
+        }
+
+        manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let complete = try XCTUnwrap(self.remoteConfigAPI.completions.last)
+        DispatchQueue.global().async {
+            complete(.success(.test(container: container)))
+            refreshFinished.fulfill()
+        }
+        await self.fulfillment(of: [writeStarted], timeout: 2)
+        let lookup = Task {
+            let result = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+            finished.fulfill()
+            return result
+        }
+        await self.fulfillment(of: [finished], timeout: 1)
+        releaseWrite.signal()
+        await self.fulfillment(of: [refreshFinished], timeout: 2)
+
+        let timedOut = await lookup.value
+        expect(timedOut).to(beNil())
+        let next = await WorkflowsConfigProvider(manager: manager).workflowId(forOfferingId: "new", retryOnMiss: true)
+        expect(next) == "wf-new"
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 1
+    }
+
+    func testMissingWorkflowMappingJoinsAppStartRefresh() async throws {
+        let container = try self.prepareWorkflowUpdate()
+        let provider = WorkflowsConfigProvider(manager: self.manager)
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let cached = await provider.workflowId(forOfferingId: "old", retryOnMiss: true)
+        expect(cached) == "old"
+
+        let read = self.expectation(description: "Read the cached workflows topic")
+        let previous = self.diskCache.stubbedRead
+        self.diskCache.readHandler = { [weak diskCache] in
+            diskCache?.readHandler = nil
+            read.fulfill()
+            return previous
+        }
+        let lookup = Task { await provider.workflowId(forOfferingId: "new", retryOnMiss: true) }
+        await self.fulfillment(of: [read], timeout: 1)
+        self.remoteConfigAPI.complete(with: .success(.test(container: container)))
+
+        let resolved = await lookup.value
+        expect(resolved) == "wf-new"
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 1
+    }
+
+    func testPresentationDiscardsAnOldMappingReplacedDuringTheFirstRead() async throws {
+        let container = try self.prepareWorkflowUpdate()
+        let previous = Self.persisted(
+            manifest: "v1.1710000100.workflows:old",
+            topics: .init(entries: ["workflows": ["wf-old": .init(content: ["offering_identifier": "new"])]])
+        )
+        self.diskCache.stubbedRead = previous
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let complete = try XCTUnwrap(self.remoteConfigAPI.completions.last)
+        self.diskCache.readHandler = { [weak diskCache] in
+            diskCache?.readHandler = nil
+            complete(.success(.test(container: container)))
+            return previous
+        }
+
+        let provider = WorkflowsConfigProvider(manager: self.manager)
+        let resolved = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+
+        expect(resolved) == "wf-new"
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 1
+    }
+
+    func testPresentationRetriesMappingReplacedDuringRefreshedRead() async throws {
+        let resolved = try await self.presentationWithOverlappingCommits(retryDuration: .milliseconds(999))
+        XCTAssertEqual(resolved, "wf-new")
+    }
+
+    func testPresentationDiscardsRetryAtOriginalFiveSecondDeadline() async throws {
+        let resolved = try await self.presentationWithOverlappingCommits(retryDuration: .seconds(1))
+        XCTAssertNil(resolved)
+    }
+
+    func testPresentationUsesCommittedWorkflowWithoutWaitingForASecondRefresh() async throws {
+        let container = try self.prepareWorkflowUpdate()
+        let manager = try XCTUnwrap(self.manager)
+        let previous = try XCTUnwrap(self.diskCache.stubbedRead)
+        manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let completeFirstRefresh = try XCTUnwrap(self.remoteConfigAPI.completions.last)
+        self.diskCache.readHandler = { [weak diskCache] in
+            diskCache?.readHandler = nil
+            // The lookup captured a miss before the first refresh committed. Leave the second refresh pending.
+            completeFirstRefresh(.success(.test(container: container)))
+            manager.refreshRemoteConfig(fetchContext: .read, isAppBackgrounded: false)
+            return previous
+        }
+
+        let provider = WorkflowsConfigProvider(manager: manager)
+        let resolved = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+
+        XCTAssertEqual(resolved, "wf-new")
+        XCTAssertTrue(manager.hasInFlightRefresh)
+        XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, 2)
+        self.remoteConfigAPI.complete(with: .success(.test(container: nil)))
+    }
+
+    func testWorkflowMappingCommittedBetweenLookupAndWaitIsVisibleWithoutAnotherRequest() async {
+        let previous = Self.persisted(
+            manifest: "v1.1710000100.workflows:old",
+            topics: .init(entries: ["workflows": ["wf-old": .init(content: ["offering_identifier": "old"])]])
+        )
+        self.diskCache.stubbedRead = Self.persisted(
+            manifest: "v1.1710000200.workflows:new",
+            topics: .init(entries: ["workflows": ["wf-new": .init(content: ["offering_identifier": "new"])]])
+        )
+        // The first read captured the old snapshot just before the refresh finished.
+        self.diskCache.readHandler = { [weak diskCache] in
+            diskCache?.readHandler = nil
+            return previous
+        }
+
+        let provider = WorkflowsConfigProvider(manager: self.manager)
+        let resolved = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+
+        expect(resolved) == "wf-new"
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 0
+    }
+
+    func testUnmappedWorkflowDoesNotStartRefreshOrRetryIndefinitely() async {
+        self.diskCache.stubbedRead = Self.persisted(
+            manifest: "v1.1710000100.workflows:old",
+            topics: .init(entries: ["workflows": [:]])
+        )
+        let provider = WorkflowsConfigProvider(manager: self.manager)
+
+        let resolved = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+
+        expect(resolved).to(beNil())
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 0
+        expect(self.diskCache.invokedReadCount) == 2
+    }
+
+    func testLookupWithoutExpectedPaywallDoesNotWaitWhenEntireWorkflowTopicIsMissing() async throws {
+        self.diskCache.stubbedRead = Self.persisted(manifest: "v1.1710000100.sources:old")
+        try await self.checkLookupWithoutExpectedPaywallReturnsDuringRefresh()
+    }
+
+    func testLookupWithoutExpectedPaywallDoesNotWaitForFirstConfig() async throws {
+        self.diskCache.stubbedRead = nil
+        try await self.checkLookupWithoutExpectedPaywallReturnsDuringRefresh()
+    }
+
+    private func checkLookupWithoutExpectedPaywallReturnsDuringRefresh() async throws {
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let provider = WorkflowsConfigProvider(manager: self.manager)
+        let finished = self.expectation(description: "Unrelated lookup finishes before the config response")
+        let lookup = Task {
+            let result = await provider.workflowId(forOfferingId: "other", retryOnMiss: false)
+            finished.fulfill()
+            return result
+        }
+        await self.fulfillment(of: [finished], timeout: 1)
+        try self.completeSharedRefresh()
+
+        let result = await lookup.value
+        expect(result).to(beNil())
+    }
+
+    func testCancellingPresentationWithMissingWorkflowTopicLeavesTheRefreshRunning() async throws {
+        let container = try self.prepareWorkflowUpdate()
+        self.diskCache.stubbedRead = Self.persisted(manifest: "v1.1710000100.sources:old")
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let provider = WorkflowsConfigProvider(manager: self.manager)
+        let finished = self.expectation(description: "Cancelled lookup exits while the refresh is running")
+        let lookup = Task {
+            let result = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+            finished.fulfill()
+            return result
+        }
+        await self.waitForDiskCacheReadCount(2)
+        lookup.cancel()
+        await self.fulfillment(of: [finished], timeout: 1)
+        expect(self.manager.hasInFlightRefresh) == true
+        self.remoteConfigAPI.complete(with: .success(.test(container: container)))
+
+        let cancelled = await lookup.value
+        expect(cancelled).to(beNil())
+        let next = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+        expect(next) == "wf-new"
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 1
+    }
+
+    func testPresentationCanJoinARefreshThatStartedMoreThanFiveSecondsAgo() async throws {
+        let clock = TestClock()
+        let scheduled = self.expectation(description: "Presentation scheduled its timeout")
+        let scheduledDeadline: Atomic<DispatchTime?> = nil
+        let manager = try XCTUnwrap(self.manager)
+        let provider = WorkflowsConfigProvider(
+            manager: manager,
+            timeoutScheduler: .init(clock: clock) { deadline, _ in
+                scheduledDeadline.set(deadline)
+                scheduled.fulfill()
+            }
+        )
+        let container = try self.prepareWorkflowUpdate()
+        manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        clock.advance(by: .seconds(6))
+
+        let presentedAt = clock.currentTime
+        let lookup = Task { await provider.workflowId(forOfferingId: "new", retryOnMiss: true) }
+        await self.fulfillment(of: [scheduled], timeout: 1)
+        XCTAssertEqual(scheduledDeadline.value, presentedAt + .seconds(5))
+        self.remoteConfigAPI.complete(with: .success(.test(container: container)))
+
+        let result = await lookup.value
+        expect(result) == "wf-new"
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 1
+    }
+
+    func testTimeoutDoesNotReadTheCachedTopicAgainOrCancelTheRefresh() async throws {
+        let container = try self.prepareWorkflowUpdate()
+        let clock = TestClock()
+        let scheduled = self.expectation(description: "Timeout is armed")
+        let expire: Atomic<(@Sendable () -> Void)?> = nil
+        let provider = WorkflowsConfigProvider(
+            manager: self.manager,
+            timeoutScheduler: .init(clock: clock) { _, action in
+                expire.set(action)
+                scheduled.fulfill()
+            }
+        )
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let lookup = Task { await provider.workflowId(forOfferingId: "new", retryOnMiss: true) }
+        await self.fulfillment(of: [scheduled], timeout: 1)
+        await self.waitForDiskCacheReadCount(2)
+        clock.advance(by: .seconds(5))
+        try XCTUnwrap(expire.value)()
+
+        let result = await lookup.value
+        expect(result).to(beNil())
+        expect(self.diskCache.invokedReadCount) == 2
+        expect(self.manager.hasInFlightRefresh) == true
+        self.remoteConfigAPI.complete(with: .success(.test(container: container)))
+        expect(self.diskCache.invokedWriteCount) == 1
+    }
+
+    func testCancellingCommittedReadLeavesRegularReadWaitingForSharedRefresh() async throws {
+        try await self.verifySharedRefreshCancellation(cancelRegularRead: false)
+    }
+
+    func testRegularReadStillWaitsWhenBothReadersAreCancelled() async throws {
+        try await self.verifySharedRefreshCancellation(cancelRegularRead: true)
+    }
+
     func testCommittedTopicAfterInFlightRefreshDoesNotStartRefresh() async {
         self.diskCache.stubbedRead = Self.persisted(
             manifest: "v1.1710000100.sources:etag1",
@@ -3233,6 +3628,135 @@ private extension RemoteConfigManagerTests {
         ))
     }
 
+    func prepareWorkflowUpdate() throws -> RemoteConfigContainer {
+        self.diskCache.stubbedRead = Self.persisted(
+            manifest: "v1.1710000100.workflows:old",
+            topics: .init(entries: ["workflows": ["old": .init(content: ["offering_identifier": "old"])]])
+        )
+        self.diskCache.writeHandler = { [weak diskCache] configuration in
+            diskCache?.stubbedRead = configuration
+            return true
+        }
+        let response = """
+        {
+          "domain": "app",
+          "manifest": "v1.1710000200.workflows:new",
+          "active_topics": ["workflows"],
+          "topics": {"workflows": {"wf-new": {"offering_identifier": "new"}}}
+        }
+        """
+        return try Self.container(config: response)
+    }
+
+    func presentationWithOverlappingCommits(retryDuration: DispatchTimeInterval) async throws -> String? {
+        let replacement = try self.prepareWorkflowUpdate()
+        let first = try Self.container(config: """
+        {
+          "domain": "app",
+          "manifest": "v1.1710000150.workflows:intermediate",
+          "active_topics": ["workflows"],
+          "topics": {"workflows": {"wf-intermediate": {"offering_identifier": "new"}}}
+        }
+        """)
+        let joined = self.expectation(description: "Presentation joined the first refresh")
+        let api = try XCTUnwrap(self.remoteConfigAPI)
+        let manager = RemoteConfigManager(
+            remoteConfigAPI: api,
+            diskCache: self.diskCache,
+            blobStore: self.blobStore,
+            blobFetcher: self.blobFetcher,
+            currentUserProvider: self.currentUserProvider,
+            onRefreshWaitRegistered: { joined.fulfill() }
+        )
+        let clock = TestClock()
+        let deadlines = Atomic<[DispatchTime]>([])
+        let start = clock.currentTime
+        let provider = WorkflowsConfigProvider(
+            manager: manager,
+            timeoutScheduler: .init(clock: clock) { deadline, _ in deadlines.modify { $0.append(deadline) } }
+        )
+        manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let lookup = Task { await provider.workflowId(forOfferingId: "new", retryOnMiss: true) }
+        await self.fulfillment(of: [joined], timeout: 1)
+        clock.advance(by: .seconds(4))
+
+        // Commit the replacement after the refreshed read captures the first mapping.
+        self.diskCache.readHandler = { [weak diskCache] in
+            diskCache?.readHandler = nil
+            let captured = diskCache?.stubbedRead
+            manager.refreshRemoteConfig(fetchContext: .read, isAppBackgrounded: false)
+            api.complete(with: .success(.test(container: replacement)))
+            diskCache?.readHandler = { [weak diskCache] in
+                diskCache?.readHandler = nil
+                clock.advance(by: retryDuration)
+                return diskCache?.stubbedRead
+            }
+            return captured
+        }
+        api.complete(with: .success(.test(container: first)))
+
+        let resolved = await lookup.value
+        XCTAssertEqual(api.invokedGetRemoteConfigCount, 2)
+        XCTAssertEqual(self.diskCache.invokedWriteCount, 2)
+        XCTAssertEqual(deadlines.value, [start + .seconds(5)])
+        XCTAssertEqual(clock.currentTime, start + .seconds(4) + retryDuration)
+        return resolved
+    }
+
+    func verifySharedRefreshCancellation(cancelRegularRead: Bool) async throws {
+        let container = try self.prepareWorkflowUpdate()
+        self.diskCache.stubbedRead = nil
+        let joined = self.expectation(description: "Both readers joined the same refresh")
+        joined.expectedFulfillmentCount = 2
+        let manager = RemoteConfigManager(
+            remoteConfigAPI: self.remoteConfigAPI,
+            diskCache: self.diskCache,
+            blobStore: self.blobStore,
+            blobFetcher: self.blobFetcher,
+            currentUserProvider: self.currentUserProvider,
+            onRefreshWaitRegistered: { joined.fulfill() }
+        )
+        manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+
+        let regularFinished = self.expectation(description: "Regular read receives the downloaded mapping")
+        let regular = Task {
+            let topic = await manager.topic(.workflows)
+            XCTAssertEqual(topic?["wf-new"]?.content["offering_identifier"], .string("new"))
+            regularFinished.fulfill()
+        }
+        let cancelled = self.expectation(description: "Committed read exits before the network response")
+        let committed = Task {
+            let topic = await manager.committedTopicAfterInFlightRefresh(.workflows)
+            XCTAssertNil(topic)
+            cancelled.fulfill()
+        }
+        await self.fulfillment(of: [joined], timeout: 1)
+
+        if cancelRegularRead {
+            regular.cancel()
+        }
+        committed.cancel()
+        await self.fulfillment(of: [cancelled], timeout: 1)
+        XCTAssertTrue(manager.hasInFlightRefresh)
+
+        self.remoteConfigAPI.complete(with: .success(.test(container: container)))
+        await self.fulfillment(of: [regularFinished], timeout: 1)
+        await regular.value
+        await committed.value
+        XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, 1)
+        XCTAssertEqual(self.diskCache.invokedWriteCount, 1)
+    }
+
+    func completeSharedRefresh() throws {
+        let response = """
+        {"domain":"app","manifest":"v1.1710000200.workflows:new","active_topics":["workflows"],
+         "topics":{"workflows":{}}}
+        """
+        self.remoteConfigAPI.complete(with: .success(.test(container: try Self.container(config: response))))
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 1
+        expect(self.diskCache.invokedWriteCount) == 1
+    }
+
     func waitForRemoteConfigRequestCount(
         _ count: Int,
         file: StaticString = #filePath,
@@ -3493,7 +4017,7 @@ private final class MockRemoteConfigAPI: RemoteConfigAPIType {
         isAppBackgrounded: Bool
     )] = []
 
-    private var completions: [Backend.ResponseHandler<RemoteConfigFetchResult>] = []
+    private(set) var completions: [Backend.ResponseHandler<RemoteConfigFetchResult>] = []
     private var fallbackCompletions: [Backend.ResponseHandler<RemoteConfigFallbackFetchResult>] = []
 
     func getRemoteConfig(

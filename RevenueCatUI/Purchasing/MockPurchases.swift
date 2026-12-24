@@ -57,12 +57,18 @@ final class MockPurchases: PaywallPurchasesType, @unchecked Sendable {
     var cachedOfferings: Offerings?
 
 #if !os(tvOS)
+    var workflowIDBlock: ((String) async throws -> String)?
     var workflowBlock: ((String) async throws -> WorkflowDataResult)?
     var cachedWorkflowBlock: ((String) -> WorkflowDataResult?)?
 
-    func workflow(forOfferingIdentifier offeringID: String) async throws -> WorkflowDataResult {
-        guard let block = workflowBlock else { throw ErrorCode.configurationError }
+    func workflowIDForPresentation(offeringID: String) async throws -> String {
+        guard let block = self.workflowIDBlock else { throw ErrorCode.configurationError }
         return try await block(offeringID)
+    }
+
+    func workflow(forWorkflowIdentifier workflowID: String) async throws -> WorkflowDataResult {
+        guard let block = self.workflowBlock else { throw ErrorCode.configurationError }
+        return try await block(workflowID)
     }
 
     func cachedWorkflow(forOfferingIdentifier offeringID: String) -> WorkflowDataResult? {
@@ -290,7 +296,8 @@ extension PaywallPurchasesType {
         mapped.useExternalPurchaseCustomLinks = self.useExternalPurchaseCustomLinks
         mapped.externalPurchaseLinkBlock = { await self.prepareExternalPurchaseLink() }
         #if !os(tvOS)
-        mapped.workflowBlock = { try await self.workflow(forOfferingIdentifier: $0) }
+        mapped.workflowIDBlock = { try await self.workflowIDForPresentation(offeringID: $0) }
+        mapped.workflowBlock = { try await self.workflow(forWorkflowIdentifier: $0) }
         mapped.cachedWorkflowBlock = { self.cachedWorkflow(forOfferingIdentifier: $0) }
         mapped.trackWorkflowEventBlock = { await self.track(workflowEvent: $0) }
         #endif
@@ -332,7 +339,8 @@ extension PaywallPurchasesType {
         mapped.useExternalPurchaseCustomLinks = self.useExternalPurchaseCustomLinks
         mapped.externalPurchaseLinkBlock = { await self.prepareExternalPurchaseLink() }
         #if !os(tvOS)
-        mapped.workflowBlock = { try await self.workflow(forOfferingIdentifier: $0) }
+        mapped.workflowIDBlock = { try await self.workflowIDForPresentation(offeringID: $0) }
+        mapped.workflowBlock = { try await self.workflow(forWorkflowIdentifier: $0) }
         mapped.cachedWorkflowBlock = { self.cachedWorkflow(forOfferingIdentifier: $0) }
         mapped.trackWorkflowEventBlock = { await self.track(workflowEvent: $0) }
         #endif

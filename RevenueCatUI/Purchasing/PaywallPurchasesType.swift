@@ -46,7 +46,10 @@ protocol PaywallPurchasesType: Sendable {
 
 #if !os(tvOS)
     @Sendable
-    func workflow(forOfferingIdentifier offeringID: String) async throws -> WorkflowDataResult
+    func workflowIDForPresentation(offeringID: String) async throws -> String
+
+    @Sendable
+    func workflow(forWorkflowIdentifier workflowID: String) async throws -> WorkflowDataResult
 
     func cachedWorkflow(forOfferingIdentifier offeringID: String) -> WorkflowDataResult?
 #endif

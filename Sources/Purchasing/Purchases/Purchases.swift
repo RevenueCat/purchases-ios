@@ -1263,6 +1263,12 @@ public extension Purchases {
         return try await self.workflowManager.getWorkflow(forOfferingId: offeringID)
     }
 
+    /// Waits for an in-flight refresh on a presentation miss without downloading the workflow body.
+    @_spi(Internal)
+    func workflowIDForPresentation(offeringID: String) async throws -> String {
+        return try await self.workflowManager.resolveWorkflowID(forOfferingId: offeringID, retryOnMiss: true)
+    }
+
     @_spi(Internal)
     func workflowPreview(
         workflowID: String,
@@ -1279,7 +1285,7 @@ public extension Purchases {
         return WorkflowDataResult(workflow: workflow, uiConfig: config, enrolledVariants: nil)
     }
 
-    /// Bypasses the offering to workflow map, so a test can open one workflow by id.
+    /// Loads a workflow directly by its resolved identifier.
     @_spi(Internal)
     func workflow(forWorkflowIdentifier workflowID: String) async throws -> WorkflowDataResult {
         return try await self.workflowManager.getWorkflow(workflowId: workflowID)

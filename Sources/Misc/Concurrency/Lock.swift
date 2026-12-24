@@ -26,10 +26,8 @@ internal final class Lock {
 
     }
 
-    private typealias UnderlyingType = NSLocking & Sendable
-
-    private let lock: UnderlyingType
-    private init(_ lock: UnderlyingType) { self.lock = lock }
+    private let lock: TryLocking
+    private init(_ lock: TryLocking) { self.lock = lock }
 
     /// Creates an instance based on `LockType`
     convenience init(_ type: LockType = .nonRecursive) {
@@ -44,13 +42,30 @@ internal final class Lock {
         return try block()
     }
 
+    /// Returns nil instead of waiting if another thread holds the lock.
+    func performIfAvailable<T>(_ block: () throws -> T) rethrows -> T? {
+        guard self.lock.try() else { return nil }
+        defer { self.lock.unlock() }
+
+        return try block()
+    }
+
 }
 
 extension Lock: Sendable {}
 
+private protocol TryLocking: NSLocking, Sendable {
+
+    func `try`() -> Bool
+
+}
+
+extension NSLock: TryLocking {}
+extension NSRecursiveLock: TryLocking {}
+
 private extension Lock.LockType {
 
-    func create() -> NSLocking {
+    func create() -> TryLocking {
         return {
             switch self {
             case .recursive:
