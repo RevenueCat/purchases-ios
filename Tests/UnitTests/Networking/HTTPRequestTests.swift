@@ -462,7 +462,15 @@ class HTTPRequestTests: TestCase {
         expect(path.url(preferIAMPath: false)?.absoluteString)
             == "https://api.revenuecat.com/rcbilling/v1/hosted-checkout/opsession_123?app_user_id=\(Self.userID)"
         expect(path.url(preferIAMPath: true)?.absoluteString)
-            == "https://api.revenuecat.com/rcbilling/v1/hosted-checkout/opsession_123?app_user_id=\(Self.userID)"
+            == "https://api.revenuecat.com/rcbilling/v1/hosted-checkout/opsession_123"
+    }
+
+    /// With an IAM token the backend takes the customer from the token.
+    func testHostedCheckoutStatusRelativeIAMPathOmitsAppUserID() {
+        let path = HTTPRequest.Path.getHostedCheckoutStatus(operationSessionID: "opsession_123",
+                                                            appUserID: Self.userID)
+
+        expect(path.relativeIAMPath) == "/rcbilling/v1/hosted-checkout/opsession_123"
     }
 
     func testWebBillingPathsURLPreferringIAMPathUsesIAMRelativePath() {

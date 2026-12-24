@@ -76,7 +76,7 @@ class WebBillingAPI {
                                                                 appUserID: appUserID)
         let factory = PostHostedCheckoutOperation.createFactory(
             configuration: config,
-            postData: .init(appUserID: appUserID,
+            postData: .init(appUserID: backendConfig.httpClient.tokenManager.enabled ? nil : appUserID,
                             packageID: packageID,
                             presentedOfferingIdentifier: presentedOfferingContext.offeringIdentifier,
                             presentedPlacementIdentifier: presentedOfferingContext.placementIdentifier,

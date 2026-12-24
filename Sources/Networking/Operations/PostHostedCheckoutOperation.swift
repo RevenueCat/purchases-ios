@@ -109,7 +109,9 @@ extension PostHostedCheckoutOperation {
 
     struct PostData {
 
-        let appUserID: String
+        /// `nil` when the request carries an IAM token: the backend then takes the customer from the token,
+        /// and rejects a body that names a different one.
+        let appUserID: String?
         let packageID: String
         let presentedOfferingIdentifier: String
         let presentedPlacementIdentifier: String?
@@ -174,7 +176,7 @@ extension PostHostedCheckoutOperation.PostData: Encodable {
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
 
-        try container.encode(self.appUserID, forKey: .appUserID)
+        try container.encodeIfPresent(self.appUserID, forKey: .appUserID)
         try container.encode(self.packageID, forKey: .packageID)
         try container.encode(self.presentedOfferingIdentifier, forKey: .presentedOfferingIdentifier)
         try container.encodeIfPresent(self.presentedPlacementIdentifier, forKey: .presentedPlacementIdentifier)

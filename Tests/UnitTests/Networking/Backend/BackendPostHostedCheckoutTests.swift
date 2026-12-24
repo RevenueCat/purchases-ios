@@ -24,8 +24,16 @@ class BackendPostHostedCheckoutTests: BaseBackendTests {
     private static let tokenID = "eptoken_123"
     private static let previousOperationSessionID = "op_session_previous"
 
+    private var iamEnabled = false
+
     override func createClient() -> MockHTTPClient {
-        super.createClient(#file)
+        guard self.iamEnabled else { return super.createClient(#file) }
+
+        return MockHTTPClient(systemInfo: self.systemInfo,
+                              eTagManager: MockETagManager(),
+                              tokenManager: MockTokenManager(enabled: true),
+                              diagnosticsTracker: nil,
+                              sourceTestFile: #file)
     }
 
     func testSendsTheExpectedRequest() {
@@ -92,6 +100,41 @@ class BackendPostHostedCheckoutTests: BaseBackendTests {
 
         let body = try XCTUnwrap(self.httpClient.calls.first?.request.requestBody?.asJSONDictionary())
         expect(body["presented_checkpoint_identifier"] as? String) == "checkout"
+    }
+
+    func testNamesTheCustomerInTheBody() throws {
+        self.httpClient.disableSnapshotTesting()
+        self.httpClient.mock(
+            requestPath: .postHostedCheckout,
+            response: .init(statusCode: .success, response: Self.response)
+        )
+
+        _ = waitUntilValue { completed in
+            self.postHostedCheckout(completion: completed)
+        }
+
+        let body = try XCTUnwrap(self.httpClient.calls.first?.request.requestBody?.asJSONDictionary())
+        expect(body["app_user_id"] as? String) == Self.userID
+    }
+
+    /// With an IAM token the backend takes the customer from the token, and rejects a body naming another one.
+    func testDoesNotNameTheCustomerInTheBodyWhenIAMIsEnabled() throws {
+        self.iamEnabled = true
+        self.createDependencies()
+        self.httpClient.disableSnapshotTesting()
+        self.httpClient.mock(
+            requestPath: .postHostedCheckout,
+            response: .init(statusCode: .success, response: Self.response)
+        )
+
+        let result = waitUntilValue { completed in
+            self.postHostedCheckout(completion: completed)
+        }
+
+        expect(result).to(beSuccess())
+        let body = try XCTUnwrap(self.httpClient.calls.first?.request.requestBody?.asJSONDictionary())
+        expect(body.keys).toNot(contain("app_user_id"))
+        expect(body["package_id"] as? String) == Self.packageID
     }
 
     func testIsNotDelayed() {

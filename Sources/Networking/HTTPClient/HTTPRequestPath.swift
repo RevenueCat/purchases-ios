@@ -498,14 +498,16 @@ extension HTTPRequest.Path {
                                                      pathComponent: "/rcbilling/v1/hosted-checkout")
 
     static func getHostedCheckoutStatus(operationSessionID: String, appUserID: String) -> Self {
-        let path = "/rcbilling/v1/hosted-checkout/\(operationSessionID.trimmedAndEscaped)" +
-        "?app_user_id=\(appUserID.trimmedAndEscapedForQuery)"
+        // with an IAM token the backend takes the customer from the token, so the query doesn't name them
+        let iamPath = "/rcbilling/v1/hosted-checkout/\(operationSessionID.trimmedAndEscaped)"
+        let path = iamPath + "?app_user_id=\(appUserID.trimmedAndEscapedForQuery)"
 
         return HTTPRequest.Path(name: "get_hosted_checkout_status",
                                 etagBehavior: .ignore,
                                 supportsSignatureVerification: false,
                                 needsNonceForSigning: false,
-                                pathComponent: path)
+                                pathComponent: path,
+                                iamPathComponent: iamPath)
     }
 
     // MARK: - IAM Token Paths
