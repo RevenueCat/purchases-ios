@@ -144,8 +144,7 @@ let package = Package(
                     exclude: ["Templates/__Snapshots__", "Data/__Snapshots__", "TestPlans"],
                     resources: [
                         .copy("Resources/header.heic"),
-                        .copy("Resources/background.heic"),
-                        .copy("PaywallsV2/__PreviewResources__")
+                        .copy("Resources/background.heic")
                     ]),
         // Isolated from RevenueCatUITests so a Swift reference to PurchasesUIService
         // cannot keep the ObjC class alive. Run via the RevenueCatUI-Stripped scheme.
