@@ -412,8 +412,9 @@ extension WorkflowsConfigProvider {
     }
 
     private func presentationWorkflowId(forOfferingId offeringId: String, epoch: Int) async -> String? {
+        // Blocking a concurrency thread here can stop the deadline from resuming the caller.
+        let generation = await self.manager.loadConfigGeneration()
         // A write can start during the read. Only use the cached mapping if it still belongs to this config.
-        let generation = self.manager.configGeneration
         guard !Task.isCancelled else { return nil }
         if let topic = await self.manager.topic(.workflows, policy: .cachedOnly),
            let id = self.workflowId(forOfferingId: offeringId, in: topic),

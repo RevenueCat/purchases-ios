@@ -22,6 +22,9 @@ protocol RemoteConfigManagerType: AnyObject {
     /// The current config generation, or `nil` if the config lock is unavailable.
     var configGenerationIfAvailable: Int? { get }
 
+    /// Reads `configGeneration` without blocking a Swift concurrency thread while a config write holds the lock.
+    func loadConfigGeneration() async -> Int
+
     /// Changes when the manager clears the cache or closes.
     /// A config refresh does not change it. Reads do not require the config lock.
     var cacheEpoch: Int { get }
@@ -123,6 +126,10 @@ enum RemoteConfigConsistencyError: Error, Equatable {
 }
 
 extension RemoteConfigManagerType {
+
+    func loadConfigGeneration() async -> Int {
+        return self.configGeneration
+    }
 
     func refreshRemoteConfig(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool) {
         self.refreshRemoteConfig(
@@ -513,6 +520,10 @@ final class RemoteConfigManager: RemoteConfigManagerType {
 
     var configGenerationIfAvailable: Int? {
         return self.lock.performIfAvailable { self.generation }
+    }
+
+    func loadConfigGeneration() async -> Int {
+        return await self.performRead { self.configGeneration }
     }
 
     func topic(_ topic: RemoteConfigTopic, policy: RemoteConfigReadPolicy) async -> RemoteConfiguration.ConfigTopic? {
