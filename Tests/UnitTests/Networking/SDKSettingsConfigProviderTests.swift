@@ -34,7 +34,7 @@ class SDKSettingsConfigProviderTests: TestCase {
     func testDecodesTheEmptyDefaultSettings() async {
         self.manager.stubbedTopics[.sdkSettings] = ["default": .init()]
 
-        let settings = await self.provider.settings()
+        let settings = await self.provider.settings(policy: .fetchIfNeeded)
 
         expect(settings) == SDKSettings()
         expect(settings.diagnostics).to(beNil())
@@ -45,7 +45,7 @@ class SDKSettingsConfigProviderTests: TestCase {
             "default": .init(content: ["diagnostics": ["enabled": true]])
         ]
 
-        let settings = await self.provider.settings()
+        let settings = await self.provider.settings(policy: .fetchIfNeeded)
 
         expect(settings.diagnostics?.enabled) == true
     }
@@ -56,7 +56,7 @@ class SDKSettingsConfigProviderTests: TestCase {
                 "default": .init(content: ["paywalls": ["prefer_application_locale": .bool(enabled)]])
             ]
 
-            let settings = await self.provider.settings()
+            let settings = await self.provider.settings(policy: .fetchIfNeeded)
 
             expect(settings.paywalls?.preferApplicationLocale) == enabled
         }
@@ -78,7 +78,7 @@ class SDKSettingsConfigProviderTests: TestCase {
             "default": .init(content: ["diagnostics": ["enabled": false]])
         ]
 
-        let settings = await self.provider.settings()
+        let settings = await self.provider.settings(policy: .fetchIfNeeded)
 
         expect(settings.diagnostics?.enabled) == false
     }
@@ -88,7 +88,7 @@ class SDKSettingsConfigProviderTests: TestCase {
             "default": .init(content: ["diagnostics": [:]])
         ]
 
-        let settings = await self.provider.settings()
+        let settings = await self.provider.settings(policy: .fetchIfNeeded)
 
         expect(settings.diagnostics?.enabled).to(beNil())
     }
@@ -98,7 +98,7 @@ class SDKSettingsConfigProviderTests: TestCase {
             "default": .init(content: ["diagnostics": ["enabled": "true"]])
         ]
 
-        let settings = await self.provider.settings()
+        let settings = await self.provider.settings(policy: .fetchIfNeeded)
 
         expect(settings) == SDKSettings()
     }
@@ -122,21 +122,27 @@ class SDKSettingsConfigProviderTests: TestCase {
     func testIgnoresUnknownSettingsForForwardCompatibility() async {
         self.manager.stubbedTopics[.sdkSettings] = ["default": .init(content: ["future_setting": true])]
 
-        let settings = await self.provider.settings()
+        let settings = await self.provider.settings(policy: .fetchIfNeeded)
 
         expect(settings) == SDKSettings()
     }
 
-    func testReturnsDefaultSettingsWhenTheTopicIsAbsent() async {
-        let settings = await self.provider.settings()
+    func testMissingSettingsTopicOnlyAllowsAFetchWhenRequested() async {
+        let cached = await self.provider.settings(policy: .cachedOnly)
+
+        expect(cached) == SDKSettings()
+        expect(self.manager.invokedTopicCount) == 0
+
+        let settings = await self.provider.settings(policy: .fetchIfNeeded)
 
         expect(settings) == SDKSettings()
+        expect(self.manager.invokedTopicCount) == 1
     }
 
     func testReturnsDefaultSettingsWhenTheDefaultItemIsAbsent() async {
         self.manager.stubbedTopics[.sdkSettings] = [:]
 
-        let settings = await self.provider.settings()
+        let settings = await self.provider.settings(policy: .fetchIfNeeded)
 
         expect(settings) == SDKSettings()
     }

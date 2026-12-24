@@ -144,7 +144,7 @@ class ExternalPurchaseManagerTests: TestCase {
         let result = await self.manager.prepareExternalPurchase(flow: .inApp)
 
         expect(result) == .registered(tokenID: Self.tokenID)
-        expect(self.settingsProvider.invokedSettingsCount) == 0
+        expect(self.settingsProvider.invokedSettingsPolicies).to(beEmpty())
     }
 
     /// The customer can change storefront while the app runs, so no verdict is kept from an earlier purchase.
@@ -159,7 +159,7 @@ class ExternalPurchaseManagerTests: TestCase {
         let onceElsewhere = await self.manager.prepareExternalPurchase(flow: .inApp)
         expect(onceElsewhere) == .stopped(.notEligible)
 
-        expect(self.settingsProvider.invokedSettingsCount) == 2
+        expect(self.settingsProvider.invokedSettingsPolicies) == [.fetchIfNeeded, .fetchIfNeeded]
     }
 
     // MARK: - Stopping
@@ -256,7 +256,7 @@ class ExternalPurchaseManagerTests: TestCase {
         expect(self.customLink.invokedNoticeTypes).to(beEmpty())
         expect(self.customLink.invokedTokenTypes).to(beEmpty())
         expect(self.externalPurchaseTokenAPI.invokedPostExternalPurchaseToken) == false
-        expect(self.settingsProvider.invokedSettingsCount) == 0
+        expect(self.settingsProvider.invokedSettingsPolicies).to(beEmpty())
     }
 
     /// Apps outside the programme did not try to make an external purchase, so telling them anything about
@@ -302,7 +302,7 @@ class ExternalPurchaseManagerTests: TestCase {
         let result = await self.manager.prepareExternalPurchase(flow: .linkOut)
 
         expect(result) == .notApplicable
-        expect(self.settingsProvider.invokedSettingsCount) == 0
+        expect(self.settingsProvider.invokedSettingsPolicies).to(beEmpty())
     }
 
     /// Offers nothing even in a storefront allowed without eligibility, so the path taken by a customer who is
@@ -322,7 +322,7 @@ class ExternalPurchaseManagerTests: TestCase {
         expect(self.customLink.invokedNoticeTypes).to(beEmpty())
         expect(self.customLink.invokedTokenTypes).to(beEmpty())
         expect(self.externalPurchaseTokenAPI.invokedPostExternalPurchaseToken) == false
-        expect(self.settingsProvider.invokedSettingsCount) == 0
+        expect(self.settingsProvider.invokedSettingsPolicies).to(beEmpty())
         self.logger.verifyMessageWasLogged(Strings.externalPurchase.disabled_in_simulator, level: .warn)
     }
 

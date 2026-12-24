@@ -189,7 +189,7 @@ private extension ExternalPurchaseManager {
     /// `nil` otherwise.
     func storefrontNotRequiringExternalPurchaseAPIs() async -> String? {
         guard let storefront = self.storefront,
-              await self.settingsProvider.settings().externalPurchases.appStore
+              await self.settingsProvider.settings(policy: .fetchIfNeeded).externalPurchases.appStore
                 .storefrontsAllowedWithoutStoreEligibility.contains(storefront) else {
             return nil
         }

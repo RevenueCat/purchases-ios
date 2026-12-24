@@ -378,8 +378,6 @@ final class WorkflowsConfigProvider: WorkflowsConfigProviderType, @unchecked Sen
         return try JSONDecoder.default.decode(PublishedWorkflow.self, from: data)
     }
 
-    private static let offeringIdentifierKey = "offering_identifier"
-
 }
 
 extension WorkflowsConfigProvider {
@@ -398,12 +396,12 @@ extension WorkflowsConfigProvider {
         // Even the first cache read can block behind a write. End this reader at the deadline without
         // waiting for a blocked task to unwind or cancelling the shared refresh.
         let deadline = self.timeoutScheduler.clock.currentTime + Self.mappingRefreshTimeout
-        let epoch = self.manager.workflowLookupEpoch
+        let epoch = self.manager.cacheEpoch
         let result = AsyncStream<String> { continuation in
             let lookup = Task {
                 defer { continuation.finish() }
                 if let id = await self.presentationWorkflowId(forOfferingId: offeringId, epoch: epoch),
-                   self.manager.workflowLookupEpoch == epoch,
+                   self.manager.cacheEpoch == epoch,
                    self.timeoutScheduler.clock.currentTime < deadline {
                     continuation.yield(id)
                 }
@@ -430,7 +428,7 @@ extension WorkflowsConfigProvider {
         // local lookup within the original presentation deadline.
         await self.manager.waitForInFlightRefresh(epoch: epoch, expectedGeneration: generation)
         return try? await self.manager.readConsistent {
-            guard self.manager.workflowLookupEpoch == epoch,
+            guard self.manager.cacheEpoch == epoch,
                   let topic = await self.manager.topic(.workflows, policy: .cachedOnly) else {
                 return nil
             }
@@ -438,7 +436,60 @@ extension WorkflowsConfigProvider {
         }
     }
 
+    private static let offeringIdentifierKey = "offering_identifier"
     private static let mappingRefreshTimeout: TimeInterval = 5
+
+    private static func unmappedIDs(_ ids: Set<String>, in topic: RemoteConfiguration.ConfigTopic) -> Set<String> {
+        var missing = ids
+        for item in topic.values {
+            guard case let .string(id)? = item.content[Self.offeringIdentifierKey] else { continue }
+            missing.remove(id)
+            if missing.isEmpty { break }
+        }
+        return missing
+    }
+
+    enum MappingCheck {
+        case useReadinessGate
+        case initialSync(offeringIDs: Set<String>)
+        case missing(generation: Int, offeringIDs: Set<String>)
+        case superseded
+    }
+
+    private static let maxMappingReads = 3
+
+    /// Checks the saved workflow mappings without a network request.
+    /// Retries up to twice if the config generation changes during a read.
+    ///
+    /// - Parameters:
+    ///   - offeringIds: The offerings that require a workflow.
+    ///   - expectedEpoch: The cache epoch captured at the start of the offerings request.
+    ///   - manager: The remote config manager that supplies the saved mappings.
+    /// - Returns: The mapping status, or `.superseded` if the account changes,
+    ///   the task is cancelled, or the config changes on every attempt.
+    static func checkWorkflowMappings(
+        forOfferingIds offeringIds: Set<String>,
+        expectedEpoch: Int,
+        manager: RemoteConfigManagerType
+    ) async -> MappingCheck {
+        guard !offeringIds.isEmpty else { return .useReadinessGate }
+        for _ in 0..<Self.maxMappingReads {
+            let generation = manager.configGeneration
+            guard !Task.isCancelled,
+                  manager.cacheEpoch == expectedEpoch else { return .superseded }
+            let topic = await manager.topic(.workflows, policy: .cachedOnly)
+            let hasConfig = topic == nil ? await manager.hasCommittedConfig() : true
+            guard !Task.isCancelled else { return .superseded }
+            guard generation == manager.configGeneration else { continue }
+            guard hasConfig else {
+                return manager.hasInFlightRefresh ? .initialSync(offeringIDs: offeringIds) : .useReadinessGate
+            }
+            let missing = topic.map { Self.unmappedIDs(offeringIds, in: $0) } ?? offeringIds
+            guard !missing.isEmpty else { return .useReadinessGate }
+            return .missing(generation: generation, offeringIDs: missing)
+        }
+        return .superseded
+    }
 
     private func readConsistent<Value>(
         _ operation: () async -> Value?,

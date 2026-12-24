@@ -625,6 +625,24 @@ final class RemoteConfigManagerTests: TestCase {
         expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 1
     }
 
+    func testMockCanCompleteAHeldTopicReadFromItsCallback() async {
+        let manager = MockRemoteConfigManager()
+        manager.shouldStoreTopicCompletion = true
+        manager.onTopicReadHeld = { [weak manager] _ in
+            manager?.completeStoredTopic(with: ["wf": .init(content: ["offering_identifier": "base"])])
+        }
+
+        let completed = self.expectation(description: "Read returned the value supplied by the callback")
+        let read = Task {
+            let workflows = await manager.topic(.workflows, policy: .fetchIfNeeded)
+            XCTAssertNotNil(workflows?["wf"])
+            completed.fulfill()
+        }
+        await self.fulfillment(of: [completed], timeout: 1)
+        manager.completeStoredTopic()
+        await read.value
+    }
+
     func testMockGenerationReadReturnsNilWhileTheStateLockIsBusy() async {
         let lock = Lock()
         let manager = MockRemoteConfigManager(stateLock: lock)
@@ -645,6 +663,188 @@ final class RemoteConfigManagerTests: TestCase {
         release.signal()
         await self.fulfillment(of: [unlocked], timeout: 2)
         XCTAssertEqual(manager.configGenerationIfAvailable, 7)
+    }
+
+    func testFreshOfferingReturnsWhileForcedConfigRefreshIsStillRunning() async throws {
+        let container = try self.prepareWorkflowUpdate()
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        self.remoteConfigAPI.complete(with: .success(.test(container: nil)))
+
+        // A 204 just marked config fresh. Both the network result and the cached read that
+        // accompanies presentation must return without waiting for the replacement config.
+        let offeringsManager = try self.makeOfferingsManager()
+        for _ in 0..<2 {
+            let delivered = self.expectation(description: "Offerings available before the config response")
+            offeringsManager.offerings(appUserID: Self.appUserID) { result in
+                XCTAssertEqual(result.value?.current?.identifier, "new")
+                delivered.fulfill()
+            }
+            await self.fulfillment(of: [delivered], timeout: 1)
+        }
+        expect(self.manager.hasInFlightRefresh) == true
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigParameters?.request.fetchContext) == .read
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 2
+
+        self.remoteConfigAPI.complete(with: .success(.test(container: container)))
+        let provider = WorkflowsConfigProvider(manager: self.manager)
+        let resolved = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+        expect(resolved) == "wf-new"
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 2
+    }
+
+    func testFreshOfferingReusesRunningRefreshWithoutWaitingForIt() async throws {
+        let container = try self.prepareWorkflowUpdate()
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let offeringsManager = try self.makeOfferingsManager()
+        let delivered = self.expectation(description: "Offerings available before app-start refresh completes")
+
+        offeringsManager.offerings(appUserID: Self.appUserID) { result in
+            XCTAssertEqual(result.value?.current?.identifier, "new")
+            delivered.fulfill()
+        }
+        await self.fulfillment(of: [delivered], timeout: 1)
+        expect(self.manager.hasInFlightRefresh) == true
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 1
+        self.remoteConfigAPI.complete(with: .success(.test(container: container)))
+        XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, 1)
+        XCTAssertFalse(self.manager.hasInFlightRefresh)
+    }
+
+    func testColdStartFallsBackWithoutRetryWhenFirstConfigLacksWorkflow() async throws {
+        _ = try await self.startColdRefreshWithFreshOfferings()
+        try self.completeOlderConfigWithoutWorkflow()
+
+        XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, 1)
+        XCTAssertFalse(self.manager.hasInFlightRefresh)
+        let provider = WorkflowsConfigProvider(manager: self.manager)
+        let workflow = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+        XCTAssertNil(workflow)
+        XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, 1)
+    }
+
+    func testColdStartSkipsRepairWhenTheOlderRequestContainsTheWorkflow() async throws {
+        let container = try await self.startColdRefreshWithFreshOfferings()
+        self.remoteConfigAPI.complete(with: .success(.test(container: container)))
+
+        XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, 1)
+        XCTAssertFalse(self.manager.hasInFlightRefresh)
+    }
+
+    private func startColdRefreshWithFreshOfferings() async throws -> RemoteConfigContainer {
+        let container = try self.prepareWorkflowUpdate()
+        self.diskCache.stubbedRead = nil
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let offeringsManager = try self.makeOfferingsManager()
+        let delivered = self.expectation(description: "Fresh offerings available during the first config sync")
+        offeringsManager.offerings(appUserID: Self.appUserID, fetchCurrent: true) { result in
+            XCTAssertNotNil(result.value)
+            delivered.fulfill()
+        }
+        await self.fulfillment(of: [delivered], timeout: 1)
+        XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, 1)
+        return container
+    }
+
+    private func completeOlderConfigWithoutWorkflow() throws {
+        let response = """
+        {"domain":"app","manifest":"v1.1710000150.workflows:other","active_topics":["workflows"],
+         "topics":{"workflows":{}}}
+        """
+        self.remoteConfigAPI.complete(with: .success(.test(container: try Self.container(config: response))))
+    }
+
+    func testOverlappingFreshOfferingsDoNotQueueAnotherRequestAfter204() async throws {
+        _ = try self.prepareWorkflowUpdate()
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let offeringsManager = try self.makeOfferingsManager()
+        for _ in 0..<2 {
+            let delivered = self.expectation(description: "Fresh offerings delivered")
+            offeringsManager.offerings(appUserID: Self.appUserID, fetchCurrent: true) { result in
+                XCTAssertEqual(result.value?.current?.identifier, "new")
+                delivered.fulfill()
+            }
+            await self.fulfillment(of: [delivered], timeout: 1)
+        }
+        self.remoteConfigAPI.complete(with: .success(.test(container: nil)))
+        XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, 1)
+        XCTAssertFalse(self.manager.hasInFlightRefresh)
+    }
+
+    func testLaterFreshOfferingCanRefreshAfterAnEarlierMiss() async throws {
+        let container = try self.prepareWorkflowUpdate()
+        let offeringsManager = try self.makeOfferingsManager()
+        for request in 1...2 {
+            let delivered = self.expectation(description: "Fresh offerings delivered")
+            offeringsManager.offerings(appUserID: Self.appUserID, fetchCurrent: true) { _ in delivered.fulfill() }
+            await self.fulfillment(of: [delivered], timeout: 1)
+            XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, request)
+            self.remoteConfigAPI.complete(with: .success(.test(container: request == 1 ? nil : container)))
+            XCTAssertFalse(self.manager.hasInFlightRefresh)
+        }
+        let provider = WorkflowsConfigProvider(manager: self.manager)
+        let workflow = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
+        XCTAssertEqual(workflow, "wf-new")
+    }
+
+    func testFailedRefreshDoesNotQueueAnotherRequest() throws {
+        _ = try self.prepareWorkflowUpdate()
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        self.manager.refreshRemoteConfig(
+            fetchContext: .read,
+            isAppBackgrounded: false,
+            expectedGeneration: self.manager.configGeneration
+        )
+        self.remoteConfigAPI.complete(with: .failure(Self.backendError(statusCode: .forbidden)))
+        XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, 1)
+        XCTAssertFalse(self.manager.hasInFlightRefresh)
+    }
+
+    func testMappingCheckSkipsReadingAnotherUsersConfigWhenTheAccountChangedBeforeItStarted() async {
+        let epoch = self.manager.cacheEpoch
+        self.manager.clearCache(forAppUserID: "different-user")
+
+        let result = await WorkflowsConfigProvider.checkWorkflowMappings(
+            forOfferingIds: ["launch"], expectedEpoch: epoch, manager: self.manager
+        )
+
+        guard case .superseded = result else { return XCTFail("Expected the old lookup to be discarded") }
+        XCTAssertEqual(self.diskCache.invokedReadCount, 0)
+    }
+
+    func testInitialSyncBecomesAMissOnlyForOfferingsAbsentFromTheFirstConfig() async throws {
+        let container = try self.prepareWorkflowUpdate()
+        self.diskCache.stubbedRead = nil
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        let targets: Set<String> = ["new", "launch"]
+        let epoch = self.manager.cacheEpoch
+
+        guard case let .initialSync(offeringIDs) = await WorkflowsConfigProvider.checkWorkflowMappings(
+            forOfferingIds: targets, expectedEpoch: epoch, manager: self.manager
+        ) else { return XCTFail("Expected initial sync") }
+        XCTAssertEqual(offeringIDs, targets)
+
+        self.remoteConfigAPI.complete(with: .success(.test(container: container)))
+        guard case let .missing(generation, missingIDs) = await WorkflowsConfigProvider.checkWorkflowMappings(
+            forOfferingIds: targets, expectedEpoch: epoch, manager: self.manager
+        ) else { return XCTFail("Expected a missing mapping") }
+        XCTAssertEqual(generation, self.manager.configGeneration)
+        XCTAssertEqual(missingIDs, ["launch"])
+        XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, 1)
+    }
+
+    func testFreshOfferingSkipsForcedRequestIfConfigCommittedAfterCacheRead() async throws {
+        let container = try self.prepareWorkflowUpdate()
+        self.manager.refreshRemoteConfig(fetchContext: .appStart, isAppBackgrounded: false)
+        guard case let .missing(generation, _) = await WorkflowsConfigProvider.checkWorkflowMappings(
+            forOfferingIds: ["new"], expectedEpoch: self.manager.cacheEpoch, manager: self.manager
+        ) else { return XCTFail("Expected a missing mapping") }
+        self.remoteConfigAPI.complete(with: .success(.test(container: container)))
+        self.manager.refreshRemoteConfig(
+            fetchContext: .read, isAppBackgrounded: false, expectedGeneration: generation
+        )
+
+        expect(self.diskCache.invokedWriteCount) == 1
+        expect(self.remoteConfigAPI.invokedGetRemoteConfigCount) == 1
     }
 
     @MainActor
@@ -701,6 +901,7 @@ final class RemoteConfigManagerTests: TestCase {
                 topics: .init(entries: ["workflows": [savedWorkflowID: .init(content: ["offering_identifier": "new"])]])
             )
         }
+        let epoch = manager.cacheEpoch
         let started = self.expectation(description: "Saving B")
         let release = DispatchSemaphore(value: 0)
         self.diskCache.writeHandler = { _ in
@@ -721,6 +922,7 @@ final class RemoteConfigManagerTests: TestCase {
         await self.fulfillment(of: [started], timeout: 2)
         let resolved = await provider.workflowId(forOfferingId: "new", retryOnMiss: true)
         XCTAssertEqual(resolved, savedWorkflowID)
+        XCTAssertEqual(manager.cacheEpoch, epoch)
         let next = await WorkflowsConfigProvider(manager: manager).workflowId(forOfferingId: "new", retryOnMiss: true)
         XCTAssertEqual(next, savedWorkflowID)
         XCTAssertEqual(self.remoteConfigAPI.invokedGetRemoteConfigCount, 1)
@@ -3626,6 +3828,38 @@ private extension RemoteConfigManagerTests {
             configEncoding: configEncoding,
             contentElements: contentElements
         ))
+    }
+
+    func makeOfferingsManager() throws -> OfferingsManager {
+        let systemInfo = MockSystemInfo(finishTransactions: true)
+        let cache = MockDeviceCache(systemInfo: systemInfo)
+        cache.stubbedOfferingCacheStatus = .valid
+        let backend = MockBackend()
+        let api = try XCTUnwrap(backend.offerings as? MockOfferingsAPI)
+        let offering = OfferingsResponse.Offering(
+            identifier: "new", description: "New offering",
+            packages: OfferingsResponse.mockResponse.packages, hasPaywallComponents: true, webCheckoutUrl: nil
+        )
+        api.stubbedGetOfferingsCompletionResult = .success(.init(
+            response: .init(currentOfferingId: "new", offerings: [offering],
+                            placements: nil, targeting: nil, uiConfig: nil),
+            httpResponseOriginalSource: .mainServer
+        ))
+        return OfferingsManager(
+            deviceCache: cache,
+            operationDispatcher: MockOperationDispatcher(),
+            systemInfo: systemInfo,
+            backend: backend,
+            offeringsFactory: OfferingsFactory(systemInfo: systemInfo),
+            productsManager: MockProductsManager(
+                diagnosticsTracker: nil,
+                systemInfo: systemInfo,
+                requestTimeout: Configuration.storeKitRequestTimeoutDefault
+            ),
+            diagnosticsTracker: nil,
+            remoteConfigManager: self.manager,
+            sdkSettingsConfigProvider: SDKSettingsConfigProvider(manager: self.manager)
+        )
     }
 
     func prepareWorkflowUpdate() throws -> RemoteConfigContainer {

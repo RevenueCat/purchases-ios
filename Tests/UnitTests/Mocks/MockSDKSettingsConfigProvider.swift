@@ -21,10 +21,11 @@ final class MockSDKSettingsConfigProvider: SDKSettingsConfigProviderType {
 
     weak var delegate: SDKSettingsConfigProviderDelegate?
 
-    private(set) var invokedSettingsCount: Int = 0
+    private let readPolicies = Atomic<[RemoteConfigReadPolicy]>([])
+    var invokedSettingsPolicies: [RemoteConfigReadPolicy] { self.readPolicies.value }
 
-    func settings() async -> SDKSettings {
-        self.invokedSettingsCount += 1
+    func settings(policy: RemoteConfigReadPolicy) async -> SDKSettings {
+        self.readPolicies.modify { $0.append(policy) }
         return self.stubbedSettings
     }
 

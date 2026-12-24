@@ -1012,6 +1012,513 @@ private extension OfferingsManagerTests {
 
 extension OfferingsManagerTests {
 
+    func testCachedPaywallWaitsForFirstSyncWithoutRequestingARepair() async throws {
+        try await self.checkCachedPaywallWaitsForFirstSync(fromDisk: false)
+    }
+
+    func testDiskPaywallWaitsForFirstSyncWithoutRequestingARepair() async throws {
+        try await self.checkCachedPaywallWaitsForFirstSync(fromDisk: true)
+    }
+
+    private func checkCachedPaywallWaitsForFirstSync(fromDisk: Bool) async throws {
+        let config = MockRemoteConfigManager()
+        config.stubbedHasCommittedConfig = false
+        config.hasInFlightRefresh = true
+        config.storedTopicCompletionTopics = [.sdkSettings]
+        config.shouldStoreTopicCompletion = true
+        defer { config.completeStoredTopic() }
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        if fromDisk {
+            let contents = try XCTUnwrap(self.mockOfferings.stubbedGetOfferingsCompletionResult).get()
+            self.mockDeviceCache.stubbedCachedOfferingsData = try contents.jsonEncodedData
+            self.mockOfferings.stubbedGetOfferingsCompletionResult = .failure(.networkError(.serverDown()))
+        } else {
+            self.mockDeviceCache.stubbedOfferings = MockData.makeSampleOfferings(hasPaywallComponents: true)
+            self.mockDeviceCache.stubbedOfferingCacheStatus = .valid
+        }
+        let waiting = self.expectation(description: "Cached offerings wait for the first sync")
+        config.onTopicReadHeld = { topic in
+            if topic == .sdkSettings { waiting.fulfill() }
+        }
+        let delivered = self.expectation(description: "Cached offerings delivered")
+        let released = Atomic(false)
+        manager.offerings(appUserID: MockData.anyAppUserID) { result in
+            XCTAssertTrue(released.value)
+            XCTAssertEqual(result.value?.loadedFromDiskCache, fromDisk)
+            XCTAssertEqual(result.value?.current?.hasPaywallComponents, true)
+            delivered.fulfill()
+        }
+        await self.fulfillment(of: [waiting], timeout: 1)
+        released.set(true)
+        config.hasInFlightRefresh = false
+        config.completeStoredTopic()
+        await self.fulfillment(of: [delivered], timeout: 1)
+        XCTAssertEqual(config.invokedRefreshRemoteConfigCount, 0)
+    }
+
+    func testCachedReadJoiningFreshCheckWaitsForFirstSync() async {
+        let config = MockRemoteConfigManager()
+        config.stubbedHasCommittedConfig = false
+        config.hasInFlightRefresh = true
+        config.storedTopicCompletionTopics = [.sdkSettings]
+        config.shouldStoreTopicCompletion = true
+        defer { config.completeStoredTopic() }
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        self.mockDeviceCache.stubbedOfferingCacheStatus = .valid
+        let held = self.expectation(description: "Fresh mapping check started")
+        let gate = MockAsyncGate()
+        defer { gate.open() }
+        let once = Atomic(false)
+        config.onCachedTopicRead = { topic in
+            if topic == .workflows && !once.getAndSet(true) {
+                held.fulfill()
+                await gate.wait()
+            }
+        }
+        let waiting = self.expectation(description: "Cached reader waits for config")
+        config.onTopicReadHeld = { topic in
+            if topic == .sdkSettings { waiting.fulfill() }
+        }
+        let fresh = self.expectation(description: "Fresh offerings delivered before config")
+        let cached = self.expectation(description: "Cached offerings delivered after config")
+        let released = Atomic(false)
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in fresh.fulfill() }
+        await self.fulfillment(of: [held], timeout: 1)
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in
+            XCTAssertTrue(released.value)
+            cached.fulfill()
+        }
+        gate.open()
+        await self.fulfillment(of: [fresh, waiting], timeout: 1)
+        released.set(true)
+        config.completeStoredTopic()
+        await self.fulfillment(of: [cached], timeout: 1)
+        XCTAssertEqual(config.invokedRefreshRemoteConfigCount, 0)
+    }
+
+    func testCachedReadSharesThePendingMappingCheckBeforeTheRefreshStarts() async {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = ["wf-old": .init(content: ["offering_identifier": "old"])]
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        let held = self.expectation(description: "Checking cached mappings")
+        let gate = MockAsyncGate()
+        defer { gate.open() }
+        let once = Atomic(false)
+        config.onCachedTopicRead = { topic in
+            if topic == .workflows && !once.getAndSet(true) {
+                held.fulfill()
+                await gate.wait()
+            }
+        }
+        self.mockDeviceCache.stubbedOfferingCacheStatus = .valid
+        let first = self.expectation(description: "Network offering")
+        let second = self.expectation(description: "Cached offering")
+        let early = self.expectation(description: "Cached offering delivered before the refresh starts")
+        early.isInverted = true
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in first.fulfill() }
+        await self.fulfillment(of: [held], timeout: 1)
+        XCTAssertNotNil(manager.cachedOfferings)
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in
+            if config.invokedRefreshRemoteConfigCount == 0 { early.fulfill() }
+            second.fulfill()
+        }
+        await self.fulfillment(of: [early], timeout: 0.1)
+        gate.open()
+        await self.fulfillment(of: [first, second], timeout: 2)
+        XCTAssertEqual(self.mockDeviceCache.cacheOfferingsCount, 1)
+        XCTAssertEqual(config.invokedRefreshRemoteConfigCount, 1)
+    }
+
+    func testOfferingsStartsRefreshAndReturnsBeforeConfigAndPrewarmingFinish() async throws {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = ["wf-old": .init(content: ["offering_identifier": "old"])]
+        config.shouldStoreTopicCompletion = true
+        config.storedTopicCompletionTopics = [.workflows]
+        defer { config.completeStoredTopic() }
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        let delivered = self.expectation(description: "Offerings delivered while prewarming is suspended")
+
+        manager.offerings(appUserID: MockData.anyAppUserID) { result in
+            XCTAssertEqual(result.value?.current?.identifier, "base")
+            XCTAssertEqual(config.invokedRefreshRemoteConfigCount, 1)
+            delivered.fulfill()
+        }
+        await self.fulfillment(of: [delivered], timeout: 1)
+
+        expect(config.invokedRefreshRemoteConfigParametersList.first?.fetchContext) == .read
+        expect(config.invokedCommittedTopicAfterInFlightRefreshCount) == 0
+    }
+
+    func testMissingWorkflowAppliesSavedLocaleBeforeDeliveryWithoutWaitingForRefresh() async {
+        await self.checkMissingWorkflowAppliesSavedLocale(config: MockRemoteConfigManager())
+    }
+
+    func testFailedWriteKeepsSavedLocaleAndAllowsRepairOfMissingWorkflow() async {
+        let config = MockRemoteConfigManager()
+        let epoch = config.cacheEpoch
+        config.hasInFlightRefresh = true
+        let reads = Atomic(0)
+        config.onCachedTopicRead = { [weak config] topic in
+            guard topic == .workflows else { return }
+            // The refresh finishes without replacing the saved config or invalidating the lookup.
+            reads.increment()
+            config?.hasInFlightRefresh = false
+        }
+
+        await self.checkMissingWorkflowAppliesSavedLocale(config: config)
+
+        XCTAssertEqual(reads.value, 1)
+        XCTAssertEqual(config.cacheEpoch, epoch)
+    }
+
+    private func checkMissingWorkflowAppliesSavedLocale(config: MockRemoteConfigManager) async {
+        config.stubbedTopics[.workflows] = [:]
+        config.stubbedTopics[.sdkSettings] = [
+            "default": .init(content: ["paywalls": ["prefer_application_locale": true]])
+        ]
+        // Hold any network-capable settings read. The local settings are already available.
+        config.shouldStoreTopicCompletion = true
+        config.storedTopicCompletionTopics = [.sdkSettings]
+        defer { config.completeStoredTopic() }
+        let systemInfo = MockSystemInfo(
+            finishTransactions: true,
+            preferredLocalesProvider: .mock(bundlePreferredLocale: "en", locales: ["zh-Hans"])
+        )
+        self.mockSystemInfo = systemInfo
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        let delivered = self.expectation(description: "Saved locale applied before offerings delivery")
+
+        manager.offerings(appUserID: MockData.anyAppUserID) { result in
+            XCTAssertNotNil(result.value)
+            XCTAssertEqual(systemInfo.preferredLocales, ["en", "zh-Hans"])
+            delivered.fulfill()
+        }
+        await self.fulfillment(of: [delivered], timeout: 1)
+        expect(config.invokedRefreshRemoteConfigCount) == 1
+    }
+
+    func testOfferingsWithMissingWorkflowsTopicDoesNotWaitForReplacement() async {
+        let config = MockRemoteConfigManager()
+        config.stubbedHasCommittedConfig = true
+        config.shouldStoreTopicCompletion = true
+        defer { config.completeStoredTopic() }
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        let delivered = self.expectation(description: "Offerings don't wait for missing config topics")
+
+        manager.offerings(appUserID: MockData.anyAppUserID) { result in
+            XCTAssertNotNil(result.value)
+            delivered.fulfill()
+        }
+        await self.fulfillment(of: [delivered], timeout: 1)
+
+        expect(config.invokedRefreshRemoteConfigCount) == 1
+        expect(config.invokedCommittedTopicAfterInFlightRefreshCount) == 0
+    }
+
+    func testFreshOfferingsRetryWhenConfigChangesDuringWorkflowLookup() async {
+        await self.checkWorkflowLookupAfterCommit(mappingAvailable: false)
+    }
+
+    func testFreshOfferingsSkipRefreshWhenRetryFindsTheMapping() async {
+        await self.checkWorkflowLookupAfterCommit(mappingAvailable: true)
+    }
+
+    func testFreshOfferingsRecheckMissingWorkflowAfterTwoOverlappingCommits() async {
+        await self.checkWorkflowLookupAfterCommit(mappingAvailable: false, commits: 2)
+    }
+
+    func testFinalCheckFindsNewMappingWithoutAnotherRefresh() async {
+        await self.checkWorkflowLookupAfterCommit(mappingAvailable: true, commits: 2)
+    }
+
+    private func checkWorkflowLookupAfterCommit(mappingAvailable: Bool, commits: Int = 1) async {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = [:]
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        let reads = Atomic(0)
+        config.onCachedTopicRead = { [weak config] topic in
+            guard topic == .workflows else { return }
+            // Each overlapping commit supersedes the mapping read in progress.
+            if reads.increment() <= commits {
+                config?.configGeneration += 1
+            } else if mappingAvailable {
+                config?.stubbedTopics[.workflows] = ["wf-base": .init(content: ["offering_identifier": "base"])]
+            }
+        }
+
+        let delivered = self.expectation(description: "Offerings delivered after checking the new config")
+        manager.offerings(appUserID: MockData.anyAppUserID) { result in
+            XCTAssertNotNil(result.value)
+            XCTAssertEqual(config.invokedRefreshRemoteConfigCount, mappingAvailable ? 0 : 1)
+            delivered.fulfill()
+        }
+        await self.fulfillment(of: [delivered], timeout: 1)
+        XCTAssertEqual(reads.value, commits + 1)
+    }
+
+    func testContinuousCommitsReleaseOfferingsWithoutWaitingForConfigOrStartingARepair() async {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = [:]
+        config.stubbedTopics[.sdkSettings] = [
+            "default": .init(content: ["paywalls": ["prefer_application_locale": true]])
+        ]
+        let systemInfo = MockSystemInfo(
+            finishTransactions: true,
+            preferredLocalesProvider: .mock(bundlePreferredLocale: "en", locales: ["zh-Hans"])
+        )
+        self.mockSystemInfo = systemInfo
+        config.shouldStoreTopicCompletion = true
+        defer { config.completeStoredTopic() }
+        let workflows = self.expectation(description: "Prepare workflow bodies")
+        let styling = self.expectation(description: "Load paywall styling")
+        config.onTopicReadHeld = { topic in
+            if topic == .workflows { workflows.fulfill() }
+            if topic == .uiConfig { styling.fulfill() }
+        }
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        let reads = Atomic(0)
+        config.onCachedTopicRead = { [weak config] topic in
+            guard topic == .workflows else { return }
+            reads.increment()
+            config?.configGeneration += 1
+        }
+
+        let delivered = self.expectation(description: "Offerings released after bounded local checks")
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in
+            XCTAssertEqual(systemInfo.preferredLocales, ["en", "zh-Hans"])
+            delivered.fulfill()
+        }
+        await self.fulfillment(of: [delivered, workflows, styling], timeout: 1)
+
+        XCTAssertEqual(reads.value, 3)
+        XCTAssertEqual(config.invokedRefreshRemoteConfigCount, 0)
+    }
+
+    func testFailedFirstWriteStillWaitsForColdStartReadiness() async {
+        let config = MockRemoteConfigManager()
+        let epoch = config.cacheEpoch
+        config.stubbedHasCommittedConfig = false
+        config.hasInFlightRefresh = true
+        config.onCachedTopicRead = { [weak config] topic in
+            if topic == .workflows { config?.hasInFlightRefresh = false }
+        }
+        config.shouldStoreTopicCompletion = true
+        config.storedTopicCompletionTopics = [.workflows]
+        let waiting = self.expectation(description: "Cold start workflow read")
+        config.onTopicReadHeld = { topic in
+            if topic == .workflows { waiting.fulfill() }
+        }
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        let delivered = self.expectation(description: "Offerings delivered once ready")
+        let completed = Atomic(false)
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in
+            completed.set(true)
+            delivered.fulfill()
+        }
+        await self.fulfillment(of: [waiting], timeout: 1)
+        XCTAssertFalse(completed.value)
+        XCTAssertEqual(config.cacheEpoch, epoch)
+        config.completeStoredTopic()
+        await self.fulfillment(of: [delivered], timeout: 1)
+        XCTAssertEqual(config.invokedRefreshRemoteConfigCount, 0)
+    }
+
+    func testFinalMappingCheckCannotRequestARefreshForADifferentAccount() async {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = [:]
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        let reads = Atomic(0)
+        config.onCachedTopicRead = { [weak config] topic in
+            guard topic == .workflows else { return }
+            if reads.increment() == 1 {
+                config?.configGeneration += 1
+            } else {
+                config?.clearCache(forAppUserID: "different-user")
+            }
+        }
+
+        let delivered = self.expectation(description: "Original request finished")
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in delivered.fulfill() }
+        await self.fulfillment(of: [delivered], timeout: 1)
+
+        XCTAssertEqual(reads.value, 2)
+        XCTAssertEqual(config.invokedRefreshRemoteConfigCount, 0)
+    }
+
+    func testPreviousUserOfferingsAreNotCachedAndDoNotRefreshConfigAfterStoreKitReturns() async throws {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = [:]
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        self.mockProductsManager.shouldDeferProductsCompletion = true
+        let delivered = self.expectation(description: "Original request finished")
+        manager.offerings(appUserID: MockData.anyAppUserID, fetchCurrent: true) { _ in delivered.fulfill() }
+        await expect(self.mockProductsManager.deferredProductsRequestCount).toEventually(equal(1))
+        guard self.mockProductsManager.deferredProductsRequestCount == 1 else { return }
+        config.clearCache(forAppUserID: "different-user")
+        config.stubbedTopics[.workflows] = [:]
+        config.stubbedHasCommittedConfig = true
+        self.mockProductsManager.completeDeferredProductsRequest(at: 0)
+        await self.fulfillment(of: [delivered], timeout: 1)
+        XCTAssertEqual(self.mockDeviceCache.cacheOfferingsCount, 0)
+        XCTAssertEqual(config.invokedRefreshRemoteConfigCount, 0)
+    }
+
+    func testWorkflowLookupDoesNotRepairAnotherUsersConfig() async {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = [:]
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        let switched = Atomic(false)
+        config.onCachedTopicRead = { [weak config] topic in
+            guard topic == .workflows, !switched.getAndSet(true) else { return }
+            config?.clearCache(forAppUserID: "different-user")
+        }
+
+        let delivered = self.expectation(description: "Original request finished")
+        manager.offerings(appUserID: MockData.anyAppUserID) { _ in delivered.fulfill() }
+        await self.fulfillment(of: [delivered], timeout: 1)
+        XCTAssertTrue(switched.value)
+        XCTAssertEqual(config.invokedRefreshRemoteConfigCount, 0)
+        XCTAssertEqual(config.invokedTopicCount, 0)
+    }
+
+    func testNetworkOfferingWithMappedPaywallSkipsForcedRefresh() {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = ["wf": .init(content: ["offering_identifier": "base"])]
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+
+        let result = waitUntilValue { completed in
+            manager.offerings(appUserID: MockData.anyAppUserID) { completed($0) }
+        }
+
+        expect(result).to(beSuccess())
+        expect(config.invokedRefreshRemoteConfigCount) == 0
+        expect(config.invokedCommittedTopicAfterInFlightRefreshCount) == 0
+    }
+
+    func testFreshOfferingWithNoCommittedConfigUsesNormalColdStartGate() {
+        let config = MockRemoteConfigManager()
+        config.stubbedHasCommittedConfig = false
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+
+        let result = waitUntilValue { completed in
+            manager.offerings(appUserID: MockData.anyAppUserID) { completed($0) }
+        }
+
+        expect(result).to(beSuccess())
+        expect(config.invokedRefreshRemoteConfigCount) == 0
+        expect(config.invokedTopicCount) > 0
+    }
+
+    func testBackgroundOfferingUpdateRepairsMissingWorkflowWithoutPrewarming() {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = [:]
+        let manager = self.makeManagerForNetworkPaywall(config: config)
+        let requested = self.expectation(description: "New offering triggered config refresh")
+        config.refreshRemoteConfigHandler = { requested.fulfill() }
+
+        manager.updateOfferingsCache(appUserID: MockData.anyAppUserID, isAppBackgrounded: true, completion: nil)
+        self.wait(for: [requested], timeout: 1)
+
+        expect(self.mockDeviceCache.cacheOfferingsCount) == 1
+        expect(config.invokedRefreshRemoteConfigCount) == 1
+        expect(config.invokedRefreshRemoteConfigParametersList.first?.isAppBackgrounded) == true
+        expect(config.invokedEnsureBlobsDownloadedRefs).to(beEmpty())
+    }
+
+    func testMissingPlacementWorkflowRefreshesEvenWhenCurrentOfferingIsMapped() {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = ["wf": .init(content: ["offering_identifier": "base"])]
+        let manager = self.makeManagerForNetworkPaywall(
+            config: config, placements: ["app_launch": "launch", "other": "launch"]
+        )
+
+        let result = waitUntilValue { completed in
+            manager.offerings(appUserID: MockData.anyAppUserID) { completed($0) }
+        }
+
+        expect(result?.value?.current?.identifier) == "base"
+        expect(result?.value?.currentOffering(forPlacement: "app_launch")?.identifier) == "launch"
+        expect(config.invokedRefreshRemoteConfigCount) == 1
+        expect(config.invokedCommittedTopicAfterInFlightRefreshCount) == 0
+    }
+
+    func testMissingPlacementFallbackWorkflowRefreshesWithoutCurrentOffering() {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = [:]
+        let manager = self.makeManagerForNetworkPaywall(
+            config: config, current: nil, placements: ["disabled": nil], fallback: "launch"
+        )
+
+        let result = waitUntilValue { completed in
+            manager.offerings(appUserID: MockData.anyAppUserID) { completed($0) }
+        }
+
+        expect(result?.value?.current).to(beNil())
+        expect(result?.value?.currentOffering(forPlacement: "unknown")?.identifier) == "launch"
+        expect(config.invokedRefreshRemoteConfigCount) == 1
+    }
+
+    func testMissingCurrentAndPlacementWorkflowsShareOneRefresh() {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = [:]
+        let manager = self.makeManagerForNetworkPaywall(config: config, placements: ["app_launch": "launch"])
+
+        let result = waitUntilValue { completed in
+            manager.offerings(appUserID: MockData.anyAppUserID) { completed($0) }
+        }
+
+        expect(result).to(beSuccess())
+        expect(config.invokedRefreshRemoteConfigCount) == 1
+        expect(config.invokedCommittedTopicAfterInFlightRefreshCount) == 0
+    }
+
+    func testUnselectedPaywallsAndUnavailablePlacementsDoNotTriggerRefresh() {
+        let config = MockRemoteConfigManager()
+        config.stubbedTopics[.workflows] = ["wf": .init(content: ["offering_identifier": "base"])]
+        let manager = self.makeManagerForNetworkPaywall(
+            config: config, placements: ["disabled": nil, "missing": "unknown", "existing": "base"]
+        )
+
+        let result = waitUntilValue { completed in
+            manager.offerings(appUserID: MockData.anyAppUserID) { completed($0) }
+        }
+
+        expect(result?.value?.all["launch"]).toNot(beNil())
+        expect(config.invokedRefreshRemoteConfigCount) == 0
+    }
+
+    private func makeManagerForNetworkPaywall(
+        config: MockRemoteConfigManager,
+        current: String? = "base",
+        placements: [String: String?] = [:],
+        fallback: String? = nil
+    ) -> OfferingsManager {
+        var offering = OfferingsResponse.mockResponse.offerings[0]
+        offering.hasPaywallComponents = true
+        let launch = OfferingsResponse.Offering(
+            identifier: "launch", description: "Launch", packages: offering.packages,
+            hasPaywallComponents: true, webCheckoutUrl: nil
+        )
+        self.mockOfferings.stubbedGetOfferingsCompletionResult = .success(.init(
+            response: .init(
+                currentOfferingId: current,
+                offerings: [offering, launch],
+                placements: .init(
+                    fallbackOfferingId: fallback,
+                    offeringIdsByPlacement: .init(wrappedValue: placements)
+                ),
+                targeting: nil,
+                uiConfig: nil
+            ),
+            httpResponseOriginalSource: .mainServer
+        ))
+        return self.makeOfferingsManager(
+            remoteConfigManager: config,
+            offeringsFactory: OfferingsFactory(systemInfo: self.mockSystemInfo),
+            sdkSettingsConfigProvider: SDKSettingsConfigProvider(manager: config)
+        )
+    }
+
     func testGetOfferingsSchedulesAssetPrewarmingForCurrentOfferingWorkflow() {
         let mockRemoteConfigManager = MockRemoteConfigManager()
         let mockWorkflowAssetPrewarmer = MockWorkflowAssetPrewarmer()
@@ -1027,6 +1534,7 @@ extension OfferingsManagerTests {
 
         expect(result).to(beSuccess())
         expect(mockWorkflowAssetPrewarmer.invokedPrefetchedAssetPrewarmingParameters) == ["base"]
+        expect(mockRemoteConfigManager.invokedRefreshRemoteConfigCount) == 0
     }
 
     func testGetOfferingsDeliversImmediatelyWhenRemoteConfigManagerIsNil() {
@@ -1054,6 +1562,7 @@ extension OfferingsManagerTests {
     func testGetOfferingsUsesPrunedMemoryCacheWhenRemoteConfigManagerIsEnabled() {
         let mockRemoteConfigManager = MockRemoteConfigManager()
         let manager = self.makeOfferingsManager(remoteConfigManager: mockRemoteConfigManager)
+        mockRemoteConfigManager.stubbedTopics[.workflows] = [:]
         let cachedOfferings = MockData.makeSampleOfferings(hasPaywallComponents: true)
         self.mockDeviceCache.stubbedOfferings = cachedOfferings
         self.mockDeviceCache.stubbedOfferingCacheStatus = .valid
@@ -1064,6 +1573,7 @@ extension OfferingsManagerTests {
 
         expect(result).to(beSuccess())
         expect(result?.value).to(beIdenticalTo(cachedOfferings))
+        expect(mockRemoteConfigManager.invokedRefreshRemoteConfigCount) == 0
         expect(self.mockOfferings.invokedGetOfferingsForAppUserID) == false
     }
 

@@ -32,6 +32,14 @@ class OfferingsManager {
     private let sdkSettingsConfigProvider: SDKSettingsConfigProviderType?
     private let workflowAssetPrewarmer: WorkflowAssetPrewarmingType?
 
+    private struct WorkflowCheckKey: Hashable {
+        let epoch: Int
+        let offeringIDs: Set<String>
+    }
+
+    private typealias WorkflowCheck = Task<WorkflowsConfigProvider.MappingCheck, Never>
+    private let pendingWorkflowChecks = Atomic<[WorkflowCheckKey: WorkflowCheck]>([:])
+
     init(deviceCache: DeviceCache,
          operationDispatcher: OperationDispatcher,
          systemInfo: SystemInfo,
@@ -122,17 +130,22 @@ class OfferingsManager {
     ) {
         // We keep track of preferred locales at the time of launching the request
         let preferredLocales = systemInfo.preferredLocales
+        let cacheEpoch = self.remoteConfigManager?.cacheEpoch
         self.backend.offerings.getOfferings(
             appUserID: appUserID,
             isAppBackgrounded: isAppBackgrounded
         ) { result in
             switch result {
             case let .success(fetchResult):
-                self.handleOfferingsBackendResult(with: fetchResult,
-                                                  appUserID: appUserID,
-                                                  fetchPolicy: fetchPolicy,
-                                                  preferredLocales: preferredLocales,
-                                                  completion: completion)
+                self.handleOfferingsBackendResult(
+                    with: fetchResult,
+                    request: .init(appUserID: appUserID,
+                                   cacheEpoch: cacheEpoch,
+                                   isAppBackgrounded: isAppBackgrounded,
+                                   preferredLocales: preferredLocales),
+                    fetchPolicy: fetchPolicy,
+                    completion: completion
+                )
 
             case let .failure(backendError) where backendError.shouldFallBackToCache:
 
@@ -328,32 +341,37 @@ private extension OfferingsManager {
 
     func handleOfferingsBackendResult(
         with fetchResult: OfferingsFetchResult,
-        appUserID: String,
+        request: OfferingsRequestContext,
         fetchPolicy: FetchPolicy,
-        preferredLocales: [String],
         completion: (@MainActor @Sendable (Result<OfferingsResultData, Error>) -> Void)?
     ) {
         let contents = fetchResult.contents
         self.createOfferings(from: contents, loadedFromDiskCache: false, fetchPolicy: fetchPolicy) { result in
             switch result {
             case let .success(offeringsResultData):
+                // StoreKit can finish after an account switch. Complete the original request
+                // without caching its offerings or refreshing the new user's config.
+                guard request.cacheEpoch == self.remoteConfigManager?.cacheEpoch else {
+                    self.dispatchCompletionOnMainThreadIfPossible(completion, value: result)
+                    return
+                }
                 Logger.rcSuccess(Strings.offering.offerings_stale_updated_from_network)
 
-                self.deviceCache.cache(offerings: offeringsResultData.offerings,
-                                       fetchResult: fetchResult,
-                                       preferredLocales: preferredLocales,
-                                       appUserID: appUserID)
-
-                // A background refresh (nil completion) only updates the cache; skip the
-                // readiness gate so it doesn't await (and decode) config for a no-op delivery.
-                guard let completion else { return }
-                // Delivers offerings only once remote config has synced at least once, so the
-                // `workflows` topic is available for resolving a workflow right after this call.
                 self.deliverWhenConfigReady(
                     offerings: offeringsResultData.offerings,
-                    deliver: {
-                        self.dispatchCompletionOnMainThreadIfPossible(completion,
-                                                                      value: .success(offeringsResultData))
+                    freshRequest: request,
+                    cache: {
+                        self.deviceCache.cache(offerings: offeringsResultData.offerings,
+                                               fetchResult: fetchResult,
+                                               preferredLocales: request.preferredLocales,
+                                               appUserID: request.appUserID)
+                    },
+                    deliver: completion.map { completion in
+                        {
+                            self.dispatchCompletionOnMainThreadIfPossible(
+                                completion, value: .success(offeringsResultData)
+                            )
+                        }
                     }
                 )
 
@@ -408,32 +426,128 @@ private extension OfferingsManager {
         }
     }
 
-    /// Invokes `deliver` once the paywall config data `getOfferings` depends on is ready:
-    /// SDK settings first, then the `workflows` topic (with its prefetch-flagged blobs) and `ui_config` body,
-    /// resolved concurrently. These are best-effort (nil on failure, never throwing), so
-    /// delivery can never be stranded; when no manager is wired, `deliver` runs immediately.
+    private static func workflowOfferingIDs(in offerings: Offerings) -> Set<String> {
+        return Set(WebBundleURLBatcher.targetOfferingIds(from: offerings).filter { id in
+            guard let offering = offerings.all[id] else { return false }
+            return offering.hasPaywallComponents && offering.paywall == nil && offering.internalPaywallComponents == nil
+        })
+    }
+
+    /// Register the check before publishing the offerings to cache. Readers share the mapping check,
+    /// which ends as soon as the refresh starts. Presentation owns the wait for the download.
+    private func workflowCheck(
+        for key: WorkflowCheckKey,
+        freshRequest: OfferingsRequestContext?,
+        manager: RemoteConfigManagerType
+    ) -> WorkflowCheck? {
+        guard !key.offeringIDs.isEmpty else { return nil }
+        return self.pendingWorkflowChecks.modify { checks in
+            if let pending = checks[key] { return pending }
+            let check = WorkflowCheck {
+                guard freshRequest != nil || manager.hasInFlightRefresh else { return .useReadinessGate }
+                let result = await WorkflowsConfigProvider.checkWorkflowMappings(
+                    forOfferingIds: key.offeringIDs,
+                    expectedEpoch: key.epoch,
+                    manager: manager
+                )
+                guard manager.cacheEpoch == key.epoch else { return .superseded }
+                if let freshRequest, case let .missing(generation, _) = result {
+                    manager.refreshRemoteConfig(
+                        fetchContext: .read,
+                        isAppBackgrounded: freshRequest.isAppBackgrounded,
+                        expectedGeneration: generation
+                    )
+                }
+                return result
+            }
+            if freshRequest != nil { checks[key] = check }
+            return check
+        }
+    }
+
+    private static func shouldPrewarmInBackground(
+        _ result: WorkflowsConfigProvider.MappingCheck,
+        fresh: Bool,
+        manager: RemoteConfigManagerType
+    ) async -> Bool {
+        switch result {
+        case .useReadinessGate:
+            return false
+        case .initialSync:
+            // A cached reader sharing the fresh check still waits for the first config.
+            return fresh
+        case .missing:
+            return true
+        case .superseded:
+            // An interrupted check cannot justify a repair. Keep first-launch readiness if nothing was saved.
+            return await manager.hasCommittedConfig()
+        }
+    }
+
     private func deliverWhenConfigReady(
         offerings: Offerings,
-        deliver: @escaping () -> Void
+        freshRequest: OfferingsRequestContext? = nil,
+        cache: () -> Void = {},
+        deliver: (() -> Void)?
     ) {
         guard let remoteConfigManager = self.remoteConfigManager else {
-            deliver()
+            cache()
+            deliver?()
             return
         }
+        let epoch = freshRequest?.cacheEpoch ?? remoteConfigManager.cacheEpoch
+        let key = WorkflowCheckKey(
+            epoch: epoch,
+            offeringIDs: Self.workflowOfferingIDs(in: offerings)
+        )
+        let check = self.workflowCheck(for: key, freshRequest: freshRequest, manager: remoteConfigManager)
+        cache()
         Task {
+            let result = await check?.value ?? .useReadinessGate
+            if freshRequest != nil, let check {
+                self.pendingWorkflowChecks.modify { checks in
+                    if checks[key] == check { checks[key] = nil }
+                }
+            }
+            guard let deliver else { return }
+            guard remoteConfigManager.cacheEpoch == epoch,
+                  !Task.isCancelled else {
+                deliver()
+                return
+            }
+
+            // Apply the saved locale before delivery without waiting for a background refresh.
+            let prewarmInBackground = await Self.shouldPrewarmInBackground(
+                result,
+                fresh: freshRequest != nil,
+                manager: remoteConfigManager
+            )
             if let sdkSettingsConfigProvider = self.sdkSettingsConfigProvider {
-                let settings = await sdkSettingsConfigProvider.settings()
+                let settings = await sdkSettingsConfigProvider.settings(
+                    policy: prewarmInBackground ? .cachedOnly : .fetchIfNeeded
+                )
+                guard remoteConfigManager.cacheEpoch == epoch else {
+                    deliver()
+                    return
+                }
                 self.systemInfo.setPreferApplicationLocale(settings.paywalls?.preferApplicationLocale == true)
             }
-            let uiConfigProvider = self.uiConfigProvider ?? UiConfigProvider(manager: remoteConfigManager)
-            async let workflowBodyDataReady: Void = self.cacheWorkflowBodyDataAndScheduleAssetPrewarmingIfNeeded(
-                remoteConfigManager: remoteConfigManager,
-                offerings: offerings
-            )
-            async let uiConfigReady = uiConfigProvider.getUiConfig()
-            _ = await (workflowBodyDataReady, uiConfigReady)
-            deliver()
+
+            if prewarmInBackground { deliver() }
+            await self.prewarmPaywallData(for: offerings, manager: remoteConfigManager, epoch: epoch)
+            if !prewarmInBackground { deliver() }
         }
+    }
+
+    private func prewarmPaywallData(for offerings: Offerings, manager: RemoteConfigManagerType, epoch: Int) async {
+        guard manager.cacheEpoch == epoch else { return }
+        let uiConfigProvider = self.uiConfigProvider ?? UiConfigProvider(manager: manager)
+        async let workflowBodyDataReady: Void = self.cacheWorkflowBodyDataAndScheduleAssetPrewarmingIfNeeded(
+            remoteConfigManager: manager,
+            offerings: offerings
+        )
+        async let uiConfigReady = uiConfigProvider.getUiConfig()
+        _ = await (workflowBodyDataReady, uiConfigReady)
     }
 
     private func deliverCachedOfferingsWhenConfigReady(
@@ -734,6 +848,13 @@ struct OfferingsResultData {
     let offerings: Offerings
     let requestedProductIds: Set<String>
     let notFoundProductIds: Set<String>
+}
+
+private struct OfferingsRequestContext {
+    let appUserID: String
+    let cacheEpoch: Int?
+    let isAppBackgrounded: Bool
+    let preferredLocales: [String]
 }
 
 private struct OfferingsTrackingContext {

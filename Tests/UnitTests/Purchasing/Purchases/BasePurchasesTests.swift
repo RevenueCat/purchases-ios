@@ -739,7 +739,6 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
     private var isDisabledStorage = false
     private var isClosed = false
     private var configGenerationStorage = 0
-    var workflowLookupEpoch: Int { self.invokedClearCacheCount + self.invokedCloseCount }
 
     var isDisabled: Bool {
         get {
@@ -781,6 +780,7 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
     }
 
     var stubbedHasCommittedConfig = true
+    var cacheEpoch: Int { self.invokedClearCacheCount + self.invokedCloseCount }
     var hasInFlightRefresh = false
 
     private(set) var invokedRefreshRemoteConfigCount = 0
@@ -798,12 +798,18 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
         self.stateLock = stateLock
     }
 
-    func refreshRemoteConfig(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool) {
-        self.refreshRemoteConfigHandler?()
+    func refreshRemoteConfig(
+        fetchContext: RemoteConfigFetchContext,
+        isAppBackgrounded: Bool,
+        expectedGeneration: Int?
+    ) {
+        if let expectedGeneration, self.configGeneration != expectedGeneration { return }
+        guard !self.hasInFlightRefresh else { return }
         self.invokedRefreshRemoteConfigCount += 1
         self.invokedRefreshRemoteConfigParametersList.append(
             .init(fetchContext: fetchContext, isAppBackgrounded: isAppBackgrounded)
         )
+        self.refreshRemoteConfigHandler?()
     }
 
     func refreshRemoteConfigIfStale(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool) {
@@ -881,6 +887,8 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
         .init(.init())
 
     var onCachedTopicRead: (@Sendable (RemoteConfigTopic) async -> Void)?
+    /// Called after registration, outside the lock, so the callback can release the read immediately.
+    var onTopicReadHeld: (@Sendable (RemoteConfigTopic) -> Void)?
 
     func topic(_ topic: RemoteConfigTopic, policy: RemoteConfigReadPolicy) async -> RemoteConfiguration.ConfigTopic? {
         guard policy == .fetchIfNeeded else {
@@ -897,7 +905,9 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
             // Store before incrementing, so a test polling `invokedTopicCount` can never
             // observe readiness before `completeStoredTopic()` has something to resume.
             self._invokedTopicCount.modify { $0 += 1 }
-            if !isHeld {
+            if isHeld {
+                self.onTopicReadHeld?(topic)
+            } else {
                 continuation.resume(returning: self.stubbedTopics[topic])
             }
         }
@@ -927,13 +937,13 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
     }
 
     var committedTopicAfterInFlightRefreshHandler:
-    ((RemoteConfigTopic) -> RemoteConfiguration.ConfigTopic?)?
+    ((RemoteConfigTopic) async -> RemoteConfiguration.ConfigTopic?)?
 
     var onInFlightRefreshWait: (() -> Void)?
 
     func waitForInFlightRefresh(epoch: Int, expectedGeneration: Int) async {
         guard self.hasInFlightRefresh,
-              self.workflowLookupEpoch == epoch,
+              self.cacheEpoch == epoch,
               self.configGeneration == expectedGeneration else { return }
         self.onInFlightRefreshWait?()
     }
@@ -942,7 +952,7 @@ final class MockRemoteConfigManager: RemoteConfigManagerType {
     -> RemoteConfiguration.ConfigTopic? {
         self.invokedCommittedTopicAfterInFlightRefreshCount += 1
         if let handler = self.committedTopicAfterInFlightRefreshHandler {
-            return handler(topic)
+            return await handler(topic)
         }
         return self.stubbedTopics[topic]
     }

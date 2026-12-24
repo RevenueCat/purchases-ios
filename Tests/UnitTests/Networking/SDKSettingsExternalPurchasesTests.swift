@@ -96,7 +96,7 @@ class SDKSettingsExternalPurchasesTests: TestCase {
         {"app_store": {"storefronts_allowed_without_store_eligibility": ["USA", 7]}}
         """)
 
-        let settings = await self.provider.settings()
+        let settings = await self.provider.settings(policy: .fetchIfNeeded)
 
         expect(settings) == SDKSettings()
     }
@@ -104,7 +104,8 @@ class SDKSettingsExternalPurchasesTests: TestCase {
     // MARK: - Helpers
 
     private func storefronts() async -> Set<String> {
-        return await self.provider.settings().externalPurchases.appStore.storefrontsAllowedWithoutStoreEligibility
+        let settings = await self.provider.settings(policy: .fetchIfNeeded)
+        return settings.externalPurchases.appStore.storefrontsAllowedWithoutStoreEligibility
     }
 
     private func stub(externalPurchases: String) throws {

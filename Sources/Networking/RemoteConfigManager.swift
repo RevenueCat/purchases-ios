@@ -19,12 +19,12 @@ protocol RemoteConfigManagerType: AnyObject {
     /// Monotonically increases whenever committed remote config state is replaced or invalidated.
     var configGeneration: Int { get }
 
-    /// Changes when the manager clears the cache or closes.
-    /// A config refresh does not change it. Reads do not require the config lock.
-    var workflowLookupEpoch: Int { get }
-
     /// The current config generation, or `nil` if the config lock is unavailable.
     var configGenerationIfAvailable: Int? { get }
+
+    /// Changes when the manager clears the cache or closes.
+    /// A config refresh does not change it. Reads do not require the config lock.
+    var cacheEpoch: Int { get }
 
     /// Whether a refresh is in progress at the time of the read.
     /// The result can change immediately.
@@ -36,7 +36,19 @@ protocol RemoteConfigManagerType: AnyObject {
     /// Registers an observer for remote-config lifecycle events.
     func addConfigLifecycleObserver(_ observer: RemoteConfigLifecycleObserver)
 
-    func refreshRemoteConfig(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool)
+    /// Starts a config refresh unless one is already in progress or the manager is closed.
+    ///
+    /// - Parameters:
+    ///   - fetchContext: The reason for the refresh.
+    ///   - isAppBackgrounded: Whether the app is in the background.
+    ///   - expectedGeneration: The config generation at the time of the initial lookup.
+    ///     Skip the refresh if the generation has changed.
+    ///     Pass `nil` to skip the generation check.
+    func refreshRemoteConfig(
+        fetchContext: RemoteConfigFetchContext,
+        isAppBackgrounded: Bool,
+        expectedGeneration: Int?
+    )
     func refreshRemoteConfigIfStale(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool)
 
     /// Returns the committed item index for a known topic.
@@ -108,6 +120,14 @@ enum RemoteConfigConsistencyError: Error, Equatable {
 }
 
 extension RemoteConfigManagerType {
+
+    func refreshRemoteConfig(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool) {
+        self.refreshRemoteConfig(
+            fetchContext: fetchContext,
+            isAppBackgrounded: isAppBackgrounded,
+            expectedGeneration: nil
+        )
+    }
 
     func topic(_ topic: RemoteConfigTopic) async -> RemoteConfiguration.ConfigTopic? {
         return await self.topic(topic, policy: .fetchIfNeeded)
@@ -309,10 +329,14 @@ final class NoOpRemoteConfigManager: RemoteConfigManagerType {
 
     let configGeneration = 0
     var configGenerationIfAvailable: Int? { self.configGeneration }
-    let workflowLookupEpoch = 0
+    let cacheEpoch = 0
     let hasInFlightRefresh = false
 
-    func refreshRemoteConfig(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool) {}
+    func refreshRemoteConfig(
+        fetchContext: RemoteConfigFetchContext,
+        isAppBackgrounded: Bool,
+        expectedGeneration: Int?
+    ) {}
 
     func refreshRemoteConfigIfStale(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool) {}
 
@@ -413,10 +437,9 @@ final class RemoteConfigManager: RemoteConfigManagerType {
     /// Teardown guard that prevents new refresh work after `close()`.
     private var isClosed = false
 
-    /// Presentation must capture the current identity without blocking on a config write.
-    private let epochStorage = Atomic(0)
-    private var epoch: Int { self.epochStorage.value }
-    var workflowLookupEpoch: Int { self.epoch }
+    /// Incremented when local state is invalidated so late responses from older users/sessions are dropped.
+    /// Offerings capture this before dispatch, so reading it must not wait on a config write.
+    private let epoch = Atomic(0)
 
     /// Incremented whenever committed config changes or becomes invalid. Async cache warmers use this
     /// as a stale-write guard so older work cannot repopulate memory after a newer config is active.
@@ -469,6 +492,10 @@ final class RemoteConfigManager: RemoteConfigManagerType {
         return self.lock.perform { self.isRefreshing }
     }
 
+    var cacheEpoch: Int {
+        return self.epoch.value
+    }
+
     var configGeneration: Int {
         return self.lock.perform {
             self.generation
@@ -516,11 +543,16 @@ final class RemoteConfigManager: RemoteConfigManagerType {
         }
     }
 
-    func refreshRemoteConfig(fetchContext: RemoteConfigFetchContext, isAppBackgrounded: Bool) {
+    func refreshRemoteConfig(
+        fetchContext: RemoteConfigFetchContext,
+        isAppBackgrounded: Bool,
+        expectedGeneration: Int?
+    ) {
         let appUserID = self.currentUserProvider.currentAppUserID
         guard let requestContext = self.prepareRefreshIfNeeded(
             fetchContext: fetchContext,
-            appUserID: appUserID
+            appUserID: appUserID,
+            expectedGeneration: expectedGeneration
         ) else { return }
 
         self.startRefresh(isAppBackgrounded: isAppBackgrounded, requestContext: requestContext)
@@ -575,7 +607,7 @@ final class RemoteConfigManager: RemoteConfigManagerType {
 
     func clearCache(forAppUserID appUserID: String) {
         let continuations = self.lock.perform {
-            self.epochStorage.increment()
+            self.epoch.increment()
             self.generation += 1
             self.identityBoundAppUserID = appUserID
             self.isRefreshing = false
@@ -590,7 +622,7 @@ final class RemoteConfigManager: RemoteConfigManagerType {
 
     func close() {
         let continuations = self.lock.perform {
-            self.epochStorage.increment()
+            self.epoch.increment()
             self.generation += 1
             self.isClosed = true
             self.isRefreshing = false
@@ -611,16 +643,18 @@ private extension RemoteConfigManager {
 
     func prepareRefreshIfNeeded(
         fetchContext: RemoteConfigFetchContext,
-        appUserID: String
+        appUserID: String,
+        expectedGeneration: Int?
     ) -> RefreshRequestContext? {
         return self.lock.perform {
+            if let expectedGeneration, self.generation != expectedGeneration { return nil }
             guard !self.isRefreshing,
                   !self.isClosed else { return nil }
 
             let requestAppUserID = self.identityBoundAppUserID ?? appUserID
             self.isRefreshing = true
             return .init(
-                epoch: self.epoch,
+                epoch: self.cacheEpoch,
                 requestAppUserID: requestAppUserID,
                 fetchContext: self.fetchContextForRefresh(fetchContext)
             )
@@ -638,7 +672,7 @@ private extension RemoteConfigManager {
                   !self.isClosed else { return nil }
             let now = self.dateProvider.now()
             if let expectedEpoch {
-                guard self.epoch == expectedEpoch || self.identityBoundAppUserID != nil else { return nil }
+                guard self.cacheEpoch == expectedEpoch || self.identityBoundAppUserID != nil else { return nil }
             }
             if let lastRefreshedAt = self.lastRefreshedAt {
                 guard now.timeIntervalSince(lastRefreshedAt)
@@ -653,7 +687,7 @@ private extension RemoteConfigManager {
             self.isRefreshing = true
             self.lastRefreshAttemptAt = now
             return .init(
-                epoch: self.epoch,
+                epoch: self.cacheEpoch,
                 requestAppUserID: requestAppUserID,
                 fetchContext: self.fetchContextForRefresh(fetchContext)
             )
@@ -693,7 +727,7 @@ private extension RemoteConfigManager {
         // Keep the epoch check and operation enqueue atomic with clearCache(), so a clear cannot slip in between them.
         // This assumes getRemoteConfig only registers/enqueues work and does not synchronously call its completion.
         self.lock.perform {
-            guard self.epoch == requestContext.epoch else { return }
+            guard self.cacheEpoch == requestContext.epoch else { return }
 
             self.remoteConfigAPI.getRemoteConfig(
                 request: request,
@@ -724,7 +758,7 @@ private extension RemoteConfigManager {
     @discardableResult
     func releaseGuardIfOwned(requestContext: RefreshRequestContext) -> Bool {
         let continuations = self.lock.perform {
-            guard self.epoch == requestContext.epoch else { return nil as [CheckedContinuation<Void, Never>]? }
+            guard self.cacheEpoch == requestContext.epoch else { return nil as [CheckedContinuation<Void, Never>]? }
             self.isRefreshing = false
             return self.drainRefreshContinuations()
         }
@@ -768,7 +802,7 @@ private extension RemoteConfigManager {
             }
 
             let committedGeneration = self.lock.perform { () -> Int? in
-                guard self.epoch == requestContext.epoch else { return nil }
+                guard self.cacheEpoch == requestContext.epoch else { return nil }
                 // Prefer this response's main-server request date, carrying forward the persisted value as needed.
                 let lastRefreshTime = fetchResult.requestDate ?? previous?.lastRefreshTime
                 let didPersist = self.persist(
@@ -829,7 +863,7 @@ private extension RemoteConfigManager {
         requestContext: RefreshRequestContext
     ) {
         self.lock.perform {
-            guard self.epoch == requestContext.epoch else { return }
+            guard self.cacheEpoch == requestContext.epoch else { return }
 
             self.remoteConfigAPI.getRemoteConfigFallback(
                 domain: domain,
@@ -863,7 +897,7 @@ private extension RemoteConfigManager {
         defer { self.finishRefresh(requestContext: requestContext) }
 
         let committedGeneration = self.lock.perform { () -> Int? in
-            guard self.epoch == requestContext.epoch else { return nil }
+            guard self.cacheEpoch == requestContext.epoch else { return nil }
             // Keep the persisted refresh time associated with main API responses.
             let didPersist = self.persist(
                 container: nil,
@@ -894,7 +928,7 @@ private extension RemoteConfigManager {
 
     func isCurrent(_ requestEpoch: Int) -> Bool {
         return self.lock.perform {
-            self.epoch == requestEpoch
+            self.cacheEpoch == requestEpoch
         }
     }
 
@@ -904,7 +938,7 @@ private extension RemoteConfigManager {
         requestDate: Date?
     ) {
         self.lock.perform {
-            guard self.epoch == requestEpoch else { return }
+            guard self.cacheEpoch == requestEpoch else { return }
 
             // A response request date advances the persisted main-server time.
             if let previous, let requestDate {
@@ -978,7 +1012,7 @@ private extension RemoteConfigManager {
                 registered = self.lock.perform {
                     guard self.isRefreshing else { return false }
                     if case let .committed(epoch, expectedGeneration) = mode {
-                        guard self.epoch == epoch else { return false }
+                        guard self.cacheEpoch == epoch else { return false }
                         // A newer config may have been saved between the cache miss and this wait.
                         if let expectedGeneration, self.generation != expectedGeneration { return false }
                     }
@@ -1064,13 +1098,13 @@ private extension RemoteConfigManager {
         return self.lock.perform {
             guard !self.isClosed else { return nil }
 
-            return self.epoch
+            return self.cacheEpoch
         }
     }
 
     func isReadable(epoch: Int) -> Bool {
         return self.lock.perform {
-            !self.isClosed && self.epoch == epoch
+            !self.isClosed && self.cacheEpoch == epoch
         }
     }
 

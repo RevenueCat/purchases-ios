@@ -10,7 +10,8 @@ import Foundation
 
 protocol SDKSettingsConfigProviderType: AnyObject, RemoteConfigLifecycleObserver {
 
-    func settings() async -> SDKSettings
+    /// On a missing settings topic, only `.fetchIfNeeded` can start or wait for a config refresh.
+    func settings(policy: RemoteConfigReadPolicy) async -> SDKSettings
     func cachedSettings() -> SDKSettings?
     var delegate: SDKSettingsConfigProviderDelegate? { get set }
 
@@ -43,14 +44,14 @@ final class SDKSettingsConfigProvider: SDKSettingsConfigProviderType, RemoteConf
         self.manager = manager
     }
 
-    func settings() async -> SDKSettings {
+    func settings(policy: RemoteConfigReadPolicy) async -> SDKSettings {
         if let cachedSettings = self.cachedSettings() {
             return cachedSettings
         }
 
         do {
             return try await self.manager.readConsistent {
-                guard let item = await self.manager.topic(.sdkSettings)?[Self.defaultItemKey] else {
+                guard let item = await self.manager.topic(.sdkSettings, policy: policy)?[Self.defaultItemKey] else {
                     return Self.fallbackSettings
                 }
                 return try Self.decodeSettings(from: item)
