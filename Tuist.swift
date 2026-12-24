@@ -6,6 +6,11 @@ let tuist = Tuist(
         generationOptions: .options(
         staticSideEffectsWarningTargets: .all,
         enforceExplicitDependencies: true
+        ),
+        installOptions: .options(
+            passthroughSwiftPackageManagerArguments: Environment.forceResolvedVersions.getBoolean(default: false)
+                ? ["--force-resolved-versions"]
+                : []
         )
     )
 )

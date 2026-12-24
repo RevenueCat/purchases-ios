@@ -23,6 +23,8 @@ export TUIST_INCLUDE_TEST_DEPENDENCIES=false TUIST_RC_XCODE_PROJECT=true TUIST_R
 for variant in base candidate; do
     cd "$build_dir/$variant/$prefix"
     cp "$sdk/Local.xcconfig" Local.xcconfig
+    # SwiftPM checks out every pin in Package.resolved, even those the manifest doesn't declare.
+    rm -f Tuist/Package.resolved
     tuist install
     tuist generate AutomatedSDKTestsApp --no-open
     xcodebuild -quiet build -workspace RevenueCat-Tuist.xcworkspace -scheme AutomatedSDKTestsApp \
