@@ -235,19 +235,10 @@ extension Purchases {
     }
 
     @MainActor
-    func checkoutCancelled(_ cancellation: StandardCheckpointCoordinator.CheckoutCancellation) async {
+    func reachStandardCheckpoint(_ trigger: StandardCheckpointTrigger) async {
         guard self.isCurrentInstance, self.remoteConfigEnabled else { return }
         self.startStandardCheckpoints()
-        await self.checkpointsManager.checkoutCancelled(cancellation) { [weak self] in
-            return self?.isCurrentInstance == true
-        }
-    }
-
-    @MainActor
-    func flowDismissed(_ dismissal: StandardCheckpointCoordinator.FlowDismissal) async {
-        guard self.isCurrentInstance, self.remoteConfigEnabled else { return }
-        self.startStandardCheckpoints()
-        await self.checkpointsManager.flowDismissed(dismissal) { [weak self] in
+        await self.checkpointsManager.executeStandardCheckpoint(trigger) { [weak self] in
             return self?.isCurrentInstance == true
         }
     }

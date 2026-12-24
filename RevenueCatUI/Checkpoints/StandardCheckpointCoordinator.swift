@@ -13,6 +13,89 @@
 import UIKit
 
 @available(iOS 15.0, *)
+struct StandardCheckpointTrigger {
+
+    let date: Date
+    let appUserID: String
+    let presentationContext: PresentationContext?
+    let event: Event
+
+    enum FlowDismissalSource {
+
+        case flow(fromPaywall: Bool)
+        case standalonePaywall
+
+    }
+
+    enum Event {
+        case foreground(startsSession: Bool)
+        case checkoutCancelled(isPaywallVisible: Bool)
+        case dismissed(source: FlowDismissalSource, allowsPresentation: Bool)
+    }
+
+    var checkpointIdentifiers: [StandardCheckpointIdentifier] {
+        switch self.event {
+        case let .foreground(startsSession):
+            return startsSession ? [.appForegrounded, .appSessionStarted] : [.appForegrounded]
+        case .checkoutCancelled:
+            return [.checkoutCancelled]
+        case .dismissed(source: .flow(fromPaywall: true), allowsPresentation: _):
+            return [.flowClosed, .paywallClosed]
+        case .dismissed(source: .flow(fromPaywall: false), allowsPresentation: _):
+            return [.flowClosed]
+        case .dismissed(source: .standalonePaywall, allowsPresentation: _):
+            return [.paywallClosed]
+        }
+    }
+
+    var allowsPresentation: Bool {
+        switch self.event {
+        case .foreground: return true
+        case let .checkoutCancelled(isPaywallVisible): return !isPaywallVisible
+        case let .dismissed(_, allowsPresentation): return allowsPresentation
+        }
+    }
+
+    static func foreground(
+        date: Date,
+        appUserID: String,
+        presentationContext: PresentationContext?,
+        startsSession: Bool
+    ) -> Self {
+        return .init(
+            date: date, appUserID: appUserID, presentationContext: presentationContext,
+            event: .foreground(startsSession: startsSession)
+        )
+    }
+
+    static func checkoutCancelled(
+        date: Date,
+        appUserID: String,
+        presentationContext: PresentationContext?,
+        isPaywallVisible: Bool
+    ) -> Self {
+        return .init(
+            date: date, appUserID: appUserID, presentationContext: presentationContext,
+            event: .checkoutCancelled(isPaywallVisible: isPaywallVisible)
+        )
+    }
+
+    static func dismissed(
+        date: Date,
+        appUserID: String,
+        presentationContext: PresentationContext?,
+        source: FlowDismissalSource,
+        allowsPresentation: Bool
+    ) -> Self {
+        return .init(
+            date: date, appUserID: appUserID, presentationContext: presentationContext,
+            event: .dismissed(source: source, allowsPresentation: allowsPresentation)
+        )
+    }
+
+}
+
+@available(iOS 15.0, *)
 @MainActor
 final class StandardCheckpointCoordinator: NSObject {
 
@@ -23,45 +106,6 @@ final class StandardCheckpointCoordinator: NSObject {
 
     }
 
-    struct CheckoutCancellation {
-
-        let date: Date
-        let appUserID: String
-        let presentationContext: PresentationContext?
-        let isOriginatingPaywallVisible: Bool
-
-    }
-
-    enum FlowDismissalSource {
-
-        case flow(fromPaywall: Bool)
-        case standalonePaywall
-
-    }
-
-    struct FlowDismissal {
-
-        let date: Date
-        let appUserID: String
-        let presentationContext: PresentationContext?
-        let source: FlowDismissalSource
-        let allowsPresentation: Bool
-
-        var checkpointIdentifiers: [StandardCheckpointIdentifier] {
-            switch self.source {
-            case .flow(fromPaywall: true): return [.flowClosed, .paywallClosed]
-            case .flow(fromPaywall: false): return [.flowClosed]
-            case .standalonePaywall: return [.paywallClosed]
-            }
-        }
-
-    }
-
-    typealias FlowDismissalHandler = @MainActor (FlowDismissal, @escaping @MainActor () -> Bool) async -> Void
-
-    typealias CheckoutCancellationHandler =
-        @MainActor (CheckoutCancellation, @escaping @MainActor () -> Bool) async -> Void
-
     private static let sessionTimeout: TimeInterval = 30 * 60
 
     private let isApplicationActive: @MainActor () -> Bool
@@ -70,8 +114,7 @@ final class StandardCheckpointCoordinator: NSObject {
     private let now: @MainActor () -> Date
     private let loadBackgroundDate: @MainActor () -> Date?
     private let saveBackgroundDate: @MainActor (Date) -> Void
-    private let onCheckoutCancelled: CheckoutCancellationHandler
-    private let onFlowDismissed: FlowDismissalHandler
+    let canPresentInScene: @MainActor (PresentationContext) -> Bool
     private let onForeground: @MainActor (Foreground, PresentationContext) async -> Void
     private var foreground: Foreground?
     private var didFireInForeground = false
@@ -90,8 +133,9 @@ final class StandardCheckpointCoordinator: NSObject {
         sleep: @escaping @MainActor (UInt64) async throws -> Void = { nanoseconds in
             try await Task.sleep(nanoseconds: nanoseconds)
         },
-        onCheckoutCancelled: @escaping CheckoutCancellationHandler = { _, _ in },
-        onFlowDismissed: @escaping FlowDismissalHandler = { _, _ in },
+        canPresentInScene: @escaping @MainActor (PresentationContext) -> Bool = { context in
+            StandardCheckpointCoordinator.canPresent(in: context)
+        },
         onForeground: @escaping @MainActor (Foreground, PresentationContext) async -> Void
     ) {
         let isInBackground = isInBackground ?? (UIApplication.extensionSafeApplication?.applicationState == .background)
@@ -101,8 +145,7 @@ final class StandardCheckpointCoordinator: NSObject {
         self.now = now
         self.loadBackgroundDate = loadBackgroundDate
         self.saveBackgroundDate = saveBackgroundDate
-        self.onCheckoutCancelled = onCheckoutCancelled
-        self.onFlowDismissed = onFlowDismissed
+        self.canPresentInScene = canPresentInScene
         self.onForeground = onForeground
         super.init()
 
@@ -120,17 +163,6 @@ final class StandardCheckpointCoordinator: NSObject {
         if !isInBackground {
             self.beginForeground()
         }
-    }
-
-    func checkoutCancelled(
-        _ cancellation: CheckoutCancellation,
-        isPurchasesCurrent: @escaping @MainActor () -> Bool
-    ) async {
-        await self.onCheckoutCancelled(cancellation, isPurchasesCurrent)
-    }
-
-    func flowDismissed(_ dismissal: FlowDismissal, isPurchasesCurrent: @escaping @MainActor () -> Bool) async {
-        await self.onFlowDismissed(dismissal, isPurchasesCurrent)
     }
 
     static func canPresent(in context: PresentationContext) -> Bool {

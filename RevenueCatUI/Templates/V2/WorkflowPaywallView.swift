@@ -1065,7 +1065,7 @@ struct WorkflowPaywallView: View {
     }
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
-    private var currentWorkflowDismissalSource: StandardCheckpointCoordinator.FlowDismissalSource? {
+    private var currentWorkflowDismissalSource: StandardCheckpointTrigger.FlowDismissalSource? {
         guard !self.completedInSession, !self.presentationState.hasFailed,
               let page = self.transitionState.currentPage else { return nil }
         return .flow(fromPaywall: PaywallsV2View.shouldTrackPaywallEvents(

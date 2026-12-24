@@ -708,14 +708,6 @@ private enum CheckpointOutcome {
 @available(iOS 15.0, *)
 extension CheckpointsManager {
 
-    private struct StandardTriggerContext {
-
-        let date: Date
-        let appUserID: String
-        let presentationContext: PresentationContext?
-
-    }
-
     func startStandardCheckpoints(
         loadBackgroundDate: @escaping @MainActor () -> Date?,
         saveBackgroundDate: @escaping @MainActor (Date) -> Void,
@@ -727,98 +719,51 @@ extension CheckpointsManager {
         self.standardCheckpointCoordinator = StandardCheckpointCoordinator(
             loadBackgroundDate: loadBackgroundDate,
             saveBackgroundDate: saveBackgroundDate,
-            onCheckoutCancelled: { [weak self] cancellation, isPurchasesCurrent in
-                await self?.executeCheckoutCancellation(
-                    cancellation, isPurchasesCurrent: isPurchasesCurrent, canPresentInScene: canPresentInScene
-                )
-            },
-            onFlowDismissed: { [weak self] dismissal, isPurchasesCurrent in
-                await self?.executeStandardCheckpoints(
-                    dismissal.checkpointIdentifiers,
-                    context: .init(
-                        date: dismissal.date,
-                        appUserID: dismissal.appUserID,
-                        presentationContext: dismissal.presentationContext
-                    ),
-                    allowsPresentation: dismissal.allowsPresentation,
-                    isPurchasesCurrent: isPurchasesCurrent,
-                    canPresentInScene: canPresentInScene
-                )
-            },
+            canPresentInScene: canPresentInScene,
             onForeground: { [weak self] foreground, scene in
-                let identifiers: [StandardCheckpointIdentifier] = foreground.startsSession
-                    ? [.appForegrounded, .appSessionStarted]
-                    : [.appForegrounded]
-                try? await self?.executeAutomaticCheckpoints(
-                    identifiers,
-                    makeParams: { appUserID in
-                        CheckpointCallParams(
-                            standardCheckpointAt: foreground.date, presentationContext: scene, appUserID: appUserID
-                        )
-                    },
-                    canPresent: { canPresentInScene(scene) }
-                )
+                guard let self, let appUserID = self.appUserIDProvider() else { return }
+                await self.executeStandardCheckpoint(.foreground(
+                    date: foreground.date,
+                    appUserID: appUserID,
+                    presentationContext: scene,
+                    startsSession: foreground.startsSession
+                ), isPurchasesCurrent: nil)
             }
         )
     }
 
-    func checkoutCancelled(
-        _ cancellation: StandardCheckpointCoordinator.CheckoutCancellation,
-        isPurchasesCurrent: @escaping @MainActor () -> Bool
+    func executeStandardCheckpoint(
+        _ trigger: StandardCheckpointTrigger,
+        isPurchasesCurrent: (@MainActor () -> Bool)?
     ) async {
-        await self.standardCheckpointCoordinator?.checkoutCancelled(
-            cancellation, isPurchasesCurrent: isPurchasesCurrent
-        )
-    }
-
-    func flowDismissed(
-        _ dismissal: StandardCheckpointCoordinator.FlowDismissal,
-        isPurchasesCurrent: @escaping @MainActor () -> Bool
-    ) async {
-        await self.standardCheckpointCoordinator?.flowDismissed(dismissal, isPurchasesCurrent: isPurchasesCurrent)
-    }
-
-    func executeCheckoutCancellation(
-        _ cancellation: StandardCheckpointCoordinator.CheckoutCancellation,
-        isPurchasesCurrent: @escaping @MainActor () -> Bool,
-        canPresentInScene: @escaping @MainActor (PresentationContext) -> Bool
-    ) async {
-        await self.executeStandardCheckpoints(
-            [.checkoutCancelled],
-            context: .init(
-                date: cancellation.date,
-                appUserID: cancellation.appUserID,
-                presentationContext: cancellation.presentationContext
-            ),
-            allowsPresentation: !cancellation.isOriginatingPaywallVisible,
-            isPurchasesCurrent: isPurchasesCurrent,
-            canPresentInScene: canPresentInScene
-        )
-    }
-
-    private func executeStandardCheckpoints(
-        _ identifiers: [StandardCheckpointIdentifier],
-        context: StandardTriggerContext,
-        allowsPresentation: Bool,
-        isPurchasesCurrent: @escaping @MainActor () -> Bool,
-        canPresentInScene: @escaping @MainActor (PresentationContext) -> Bool
-    ) async {
-        guard isPurchasesCurrent(),
-              self.appUserIDProvider() == context.appUserID else { return }
-        let presentationContext = context.presentationContext
+        guard let canPresentInScene = self.standardCheckpointCoordinator?.canPresentInScene else { return }
+        // Checkout and dismissal enter through Purchases with an already captured identity.
+        if let isPurchasesCurrent {
+            guard isPurchasesCurrent(), self.appUserIDProvider() == trigger.appUserID else { return }
+        }
+        // Foreground already acquired its batch user when the scene became ready.
+        // Checkout and dismissal still acquire it separately from origin validation.
+        let startingAppUserID: String?
+        if case .foreground = trigger.event {
+            startingAppUserID = trigger.appUserID
+        } else {
+            startingAppUserID = nil
+        }
+        let presentationContext = trigger.presentationContext
         // Every eligible trigger records a hit. Presentation also requires a valid originating scene.
         try? await self.executeAutomaticCheckpoints(
-            identifiers,
+            trigger.checkpointIdentifiers,
+            startingAppUserID: startingAppUserID,
             makeParams: { appUserID in
                 CheckpointCallParams(
-                    standardCheckpointAt: context.date,
+                    standardCheckpointAt: trigger.date,
                     presentationContext: presentationContext,
                     appUserID: appUserID
                 )
             },
-            allowsPresentation: allowsPresentation && presentationContext != nil,
+            allowsPresentation: trigger.allowsPresentation && presentationContext != nil,
             canPresent: {
-                guard isPurchasesCurrent(), let presentationContext else { return false }
+                guard isPurchasesCurrent?() != false, let presentationContext else { return false }
                 return canPresentInScene(presentationContext)
             }
         )
@@ -826,11 +771,12 @@ extension CheckpointsManager {
 
     func executeAutomaticCheckpoints(
         _ identifiers: [StandardCheckpointIdentifier],
+        startingAppUserID: String?,
         makeParams: (String) -> CheckpointCallParams,
         allowsPresentation: Bool = true,
         canPresent: @escaping @MainActor () -> Bool
     ) async throws {
-        guard let appUserID = self.appUserIDProvider() else { return }
+        guard let appUserID = startingAppUserID ?? self.appUserIDProvider() else { return }
         let generation = self.presentationGeneration
         let selection = AutomaticCheckpointSelection()
         try await withThrowingTaskGroup(of: Void.self) { group in

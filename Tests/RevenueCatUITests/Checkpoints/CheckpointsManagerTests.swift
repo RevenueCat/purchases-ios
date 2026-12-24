@@ -525,7 +525,9 @@ final class CheckpointsManagerTests: TestCase {
 
         let checkpoint = Task {
             try? await manager.executeAutomaticCheckpoints(
-                [.appSessionStarted], makeParams: { _ in .init(checkpointType: .standard) }, canPresent: { canPresent }
+                [.appSessionStarted],
+                startingAppUserID: nil,
+                makeParams: { _ in .init(checkpointType: .standard) }, canPresent: { canPresent }
             )
         }
 
@@ -550,7 +552,7 @@ final class CheckpointsManagerTests: TestCase {
         let manager = CheckpointsManager(
             resolveCheckpoint: { identifier, _ in
                 XCTAssertEqual(appUserID, "original-user")
-                if identifier == "$app_session_started" {
+                if identifier == StandardCheckpointIdentifier.appSessionStarted.rawValue {
                     await withCheckedContinuation { continuation in
                         resumeSession = continuation
                         sessionResolutionStarted.fulfill()
@@ -572,6 +574,7 @@ final class CheckpointsManagerTests: TestCase {
         let batch = Task {
             try await manager.executeAutomaticCheckpoints(
                 [.appForegrounded, .appSessionStarted],
+                startingAppUserID: nil,
                 makeParams: { _ in .init(checkpointType: .standard) }, canPresent: { true }
             )
         }
@@ -608,7 +611,9 @@ final class CheckpointsManagerTests: TestCase {
 
         let checkpoint = Task {
             try? await manager.executeAutomaticCheckpoints(
-                [.appSessionStarted], makeParams: { _ in params }, canPresent: { true }
+                [.appSessionStarted],
+                startingAppUserID: nil,
+                makeParams: { _ in params }, canPresent: { true }
             )
         }
         await self.fulfillment(of: [presentationStarted], timeout: 1)
@@ -647,9 +652,9 @@ final class CheckpointsManagerTests: TestCase {
             )
 
             try? await manager.executeAutomaticCheckpoints(
-
-                [.appSessionStarted], makeParams: { _ in params }, canPresent: { true }
-
+                [.appSessionStarted],
+                startingAppUserID: nil,
+                makeParams: { _ in params }, canPresent: { true }
             )
 
             XCTAssertEqual(presenter.presentations.count, failsBeforePresentation ? 0 : 1)
@@ -709,6 +714,7 @@ final class CheckpointsManagerTests: TestCase {
 
         try await manager.executeAutomaticCheckpoints(
             [.appForegrounded, .appSessionStarted],
+            startingAppUserID: nil,
             makeParams: { appUserID in
                 .init(standardCheckpointAt: date, presentationContext: .init(scene: scene), appUserID: appUserID)
             },
@@ -720,12 +726,139 @@ final class CheckpointsManagerTests: TestCase {
         XCTAssertEqual(presenter.presentations.map(\.checkpointIdentifier), ["$app_foregrounded"])
     }
 
-    func testCheckoutCancellationResolvesWhileOriginatingPaywallPreventsPresentation() async {
+    func testStandardCheckoutAcquiresBatchUserAfterValidatingOriginatingUser() async {
+        await self.assertStandardCheckpointAcquiresBatchUser(
+            event: .checkoutCancelled(isPaywallVisible: true),
+            identifier: "$checkout_cancelled"
+        )
+    }
+
+    func testStandardDismissalAcquiresBatchUserAfterValidatingOriginatingUser() async {
+        await self.assertStandardCheckpointAcquiresBatchUser(
+            event: .dismissed(source: .standalonePaywall, allowsPresentation: false),
+            identifier: "$paywall_closed"
+        )
+    }
+
+    private func assertStandardCheckpointAcquiresBatchUser(
+        event: StandardCheckpointTrigger.Event,
+        identifier: String
+    ) async {
+        var currentUserID = "originating-user"
+        var resolvedIdentifiers: [String] = []
+        var expectedUserIDs: [String?] = []
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { resolvedIdentifier, params in
+                resolvedIdentifiers.append(resolvedIdentifier)
+                expectedUserIDs.append(params.coreParams.expectedAppUserID)
+                return .noAction(.noMatch)
+            },
+            workflowPresenter: MockWorkflowPresenter(),
+            currentAppUserID: {
+                let observedUserID = currentUserID
+                currentUserID = "batch-user"
+                return observedUserID
+            }
+        )
+        manager.startStandardCheckpoints(loadBackgroundDate: { nil }, saveBackgroundDate: { _ in })
+
+        await manager.executeStandardCheckpoint(.init(
+            date: Date(), appUserID: "originating-user", presentationContext: nil, event: event
+        ), isPurchasesCurrent: { true })
+
+        XCTAssertEqual(resolvedIdentifiers, [identifier])
+        XCTAssertEqual(expectedUserIDs, ["batch-user"])
+    }
+
+    func testStandardForegroundUsesCapturedBatchUserWhenCurrentUserChanges() async {
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { _, _ in
+                XCTFail("Foreground must not create a new batch for the replacement user")
+                return .noAction(.noMatch)
+            },
+            workflowPresenter: MockWorkflowPresenter(),
+            currentAppUserID: { "replacement-user" }
+        )
+        manager.startStandardCheckpoints(loadBackgroundDate: { nil }, saveBackgroundDate: { _ in })
+
+        await manager.executeStandardCheckpoint(.init(
+            date: Date(), appUserID: "captured-user", presentationContext: nil, event: .foreground(startsSession: true)
+        ), isPurchasesCurrent: nil)
+    }
+
+    func testStandardCheckpointEventsMapIdentifiersAndControlPresentation() async throws {
+        let sceneClass = try XCTUnwrap(NSClassFromString("UIWindowScene") as? NSObject.Type)
+        let scene = try XCTUnwrap(sceneClass.init() as? UIWindowScene)
+        typealias EventCase = (event: StandardCheckpointTrigger.Event, identifiers: [String], canPresent: Bool)
+        let cases: [EventCase] = [
+            (.foreground(startsSession: false), ["$app_foregrounded"], true),
+            (.foreground(startsSession: true), ["$app_foregrounded", "$app_session_started"], true),
+            (.checkoutCancelled(isPaywallVisible: false), ["$checkout_cancelled"], true),
+            (.checkoutCancelled(isPaywallVisible: true), ["$checkout_cancelled"], false)
+        ]
+        let dismissalSources: [(StandardCheckpointTrigger.FlowDismissalSource, [String])] = [
+            (.flow(fromPaywall: false), ["$flow_closed"]),
+            (.flow(fromPaywall: true), ["$flow_closed", "$paywall_closed"]),
+            (.standalonePaywall, ["$paywall_closed"])
+        ]
+        let dismissals: [EventCase] = dismissalSources.flatMap { source, identifiers in
+            [false, true].map { canPresent in
+                (.dismissed(source: source, allowsPresentation: canPresent), identifiers, canPresent)
+            }
+        }
+
+        for (event, identifiers, canPresent) in cases + dismissals {
+            await self.assertStandardCheckpointEvent(
+                event, resolves: identifiers, presents: canPresent ? identifiers.first : nil, scene: scene
+            )
+        }
+    }
+
+    private func assertStandardCheckpointEvent(
+        _ event: StandardCheckpointTrigger.Event,
+        resolves identifiers: [String],
+        presents expectedPresentation: String?,
+        scene: UIWindowScene
+    ) async {
+        let presenter = MockWorkflowPresenter()
+        var resolvedIdentifiers: [String] = []
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { identifier, _ in
+                resolvedIdentifiers.append(identifier)
+                return .matchedWorkflow(Self.workflow())
+            },
+            workflowPresenter: presenter
+        )
+        manager.startStandardCheckpoints(
+            loadBackgroundDate: { nil }, saveBackgroundDate: { _ in }, canPresentInScene: { _ in true }
+        )
+        let trigger = StandardCheckpointTrigger(
+            date: Date(), appUserID: "test-user", presentationContext: PresentationContext(scene: scene),
+            event: event
+        )
+        if case .foreground = event {
+            await manager.executeStandardCheckpoint(trigger, isPurchasesCurrent: nil)
+        } else {
+            await manager.executeStandardCheckpoint(trigger, isPurchasesCurrent: { true })
+        }
+
+        XCTAssertEqual(trigger.checkpointIdentifiers.map(\.rawValue), identifiers)
+        XCTAssertEqual(resolvedIdentifiers.sorted(), identifiers.sorted())
+        XCTAssertEqual(presenter.presentations.count, expectedPresentation == nil ? 0 : 1)
+        XCTAssertEqual(presenter.presentations.first?.checkpointIdentifier, expectedPresentation)
+    }
+
+    func testCheckoutCancellationResolvesWhileOriginatingPaywallPreventsPresentation() async throws {
+        let sceneClass = try XCTUnwrap(NSClassFromString("UIWindowScene") as? NSObject.Type)
+        let scene = try XCTUnwrap(sceneClass.init() as? UIWindowScene)
         let presenter = MockWorkflowPresenter()
         let date = Date(timeIntervalSince1970: 10_000)
         var resolvedIdentifiers: [String] = []
         let manager = CheckpointsManager(
             resolveCheckpoint: { identifier, params in
+                guard identifier == StandardCheckpointIdentifier.checkoutCancelled.rawValue else {
+                    return .noAction(.noMatch)
+                }
                 resolvedIdentifiers.append(identifier)
                 XCTAssertEqual(params.checkpointType, .standard)
                 XCTAssertEqual(params.coreParams.triggerDate, date)
@@ -739,11 +872,15 @@ final class CheckpointsManagerTests: TestCase {
             }
         )
 
-        await manager.executeCheckoutCancellation(
-            .init(date: date, appUserID: "test-user", presentationContext: nil, isOriginatingPaywallVisible: true),
-            isPurchasesCurrent: { true },
-            canPresentInScene: { _ in true }
+        manager.startStandardCheckpoints(
+            loadBackgroundDate: { nil }, saveBackgroundDate: { _ in }, canPresentInScene: { _ in true }
         )
+        await manager.executeStandardCheckpoint(.init(
+            date: date,
+            appUserID: "test-user",
+            presentationContext: PresentationContext(scene: scene),
+            event: .checkoutCancelled(isPaywallVisible: true)
+        ), isPurchasesCurrent: { true })
 
         XCTAssertEqual(resolvedIdentifiers, ["$checkout_cancelled"])
         XCTAssertTrue(presenter.presentations.isEmpty)
@@ -768,12 +905,13 @@ final class CheckpointsManagerTests: TestCase {
             .with(dangerousSettings: settings))
         let listener = CheckpointHitRecorder()
         purchases.eventsListener = listener
-        let sceneClass = try XCTUnwrap(NSClassFromString("UIWindowScene") as? NSObject.Type)
-        let otherScene = try XCTUnwrap(sceneClass.init() as? UIWindowScene)
-        var fallbackLookups = 0
+        var sceneChecks = 0
         let presenter = MockWorkflowPresenter()
         let manager = CheckpointsManager(
             resolveCheckpoint: { identifier, params in
+                guard identifier == StandardCheckpointIdentifier.checkoutCancelled.rawValue else {
+                    return .noAction(.noMatch)
+                }
                 XCTAssertNil(params.presentationContext)
                 _ = try await purchases.resolveCheckpoint(
                     identifier: identifier, params: params.coreParams, traceID: params.traceID
@@ -788,29 +926,23 @@ final class CheckpointsManagerTests: TestCase {
             },
             currentAppUserID: { purchases.appUserID }
         )
-        let coordinator = StandardCheckpointCoordinator(
+        manager.startStandardCheckpoints(
             loadBackgroundDate: { nil },
             saveBackgroundDate: { _ in },
-            notificationCenter: NotificationCenter(),
-            isInBackground: true,
-            presentationContext: {
-                fallbackLookups += 1
-                return PresentationContext(scene: otherScene)
-            },
-            onCheckoutCancelled: { cancellation, isPurchasesCurrent in
-                await manager.executeCheckoutCancellation(
-                    cancellation, isPurchasesCurrent: isPurchasesCurrent, canPresentInScene: { _ in true }
-                )
-            },
-            onForeground: { _, _ in XCTFail("Expected only checkout cancellation") }
+            canPresentInScene: { _ in
+                sceneChecks += 1
+                return true
+            }
         )
-
-        await coordinator.checkoutCancelled(.init(
-            date: Date(), appUserID: purchases.appUserID, presentationContext: nil, isOriginatingPaywallVisible: false
+        await manager.executeStandardCheckpoint(.init(
+            date: Date(),
+            appUserID: purchases.appUserID,
+            presentationContext: nil,
+            event: .checkoutCancelled(isPaywallVisible: false)
         ), isPurchasesCurrent: { true })
 
-        XCTAssertEqual(listener.hits.map(\.identifier), ["$checkout_cancelled"])
-        XCTAssertEqual(fallbackLookups, 0)
+        XCTAssertEqual(listener.hits.filter { $0.identifier == "$checkout_cancelled" }.count, 1)
+        XCTAssertEqual(sceneChecks, 0)
         XCTAssertTrue(presenter.presentations.isEmpty)
     }
 
@@ -834,11 +966,11 @@ final class CheckpointsManagerTests: TestCase {
             .with(dangerousSettings: settings))
         let sceneClass = try XCTUnwrap(NSClassFromString("UIWindowScene") as? NSObject.Type)
         let scene = try XCTUnwrap(sceneClass.init() as? UIWindowScene)
-        let cancellation = StandardCheckpointCoordinator.CheckoutCancellation(
+        let cancellation = StandardCheckpointTrigger(
             date: Date(),
             appUserID: purchases.appUserID,
             presentationContext: PresentationContext(scene: scene),
-            isOriginatingPaywallVisible: false
+            event: .checkoutCancelled(isPaywallVisible: false)
         )
         let presenter = MockWorkflowPresenter()
         let resolutionStarted = expectation(description: "Checkout cancellation resolution started")
@@ -847,7 +979,9 @@ final class CheckpointsManagerTests: TestCase {
         let manager = purchases.getOrCreateCheckpointsManager {
             CheckpointsManager(
                 resolveCheckpoint: { identifier, _ in
-                    guard identifier == "$checkout_cancelled" else { return .noAction(.noMatch) }
+                    guard identifier == StandardCheckpointIdentifier.checkoutCancelled.rawValue else {
+                        return .noAction(.noMatch)
+                    }
                     checkoutResolutions += 1
                     if checkoutResolutions == 1 {
                         await withCheckedContinuation { continuation in
@@ -865,7 +999,7 @@ final class CheckpointsManagerTests: TestCase {
             loadBackgroundDate: { nil }, saveBackgroundDate: { _ in }, canPresentInScene: { _ in true }
         )
 
-        let checkout = Task { await purchases.checkoutCancelled(cancellation) }
+        let checkout = Task { await purchases.reachStandardCheckpoint(cancellation) }
         await fulfillment(of: [resolutionStarted], timeout: 1)
         Purchases.clearSingleton()
         let replacement = Purchases.configure(with: Configuration.Builder(withAPIKey: "test_checkout_replacement")
@@ -878,7 +1012,7 @@ final class CheckpointsManagerTests: TestCase {
         await checkout.value
         XCTAssertTrue(presenter.presentations.isEmpty)
 
-        await purchases.checkoutCancelled(cancellation)
+        await purchases.reachStandardCheckpoint(cancellation)
         XCTAssertEqual(checkoutResolutions, 1)
         XCTAssertTrue(presenter.presentations.isEmpty)
     }
@@ -921,7 +1055,10 @@ final class CheckpointsManagerTests: TestCase {
         var hits: [String] = []
         let manager = CheckpointsManager(
             resolveCheckpoint: { identifier, _ in
-                guard ["$flow_closed", "$paywall_closed"].contains(identifier) else { return .noAction(.noMatch) }
+                guard identifier == StandardCheckpointIdentifier.flowClosed.rawValue ||
+                      identifier == StandardCheckpointIdentifier.paywallClosed.rawValue else {
+                    return .noAction(.noMatch)
+                }
                 hits.append(identifier)
                 return .matchedWorkflow(Self.workflow())
             },
@@ -934,12 +1071,11 @@ final class CheckpointsManagerTests: TestCase {
         manager.startStandardCheckpoints(
             loadBackgroundDate: { nil }, saveBackgroundDate: { _ in }, canPresentInScene: { _ in true }
         )
-        await manager.flowDismissed(.init(
+        await manager.executeStandardCheckpoint(.init(
             date: Date(),
             appUserID: "test-user",
             presentationContext: PresentationContext(scene: scene),
-            source: .flow(fromPaywall: true),
-            allowsPresentation: false
+            event: .dismissed(source: .flow(fromPaywall: true), allowsPresentation: false)
         ), isPurchasesCurrent: { true })
 
         XCTAssertEqual(hits.sorted(), ["$flow_closed", "$paywall_closed"])
@@ -951,9 +1087,11 @@ final class CheckpointsManagerTests: TestCase {
         let scene = try XCTUnwrap(sceneClass.init() as? UIWindowScene)
         let context = PresentationContext(scene: scene)
         let dismissedAt = Date(timeIntervalSince1970: 10_000)
-        let dismissed = StandardCheckpointCoordinator.FlowDismissal(
-            date: dismissedAt, appUserID: "test-user", presentationContext: context, source: .flow(fromPaywall: true),
-            allowsPresentation: true
+        let dismissed = StandardCheckpointTrigger(
+            date: dismissedAt,
+            appUserID: "test-user",
+            presentationContext: context,
+            event: .dismissed(source: .flow(fromPaywall: true), allowsPresentation: true)
         )
         let presenter = MockWorkflowPresenter()
         let originalPresented = self.expectation(description: "Original Flow presented")
@@ -999,7 +1137,7 @@ final class CheckpointsManagerTests: TestCase {
         let resume = try XCTUnwrap(resumeOriginal)
         bridge.stageWorkflowDismissal(for: bridge.workflowPresentationID) { _ in
             _ = Task<Void, Never> { @MainActor in
-                await manager.flowDismissed(dismissed, isPurchasesCurrent: { true })
+                await manager.executeStandardCheckpoint(dismissed, isPurchasesCurrent: { true })
                 followUpFinished.fulfill()
             }
         }
@@ -1042,7 +1180,8 @@ final class CheckpointsManagerTests: TestCase {
         let presenter = MockWorkflowPresenter()
         let manager = CheckpointsManager(
             resolveCheckpoint: { identifier, params in
-                guard identifier == "$flow_closed" || identifier == "$paywall_closed" else {
+                guard identifier == StandardCheckpointIdentifier.flowClosed.rawValue ||
+                      identifier == StandardCheckpointIdentifier.paywallClosed.rawValue else {
                     return .noAction(.noMatch)
                 }
                 XCTAssertNil(params.presentationContext)
@@ -1059,12 +1198,17 @@ final class CheckpointsManagerTests: TestCase {
             loadBackgroundDate: { nil }, saveBackgroundDate: { _ in }, canPresentInScene: { _ in true }
         )
 
-        await manager.flowDismissed(.init(
-            date: Date(), appUserID: purchases.appUserID, presentationContext: nil, source: .flow(fromPaywall: true),
-            allowsPresentation: true
+        await manager.executeStandardCheckpoint(.init(
+            date: Date(),
+            appUserID: purchases.appUserID,
+            presentationContext: nil,
+            event: .dismissed(source: .flow(fromPaywall: true), allowsPresentation: true)
         ), isPurchasesCurrent: { true })
 
-        let hits = listener.hits.filter { ["$flow_closed", "$paywall_closed"].contains($0.identifier) }
+        let hits = listener.hits.filter {
+            $0.identifier == StandardCheckpointIdentifier.flowClosed.rawValue ||
+                $0.identifier == StandardCheckpointIdentifier.paywallClosed.rawValue
+        }
         XCTAssertEqual(hits.map(\.identifier).sorted(), ["$flow_closed", "$paywall_closed"])
         XCTAssertEqual(hits.map(\.checkpointType), ["standard", "standard"])
         XCTAssertTrue(presenter.presentations.isEmpty)
@@ -1088,6 +1232,7 @@ final class CheckpointsManagerTests: TestCase {
 
         try await manager.executeAutomaticCheckpoints(
             [.appForegrounded, .appSessionStarted],
+            startingAppUserID: nil,
             makeParams: { startingAppUserID in
                 appUserID = "user-b"
                 return .init(
@@ -1170,6 +1315,7 @@ final class CheckpointsManagerTests: TestCase {
         let batch = Task {
             try await manager.executeAutomaticCheckpoints(
                 [primary, secondary],
+                startingAppUserID: nil,
                 makeParams: { _ in .init(checkpointType: .standard) },
                 canPresent: { true }
             )
@@ -1189,13 +1335,13 @@ final class CheckpointsManagerTests: TestCase {
         var resolvedIdentifiers: [String] = []
         let presenter = MockWorkflowPresenter()
         presenter.onPresent = { request in
-            if request.checkpointIdentifier == "$app_foregrounded" {
+            if request.checkpointIdentifier == StandardCheckpointIdentifier.appForegrounded.rawValue {
                 foregroundPresented.fulfill()
             }
         }
         let manager = CheckpointsManager(
             resolveCheckpoint: { identifier, _ in
-                if identifier == "$app_session_started" {
+                if identifier == StandardCheckpointIdentifier.appSessionStarted.rawValue {
                     await withCheckedContinuation { continuation in
                         resumeSession = continuation
                         sessionResolutionStarted.fulfill()
@@ -1210,6 +1356,7 @@ final class CheckpointsManagerTests: TestCase {
         let batch = Task {
             try await manager.executeAutomaticCheckpoints(
                 [.appForegrounded, .appSessionStarted],
+                startingAppUserID: nil,
                 makeParams: { _ in .init(checkpointType: .standard) }, canPresent: { true }
             )
         }

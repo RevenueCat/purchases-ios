@@ -242,14 +242,14 @@ final class PurchaseHandler: ObservableObject {
                   onNativeCheckoutCancelled: { [weak purchases] date, appUserID, context, isPaywallVisible in
                       #if os(iOS) && !targetEnvironment(macCatalyst)
                       guard let purchases else { return }
-                      let cancellation = StandardCheckpointCoordinator.CheckoutCancellation(
+                      let trigger = StandardCheckpointTrigger.checkoutCancelled(
                           date: date,
                           appUserID: appUserID,
                           presentationContext: context,
-                          isOriginatingPaywallVisible: isPaywallVisible
+                          isPaywallVisible: isPaywallVisible
                       )
                       _ = Task<Void, Never> { @MainActor in
-                          await purchases.checkoutCancelled(cancellation)
+                          await purchases.reachStandardCheckpoint(trigger)
                       }
                       #endif
                   }
@@ -1446,13 +1446,13 @@ extension PurchaseHandler {
     @MainActor
     func makeFlowDismissalHandler(
         presentationContext: PresentationContext?,
-        source: StandardCheckpointCoordinator.FlowDismissalSource
+        source: StandardCheckpointTrigger.FlowDismissalSource
     ) -> (@MainActor (Bool) -> Void)? {
         guard let purchases = self.purchases as? Purchases else { return nil }
         let date = Date()
         let appUserID = self.appUserID
         return { [weak purchases] allowsPresentation in
-            let dismissal = StandardCheckpointCoordinator.FlowDismissal(
+            let trigger = StandardCheckpointTrigger.dismissed(
                 date: date,
                 appUserID: appUserID,
                 presentationContext: presentationContext,
@@ -1460,7 +1460,7 @@ extension PurchaseHandler {
                 allowsPresentation: allowsPresentation
             )
             _ = Task<Void, Never> { @MainActor in
-                await purchases?.flowDismissed(dismissal)
+                await purchases?.reachStandardCheckpoint(trigger)
             }
         }
     }

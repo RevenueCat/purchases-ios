@@ -105,7 +105,7 @@ final class PaywallPresentationBridge: ObservableObject {
     @MainActor var defersWorkflowDismissalConfirmation = false
     @MainActor var afterWorkflowPresentationSlotRelease: (@MainActor (@escaping @MainActor () -> Void) -> Void)?
     @MainActor
-    private var workflowDismissalSource: (@MainActor () -> StandardCheckpointCoordinator.FlowDismissalSource?)?
+    private var workflowDismissalSource: (@MainActor () -> StandardCheckpointTrigger.FlowDismissalSource?)?
     @MainActor private lazy var dismissalCoordinator = PaywallDismissalCoordinator(
         presentationID: self.workflowPresentationID
     )
@@ -126,7 +126,7 @@ final class PaywallPresentationBridge: ObservableObject {
     @MainActor
     func registerWorkflowDismissalSource(
         for presentationID: UUID,
-        _ source: @escaping @MainActor () -> StandardCheckpointCoordinator.FlowDismissalSource?
+        _ source: @escaping @MainActor () -> StandardCheckpointTrigger.FlowDismissalSource?
     ) {
         guard presentationID == self.workflowPresentationID else { return }
         self.workflowDismissalSource = source
@@ -138,7 +138,7 @@ final class PaywallPresentationBridge: ObservableObject {
     }
 
     @MainActor
-    func displayedWorkflowDismissalSource() -> StandardCheckpointCoordinator.FlowDismissalSource? {
+    func displayedWorkflowDismissalSource() -> StandardCheckpointTrigger.FlowDismissalSource? {
         if let source = self.workflowDismissalSource {
             return source()
         }
