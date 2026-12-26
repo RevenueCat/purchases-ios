@@ -109,7 +109,7 @@ final class DefaultErrorPresenterTests: TestCase {
     func testPurchaseErrorDoesNotExposeDeveloperFacingDescription() {
         let harness = Harness()
         let error = ErrorCode.storeProblemError as NSError
-        let developerFacingMessage = LocalizedAlertError.Content(error: error).message
+        let developerFacingMessage = error.localizedDescription
 
         harness.presenter.present(
             params: .init(
