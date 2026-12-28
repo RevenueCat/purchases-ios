@@ -115,10 +115,7 @@ private struct SheetPackageSelectionModifier: ViewModifier {
         .environment(\.workflowPackageContext, nil)
         .environment(\.planSelectionDefaultPackage, self.defaultPackage)
         .onAppear { self.reconcileSelection() }
-        .onChangeOf(self.offerEligibilityLoading) { _ in self.reconcileSelection() }
-        .onChangeOf(self.paywallWindowSize) { _ in self.reconcileSelection() }
-        .onChangeOf(self.customVariables) { _ in self.reconcileSelection() }
-        .onChangeOf(self.screenCondition) { _ in self.reconcileSelection() }
+        .onPackageSelectionInputsChange { self.reconcileSelection() }
         .onReceive(self.packageContext.$variableContext.dropFirst()) { variableContext in
             // A dismissed sheet can remain mounted during its removal animation.
             guard self.parentPackageContext.presentedSheetContext === self.packageContext else { return }

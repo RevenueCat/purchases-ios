@@ -418,19 +418,7 @@ struct LoadedTabsComponentView: View {
                     )
                 )
             )
-            // Each eligibility result can independently flip package visibility.
-            .onChangeOf(self.offerEligibilityLoading) { _ in
-                self.reconcileSelection(tierPackageContext, tabViewModel: activeTabViewModel)
-            }
-            // A window resize (rotation, Split View, Stage Manager) can hide the
-            // selected package via a window size condition.
-            .onChangeOf(self.paywallWindowSize) { _ in
-                self.reconcileSelection(tierPackageContext, tabViewModel: activeTabViewModel)
-            }
-            .onChangeOf(self.customVariables) { _ in
-                self.reconcileSelection(tierPackageContext, tabViewModel: activeTabViewModel)
-            }
-            .onChangeOf(self.screenCondition) { _ in
+            .onPackageSelectionInputsChange {
                 self.reconcileSelection(tierPackageContext, tabViewModel: activeTabViewModel)
             }
             .onChangeOf(self.packageContext.isPresentingSheet) { isPresenting in

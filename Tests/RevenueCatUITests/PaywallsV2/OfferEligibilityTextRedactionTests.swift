@@ -393,6 +393,33 @@ class OfferEligibilityTextRedactionTests: TestCase {
         expect(availability.loading([.intro, .promo], for: nil)).to(beEmpty())
     }
 
+    func testPreparedAvailabilityRefreshesWhenOfferMetadataChanges() async throws {
+        let package = TestData.packageWithPromoOfferPayUpFront
+        let input = OfferEligibilityAvailability.Inputs(packageInfos: [(package, "intro")])
+        let prepared = await OfferEligibilityAvailability.Snapshot.prepare(for: input)
+        let snapshot = try XCTUnwrap(prepared)
+        let availability = try XCTUnwrap(snapshot.availability(for: input))
+
+        XCTAssertEqual(availability.loading(.promo, for: package), .promo)
+
+        let changedCode = OfferEligibilityAvailability.Inputs(packageInfos: [(package, "missing")])
+        XCTAssertNil(snapshot.availability(for: changedCode))
+        let updated = await OfferEligibilityAvailability.Snapshot.prepare(for: changedCode)
+        let updatedAvailability = try XCTUnwrap(updated?.availability(for: changedCode))
+        XCTAssertTrue(updatedAvailability.loading(.promo, for: package).isEmpty)
+
+        var productWithoutOffer = TestData.productWithPromoOfferPayUpFront
+        productWithoutOffer.discounts = []
+        let refreshed = Self.makePackage(product: productWithoutOffer, hasBillingPlan: false)
+        XCTAssertEqual(refreshed.storeProduct.id, package.storeProduct.id)
+
+        let replacedProduct = OfferEligibilityAvailability.Inputs(packageInfos: [(refreshed, "intro")])
+        XCTAssertNil(snapshot.availability(for: replacedProduct))
+        let refreshedSnapshot = await OfferEligibilityAvailability.Snapshot.prepare(for: replacedProduct)
+        let refreshedAvailability = try XCTUnwrap(refreshedSnapshot?.availability(for: replacedProduct))
+        XCTAssertTrue(refreshedAvailability.loading(.promo, for: refreshed).isEmpty)
+    }
+
     func testDependsOnOfferEligibilityMatchesTheOfferVariables() {
         let dependent = Set(VariablesV2.allCases.filter(\.dependsOnOfferEligibility))
 

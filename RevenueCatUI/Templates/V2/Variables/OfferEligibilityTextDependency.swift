@@ -17,9 +17,42 @@ import SwiftUI
 /// Offers that can affect each product on this screen. This only narrows loading; it does not
 /// replace the eligibility results used to render or purchase an offer.
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
-struct OfferEligibilityAvailability {
+struct OfferEligibilityAvailability: Equatable, Sendable {
 
-    /// Standalone component previews have no paywall configuration. Keep their loading overrides intact.
+    struct Inputs: Equatable, Sendable {
+
+        let packageInfos: [(package: Package, promotionalOfferProductCode: String?)]
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            return lhs.packageInfos.elementsEqual(rhs.packageInfos) { lhs, rhs in
+                lhs.package.storeProduct === rhs.package.storeProduct &&
+                    lhs.promotionalOfferProductCode == rhs.promotionalOfferProductCode
+            }
+        }
+
+    }
+
+    struct Snapshot: Sendable {
+
+        let inputs: Inputs
+        private let availability: OfferEligibilityAvailability
+
+        static func prepare(for inputs: Inputs) async -> Self? {
+            await withTaskGroup(of: Self.self) { group in
+                _ = group.addTaskUnlessCancelled {
+                    let availability = OfferEligibilityAvailability(packageInfos: inputs.packageInfos)
+                    return Self(inputs: inputs, availability: availability)
+                }
+                return await group.next()
+            }
+        }
+
+        func availability(for inputs: Inputs) -> OfferEligibilityAvailability? {
+            return self.inputs == inputs ? self.availability : nil
+        }
+
+    }
+
     static let unknown = Self(offersByProductID: nil)
 
     private let offersByProductID: [String: OfferEligibilityLoading]?

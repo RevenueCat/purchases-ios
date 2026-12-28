@@ -11,6 +11,7 @@
 //
 //  Created by RevenueCat on 8/13/26.
 
+import Combine
 @_spi(Internal) import RevenueCat
 @_spi(Internal) @testable import RevenueCatUI
 import SwiftUI
@@ -157,6 +158,40 @@ final class MixedTabsDefaultPackageVisibilityTests: TestCase {
             TestData.annualPackage.identifier,
             "The showing tab renders this package, so the page must not move the selection off it"
         )
+    }
+
+    func testPageSelectionMovesWhenAvailabilityRulesOutAnIntroOfferWhileEligibilityIsLoading() async throws {
+        let lifetime = Self.tabExtraPackage
+        let monthly = TestData.monthlyPackage
+        let components = Self.paywallComponents(components: [
+            Self.packageComponent(
+                packageID: lifetime.identifier,
+                isSelectedByDefault: true,
+                overrides: [.init(
+                    extendedConditions: [.introOfferCondition(operator: .equals, value: false)],
+                    properties: .init(visible: false)
+                )]
+            ),
+            Self.packageComponent(packageID: monthly.identifier, isSelectedByDefault: false)
+        ])
+        let state = try Self.paywallState(components: components)
+        let context = PackageContext(package: lifetime, variableContext: .init(packages: state.packages))
+        let flag = OfferEligibilityLoadingFlag(loading: [.intro, .promo])
+        let dispose = try OfferEligibilityLoadingHost(
+            flag: flag,
+            content: Self.loadedPaywallView(paywallState: state, packageContext: context)
+        ).addToHierarchy()
+        defer { dispose() }
+
+        XCTAssertEqual(context.package?.identifier, lifetime.identifier)
+        let selectedMonthly = self.expectation(description: "Selected the visible monthly package")
+        let selection = context.$package.first { $0?.identifier == monthly.identifier }
+            .sink { _ in selectedMonthly.fulfill() }
+        defer { selection.cancel() }
+
+        flag.availability = OfferEligibilityAvailability(packageInfos: [(lifetime, nil), (monthly, nil)])
+        await self.fulfillment(of: [selectedMonthly], timeout: 2)
+        XCTAssertEqual(context.package?.identifier, monthly.identifier)
     }
 
     /// The same layout driven through the real loading transitions. Each eligibility result fires a page
@@ -306,12 +341,12 @@ final class MixedTabsDefaultPackageVisibilityTests: TestCase {
 
 }
 
-/// Drives `\.offerEligibilityLoading` through the transitions `PaywallsV2View` makes as intro and promo
-/// eligibility resolve. Each change triggers another reconcile in production.
+/// Drives offer availability and eligibility loading independently in a mounted paywall.
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 private final class OfferEligibilityLoadingFlag: ObservableObject {
 
     @Published var loading: OfferEligibilityLoading
+    @Published var availability: OfferEligibilityAvailability = .unknown
 
     init(loading: OfferEligibilityLoading) {
         self.loading = loading
@@ -326,7 +361,9 @@ private struct OfferEligibilityLoadingHost<Content: View>: View {
     let content: Content
 
     var body: some View {
-        self.content.environment(\.offerEligibilityLoading, self.flag.loading)
+        self.content
+            .environment(\.offerEligibilityLoading, self.flag.loading)
+            .environment(\.offerEligibilityAvailability, self.flag.availability)
     }
 
 }
@@ -571,7 +608,19 @@ private extension MixedTabsDefaultPackageVisibilityTests {
     static func mixedLayoutState(
         components: Offering.PaywallComponents
     ) throws -> (PaywallState, TabControlContext) {
-        let state = try PaywallsV2View.createPaywallState(
+        let state = try Self.paywallState(components: components)
+        let tabsViewModel = try XCTUnwrap(
+            state.rootViewModel.stackViewModel.viewModels.compactMap { viewModel -> TabsComponentViewModel? in
+                guard case .tabs(let tabsViewModel) = viewModel else { return nil }
+                return tabsViewModel
+            }.first
+        )
+
+        return (state, tabsViewModel.tabControlContext)
+    }
+
+    static func paywallState(components: Offering.PaywallComponents) throws -> PaywallState {
+        return try PaywallsV2View.createPaywallState(
             componentsConfig: components.data.componentsConfig.base,
             componentsLocalizations: components.data.componentsLocalizations,
             preferredLocales: [Locale(identifier: "en_US")],
@@ -582,15 +631,6 @@ private extension MixedTabsDefaultPackageVisibilityTests {
             showZeroDecimalPlacePrices: false,
             colorScheme: .light
         ).get()
-
-        let tabsViewModel = try XCTUnwrap(
-            state.rootViewModel.stackViewModel.viewModels.compactMap { viewModel -> TabsComponentViewModel? in
-                guard case .tabs(let tabsViewModel) = viewModel else { return nil }
-                return tabsViewModel
-            }.first
-        )
-
-        return (state, tabsViewModel.tabControlContext)
     }
 
     static func loadedPaywallView(

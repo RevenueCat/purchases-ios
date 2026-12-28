@@ -133,6 +133,9 @@ struct PaywallsV2View: View {
     }()
 
     @State
+    private var offerEligibilitySnapshot: OfferEligibilityAvailability.Snapshot?
+
+    @State
     private var paywallSessionID: PaywallEvent.SessionID = .init()
 
     @StateObject
@@ -300,6 +303,10 @@ struct PaywallsV2View: View {
 
     private func loadedPaywallView(paywallState: PaywallState) -> some View {
         let contentLocale = paywallState.rootViewModel.localizationProvider.locale
+        let offerInputs = OfferEligibilityAvailability.Inputs(
+            packageInfos: self.promoEligibilityPackageInfos(for: paywallState)
+        )
+        let offerAvailability = self.offerEligibilitySnapshot?.availability(for: offerInputs)
         var offerEligibilityLoading = OfferEligibilityLoading(
             intro: !self.didFinishIntroEligibilityCheck,
             promo: !self.didFinishPromoEligibilityCheck
@@ -340,9 +347,13 @@ struct PaywallsV2View: View {
             closeWorkflowAction: self.closeWorkflowAction
         )
         .environment(\.offerEligibilityLoading, offerEligibilityLoading)
-        .environment(\.offerEligibilityAvailability, OfferEligibilityAvailability(
-            packageInfos: self.promoEligibilityPackageInfos(for: paywallState)
-        ))
+        .environment(\.offerEligibilityAvailability, offerAvailability ?? .unknown)
+        .task(id: offerInputs) {
+            guard self.offerEligibilitySnapshot?.inputs != offerInputs,
+                  let snapshot = await OfferEligibilityAvailability.Snapshot.prepare(for: offerInputs),
+                  !Task.isCancelled else { return }
+            self.offerEligibilitySnapshot = snapshot
+        }
         .environment(\.locale, contentLocale)
         .environment(\.layoutDirection, contentLocale.swiftUILayoutDirection)
         .environment(\.screenCondition, ScreenCondition.from(self.horizontalSizeClass))
@@ -841,24 +852,12 @@ struct LoadedPaywallsV2View: View {
             .onChangeOf(self.selectedPackageContext.isPresentingSheet) { isPresenting in
                 if !isPresenting { self.reconcileSelection() }
             }
-            // Each eligibility result can independently flip package visibility.
-            .onChangeOf(self.offerEligibilityLoading) { _ in
+            .onPackageSelectionInputsChange {
                 self.reconcileSelection()
             }
             // Leaving a tab can restore a package a rule hides, and this doesn't depend on
             // `onAppear` ordering.
             .onChangeOf(self.selectedPackageContext.package?.identifier) { _ in
-                self.reconcileSelection()
-            }
-            // A window resize (rotation, Split View, Stage Manager) can hide the
-            // selected package via a window size condition.
-            .onChangeOf(self.paywallWindowSize) { _ in
-                self.reconcileSelection()
-            }
-            .onChangeOf(self.customVariables) { _ in
-                self.reconcileSelection()
-            }
-            .onChangeOf(self.screenCondition) { _ in
                 self.reconcileSelection()
             }
         }
