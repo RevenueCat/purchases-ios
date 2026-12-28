@@ -219,14 +219,21 @@ extension SubscriptionPeriod {
     private func pricePerPeriod(for units: Decimal, totalPrice: Decimal, fractionDigits: Int) -> Decimal {
         let periods: Decimal = units * Decimal(self.value)
 
-        return (totalPrice as NSDecimalNumber)
+        // StoreKit 2 can return 119.98999999999997952 for 119.99, which would round down to 119.98.
+        let price = (totalPrice as NSDecimalNumber)
+            .rounding(accordingToBehavior: Self.roundingBehavior(.plain, fractionDigits: 11))
+
+        return price
             .dividing(by: periods as NSDecimalNumber,
-                      withBehavior: Self.roundingBehavior(fractionDigits: fractionDigits)) as Decimal
+                      withBehavior: Self.roundingBehavior(.down, fractionDigits: fractionDigits)) as Decimal
     }
 
-    private static func roundingBehavior(fractionDigits: Int) -> NSDecimalNumberHandler {
+    private static func roundingBehavior(
+        _ roundingMode: NSDecimalNumber.RoundingMode,
+        fractionDigits: Int
+    ) -> NSDecimalNumberHandler {
         return NSDecimalNumberHandler(
-            roundingMode: .down,
+            roundingMode: roundingMode,
             scale: Int16(clamping: fractionDigits),
             raiseOnExactness: false,
             raiseOnOverflow: false,

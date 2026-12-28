@@ -178,6 +178,17 @@ class SubscriptionPeriodTests: TestCase {
         }
     }
 
+    func testPricePerPeriodIgnoresFloatingPointNoise() throws {
+        // StoreKit 2 can return this value for a price of 119.99.
+        let noisyPrice = try XCTUnwrap(Decimal(string: "119.98999999999997952"))
+        let price = try XCTUnwrap(Decimal(string: "119.99"))
+
+        expect(self.p(1, .day).pricePerDay(withTotalPrice: noisyPrice, fractionDigits: 2)) == price
+        expect(self.p(1, .week).pricePerWeek(withTotalPrice: noisyPrice, fractionDigits: 2)) == price
+        expect(self.p(1, .month).pricePerMonth(withTotalPrice: noisyPrice, fractionDigits: 2)) == price
+        expect(self.p(1, .year).pricePerYear(withTotalPrice: noisyPrice, fractionDigits: 2)) == price
+    }
+
     func testFromSK1PeriodNormalizes() throws {
         guard #available(iOS 11.2, macOS 10.13.2, tvOS 11.2, watchOS 6.2, *) else {
             throw XCTSkip("Required API is unavailable for this test")
