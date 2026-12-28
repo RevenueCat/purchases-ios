@@ -3425,7 +3425,7 @@ final class CheckpointsManagerTests: TestCase {
             resolvedIdentifiers.append(identifier)
             return .noAction(.noMatch)
         }
-        _ = try await manager.executeCheckpoint(identifier: "A-1_b", params: .init())
+        _ = try await manager.executeCheckpoint(identifier: " \tA-1_b\n", params: .init())
 
         XCTAssertEqual(resolvedIdentifiers, ["a-1_b"])
     }

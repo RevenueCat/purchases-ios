@@ -32,27 +32,11 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
 
     // Invalid checkpoint identifier: invoke the error presenter and do not invoke the callback.
     func testInvalidCheckpointIdentifier() async {
-        let errorPresenter = ErrorPresentationRecorder()
-        let manager = CheckpointsManager { _, _ in
-            XCTFail("Invalid identifiers must not reach resolution")
-            return .noAction(.noMatch)
-        }
+        await self.assertInvalidCheckpointIdentifier("bad id!")
+    }
 
-        let result = await manager.checkpointForCallback(
-            identifier: " checkout😀",
-            params: self.params(errorPresenter: errorPresenter)
-        )
-
-        self.assertSuppressed(result)
-        self.assertTerminalErrorWasPresented(by: errorPresenter, checkpointIdentifier: " checkout😀")
-        XCTAssertEqual(
-            (errorPresenter.presentations.first?.error as NSError?)?.code,
-            ErrorCode.configurationError.rawValue
-        )
-        XCTAssertEqual(
-            errorPresenter.presentations.first?.error.localizedDescription,
-            CheckpointIdentifierValidator.invalidIdentifierLogMessage(" checkout😀")
-        )
+    func testWhitespaceOnlyIdentifierIsRejected() async {
+        await self.assertInvalidCheckpointIdentifier(" \n\t")
     }
 
     // Checkpoint resolution failure: invoke the error presenter and do not invoke the callback.
@@ -73,8 +57,7 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
         XCTAssertEqual(errorPresenter.presentations.first?.error as NSError?, expectedError)
     }
 
-    // Identifiers are case-insensitive: resolution and error presentation use the lowercased identifier.
-    func testMixedCaseIdentifierIsLowercased() async {
+    func testResolutionAndErrorPresentationUseNormalizedIdentifier() async {
         let expectedError = NSError(domain: "CheckpointOutcomeBehaviorTests", code: 1)
         let errorPresenter = ErrorPresentationRecorder()
         var resolvedIdentifiers: [String] = []
@@ -84,13 +67,13 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
         }
 
         let result = await manager.checkpointForCallback(
-            identifier: "Soft_Paywall",
+            identifier: "\u{0085}1Chec\u{212A}out\u{001C}",
             params: self.params(errorPresenter: errorPresenter)
         )
 
         self.assertSuppressed(result)
-        XCTAssertEqual(resolvedIdentifiers, ["soft_paywall"])
-        self.assertTerminalErrorWasPresented(by: errorPresenter, checkpointIdentifier: "soft_paywall")
+        XCTAssertEqual(resolvedIdentifiers, ["1checkout"])
+        self.assertTerminalErrorWasPresented(by: errorPresenter, checkpointIdentifier: "1checkout")
     }
 
     // Customer information read failure: invoke the error presenter and do not invoke the callback.
@@ -418,6 +401,29 @@ final class CheckpointOutcomeBehaviorTests: TestCase {
         XCTAssertNil(checkpointResult.flow, file: file, line: line)
         XCTAssertEqual(checkpointResult.customer, try Self.customerInfo(activeEntitlements: []), file: file, line: line)
         XCTAssertTrue(errorPresenter.presentations.isEmpty, file: file, line: line)
+    }
+
+    private func assertInvalidCheckpointIdentifier(_ identifier: String) async {
+        let expectedMessage = "Dropping invalid checkpoint identifier '\(identifier)'. " +
+            "After trimming and lowercasing, identifiers must be 1 to 255 characters long " +
+            "and contain only ASCII letters, numbers, underscores, and hyphens."
+        let errorPresenter = ErrorPresentationRecorder()
+        let manager = CheckpointsManager { _, _ in
+            XCTFail("Invalid identifiers must not reach resolution")
+            return .noAction(.noMatch)
+        }
+
+        let result = await manager.checkpointForCallback(
+            identifier: identifier,
+            params: self.params(errorPresenter: errorPresenter)
+        )
+
+        self.assertSuppressed(result)
+        self.assertTerminalErrorWasPresented(by: errorPresenter, checkpointIdentifier: identifier)
+        let error = errorPresenter.presentations.first?.error as NSError?
+        XCTAssertEqual(error?.code, ErrorCode.configurationError.rawValue)
+        XCTAssertEqual(error?.localizedDescription, expectedMessage)
+        self.logger.verifyMessageWasLogged(expectedMessage, level: .error, expectedCount: 1)
     }
 
     private func assertSuppressed(

@@ -132,7 +132,7 @@ final class CheckpointsManager {
 private extension CheckpointsManager {
 
     private func resolveInvocation(_ invocation: CheckpointInvocation) async throws -> CheckpointResolution {
-        return try await self.resolveCheckpoint(invocation.context.identifier.lowercased(), invocation.params)
+        return try await self.resolveCheckpoint(invocation.normalizedIdentifier, invocation.params)
     }
 
     private func executeCheckpointWithContext(
@@ -140,9 +140,10 @@ private extension CheckpointsManager {
         canPresent: () -> Bool = { true }
     ) async throws -> CheckpointExecutionResult {
         let globalPaywallPresenter = self.paywallPresenter
-        let identifier = invocation.context.identifier.lowercased()
+        let identifier = invocation.context.identifier
 
-        guard invocation.params.checkpointType == .standard || CheckpointIdentifierValidator.isValid(identifier) else {
+        guard invocation.params.checkpointType == .standard ||
+            CheckpointIdentifierValidator.isValid(invocation.normalizedIdentifier) else {
             Logger.error(CheckpointIdentifierValidator.invalidIdentifierLogMessage(identifier))
             return .init(outcome: .nothingPresented)
         }
@@ -167,7 +168,7 @@ private extension CheckpointsManager {
         invocation: CheckpointInvocation,
         reportsLifecycleEvents: Bool
     ) async throws -> CheckpointExecutionResult {
-        let identifier = invocation.context.identifier.lowercased()
+        let identifier = invocation.normalizedIdentifier
         let params = invocation.params
         let observedInvocation = reportsLifecycleEvents ? invocation : nil
         let errorPresentationHandler = self.errorPresentationHandler(for: params, invocation: observedInvocation)
@@ -212,10 +213,10 @@ private extension CheckpointsManager {
     }
 
     private func checkpointOutcome(_ invocation: CheckpointInvocation) async -> CheckpointOutcome {
-        let identifier = invocation.context.identifier.lowercased()
+        let identifier = invocation.context.identifier
         let globalPaywallPresenter = self.paywallPresenter
 
-        guard CheckpointIdentifierValidator.isValid(identifier) else {
+        guard CheckpointIdentifierValidator.isValid(invocation.normalizedIdentifier) else {
             Logger.error(CheckpointIdentifierValidator.invalidIdentifierLogMessage(identifier))
             return .failed(CheckpointError.invalidIdentifier(identifier))
         }
@@ -372,7 +373,7 @@ private extension CheckpointsManager {
         let record: @Sendable () -> Void = { workflow.confirmPresentation() }
         let outcome = try await self.withPresentationConfirmation(record: record) { confirm in
             let presentation = WorkflowPresentationRequest(
-                checkpointIdentifier: invocation.context.identifier.lowercased(),
+                checkpointIdentifier: invocation.normalizedIdentifier,
                 workflow: workflow,
                 customVariables: params.customVariables,
                 presentationMode: params.presentationMode,
@@ -396,7 +397,7 @@ private extension CheckpointsManager {
     ) async throws -> (CheckpointResolution, CustomerInfo)? {
         let generation = self.presentationGeneration
         let appUserID = self.appUserIDProvider()
-        let identifier = invocation.context.identifier.lowercased()
+        let identifier = invocation.normalizedIdentifier
         let resolution = try await self.resolveInvocation(invocation)
         // The resolver reports a user change as unavailable configuration, so drop the hit before it shows an error.
         guard self.isCurrentUser(appUserID, identifier: identifier) else { return nil }
@@ -438,7 +439,7 @@ private extension CheckpointsManager {
         let outcome = try await self.withPresentationConfirmation(record: onPresented) { confirm in
             try await self.checkpointPresenter.presentOffering(
                 params: .init(
-                    checkpointIdentifier: invocation.context.identifier.lowercased(),
+                    checkpointIdentifier: invocation.normalizedIdentifier,
                     customVariables: params.customVariables,
                     presentationMode: params.presentationMode,
                     offering: offering,
@@ -621,7 +622,12 @@ extension CheckpointsManager {
         kind: CheckpointFailureKind,
         reportsLifecycleEvents: Bool = true
     ) async {
-        let identifier = invocation.context.identifier.lowercased()
+        let identifier: String
+        if case let CheckpointError.invalidIdentifier(invalidIdentifier) = error {
+            identifier = invalidIdentifier
+        } else {
+            identifier = invocation.normalizedIdentifier
+        }
         let params = invocation.params
         let errorPresentationHandler = self.errorPresentationHandler(
             for: params, invocation: reportsLifecycleEvents ? invocation : nil

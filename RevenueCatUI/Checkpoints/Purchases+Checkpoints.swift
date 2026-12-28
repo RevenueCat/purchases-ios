@@ -68,9 +68,9 @@ public extension Purchases {
     /// where the customer's information could not be read), if another checkpoint flow already owns presentation, or
     /// if the user backs out.
     /// - Parameters:
-    ///   - identifier: The checkpoint identifier configured in the RevenueCat dashboard. It must start with a letter,
-    ///     contain only ASCII letters, numbers, underscores, and hyphens, and be no more than 255 characters.
-    ///     Identifiers are case-insensitive.
+    ///   - identifier: The checkpoint identifier configured in the RevenueCat dashboard. After the SDK trims
+    ///     surrounding whitespace and lowercases it, it must be 1 to 255 characters long and contain only ASCII
+    ///     letters, numbers, underscores, and hyphens. Invalid identifiers go to the checkpoint error presenter.
     ///   - customVariables: Values usable in checkpoint targeting rules, feature events, and the presented flow.
     ///   - presentationMode: How the SDK presents a matching workflow or its own paywall. Defaults to a sheet.
     ///   - paywallPresenter: A custom presenter used if this checkpoint selects an offering. This overrides the global
@@ -163,7 +163,9 @@ public extension Purchases {
     /// associated with the interaction that triggered the checkpoint. Custom presenters receive the same scene
     /// through their presentation parameters and continue to own their UI.
     /// - Parameters:
-    ///   - identifier: The checkpoint identifier configured in the RevenueCat dashboard.
+    ///   - identifier: The checkpoint identifier configured in the RevenueCat dashboard. After the SDK trims
+    ///     surrounding whitespace and lowercases it, it must be 1 to 255 characters long and contain only ASCII
+    ///     letters, numbers, underscores, and hyphens. Invalid identifiers go to the checkpoint error presenter.
     ///   - windowScene: The window scene in which SDK-owned checkpoint UI is presented.
     ///   - customVariables: Values usable in checkpoint targeting rules, feature events, and the presented flow.
     ///   - presentationMode: How the SDK presents a matching workflow or its own paywall. Defaults to a sheet.

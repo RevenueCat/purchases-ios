@@ -247,6 +247,7 @@ extension CustomVariableValue {
 final class CheckpointInvocation {
 
     let context: CheckpointContext
+    let normalizedIdentifier: String
     let params: CheckpointCallParams
     private(set) var listener: CheckpointListener?
     private(set) var hasEnded = false
@@ -254,6 +255,7 @@ final class CheckpointInvocation {
 
     nonisolated init(identifier: String, params: CheckpointCallParams) {
         self.context = .init(identifier: identifier, traceID: params.traceID, customVariables: params.customVariables)
+        self.normalizedIdentifier = CheckpointIdentifierValidator.normalize(identifier)
         self.params = params
     }
 

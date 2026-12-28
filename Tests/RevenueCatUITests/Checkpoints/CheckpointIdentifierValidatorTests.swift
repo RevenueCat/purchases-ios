@@ -28,12 +28,16 @@ final class CheckpointIdentifierValidatorTests: TestCase {
             "checkout_123",
             "checkout-complete",
             "A-1_b",
-            "a" + String(repeating: "1", count: CheckpointIdentifierValidator.maxLength - 1)
+            "1checkout",
+            "_checkout",
+            "-checkout",
+            " \tchec\u{212A}out\n",
+            " " + String(repeating: "1", count: 255) + " "
         ]
 
         for identifier in validIdentifiers {
             XCTAssertTrue(
-                CheckpointIdentifierValidator.isValid(identifier),
+                CheckpointIdentifierValidator.isValid(CheckpointIdentifierValidator.normalize(identifier)),
                 "Expected '\(identifier)' to be valid"
             )
         }
@@ -42,22 +46,19 @@ final class CheckpointIdentifierValidatorTests: TestCase {
     func testInvalidCheckpointIdentifiers() {
         let invalidIdentifiers = [
             "",
-            "1checkout",
-            "_checkout",
-            "-checkout",
+            " \t\n",
             "check out",
-            " checkout",
-            "checkout ",
-            "checkout\n",
+            "check\nout",
             "check.out",
             "chéckout",
+            "\u{200B}checkout",
             "checkout😀",
-            "a" + String(repeating: "1", count: CheckpointIdentifierValidator.maxLength)
+            " " + String(repeating: "1", count: 256) + " "
         ]
 
         for identifier in invalidIdentifiers {
             XCTAssertFalse(
-                CheckpointIdentifierValidator.isValid(identifier),
+                CheckpointIdentifierValidator.isValid(CheckpointIdentifierValidator.normalize(identifier)),
                 "Expected '\(identifier)' to be invalid"
             )
         }
