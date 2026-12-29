@@ -32,15 +32,25 @@ private struct PackageSelectionInputsModifier: ViewModifier {
     @Environment(\.customPaywallVariables) private var customVariables
     @Environment(\.screenCondition) private var screenCondition
 
+    @State private var latestAction = LatestAction()
+
     let action: () -> Void
 
     func body(content: Content) -> some View {
-        content
-            .onChangeOf(self.offerEligibilityLoading) { _ in self.action() }
-            .onChangeOf(self.offerEligibilityAvailability) { _ in self.action() }
-            .onChangeOf(self.paywallWindowSize) { _ in self.action() }
-            .onChangeOf(self.customVariables) { _ in self.action() }
-            .onChangeOf(self.screenCondition) { _ in self.action() }
+        self.latestAction.perform = self.action
+
+        return content
+            .onChangeOf(self.offerEligibilityLoading) { _ in self.latestAction.perform() }
+            .onChangeOf(self.offerEligibilityAvailability) { _ in self.latestAction.perform() }
+            .onChangeOf(self.paywallWindowSize) { _ in self.latestAction.perform() }
+            .onChangeOf(self.customVariables) { _ in self.latestAction.perform() }
+            .onChangeOf(self.screenCondition) { _ in self.latestAction.perform() }
+    }
+
+    private final class LatestAction {
+
+        var perform: () -> Void = {}
+
     }
 
 }
