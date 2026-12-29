@@ -145,6 +145,28 @@ def public_enum_messages
   [[], [message]]
 end
 
+def on_change_warnings
+  ignored_value_call = /
+    ^\+[ \t]*\.onChangeOf\([^\n]+?\)\s*\{\s*_\s+in\b
+    (?:[ \t]*\n[+ ])?[ \t]*self\.\w+
+    # Match nested calls up to the outer parenthesis or the end of the diff line.
+    (?<args> \( (?: [^()\n]++ | \g<args> )* (?: \) | $ ) )
+  /x
+
+  sdk_files(git.added_files + git.modified_files).filter_map do |file|
+    next unless production_swift_file?(file)
+    patch = git.diff_for_file(file)&.patch.to_s
+    next unless patch.scan(ignored_value_call).any? { |(args)| args.match?(/\A\([ \t]*\)\z|\bself\.\w+/) }
+
+    <<~MARKDOWN.strip
+      `#{file}` ignores the new value in `onChangeOf`. On iOS 15 and 16, the callback can read values from before the change.
+
+      Pass the new value directly, for example `.onChangeOf(self.size) { size in self.update(size) }`.
+      If the callback needs several current values, see the [`LatestAction` example in #775](https://github.com/RevenueCat/purchases/pull/775).
+    MARKDOWN
+  end
+end
+
 # Fail PRs that change too many lines of production Swift code.
 # Large PRs are hard to review well, so we cap the churn (insertions + deletions)
 # across real .swift files, excluding tests, example apps, and generated output.
@@ -193,6 +215,8 @@ all_warnings.concat(w)
 f, w = public_enum_messages
 all_failures.concat(f)
 all_warnings.concat(w)
+
+all_warnings.concat(on_change_warnings)
 
 f, w = pr_size_messages
 all_failures.concat(f)
