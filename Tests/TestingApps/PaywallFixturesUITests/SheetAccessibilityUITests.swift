@@ -76,6 +76,7 @@ final class SheetAccessibilityUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["PAYWALL_FIXTURE"] = "manual_root_selection_visibility"
         app.launch()
+        try XCTSkipUnless(app.frame.width < 700 && app.frame.height >= 700, "Rotation must cross 700 pt")
         XCTAssertTrue(app.buttons["Annual selected"].waitForExistence(timeout: 30), app.debugDescription)
         app.buttons["Root monthly"].tap()
         XCTAssertTrue(app.buttons["Root monthly selected"].waitForExistence(timeout: 5))

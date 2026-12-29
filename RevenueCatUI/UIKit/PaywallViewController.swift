@@ -604,6 +604,7 @@ public class PaywallViewController: UIViewController {
         }
         #endif
         #if os(iOS)
+        self.updateKeyboardLayout()
         self.nativeCloseOwner.prepare(controller: self)
         #endif
         super.viewWillAppear(animated)
@@ -991,6 +992,30 @@ public class PaywallViewController: UIViewController {
 
     // MARK: - Private
 
+    private weak var hostingBottomConstraint: NSLayoutConstraint?
+
+    #if os(iOS)
+    private func updateKeyboardLayout() {
+        guard #available(iOS 27.0, *),
+              UIDevice.current.userInterfaceIdiom == .pad,
+              self.configuration.mode.isFullScreen,
+              let controller = self.hostingController else { return }
+
+        // SwiftUI can retain a hidden keyboard's inset after rotation.
+        let isPageSheet = self.modalPresentationStyle == .pageSheet
+        let regions: SafeAreaRegions = isPageSheet ? .container : .all
+        guard controller.safeAreaRegions != regions else { return }
+
+        controller.safeAreaRegions = regions
+        self.view.keyboardLayoutGuide.usesBottomSafeArea = !isPageSheet
+        let anchor = isPageSheet ? self.view.keyboardLayoutGuide.topAnchor : self.view.bottomAnchor
+        self.hostingBottomConstraint?.isActive = false
+        let bottom = controller.view.bottomAnchor.constraint(equalTo: anchor)
+        bottom.isActive = true
+        self.hostingBottomConstraint = bottom
+    }
+    #endif
+
     private var hostingController: UIHostingController<PaywallContainerView>? {
         willSet {
             guard let oldController = self.hostingController else { return }
@@ -1010,12 +1035,17 @@ public class PaywallViewController: UIViewController {
             self.view.addSubview(newController.view)
             newController.didMove(toParent: self)
 
+            let bottom = newController.view.bottomAnchor.constraint(equalTo: self.view.bottomAnchor)
+            self.hostingBottomConstraint = bottom
             NSLayoutConstraint.activate([
                 newController.view.topAnchor.constraint(equalTo: self.view.topAnchor),
-                newController.view.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
+                bottom,
                 newController.view.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
                 newController.view.trailingAnchor.constraint(equalTo: self.view.trailingAnchor)
             ])
+            #if os(iOS)
+            self.updateKeyboardLayout()
+            #endif
         }
     }
 

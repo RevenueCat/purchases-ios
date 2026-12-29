@@ -112,6 +112,7 @@ final class PackageSelectionUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["PAYWALL_FIXTURE"] = "responsive_tabs_visibility"
         app.launch()
+        try XCTSkipUnless(app.frame.width < 700 && app.frame.height >= 700, "Rotation must cross 700 pt")
         XCTAssertTrue(app.buttons["Weekly selected"].waitForExistence(timeout: 10))
 
         XCUIDevice.shared.orientation = .landscapeLeft

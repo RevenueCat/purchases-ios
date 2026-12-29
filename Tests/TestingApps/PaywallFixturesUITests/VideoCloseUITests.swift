@@ -47,7 +47,7 @@ final class VideoCloseUITests: XCTestCase {
         XCTAssertTrue(playbackControl.waitForNonExistence(timeout: 10), app.debugDescription)
 
         app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: close.frame.minX + 20, dy: close.frame.maxY + 20)).tap()
+            .withOffset(CGVector(dx: close.frame.minX + 20, dy: close.frame.maxY + 50)).tap()
         XCTAssertFalse(playbackControl.waitForExistence(timeout: 2), app.debugDescription)
 
         videoTop.tap()

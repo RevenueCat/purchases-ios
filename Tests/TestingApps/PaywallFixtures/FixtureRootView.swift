@@ -21,7 +21,9 @@ struct FixtureRootView: View {
 
     var body: some View {
         if let requestedFixture {
-            if requestedFixture == VideoCloseFixtureView.name {
+            if requestedFixture == "keyboard_sheet" {
+                KeyboardSheetFixture()
+            } else if requestedFixture == VideoCloseFixtureView.name {
                 VideoCloseFixtureView()
             } else if requestedFixture == CustomerCenterPreviewFixture.name {
                 CustomerCenterPreviewFixture()

@@ -167,10 +167,10 @@ final class NativeNavigationUITests: XCTestCase {
             XCTAssertFalse(app.staticTexts["Paywall dismissed"].exists, app.debugDescription)
             for previous in 1..<page {
                 let title = app.staticTexts["Carousel page \(previous)"]
-                let origin = app.coordinate(withNormalizedOffset: .zero)
-                let width = app.windows.firstMatch.frame.width
-                let start = origin.withOffset(CGVector(dx: width * 0.8, dy: title.frame.midY))
-                let end = origin.withOffset(CGVector(dx: width * 0.2, dy: title.frame.midY))
+                let center = title.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
+                let offset = min(app.frame.width * 0.3, 200)
+                let start = center.withOffset(CGVector(dx: offset, dy: 0))
+                let end = center.withOffset(CGVector(dx: -offset, dy: 0))
                 start.press(forDuration: 0.05, thenDragTo: end)
                 self.assertVisible(app.staticTexts["Carousel page \(previous + 1)"], in: app)
             }
