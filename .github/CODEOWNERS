@@ -39,6 +39,10 @@
 /RevenueCatUI/Checkpoints/ @RevenueCat/coresdk
 /Tests/RevenueCatUITests/Checkpoints/ @RevenueCat/coresdk
 
+# Khepri audience and predicate fixtures
+/Tests/UnitTests/LocalRules/AudienceCompatibility/ @RevenueCat/coresdk @RevenueCat/workflows
+/Tests/UnitTests/RulesEngine/PredicateFixtures/predicate_conformance_v1.json @RevenueCat/coresdk @RevenueCat/workflows
+
 # Ads
 /Sources/Ads/ @RevenueCat/ads
 /Tests/UnitTests/Ads/ @RevenueCat/ads
