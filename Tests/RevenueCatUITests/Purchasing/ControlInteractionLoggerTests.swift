@@ -201,6 +201,180 @@ class ComponentInteractionLoggerTests: TestCase {
         expect(event.property(for: PaywallInteractionEvent.Keys.resultingProductId)) == "com.app.annual"
     }
 
+    func testInteractionOnNonPaywallStepSendsOnlyAFlowEvent() async throws {
+        let fixture = Self.makeFixture()
+        let logger = fixture.makeLogger(sessionID: nil, flowStep: Self.flowStep)
+
+        expect(logger(Self.tabInteraction)) == false
+
+        await expect(fixture.flowEvents.value).toEventually(haveCount(1))
+        expect(fixture.trackedEvents.value).to(beEmpty())
+        expect(fixture.interactions.value).to(beEmpty())
+
+        let event = try XCTUnwrap(fixture.flowEvents.value.first)
+        expect(Set(event.rawProperties.keys)) == [
+            "event_type", "event_id", "timestamp", "locale", "flow_id", "flow_name", "step_id", "step_type",
+            "screen_type", "screen_name", "trace_id", "component_type", "component_name", "component_value",
+            "origin_index", "destination_index"
+        ]
+        expect(event.property(for: FlowEvent.Keys.eventType)) == FlowEvent.EventTypes.flowComponentInteracted
+        expect(event.property(for: FlowEvent.Keys.flowId)) == "wf_1"
+        expect(event.property(for: FlowEvent.Keys.flowName)) == "Onboarding"
+        expect(event.property(for: FlowEvent.Keys.stepId)) == "step_1"
+        expect(event.property(for: FlowEvent.Keys.stepType)) == "screen"
+        expect(event.property(for: FlowEvent.Keys.screenType)) == ["survey"]
+        expect(event.property(for: FlowEvent.Keys.screenName)) == "Question"
+        expect(event.property(for: FlowEvent.Keys.traceId)) == "trace_1"
+        expect(event.property(for: FlowEvent.Keys.componentType)) == PaywallInteractionEvent.ComponentTypes.tab
+        expect(event.property(for: FlowEvent.Keys.componentValue)) == "three_days"
+        expect(event.property(for: FlowEvent.Keys.destinationIndex)) == 1
+    }
+
+    func testInteractionOnPaywallStepSendsBothEventsWithTheSameIdAndTimestamp() async throws {
+        let fixture = Self.makeFixture()
+        let eventData = Self.makeEventData()
+        let logger = fixture.makeLogger(sessionID: eventData.sessionIdentifier, flowStep: Self.flowStep)
+        fixture.handler.trackPaywallImpression(eventData)
+
+        expect(logger(Self.tabInteraction)) == true
+
+        await expect(fixture.flowInteractions).toEventually(haveCount(1))
+        await expect(fixture.interactions.value).toEventually(haveCount(1))
+        await expect(fixture.trackedInteractions).toEventually(haveCount(1))
+
+        let tracked = try XCTUnwrap(fixture.trackedInteractions.first)
+        let interaction = try XCTUnwrap(fixture.interactions.value.first)
+        let flowEvent = try XCTUnwrap(fixture.flowInteractions.first)
+        let eventID = tracked.creationData.id.uuidString
+        expect(interaction.property(for: PaywallInteractionEvent.Keys.eventId)) == eventID
+        expect(flowEvent.property(for: FlowEvent.Keys.eventId)) == eventID
+        expect(flowEvent.property(for: FlowEvent.Keys.timestamp)).toNot(beNil())
+        expect(flowEvent.property(for: FlowEvent.Keys.timestamp))
+            == interaction.property(for: PaywallInteractionEvent.Keys.timestamp)
+        expect(flowEvent.property(for: FlowEvent.Keys.stepId)) == "step_1"
+        expect(flowEvent.property(for: FlowEvent.Keys.sessionId)) == eventData.sessionIdentifier.uuidString
+        expect(flowEvent.property(for: FlowEvent.Keys.offeringId)) == eventData.offeringIdentifier
+    }
+
+    func testInteractionCallbackIsCalledBeforeTheFlowEventCallback() async {
+        let fixture = Self.makeFixture()
+        let eventData = Self.makeEventData()
+        fixture.handler.trackPaywallImpression(eventData)
+        let callbacks: Atomic<[String]> = .init([])
+        fixture.handler.setFlowEventNotifier(.init { _ in callbacks.modify { $0.append("onFlowEvent") } })
+        let logger = fixture.handler.componentInteractionLogger(
+            sessionID: eventData.sessionIdentifier,
+            flowStep: Self.flowStep,
+            onInteraction: .init { _ in callbacks.modify { $0.append("onInteraction") } }
+        )
+
+        logger(Self.tabInteraction)
+
+        await expect(callbacks.value).toEventually(equal(["onInteraction", "onFlowEvent"]))
+    }
+
+    func testRepeatedInteractionsHaveDifferentEventIds() async {
+        let fixture = Self.makeFixture()
+        let logger = fixture.makeLogger(sessionID: nil, flowStep: Self.flowStep)
+
+        logger(Self.tabInteraction)
+        logger(Self.tabInteraction)
+
+        await expect(fixture.flowEvents.value).toEventually(haveCount(2))
+        expect(Set(fixture.flowEvents.value.compactMap { $0.property(for: FlowEvent.Keys.eventId) })).to(haveCount(2))
+    }
+
+    func testInteractionOnStandalonePaywallOmitsFlowKeys() async throws {
+        let fixture = Self.makeFixture()
+        let eventData = Self.makeEventData()
+        let logger = fixture.makeLogger(sessionID: eventData.sessionIdentifier, flowStep: nil)
+        fixture.handler.trackPaywallImpression(eventData)
+
+        logger(Self.tabInteraction)
+
+        await expect(fixture.flowInteractions).toEventually(haveCount(1))
+        let event = try XCTUnwrap(fixture.flowInteractions.first)
+        expect(event.rawProperties.keys).toNot(contain("flow_id"))
+        expect(event.rawProperties.keys).toNot(contain("step_id"))
+        expect(event.property(for: FlowEvent.Keys.sessionId)) == eventData.sessionIdentifier.uuidString
+        expect(event.property(for: FlowEvent.Keys.componentValue)) == "three_days"
+    }
+
+    func testInteractionOutsideThePaywallSessionIsDroppedInBothCallbacks() {
+        let fixture = Self.makeFixture()
+        let eventData = Self.makeEventData()
+        var checkpointEventTypes: [String?] = []
+        fixture.handler.checkpointFlowEventHandler = {
+            checkpointEventTypes.append($0.property(for: FlowEvent.Keys.eventType))
+        }
+        let logger = fixture.makeLogger(sessionID: eventData.sessionIdentifier, flowStep: Self.flowStep)
+
+        expect(logger(Self.tabInteraction)) == false
+        fixture.handler.trackPaywallImpression(eventData)
+        fixture.handler.trackPaywallClose()
+        expect(logger(Self.tabInteraction)) == false
+
+        expect(checkpointEventTypes).toNot(contain(FlowEvent.EventTypes.flowComponentInteracted))
+        expect(fixture.flowInteractions).to(beEmpty())
+        expect(fixture.trackedInteractions).to(beEmpty())
+        expect(fixture.interactions.value).to(beEmpty())
+    }
+
+    func testFlowOnlyInteractionOnPaywallStepIsNotTrackedNorSentToTheInteractionCallback() async throws {
+        let fixture = Self.makeFixture()
+        let eventData = Self.makeEventData()
+        let logger = fixture.makeLogger(sessionID: eventData.sessionIdentifier, flowStep: Self.flowStep)
+        var checkpointInteractions: [FlowEvent] = []
+        fixture.handler.checkpointFlowEventHandler = { event in
+            guard event.property(for: FlowEvent.Keys.eventType) == FlowEvent.EventTypes.flowComponentInteracted
+            else { return }
+            checkpointInteractions.append(event)
+        }
+
+        logger.sendFlowEventOnly(Self.nextStepInteraction)
+        fixture.handler.trackPaywallImpression(eventData)
+        logger.sendFlowEventOnly(Self.nextStepInteraction)
+        fixture.handler.trackPaywallClose()
+        logger.sendFlowEventOnly(Self.nextStepInteraction)
+
+        expect(checkpointInteractions).to(haveCount(1))
+        await expect(fixture.flowInteractions).toEventually(haveCount(1))
+        await expect(fixture.trackedEvents.value).toEventually(haveCount(2))
+        expect(fixture.trackedInteractions).to(beEmpty())
+        expect(fixture.interactions.value).to(beEmpty())
+
+        let event = try XCTUnwrap(fixture.flowInteractions.first)
+        expect(event.property(for: FlowEvent.Keys.componentType)) == PaywallInteractionEvent.ComponentTypes.button
+        expect(event.property(for: FlowEvent.Keys.componentName)) == "Continue"
+        expect(event.property(for: FlowEvent.Keys.componentValue)) == "workflow"
+        expect(event.property(for: FlowEvent.Keys.stepId)) == "step_1"
+        expect(event.property(for: FlowEvent.Keys.sessionId)) == eventData.sessionIdentifier.uuidString
+    }
+
+    func testFlowOnlyInteractionOnNonPaywallStepIsSent() async throws {
+        let fixture = Self.makeFixture()
+
+        fixture.makeLogger(sessionID: nil, flowStep: Self.flowStep).sendFlowEventOnly(Self.nextStepInteraction)
+
+        await expect(fixture.flowInteractions).toEventually(haveCount(1))
+        let event = try XCTUnwrap(fixture.flowInteractions.first)
+        expect(event.property(for: FlowEvent.Keys.componentValue)) == "workflow"
+        expect(event.rawProperties.keys).toNot(contain("session_id"))
+    }
+
+    func testCheckpointHandlerReceivesTheInteractionBeforeTheLoggerReturns() {
+        let fixture = Self.makeFixture()
+        var received: [FlowEvent] = []
+        fixture.handler.checkpointFlowEventHandler = { received.append($0) }
+        let logger = fixture.makeLogger(sessionID: nil, flowStep: Self.flowStep)
+
+        logger(Self.tabInteraction)
+
+        expect(received.map { $0.property(for: FlowEvent.Keys.eventType) })
+            == [FlowEvent.EventTypes.flowComponentInteracted]
+        expect(received.first?.property(for: FlowEvent.Keys.componentValue)) == "three_days"
+    }
+
     func testComponentTypeConstantsMatchWireValues() {
         typealias WireType = ComponentInteractionType
         typealias Constants = PaywallInteractionEvent.ComponentTypes
@@ -322,6 +496,93 @@ class ComponentInteractionLoggerTests: TestCase {
         expect(data.componentURL) == url
         expect(data.currentPackageIdentifier) == "monthly"
         expect(data.currentProductIdentifier) == "com.app.monthly"
+    }
+
+}
+
+@available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+private extension ComponentInteractionLoggerTests {
+
+    struct Fixture {
+        let handler: PurchaseHandler
+        let trackedEvents: Atomic<[PaywallEvent]>
+        let flowEvents: Atomic<[FlowEvent]>
+        let interactions: Atomic<[PaywallInteractionEvent]>
+
+        var trackedInteractions: [PaywallEvent] {
+            return self.trackedEvents.value.filter { $0.componentInteractionData != nil }
+        }
+
+        var flowInteractions: [FlowEvent] {
+            return self.flowEvents.value.filter {
+                $0.property(for: FlowEvent.Keys.eventType) == FlowEvent.EventTypes.flowComponentInteracted
+            }
+        }
+
+        func makeLogger(
+            sessionID: PaywallEvent.SessionID?,
+            flowStep: FlowEvent.Step?
+        ) -> ComponentInteractionLogger {
+            return self.handler.componentInteractionLogger(
+                sessionID: sessionID,
+                flowStep: flowStep,
+                onInteraction: .init { [interactions] event in interactions.modify { $0.append(event) } }
+            )
+        }
+    }
+
+    static let tabInteraction = PaywallEvent.ComponentInteractionData(
+        componentType: .tab,
+        componentName: "reminder",
+        componentValue: "three_days",
+        originIndex: 0,
+        destinationIndex: 1
+    )
+
+    static let nextStepInteraction = PaywallEvent.ComponentInteractionData.paywallNonPurchaseButtonAction(
+        componentName: "Continue",
+        componentValue: "workflow"
+    )
+
+    static let flowStep = FlowEvent.Step(
+        flowId: "wf_1",
+        stepId: "step_1",
+        stepType: "screen",
+        screenType: ["survey"],
+        traceId: "trace_1",
+        names: .init(flowName: "Onboarding", screenName: "Question")
+    )
+
+    static func makeEventData() -> PaywallEvent.Data {
+        return .init(
+            offering: TestData.offeringWithIntroOffer,
+            paywall: TestData.paywallWithIntroOffer,
+            sessionID: .init(),
+            displayMode: .fullScreen,
+            locale: .init(identifier: "en_US"),
+            darkMode: false,
+            source: nil
+        )
+    }
+
+    static func makeFixture() -> Fixture {
+        let trackedEvents: Atomic<[PaywallEvent]> = .init([])
+        let purchases = MockPurchases(
+            purchase: { _, _, _ in
+                (transaction: nil, customerInfo: TestData.customerInfo, userCancelled: false)
+            },
+            restorePurchases: { TestData.customerInfo },
+            trackEvent: { event in trackedEvents.modify { $0.append(event) } },
+            customerInfo: { TestData.customerInfo }
+        )
+        let handler = PurchaseHandler(
+            purchases: purchases,
+            eventTracker: .init(purchases: purchases, eventDispatcher: PaywallEventTrackerTestDispatcher.value),
+            onNativeCheckoutCancelled: { _, _, _, _ in }
+        )
+        let flowEvents: Atomic<[FlowEvent]> = .init([])
+        handler.setFlowEventNotifier(.init { event in flowEvents.modify { $0.append(event) } })
+        return .init(handler: handler, trackedEvents: trackedEvents, flowEvents: flowEvents, interactions: .init([]))
     }
 
 }

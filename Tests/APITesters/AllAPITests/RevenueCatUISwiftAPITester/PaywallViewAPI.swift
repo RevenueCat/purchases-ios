@@ -32,6 +32,7 @@ struct App: View {
         let _: String = PaywallInteractionEvent.Keys.componentType.name
     }
     private let interactionKeys: [Any] = [
+        PaywallInteractionEvent.Keys.eventId,
         PaywallInteractionEvent.Keys.timestamp,
         PaywallInteractionEvent.Keys.sessionId,
         PaywallInteractionEvent.Keys.offeringId,
@@ -81,6 +82,7 @@ struct App: View {
     }
     private let flowEventKeys: [Any] = [
         FlowEvent.Keys.eventType,
+        FlowEvent.Keys.eventId,
         FlowEvent.Keys.timestamp,
         FlowEvent.Keys.flowId,
         FlowEvent.Keys.flowName,
@@ -102,14 +104,34 @@ struct App: View {
         FlowEvent.Keys.paywallRevision,
         FlowEvent.Keys.sessionId,
         FlowEvent.Keys.displayMode,
-        FlowEvent.Keys.darkMode
+        FlowEvent.Keys.darkMode,
+        FlowEvent.Keys.componentType,
+        FlowEvent.Keys.componentValue,
+        FlowEvent.Keys.componentName,
+        FlowEvent.Keys.componentUrl,
+        FlowEvent.Keys.originIndex,
+        FlowEvent.Keys.destinationIndex,
+        FlowEvent.Keys.originContextName,
+        FlowEvent.Keys.destinationContextName,
+        FlowEvent.Keys.defaultIndex,
+        FlowEvent.Keys.originPackageId,
+        FlowEvent.Keys.destinationPackageId,
+        FlowEvent.Keys.defaultPackageId,
+        FlowEvent.Keys.currentPackageId,
+        FlowEvent.Keys.resultingPackageId,
+        FlowEvent.Keys.originProductId,
+        FlowEvent.Keys.destinationProductId,
+        FlowEvent.Keys.defaultProductId,
+        FlowEvent.Keys.currentProductId,
+        FlowEvent.Keys.resultingProductId
     ]
     private let flowEventTypes: [String] = [
         FlowEvent.EventTypes.flowStepStarted,
         FlowEvent.EventTypes.flowStepCompleted,
         FlowEvent.EventTypes.flowClose,
         FlowEvent.EventTypes.paywallImpression,
-        FlowEvent.EventTypes.paywallClose
+        FlowEvent.EventTypes.paywallClose,
+        FlowEvent.EventTypes.flowComponentInteracted
     ]
     private var restoreStarted: RestoreStartedHandler = { }
     private var failureHandler: PurchaseFailureHandler = { (_: NSError) in }

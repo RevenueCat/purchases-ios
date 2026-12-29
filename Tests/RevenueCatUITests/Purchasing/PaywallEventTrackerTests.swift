@@ -145,7 +145,7 @@ class PaywallEventTrackerTests: TestCase {
                           timeout: .seconds(2))
         let impression = try XCTUnwrap(received.value.first)
         let expectedKeys: Set<String> = [
-            "event_type", "timestamp", "locale", "offering_id", "paywall_revision", "session_id",
+            "event_type", "event_id", "timestamp", "locale", "offering_id", "paywall_revision", "session_id",
             "display_mode", "dark_mode", "flow_id", "step_id", "trace_id"
         ]
         expect(Set(impression.rawProperties.keys)) == expectedKeys
@@ -228,8 +228,9 @@ class PaywallEventTrackerTests: TestCase {
         let (tracker, _) = Self.makeTracker()
         let received: Atomic<[FlowEvent]> = .init([])
         let notifier = FlowEventNotifier { event in received.modify { $0.append(event) } }
+        let creationData = WorkflowEvent.CreationData()
 
-        tracker.track(WorkflowEvent.stepStarted(.init(), .init(
+        tracker.track(WorkflowEvent.stepStarted(creationData, .init(
             workflowId: "wf_1",
             stepId: "step_2",
             localeIdentifier: "en_US",
@@ -259,10 +260,11 @@ class PaywallEventTrackerTests: TestCase {
             ]), timeout: .seconds(2))
         let started = try XCTUnwrap(received.value.first)
         expect(Set(started.rawProperties.keys)) == [
-            "event_type", "timestamp", "flow_id", "flow_name", "step_id", "locale", "trace_id", "step_type",
+            "event_type", "event_id", "timestamp", "flow_id", "flow_name", "step_id", "locale", "trace_id", "step_type",
             "screen_type", "screen_name", "from_step_id", "entry_reason", "is_first_step", "is_last_step",
             "experiment_id", "experiment_variant"
         ]
+        expect(started.property(for: FlowEvent.Keys.eventId)) == creationData.id.uuidString
         expect(started.property(for: FlowEvent.Keys.screenType)) == ["paywall"]
         expect(started.property(for: FlowEvent.Keys.entryReason)) == "forward"
         expect(started.property(for: FlowEvent.Keys.isLastStep)) == true

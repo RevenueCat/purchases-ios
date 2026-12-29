@@ -300,14 +300,14 @@ extension PresentedButtonPartial: PresentedPartial {
 @available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
 extension ButtonComponentViewModel.Action {
 
-    var paywallComponentInteractionValue: String? {
+    var paywallComponentInteractionValue: String {
         switch self {
         case .restorePurchases:
             return "restore_purchases"
         case .navigateBack:
             return "navigate_back"
         case .workflowTrigger:
-            return nil
+            return "workflow"
         case .closeWorkflow:
             return "close_workflow"
         case .unknown:

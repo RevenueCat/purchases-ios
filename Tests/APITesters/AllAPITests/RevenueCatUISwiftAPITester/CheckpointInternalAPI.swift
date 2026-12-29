@@ -29,7 +29,3 @@ private func checkErrorDialogFactoryAPI(_ purchases: Purchases) {
     purchases.checkpoint("test_checkpoint", errorDialogFactory: factory) { _ in }
     purchases.checkpoint("test_checkpoint", errorDialogFactory: nil) { _ in }
 }
-
-private func checkCheckpointFlowMetadataAPI(_ event: CheckpointListenerEvent.FlowEvent) {
-    let _: String? = event.property(for: FlowEvent.Keys.paywallId)
-}

@@ -151,6 +151,28 @@ final class WorkflowPresenterTests: TestCase, WorkflowPresenterTestFixtures {
         XCTAssertEqual(event.property(for: FlowEvent.Keys.eventType), FlowEvent.EventTypes.paywallClose)
     }
 
+    func testCheckpointInteractionScopeDependsOnTheFlowIdentifier() throws {
+        let context = CheckpointContext(identifier: "onboarding", traceID: "invocation", customVariables: [:])
+        var properties: [String: Any] = [
+            FlowEvent.Keys.eventType.name: FlowEvent.EventTypes.flowComponentInteracted,
+            FlowEvent.Keys.timestamp.name: UInt64(1_700_000_000_125),
+            FlowEvent.Keys.componentValue.name: "three_days"
+        ]
+        let paywallEvent = try XCTUnwrap(CheckpointListenerEvent.FlowEvent(
+            checkpoint: context, source: FlowEvent(rawProperties: properties)
+        ))
+        properties[FlowEvent.Keys.flowId.name] = "wf_1"
+        let flowEvent = try XCTUnwrap(CheckpointListenerEvent.FlowEvent(
+            checkpoint: context, source: FlowEvent(rawProperties: properties)
+        ))
+
+        XCTAssertEqual(paywallEvent.type, .flowComponentInteracted)
+        XCTAssertEqual(paywallEvent.scope, .paywall)
+        XCTAssertEqual(flowEvent.type, .flowComponentInteracted)
+        XCTAssertEqual(flowEvent.scope, .flow)
+        XCTAssertEqual(flowEvent.property(for: FlowEvent.Keys.componentValue), "three_days")
+    }
+
     func testCheckpointUnknownFlowEventPreservesTypeWithoutScope() throws {
         let unknownType = "future_event"
         let source = FlowEvent(rawProperties: [

@@ -285,6 +285,7 @@ public typealias FlowEventHandler = @_Concurrency.MainActor @Sendable (_ event: 
   }
   public struct Keys {
     public static let eventType: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let eventId: RevenueCatUI.FlowEvent.Key<Swift.String>
     public static let timestamp: RevenueCatUI.FlowEvent.Key<Swift.UInt64>
     public static let flowId: RevenueCatUI.FlowEvent.Key<Swift.String>
     public static let flowName: RevenueCatUI.FlowEvent.Key<Swift.String>
@@ -307,6 +308,25 @@ public typealias FlowEventHandler = @_Concurrency.MainActor @Sendable (_ event: 
     public static let sessionId: RevenueCatUI.FlowEvent.Key<Swift.String>
     public static let displayMode: RevenueCatUI.FlowEvent.Key<Swift.String>
     public static let darkMode: RevenueCatUI.FlowEvent.Key<Swift.Bool>
+    public static let componentType: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let componentValue: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let componentName: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let componentUrl: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let originIndex: RevenueCatUI.FlowEvent.Key<Swift.Int>
+    public static let destinationIndex: RevenueCatUI.FlowEvent.Key<Swift.Int>
+    public static let originContextName: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let destinationContextName: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let defaultIndex: RevenueCatUI.FlowEvent.Key<Swift.Int>
+    public static let originPackageId: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let destinationPackageId: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let defaultPackageId: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let currentPackageId: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let resultingPackageId: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let originProductId: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let destinationProductId: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let defaultProductId: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let currentProductId: RevenueCatUI.FlowEvent.Key<Swift.String>
+    public static let resultingProductId: RevenueCatUI.FlowEvent.Key<Swift.String>
   }
   public struct EventTypes {
     public static let flowStepStarted: Swift.String
@@ -314,6 +334,7 @@ public typealias FlowEventHandler = @_Concurrency.MainActor @Sendable (_ event: 
     public static let flowClose: Swift.String
     public static let paywallImpression: Swift.String
     public static let paywallClose: Swift.String
+    public static let flowComponentInteracted: Swift.String
   }
   @objc deinit
 }
@@ -369,6 +390,7 @@ public typealias PaywallInteractionHandler = @_Concurrency.MainActor @Sendable (
     public let name: Swift.String
   }
   public struct Keys {
+    public static let eventId: RevenueCatUI.PaywallInteractionEvent.Key<Swift.String>
     public static let timestamp: RevenueCatUI.PaywallInteractionEvent.Key<Swift.UInt64>
     public static let sessionId: RevenueCatUI.PaywallInteractionEvent.Key<Swift.String>
     public static let offeringId: RevenueCatUI.PaywallInteractionEvent.Key<Swift.String>

@@ -539,7 +539,7 @@ extension View {
     }
 
     /// Invokes the given closure when the user starts or completes a flow step, closes the flow,
-    /// or a paywall step is shown or closed.
+    /// a paywall step is shown or closed, or the user interacts with a control on any step.
     ///
     /// Example:
     /// ```swift

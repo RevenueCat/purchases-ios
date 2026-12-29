@@ -807,6 +807,7 @@ struct LoadedOfferingPaywallView: View {
             .environment(
                 \.componentInteractionLogger,
                 self.purchaseHandler.componentInteractionLogger(sessionID: self.paywallSessionID,
+                                                                flowStep: nil,
                                                                 onInteraction: self.paywallInteractionNotifier)
             )
             .environmentObject(self.purchaseHandler)

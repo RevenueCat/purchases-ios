@@ -1139,8 +1139,8 @@ public protocol PaywallViewControllerDelegate: AnyObject {
     optional func paywallViewController(_ controller: PaywallViewController,
                                         didTrackInteraction event: PaywallInteractionEvent)
 
-    /// Notifies that the user started or completed a flow step, closed the flow, or that a paywall step
-    /// was shown or closed.
+    /// Notifies that the user started or completed a flow step, closed the flow, or interacted with a control
+    /// on any step, or that a paywall step was shown or closed.
     @objc(paywallViewController:didTrackFlowEvent:)
     optional func paywallViewController(_ controller: PaywallViewController,
                                         didTrackFlowEvent event: FlowEvent)

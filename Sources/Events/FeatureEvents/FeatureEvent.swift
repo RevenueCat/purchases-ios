@@ -109,13 +109,18 @@ extension PaywallEvent {
 
 }
 
-private extension PaywallEvent.ComponentInteractionData {
+extension PaywallEvent.ComponentInteractionData {
 
-    func mergeIntoPaywallFeatureMap(_ result: inout [String: Any]) {
+    /// Adds the snake-case keys of this interaction to `result`.
+    @_spi(Internal) public func mergeIntoPaywallFeatureMap(_ result: inout [String: Any]) {
         self.mergeCoreFields(into: &result)
         self.mergePackageIdentifiers(into: &result)
         self.mergeProductIdentifiers(into: &result)
     }
+
+}
+
+private extension PaywallEvent.ComponentInteractionData {
 
     func mergeCoreFields(into result: inout [String: Any]) {
         result["component_type"] = self.componentType.rawValue

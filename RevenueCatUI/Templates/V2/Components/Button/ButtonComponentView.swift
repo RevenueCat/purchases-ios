@@ -258,16 +258,14 @@ struct ButtonComponentView: View {
     }
 
     private func performAction() async throws {
-        if let id = viewModel.id,
-           let triggerWorkflow = workflowTriggerAction,
-           triggerWorkflow(id) {
-            return
-        }
-
         // Intentionally track before branching so .unknown actions are surfaced as diagnostic telemetry.
         // Events with componentValue == "unknown" should be excluded from product funnel analytics.
-        // Note: .workflowTrigger actions are intentionally not tracked — paywallComponentInteractionValue returns nil.
-        self.trackButtonComponentInteraction()
+        // Note: .workflowTrigger actions send only a flow event, before the workflow changes step.
+        guard !Self.trackInteractionAndTriggerWorkflow(
+            viewModel: self.viewModel,
+            triggerWorkflow: self.workflowTriggerAction,
+            interactionLogger: self.componentInteractionLogger
+        ) else { return }
 
         switch viewModel.action {
         case .restorePurchases:
@@ -319,13 +317,34 @@ struct ButtonComponentView: View {
         }
     }
 
-    private func trackButtonComponentInteraction() {
-        guard let componentValue = self.viewModel.action.paywallComponentInteractionValue else { return }
-        self.componentInteractionLogger(.paywallNonPurchaseButtonAction(
-            componentName: self.viewModel.component.name,
-            componentValue: componentValue,
-            componentURL: self.viewModel.action.paywallComponentInteractionURL
-        ))
+    /// - Returns: whether the workflow consumed the tap.
+    static func trackInteractionAndTriggerWorkflow(
+        viewModel: ButtonComponentViewModel,
+        triggerWorkflow: ((String) -> Bool)?,
+        interactionLogger: ComponentInteractionLogger
+    ) -> Bool {
+        let interaction = PaywallEvent.ComponentInteractionData.paywallNonPurchaseButtonAction(
+            componentName: viewModel.component.name,
+            componentValue: viewModel.action.paywallComponentInteractionValue,
+            componentURL: viewModel.action.paywallComponentInteractionURL
+        )
+        let isWorkflowTrigger: Bool
+        if case .workflowTrigger = viewModel.action {
+            isWorkflowTrigger = true
+        } else {
+            isWorkflowTrigger = false
+        }
+
+        if isWorkflowTrigger {
+            interactionLogger.sendFlowEventOnly(interaction)
+        }
+        if let id = viewModel.id, let triggerWorkflow, triggerWorkflow(id) {
+            return true
+        }
+        if !isWorkflowTrigger {
+            interactionLogger(interaction)
+        }
+        return false
     }
 
     private func restorePurchases() async throws {

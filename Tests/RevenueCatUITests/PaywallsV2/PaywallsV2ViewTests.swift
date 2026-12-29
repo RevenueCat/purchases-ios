@@ -300,17 +300,24 @@ final class WorkflowComponentInteractionLoggerTests: TestCase {
         componentValue: "navigate_to_url"
     )
 
-    func testNonPaywallStepGetsNoOpLogger() {
+    func testNonPaywallStepGetsFlowOnlyLogger() {
         var factoryInvoked = false
-        let logger = PaywallsV2View.componentInteractionLogger(tracksPaywallEvents: false) {
+        var flowOnlyLoggerInvocations = 0
+        let flowOnlyLogger = ComponentInteractionLogger { _ in
+            flowOnlyLoggerInvocations += 1
+            return false
+        }
+        let logger = PaywallsV2View.componentInteractionLogger(
+            tracksPaywallEvents: false,
+            flowOnlyLogger: flowOnlyLogger
+        ) {
             factoryInvoked = true
             return ComponentInteractionLogger { _ in true }
         }
 
-        // A non-paywall step must emit no component_interaction: the real logger is never built and the
-        // installed no-op reports nothing.
-        expect(factoryInvoked) == false
         expect(logger(Self.interactionData)) == false
+        expect(factoryInvoked) == false
+        expect(flowOnlyLoggerInvocations) == 1
     }
 
     func testPaywallStepGetsRealLogger() async throws {
@@ -336,7 +343,10 @@ final class WorkflowComponentInteractionLoggerTests: TestCase {
         )
         tracker.trackPaywallImpression(eventData)
 
-        let logger = PaywallsV2View.componentInteractionLogger(tracksPaywallEvents: true) {
+        let logger = PaywallsV2View.componentInteractionLogger(
+            tracksPaywallEvents: true,
+            flowOnlyLogger: ComponentInteractionLogger()
+        ) {
             tracker.componentInteractionLogger(sessionID: eventData.sessionIdentifier)
         }
 

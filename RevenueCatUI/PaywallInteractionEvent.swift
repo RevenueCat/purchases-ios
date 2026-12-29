@@ -32,7 +32,9 @@ public final class PaywallInteractionEvent: NSObject, @unchecked Sendable {
     }
 
     convenience init(_ event: PaywallEvent) {
-        self.init(rawProperties: event.paywallMap().filter { Keys.all.contains($0.key) })
+        var properties = event.paywallMap().filter { Keys.all.contains($0.key) }
+        properties[Keys.eventId.name] = event.creationData.id.uuidString
+        self.init(rawProperties: properties)
     }
 
     /// The value for `key`, or `nil` when it does not apply to this interaction.
@@ -66,6 +68,8 @@ public final class PaywallInteractionEvent: NSObject, @unchecked Sendable {
     public struct Keys {
         private init() {}
 
+        /// A UUID string that identifies this event. A ``FlowEvent`` for the same interaction has the same value.
+        public static let eventId = Key<String>("event_id")
         /// Milliseconds since the epoch.
         public static let timestamp = Key<UInt64>("timestamp")
         public static let sessionId = Key<String>("session_id")
@@ -97,7 +101,7 @@ public final class PaywallInteractionEvent: NSObject, @unchecked Sendable {
         public static let resultingProductId = Key<String>("resulting_product_id")
 
         static let all: Set<String> = [
-            timestamp.name, sessionId.name, offeringId.name, paywallId.name, paywallRevision.name,
+            eventId.name, timestamp.name, sessionId.name, offeringId.name, paywallId.name, paywallRevision.name,
             displayMode.name, darkMode.name, locale.name,
             componentType.name, componentValue.name, componentName.name, componentUrl.name,
             originIndex.name, destinationIndex.name, originContextName.name, destinationContextName.name,

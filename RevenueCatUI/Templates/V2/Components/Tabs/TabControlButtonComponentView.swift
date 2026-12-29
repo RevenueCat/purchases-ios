@@ -63,7 +63,12 @@ struct TabControlButtonComponentView: View {
             let destinationTabId = self.viewModel.component.tabId
 
             self.tabControlContext.selectedTabId = destinationTabId
-            self.trackTabcomponentInteraction(originTabId: originTabId, destinationTabId: destinationTabId)
+            Self.trackTabInteraction(
+                context: self.tabControlContext,
+                originTabId: originTabId,
+                destinationTabId: destinationTabId,
+                interactionLogger: self.componentInteractionLogger
+            )
 
             if Self.shouldTriggerHapticFeedback(
                 originTabId: originTabId,
@@ -89,18 +94,23 @@ struct TabControlButtonComponentView: View {
         }
     }
 
-    private func trackTabcomponentInteraction(originTabId: String, destinationTabId: String) {
-        let destinationContextName = self.tabControlContext.contextName(for: destinationTabId)
+    static func trackTabInteraction(
+        context: TabControlContext,
+        originTabId: String,
+        destinationTabId: String,
+        interactionLogger: ComponentInteractionLogger
+    ) {
+        guard originTabId != destinationTabId else { return }
 
-        _ = self.componentInteractionLogger(.paywallTabControlButtonSelection(
-            componentName: self.tabControlContext.name,
+        interactionLogger(.paywallTabControlButtonSelection(
+            componentName: context.name,
             destinationTabId: destinationTabId,
             metadata: .init(
-                originIndex: self.tabControlContext.index(for: originTabId),
-                destinationIndex: self.tabControlContext.index(for: destinationTabId),
-                originContextName: self.tabControlContext.contextName(for: originTabId),
-                destinationContextName: destinationContextName,
-                defaultIndex: self.tabControlContext.defaultTabIndex
+                originIndex: context.index(for: originTabId),
+                destinationIndex: context.index(for: destinationTabId),
+                originContextName: context.contextName(for: originTabId),
+                destinationContextName: context.contextName(for: destinationTabId),
+                defaultIndex: context.defaultTabIndex
             )
         ))
     }

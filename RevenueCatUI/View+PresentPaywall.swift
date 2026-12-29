@@ -237,7 +237,7 @@ extension View {
     ///   - urlOpened: Called with the URL after the paywall successfully opens it.
     ///   - onInteraction: Called when the customer interacts with a paywall control.
     ///     See ``PaywallInteractionEvent``.
-    ///   - onFlowEvent: Called on the main actor for Flow step and paywall lifecycle events.
+    ///   - onFlowEvent: Called on the main actor for Flow step, paywall lifecycle and interaction events.
     ///     Pass `nil` to omit a handler for this presentation. See ``FlowEvent``.
     ///   - onDismiss: Called when the paywall and any exit offer have been fully dismissed.
     /// - Returns: A view that presents the paywall and delivers the supplied callbacks.
@@ -480,7 +480,7 @@ extension View {
     ///   - urlOpened: Called with the URL after the paywall successfully opens it.
     ///   - onInteraction: Called when the customer interacts with a paywall control.
     ///     See ``PaywallInteractionEvent``.
-    ///   - onFlowEvent: Called on the main actor for Flow step and paywall lifecycle events.
+    ///   - onFlowEvent: Called on the main actor for Flow step, paywall lifecycle and interaction events.
     ///     Pass `nil` to omit a handler for this presentation. See ``FlowEvent``.
     ///   - onDismiss: Called when the paywall and any exit offer have been fully dismissed.
     /// - Returns: A view that presents the paywall and delivers the supplied callbacks.
@@ -687,7 +687,7 @@ extension View {
     ///   - urlOpened: Called with the URL after the paywall successfully opens it.
     ///   - onInteraction: Called when the customer interacts with a paywall control.
     ///     See ``PaywallInteractionEvent``.
-    ///   - onFlowEvent: Called on the main actor for Flow step and paywall lifecycle events.
+    ///   - onFlowEvent: Called on the main actor for Flow step, paywall lifecycle and interaction events.
     ///     Pass `nil` to omit a handler for this presentation. See ``FlowEvent``.
     ///   - onDismiss: Called when the paywall and any exit offer have been fully dismissed.
     /// - Returns: A view that presents the paywall and delivers the supplied callbacks.

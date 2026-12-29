@@ -102,9 +102,11 @@ private final class CheckpointAPIListener: CheckpointListener {
         let _: String? = event.stepIdentifier
         let _: String? = event.stepType
         let _: String = event.type.rawValue
+        let _: String? = event.property(for: FlowEvent.Keys.componentValue)
         let _: CheckpointListenerEvent.FlowEvent.EventType = .flowStepStarted
         let _: CheckpointListenerEvent.FlowEvent.EventType = .flowStepCompleted
         let _: CheckpointListenerEvent.FlowEvent.EventType = .flowClosed
+        let _: CheckpointListenerEvent.FlowEvent.EventType = .flowComponentInteracted
         let _: CheckpointListenerEvent.FlowEvent.Scope? = event.scope
         let _: CheckpointListenerEvent.FlowEvent.Scope = .flow
         let _: CheckpointListenerEvent.FlowEvent.Scope = .paywall

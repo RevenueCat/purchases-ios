@@ -193,7 +193,21 @@ final class PaywallEventTracker: @unchecked Sendable {
     @discardableResult
     func trackComponentInteraction(
         _ interactionData: PaywallEvent.ComponentInteractionData,
-        sessionID: SessionID
+        sessionID: SessionID,
+        creationData: PaywallEvent.CreationData = .init()
+    ) -> PaywallEvent? {
+        guard let event = self.componentInteractionEvent(
+            interactionData, sessionID: sessionID, creationData: creationData
+        ) else { return nil }
+
+        self.track(event)
+        return event
+    }
+
+    private func componentInteractionEvent(
+        _ interactionData: PaywallEvent.ComponentInteractionData,
+        sessionID: SessionID,
+        creationData: PaywallEvent.CreationData
     ) -> PaywallEvent? {
         guard let entry = self.stateLock.withLock({ self.sessions[sessionID] }),
               let data = entry.eventData,
@@ -202,9 +216,7 @@ final class PaywallEventTracker: @unchecked Sendable {
             return nil
         }
 
-        let event: PaywallEvent = .componentInteraction(.init(), data, interactionData)
-        self.track(event)
-        return event
+        return .componentInteraction(creationData, data, interactionData)
     }
 
     func track(
@@ -249,18 +261,27 @@ final class PaywallEventTracker: @unchecked Sendable {
     }
 
     func componentInteractionLogger(
-        sessionID: SessionID,
-        onInteraction: PaywallInteractionNotifier = .init()
+        sessionID: SessionID?,
+        onInteraction: PaywallInteractionNotifier = .init(),
+        onAnyInteraction: ((
+            PaywallEvent.ComponentInteractionData, PaywallEvent.CreationData, PaywallEvent?
+        ) -> Void)? = nil
     ) -> ComponentInteractionLogger {
-        return .init { [weak self] interactionData in
-            guard let event = self?.trackComponentInteraction(interactionData, sessionID: sessionID) else {
-                return false
+        let send: (PaywallEvent.ComponentInteractionData, Bool) -> Bool = { [weak self] interactionData, flowOnly in
+            let creationData = PaywallEvent.CreationData()
+            let event = sessionID.flatMap {
+                flowOnly
+                    ? self?.componentInteractionEvent(interactionData, sessionID: $0, creationData: creationData)
+                    : self?.trackComponentInteraction(interactionData, sessionID: $0, creationData: creationData)
             }
-            if onInteraction.handler != nil {
+            guard sessionID == nil || event != nil else { return false }
+            if let event, !flowOnly, onInteraction.handler != nil {
                 onInteraction(PaywallInteractionEvent(event))
             }
-            return true
+            onAnyInteraction?(interactionData, creationData, event)
+            return event != nil && !flowOnly
         }
+        return .init(action: { send($0, false) }, flowOnlyAction: { _ = send($0, true) })
     }
 
     private func removeSessionsWhere(_ shouldRemove: (SessionState) -> Bool) {
@@ -305,14 +326,27 @@ final class PaywallEventTracker: @unchecked Sendable {
 struct ComponentInteractionLogger {
 
     private let action: (PaywallEvent.ComponentInteractionData) -> Bool
+    private let flowOnlyAction: (PaywallEvent.ComponentInteractionData) -> Void
 
     init(action: @escaping (PaywallEvent.ComponentInteractionData) -> Bool = { _ in false }) {
+        self.init(action: action, flowOnlyAction: { _ in })
+    }
+
+    init(
+        action: @escaping (PaywallEvent.ComponentInteractionData) -> Bool,
+        flowOnlyAction: @escaping (PaywallEvent.ComponentInteractionData) -> Void
+    ) {
         self.action = action
+        self.flowOnlyAction = flowOnlyAction
     }
 
     @discardableResult
     func callAsFunction(_ interactionData: PaywallEvent.ComponentInteractionData) -> Bool {
         return self.action(interactionData)
+    }
+
+    func sendFlowEventOnly(_ interactionData: PaywallEvent.ComponentInteractionData) {
+        self.flowOnlyAction(interactionData)
     }
 
 }

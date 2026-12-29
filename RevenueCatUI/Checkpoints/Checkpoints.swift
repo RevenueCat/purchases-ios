@@ -25,7 +25,7 @@ public protocol CheckpointListener: AnyObject {
     func onCheckpointHit(_ event: CheckpointListenerEvent.CheckpointHit)
     /// Called when evaluation produces an outcome.
     func onCheckpointResolved(_ event: CheckpointListenerEvent.CheckpointResolved)
-    /// Called for lifecycle events from SDK-owned Flows.
+    /// Called for lifecycle and interaction events from SDK-owned Flows.
     func onFlowEvent(_ event: CheckpointListenerEvent.FlowEvent)
     /// Called with the checkpoint result before the passed callback.
     func onCheckpointCompleted(_ event: CheckpointListenerEvent.CheckpointCompleted)
@@ -71,7 +71,7 @@ public struct CheckpointListenerEvent {
 
     private init() {}
 
-    /// A lifecycle event from an SDK-owned Flow.
+    /// A lifecycle or interaction event from an SDK-owned Flow.
     public struct FlowEvent {
 
         /// The checkpoint invocation that produced this event.
@@ -102,17 +102,17 @@ public struct CheckpointListenerEvent {
             let isPaywallClose = sourceType == RevenueCatUI.FlowEvent.EventTypes.paywallClose
             let type = isPaywallClose ? EventType.flowClosed : EventType(rawValue: sourceType)
             self.type = type
-            self.scope = isPaywallClose ? .paywall : type.flowScope
             self.timestampMilliseconds = timestamp
             self.timestamp = Date(timeIntervalSince1970: TimeInterval(timestamp) / 1000)
-            self.flowIdentifier = source.property(for: RevenueCatUI.FlowEvent.Keys.flowId)
+            let flowIdentifier = source.property(for: RevenueCatUI.FlowEvent.Keys.flowId)
+            self.flowIdentifier = flowIdentifier
+            self.scope = isPaywallClose ? .paywall : type.scope(flowIdentifier: flowIdentifier)
             self.stepIdentifier = source.property(for: RevenueCatUI.FlowEvent.Keys.stepId)
             self.stepType = source.property(for: RevenueCatUI.FlowEvent.Keys.stepType)
             self.source = source
         }
 
         /// Returns source metadata when available. The invocation trace ID is on ``checkpoint``.
-        @_spi(Internal)
         public func property<Value>(for key: RevenueCatUI.FlowEvent.Key<Value>) -> Value? {
             guard key.name != RevenueCatUI.FlowEvent.Keys.traceId.name else { return nil }
             return self.source.property(for: key)
@@ -131,7 +131,7 @@ public struct CheckpointListenerEvent {
 
         }
 
-        /// The lifecycle event name, including names introduced in future SDK versions.
+        /// The event name, including names introduced in future SDK versions.
         public struct EventType: RawRepresentable, Hashable, Sendable {
 
             /// The event or outcome name.
@@ -148,10 +148,15 @@ public struct CheckpointListenerEvent {
             public static let flowStepCompleted = Self(rawValue: RevenueCatUI.FlowEvent.EventTypes.flowStepCompleted)
             /// A Flow or paywall session closed. See the event's scope.
             public static let flowClosed = Self(rawValue: RevenueCatUI.FlowEvent.EventTypes.flowClose)
+            /// The user interacted with a control. The event's scope is ``Scope/paywall`` outside a Flow.
+            public static let flowComponentInteracted = Self(
+                rawValue: RevenueCatUI.FlowEvent.EventTypes.flowComponentInteracted
+            )
 
-            fileprivate var flowScope: Scope? {
+            fileprivate func scope(flowIdentifier: String?) -> Scope? {
                 switch self {
                 case .flowStepStarted, .flowStepCompleted, .flowClosed: return .flow
+                case .flowComponentInteracted: return flowIdentifier == nil ? .paywall : .flow
                 default: return nil
                 }
             }

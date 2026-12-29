@@ -2194,6 +2194,36 @@ final class CheckpointsManagerTests: TestCase {
         XCTAssertEqual(recorded.value, 1)
     }
 
+    func testListenerReceivesInteractionsFromAWorkflow() async {
+        let executor = MockWorkflowPresenter()
+        executor.onPresent = { presentation in
+            let onFlowEvent = try XCTUnwrap(presentation.onFlowEvent)
+            onFlowEvent(Self.flowEvent(FlowEvent.EventTypes.flowStepStarted))
+            onFlowEvent(Self.flowEvent(FlowEvent.EventTypes.flowComponentInteracted))
+        }
+        let manager = CheckpointsManager(
+            resolveCheckpoint: { _, _ in .matchedWorkflow(CheckpointTestFixtures.presentableWorkflow {}) },
+            workflowPresenter: executor
+        )
+        let listener = FlowEventRecordingListener()
+
+        _ = await manager.checkpointForCallback(identifier: "entry", params: .init(), listener: listener)
+
+        XCTAssertEqual(listener.eventTypes, [
+            FlowEvent.EventTypes.flowStepStarted, FlowEvent.EventTypes.flowComponentInteracted
+        ])
+    }
+
+    private final class FlowEventRecordingListener: CheckpointListener {
+
+        private(set) var eventTypes: [String] = []
+
+        func onFlowEvent(_ event: CheckpointListenerEvent.FlowEvent) {
+            self.eventTypes.append(event.type.rawValue)
+        }
+
+    }
+
     private static func flowEvent(_ type: String) -> FlowEvent {
         return FlowEvent(rawProperties: [
             FlowEvent.Keys.eventType.name: type,

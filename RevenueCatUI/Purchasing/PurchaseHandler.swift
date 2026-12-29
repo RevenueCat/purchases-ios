@@ -1289,13 +1289,37 @@ extension PurchaseHandler {
     }
 
     func componentInteractionLogger(
-        sessionID: PaywallEvent.SessionID,
+        sessionID: PaywallEvent.SessionID?,
+        flowStep: FlowEvent.Step?,
         onInteraction: PaywallInteractionNotifier = .init()
     ) -> ComponentInteractionLogger {
         return self.paywallEventTracker.componentInteractionLogger(
             sessionID: sessionID,
-            onInteraction: onInteraction
+            onInteraction: onInteraction,
+            onAnyInteraction: { [weak self] interaction, creationData, paywallEvent in
+                MainActor.assumeIsolated {
+                    self?.notifyFlowInteraction(
+                        interaction,
+                        creationData: creationData,
+                        paywallEvent: paywallEvent,
+                        flowStep: flowStep
+                    )
+                }
+            }
         )
+    }
+
+    @MainActor
+    private func notifyFlowInteraction(
+        _ interaction: PaywallEvent.ComponentInteractionData,
+        creationData: PaywallEvent.CreationData,
+        paywallEvent: PaywallEvent?,
+        flowStep: FlowEvent.Step?
+    ) {
+        guard self.flowEventNotifier.handler != nil || self.checkpointFlowEventHandler != nil else { return }
+        let event = FlowEvent(interaction, creationData: creationData, paywallEvent: paywallEvent, step: flowStep)
+        self.flowEventNotifier(event)
+        self.checkpointFlowEventHandler?(event)
     }
 
     /// - Returns: whether the event was tracked

@@ -108,6 +108,7 @@ struct PaywallsV2View: View {
     private let workflowStepType: String?
     private let traceId: String?
     private let flowEventNames: FlowEvent.PaywallNames?
+    private let flowStep: FlowEvent.Step?
     /// Whether this workflow step is the workflow's `singleStepFallbackId`. Only consulted for untagged
     /// steps (`nil` `screen_type`), where it restores the structural rule of reporting on the fallback
     /// step alone. Irrelevant for standalone paywalls and tagged steps.
@@ -137,6 +138,9 @@ struct PaywallsV2View: View {
 
     @State
     private var paywallSessionID: PaywallEvent.SessionID = .init()
+
+    @State
+    private var flowOnlyInteractionLogger: ComponentInteractionLogger
 
     @StateObject
     private var paywallPromoOfferCache: PaywallPromoOfferCache
@@ -191,6 +195,18 @@ struct PaywallsV2View: View {
         self.workflowStepType = workflowStepType
         self.traceId = traceId
         self.flowEventNames = flowEventNames
+        let flowStep = FlowEvent.Step(
+            flowId: workflowId,
+            stepId: stepId,
+            stepType: workflowStepType,
+            screenType: workflowScreenType,
+            traceId: traceId,
+            names: flowEventNames
+        )
+        self.flowStep = flowStep
+        self._flowOnlyInteractionLogger = .init(
+            initialValue: purchaseHandler.componentInteractionLogger(sessionID: nil, flowStep: flowStep)
+        )
         self.isWorkflowSingleStepFallback = isWorkflowSingleStepFallback
         self._paywallPromoOfferCache = .init(wrappedValue: promoOfferCache ?? PaywallPromoOfferCache(
             subscriptionHistoryTracker: purchaseHandler.subscriptionHistoryTracker
@@ -496,11 +512,12 @@ struct PaywallsV2View: View {
             }
             .environment(
                 \.componentInteractionLogger,
-                // A non-paywall workflow step reports no paywall events, so install a no-op logger there
-                // instead of one bound to this page's session. Otherwise component interactions would be
-                // the one paywall event still emitted on a non-paywall step.
-                Self.componentInteractionLogger(tracksPaywallEvents: self.tracksPaywallEvents) {
+                Self.componentInteractionLogger(
+                    tracksPaywallEvents: self.tracksPaywallEvents,
+                    flowOnlyLogger: self.flowOnlyInteractionLogger
+                ) {
                     self.purchaseHandler.componentInteractionLogger(sessionID: self.paywallSessionID,
+                                                                    flowStep: self.flowStep,
                                                                     onInteraction: self.paywallInteractionNotifier)
                 }
             )
@@ -565,13 +582,14 @@ struct PaywallsV2View: View {
         return data
     }
 
-    /// The component interaction logger for the current step: the real session-bound logger when the step
-    /// tracks paywall events, otherwise a no-op so non-paywall steps emit no `component_interaction` event.
+    /// The component interaction logger for the current step: the session-bound logger when the step tracks
+    /// paywall events, otherwise `flowOnlyLogger`, so non-paywall steps emit no `component_interaction` event.
     static func componentInteractionLogger(
         tracksPaywallEvents: Bool,
+        flowOnlyLogger: ComponentInteractionLogger,
         makeLogger: () -> ComponentInteractionLogger
     ) -> ComponentInteractionLogger {
-        tracksPaywallEvents ? makeLogger() : ComponentInteractionLogger()
+        tracksPaywallEvents ? makeLogger() : flowOnlyLogger
     }
 
     private func firePaywallImpression(sessionID: PaywallEvent.SessionID? = nil) {

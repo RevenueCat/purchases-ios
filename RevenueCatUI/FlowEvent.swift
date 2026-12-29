@@ -17,10 +17,10 @@ import Foundation
 
 public typealias FlowEventHandler = @MainActor @Sendable (_ event: FlowEvent) -> Void
 
-/// A flow step or paywall lifecycle event.
+/// A flow step or paywall lifecycle event, or an interaction with a control on any step.
 ///
 /// A flow is the whole paywall experience, from one step to many. A paywall shown without a flow reports only
-/// `paywall_impression` and `paywall_close`.
+/// `paywall_impression`, `paywall_close` and `flow_component_interacted`, without `flow_id` and `step_id`.
 @objc(RCFlowEvent)
 public final class FlowEvent: NSObject, @unchecked Sendable {
 
@@ -33,6 +33,32 @@ public final class FlowEvent: NSObject, @unchecked Sendable {
         let screenName: String?
     }
 
+    struct Step: Sendable {
+        let flowId: String
+        let stepId: String
+        let stepType: String?
+        let screenType: [String]
+        let traceId: String?
+        let names: PaywallNames?
+
+        init?(
+            flowId: String?,
+            stepId: String?,
+            stepType: String?,
+            screenType: [String]?,
+            traceId: String?,
+            names: PaywallNames?
+        ) {
+            guard let flowId, let stepId else { return nil }
+            self.flowId = flowId
+            self.stepId = stepId
+            self.stepType = stepType
+            self.screenType = screenType ?? []
+            self.traceId = traceId
+            self.names = names
+        }
+    }
+
     init(rawProperties: [String: Any]) {
         self.rawProperties = rawProperties
         super.init()
@@ -41,6 +67,7 @@ public final class FlowEvent: NSObject, @unchecked Sendable {
     convenience init(_ event: WorkflowEvent) {
         let data = event.data
         var properties: [String: Any] = [
+            Keys.eventId.name: event.creationData.id.uuidString,
             Keys.timestamp.name: UInt64(event.creationData.date.timeIntervalSince1970 * 1000),
             Keys.flowId.name: data.workflowId,
             Keys.stepId.name: data.stepId,
@@ -79,11 +106,35 @@ public final class FlowEvent: NSObject, @unchecked Sendable {
         let data = event.data
         var properties = event.paywallMap().filter { Keys.paywallEventKeys.contains($0.key) }
         properties[Keys.eventType.name] = eventType
+        properties[Keys.eventId.name] = event.creationData.id.uuidString
         Self.insertIfPresent(data.workflowId, for: Keys.flowId, into: &properties)
         Self.insertIfPresent(data.stepId, for: Keys.stepId, into: &properties)
         Self.insertIfPresent(data.traceId, for: Keys.traceId, into: &properties)
         Self.insertIfPresent(names?.flowName, for: Keys.flowName, into: &properties)
         Self.insertIfPresent(names?.screenName, for: Keys.screenName, into: &properties)
+        self.init(rawProperties: properties)
+    }
+
+    convenience init(
+        _ interaction: PaywallEvent.ComponentInteractionData,
+        creationData: PaywallEvent.CreationData,
+        paywallEvent: PaywallEvent?,
+        step: Step?
+    ) {
+        var properties = paywallEvent?.paywallMap().filter { Keys.paywallEventKeys.contains($0.key) }
+            ?? [Keys.locale.name: Locale.current.identifier]
+        interaction.mergeIntoPaywallFeatureMap(&properties)
+        properties[Keys.eventType.name] = EventTypes.flowComponentInteracted
+        properties[Keys.eventId.name] = creationData.id.uuidString
+        properties[Keys.timestamp.name] = UInt64(creationData.date.timeIntervalSince1970 * 1000)
+        Self.insertIfPresent(step?.flowId, for: Keys.flowId, into: &properties)
+        Self.insertIfPresent(step?.names?.flowName, for: Keys.flowName, into: &properties)
+        Self.insertIfPresent(step?.stepId, for: Keys.stepId, into: &properties)
+        Self.insertIfPresent(step?.stepType, for: Keys.stepType, into: &properties)
+        Self.insertIfPresent(step?.screenType.isEmpty == false ? step?.screenType : nil,
+                             for: Keys.screenType, into: &properties)
+        Self.insertIfPresent(step?.names?.screenName, for: Keys.screenName, into: &properties)
+        Self.insertIfPresent(step?.traceId, for: Keys.traceId, into: &properties)
         self.init(rawProperties: properties)
     }
 
@@ -126,6 +177,8 @@ public final class FlowEvent: NSObject, @unchecked Sendable {
 
         /// One of ``EventTypes``.
         public static let eventType = Key<String>("event_type")
+        /// A UUID string that identifies this event. Events with the same value are the same event.
+        public static let eventId = Key<String>("event_id")
         /// Milliseconds since the epoch.
         public static let timestamp = Key<UInt64>("timestamp")
         public static let flowId = Key<String>("flow_id")
@@ -151,6 +204,26 @@ public final class FlowEvent: NSObject, @unchecked Sendable {
         public static let displayMode = Key<String>("display_mode")
         public static let darkMode = Key<Bool>("dark_mode")
 
+        public static let componentType = Key<String>("component_type")
+        public static let componentValue = Key<String>("component_value")
+        public static let componentName = Key<String>("component_name")
+        public static let componentUrl = Key<String>("component_url")
+        public static let originIndex = Key<Int>("origin_index")
+        public static let destinationIndex = Key<Int>("destination_index")
+        public static let originContextName = Key<String>("origin_context_name")
+        public static let destinationContextName = Key<String>("destination_context_name")
+        public static let defaultIndex = Key<Int>("default_index")
+        public static let originPackageId = Key<String>("origin_package_id")
+        public static let destinationPackageId = Key<String>("destination_package_id")
+        public static let defaultPackageId = Key<String>("default_package_id")
+        public static let currentPackageId = Key<String>("current_package_id")
+        public static let resultingPackageId = Key<String>("resulting_package_id")
+        public static let originProductId = Key<String>("origin_product_id")
+        public static let destinationProductId = Key<String>("destination_product_id")
+        public static let defaultProductId = Key<String>("default_product_id")
+        public static let currentProductId = Key<String>("current_product_id")
+        public static let resultingProductId = Key<String>("resulting_product_id")
+
         static let paywallEventKeys: Set<String> = [
             timestamp.name, locale.name, paywallId.name, offeringId.name, paywallRevision.name,
             sessionId.name, displayMode.name, darkMode.name
@@ -166,6 +239,7 @@ public final class FlowEvent: NSObject, @unchecked Sendable {
         public static let flowClose = "flow_close"
         public static let paywallImpression = "paywall_impression"
         public static let paywallClose = "paywall_close"
+        public static let flowComponentInteracted = "flow_component_interacted"
     }
 
 }
