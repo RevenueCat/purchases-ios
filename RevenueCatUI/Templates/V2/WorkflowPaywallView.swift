@@ -668,6 +668,7 @@ struct WorkflowPaywallView: View {
         // The external presenter owns the error, so don't show the built-in alert too.
         .displayError(
             self.onPresentationError == nil ? self.workflowPresentationError : .constant(nil),
+            localeOverride: self.purchaseHandler.preferredLocaleOverride,
             onDismiss: {
                 if self.presentationState.hasFailed {
                     self.onDismiss()
