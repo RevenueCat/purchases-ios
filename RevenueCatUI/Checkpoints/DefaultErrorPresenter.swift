@@ -234,7 +234,7 @@ private extension ErrorPresentationParams {
             case .productAlreadyPurchasedError:
                 message = "You already own this product."
             case .paymentPendingError:
-                message = "Your payment is pending. You'll get access once it's approved."
+                return LocalizedAlertError.Content.paymentPendingMessage(in: bundle)
             default:
                 message = "Something went wrong. Please try again."
             }

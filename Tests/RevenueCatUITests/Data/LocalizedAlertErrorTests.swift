@@ -47,3 +47,33 @@ class LocalizedAlertErrorCodeTests: TestCase {
     }
 
 }
+
+@available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *)
+class LocalizedAlertPaymentPendingErrorTests: TestCase {
+
+    private static let pendingError = ErrorCode.paymentPendingError as NSError
+
+    func testIsNotTitledAsAnError() {
+        expect(LocalizedAlertError(error: Self.pendingError).errorDescription) == ""
+    }
+
+    func testExplainsThatAccessFollowsApproval() {
+        let error = LocalizedAlertError(
+            error: Self.pendingError,
+            bundle: Localization.localizedBundle(.init(identifier: "en_US"))
+        )
+
+        expect(error.failureReason) == "Your payment is pending. You'll get access once it's approved."
+    }
+
+    func testMessageIsLocalized() {
+        let error = LocalizedAlertError(
+            error: Self.pendingError,
+            bundle: Localization.localizedBundle(.init(identifier: "de_DE"))
+        )
+
+        expect(error.failureReason) == "Deine Zahlung ist ausstehend. " +
+            "Du erhältst Zugriff, sobald sie genehmigt wurde."
+    }
+
+}
