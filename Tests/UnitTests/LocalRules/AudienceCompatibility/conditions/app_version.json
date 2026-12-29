@@ -390,7 +390,7 @@
       "field": "appVersion",
       "operator": "contains",
       "profile": "new",
-      "predicate": "{\"in\": [{\"rc.lower\": \"1.2.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"app_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"1.2.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}]}",
       "expected": true
     },
     {
@@ -398,7 +398,7 @@
       "field": "appVersion",
       "operator": "contains",
       "profile": "renewed",
-      "predicate": "{\"in\": [{\"rc.lower\": \"1.2.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"app_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"1.2.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}]}",
       "expected": false
     },
     {
@@ -406,7 +406,7 @@
       "field": "appVersion",
       "operator": "contains",
       "profile": "first_purchase",
-      "predicate": "{\"in\": [{\"rc.lower\": \"1.2.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"app_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"1.2.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}]}",
       "expected": false
     },
     {
@@ -414,7 +414,7 @@
       "field": "appVersion",
       "operator": "contains",
       "profile": "unavailable",
-      "predicate": "{\"in\": [{\"rc.lower\": \"1.2.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"app_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"1.2.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}]}",
       "expected": false
     },
     {
@@ -422,7 +422,7 @@
       "field": "appVersion",
       "operator": "contains",
       "profile": "new",
-      "predicate": "{\"in\": [{\"rc.lower\": \"1.10.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"app_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"1.10.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}]}",
       "expected": false
     },
     {
@@ -430,7 +430,7 @@
       "field": "appVersion",
       "operator": "contains",
       "profile": "renewed",
-      "predicate": "{\"in\": [{\"rc.lower\": \"1.10.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"app_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"1.10.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}]}",
       "expected": true
     },
     {
@@ -438,7 +438,7 @@
       "field": "appVersion",
       "operator": "contains",
       "profile": "first_purchase",
-      "predicate": "{\"in\": [{\"rc.lower\": \"1.10.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"app_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"1.10.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}]}",
       "expected": false
     },
     {
@@ -446,7 +446,7 @@
       "field": "appVersion",
       "operator": "contains",
       "profile": "unavailable",
-      "predicate": "{\"in\": [{\"rc.lower\": \"1.10.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"app_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"1.10.0\"}, {\"rc.lower\": {\"var\": \"app_version\"}}]}]}",
       "expected": false
     },
     {

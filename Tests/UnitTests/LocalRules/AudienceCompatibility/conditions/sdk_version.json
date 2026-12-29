@@ -1,0 +1,709 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "sdkVersion/equal/9.3.0/new",
+      "field": "sdkVersion",
+      "operator": "equal",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"==\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/equal/9.3.0/renewed",
+      "field": "sdkVersion",
+      "operator": "equal",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"==\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/equal/9.3.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "equal",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"==\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/equal/9.3.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "equal",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"==\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/equal/10.0.0/new",
+      "field": "sdkVersion",
+      "operator": "equal",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"==\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/equal/10.0.0/renewed",
+      "field": "sdkVersion",
+      "operator": "equal",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"==\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/equal/10.0.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "equal",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"==\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/equal/10.0.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "equal",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"==\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/notEqual/9.3.0/new",
+      "field": "sdkVersion",
+      "operator": "notEqual",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/notEqual/9.3.0/renewed",
+      "field": "sdkVersion",
+      "operator": "notEqual",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/notEqual/9.3.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "notEqual",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/notEqual/9.3.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "notEqual",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/notEqual/10.0.0/new",
+      "field": "sdkVersion",
+      "operator": "notEqual",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/notEqual/10.0.0/renewed",
+      "field": "sdkVersion",
+      "operator": "notEqual",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/notEqual/10.0.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "notEqual",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/notEqual/10.0.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "notEqual",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/greaterThan/9.3.0/new",
+      "field": "sdkVersion",
+      "operator": "greaterThan",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/greaterThan/9.3.0/renewed",
+      "field": "sdkVersion",
+      "operator": "greaterThan",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/greaterThan/9.3.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "greaterThan",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/greaterThan/9.3.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "greaterThan",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/greaterThan/10.0.0/new",
+      "field": "sdkVersion",
+      "operator": "greaterThan",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/greaterThan/10.0.0/renewed",
+      "field": "sdkVersion",
+      "operator": "greaterThan",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/greaterThan/10.0.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "greaterThan",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/greaterThan/10.0.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "greaterThan",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/greaterThanOrEqual/9.3.0/new",
+      "field": "sdkVersion",
+      "operator": "greaterThanOrEqual",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/greaterThanOrEqual/9.3.0/renewed",
+      "field": "sdkVersion",
+      "operator": "greaterThanOrEqual",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/greaterThanOrEqual/9.3.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "greaterThanOrEqual",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/greaterThanOrEqual/9.3.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "greaterThanOrEqual",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/greaterThanOrEqual/10.0.0/new",
+      "field": "sdkVersion",
+      "operator": "greaterThanOrEqual",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/greaterThanOrEqual/10.0.0/renewed",
+      "field": "sdkVersion",
+      "operator": "greaterThanOrEqual",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/greaterThanOrEqual/10.0.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "greaterThanOrEqual",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/greaterThanOrEqual/10.0.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "greaterThanOrEqual",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\">=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/lessThan/9.3.0/new",
+      "field": "sdkVersion",
+      "operator": "lessThan",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/lessThan/9.3.0/renewed",
+      "field": "sdkVersion",
+      "operator": "lessThan",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/lessThan/9.3.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "lessThan",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/lessThan/9.3.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "lessThan",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/lessThan/10.0.0/new",
+      "field": "sdkVersion",
+      "operator": "lessThan",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/lessThan/10.0.0/renewed",
+      "field": "sdkVersion",
+      "operator": "lessThan",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/lessThan/10.0.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "lessThan",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/lessThan/10.0.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "lessThan",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/lessThanOrEqual/9.3.0/new",
+      "field": "sdkVersion",
+      "operator": "lessThanOrEqual",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/lessThanOrEqual/9.3.0/renewed",
+      "field": "sdkVersion",
+      "operator": "lessThanOrEqual",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/lessThanOrEqual/9.3.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "lessThanOrEqual",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/lessThanOrEqual/9.3.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "lessThanOrEqual",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/lessThanOrEqual/10.0.0/new",
+      "field": "sdkVersion",
+      "operator": "lessThanOrEqual",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/lessThanOrEqual/10.0.0/renewed",
+      "field": "sdkVersion",
+      "operator": "lessThanOrEqual",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/lessThanOrEqual/10.0.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "lessThanOrEqual",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/lessThanOrEqual/10.0.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "lessThanOrEqual",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"<=\": [{\"rc.semverCompare\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}, 0]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/contains/9.3.0/new",
+      "field": "sdkVersion",
+      "operator": "contains",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"9.3.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/contains/9.3.0/renewed",
+      "field": "sdkVersion",
+      "operator": "contains",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"9.3.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/contains/9.3.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "contains",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"9.3.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/contains/9.3.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "contains",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"9.3.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/contains/10.0.0/new",
+      "field": "sdkVersion",
+      "operator": "contains",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"10.0.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/contains/10.0.0/renewed",
+      "field": "sdkVersion",
+      "operator": "contains",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"10.0.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/contains/10.0.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "contains",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"10.0.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/contains/10.0.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "contains",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"in\": [{\"rc.lower\": \"10.0.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/doesNotContain/9.3.0/new",
+      "field": "sdkVersion",
+      "operator": "doesNotContain",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!\": [{\"in\": [{\"rc.lower\": \"9.3.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/doesNotContain/9.3.0/renewed",
+      "field": "sdkVersion",
+      "operator": "doesNotContain",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!\": [{\"in\": [{\"rc.lower\": \"9.3.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/doesNotContain/9.3.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "doesNotContain",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!\": [{\"in\": [{\"rc.lower\": \"9.3.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/doesNotContain/9.3.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "doesNotContain",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!\": [{\"in\": [{\"rc.lower\": \"9.3.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/doesNotContain/10.0.0/new",
+      "field": "sdkVersion",
+      "operator": "doesNotContain",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!\": [{\"in\": [{\"rc.lower\": \"10.0.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/doesNotContain/10.0.0/renewed",
+      "field": "sdkVersion",
+      "operator": "doesNotContain",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!\": [{\"in\": [{\"rc.lower\": \"10.0.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/doesNotContain/10.0.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "doesNotContain",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!\": [{\"in\": [{\"rc.lower\": \"10.0.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/doesNotContain/10.0.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "doesNotContain",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": [\"sdk_flavor_version\", null]}, null]}, {\"!\": [{\"in\": [{\"rc.lower\": \"10.0.0\"}, {\"rc.lower\": {\"var\": \"sdk_flavor_version\"}}]}]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/isEmpty//new",
+      "field": "sdkVersion",
+      "operator": "isEmpty",
+      "profile": "new",
+      "predicate": "{\"==\": [{\"var\": \"sdk_flavor_version\"}, null]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/isEmpty//renewed",
+      "field": "sdkVersion",
+      "operator": "isEmpty",
+      "profile": "renewed",
+      "predicate": "{\"==\": [{\"var\": \"sdk_flavor_version\"}, null]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/isEmpty//first_purchase",
+      "field": "sdkVersion",
+      "operator": "isEmpty",
+      "profile": "first_purchase",
+      "predicate": "{\"==\": [{\"var\": \"sdk_flavor_version\"}, null]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/isEmpty//unavailable",
+      "field": "sdkVersion",
+      "operator": "isEmpty",
+      "profile": "unavailable",
+      "predicate": "{\"==\": [{\"var\": \"sdk_flavor_version\"}, null]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/isNotEmpty//new",
+      "field": "sdkVersion",
+      "operator": "isNotEmpty",
+      "profile": "new",
+      "predicate": "{\"!=\": [{\"var\": \"sdk_flavor_version\"}, null]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/isNotEmpty//renewed",
+      "field": "sdkVersion",
+      "operator": "isNotEmpty",
+      "profile": "renewed",
+      "predicate": "{\"!=\": [{\"var\": \"sdk_flavor_version\"}, null]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/isNotEmpty//first_purchase",
+      "field": "sdkVersion",
+      "operator": "isNotEmpty",
+      "profile": "first_purchase",
+      "predicate": "{\"!=\": [{\"var\": \"sdk_flavor_version\"}, null]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/isNotEmpty//unavailable",
+      "field": "sdkVersion",
+      "operator": "isNotEmpty",
+      "profile": "unavailable",
+      "predicate": "{\"!=\": [{\"var\": \"sdk_flavor_version\"}, null]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/is/9.3.0/new",
+      "field": "sdkVersion",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"==\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/is/9.3.0/renewed",
+      "field": "sdkVersion",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"==\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/is/9.3.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"==\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/is/9.3.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"==\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/is/10.0.0/new",
+      "field": "sdkVersion",
+      "operator": "is",
+      "profile": "new",
+      "predicate": "{\"==\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/is/10.0.0/renewed",
+      "field": "sdkVersion",
+      "operator": "is",
+      "profile": "renewed",
+      "predicate": "{\"==\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/is/10.0.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "is",
+      "profile": "first_purchase",
+      "predicate": "{\"==\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/is/10.0.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "is",
+      "profile": "unavailable",
+      "predicate": "{\"==\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/isNot/9.3.0/new",
+      "field": "sdkVersion",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": \"sdk_flavor_version\"}, null]}, {\"!=\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/isNot/9.3.0/renewed",
+      "field": "sdkVersion",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": \"sdk_flavor_version\"}, null]}, {\"!=\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/isNot/9.3.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": \"sdk_flavor_version\"}, null]}, {\"!=\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/isNot/9.3.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": \"sdk_flavor_version\"}, null]}, {\"!=\": [{\"var\": \"sdk_flavor_version\"}, \"9.3.0\"]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/isNot/10.0.0/new",
+      "field": "sdkVersion",
+      "operator": "isNot",
+      "profile": "new",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": \"sdk_flavor_version\"}, null]}, {\"!=\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/isNot/10.0.0/renewed",
+      "field": "sdkVersion",
+      "operator": "isNot",
+      "profile": "renewed",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": \"sdk_flavor_version\"}, null]}, {\"!=\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}]}",
+      "expected": true
+    },
+    {
+      "id": "sdkVersion/isNot/10.0.0/first_purchase",
+      "field": "sdkVersion",
+      "operator": "isNot",
+      "profile": "first_purchase",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": \"sdk_flavor_version\"}, null]}, {\"!=\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}]}",
+      "expected": false
+    },
+    {
+      "id": "sdkVersion/isNot/10.0.0/unavailable",
+      "field": "sdkVersion",
+      "operator": "isNot",
+      "profile": "unavailable",
+      "predicate": "{\"and\": [{\"!=\": [{\"var\": \"sdk_flavor_version\"}, null]}, {\"!=\": [{\"var\": \"sdk_flavor_version\"}, \"10.0.0\"]}]}",
+      "expected": false
+    }
+  ]
+}

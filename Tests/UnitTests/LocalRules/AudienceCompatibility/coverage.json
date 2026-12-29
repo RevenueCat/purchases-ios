@@ -28,6 +28,7 @@
     "originalAppUserId",
     "platform",
     "platformVersion",
+    "sdkVersion",
     "status",
     "storefront",
     "subscriptionOptOutAt",
@@ -64,6 +65,7 @@
     "conditions/original_app_user_id.json",
     "conditions/platform.json",
     "conditions/platform_version.json",
+    "conditions/sdk_version.json",
     "conditions/status.json",
     "conditions/storefront.json",
     "conditions/subscription_opt_out_at.json",
@@ -484,98 +486,74 @@
     {
       "field": "sdkVersion",
       "operator": "equal",
-      "status": "unsupported",
-      "errors": [
-        "sdkVersion may refer to a hybrid SDK version on the backend, but the SDK sdk_version fact is the native SDK version"
-      ]
+      "status": "covered",
+      "errors": []
     },
     {
       "field": "sdkVersion",
       "operator": "notEqual",
-      "status": "unsupported",
-      "errors": [
-        "sdkVersion may refer to a hybrid SDK version on the backend, but the SDK sdk_version fact is the native SDK version"
-      ]
+      "status": "covered",
+      "errors": []
     },
     {
       "field": "sdkVersion",
       "operator": "greaterThan",
-      "status": "unsupported",
-      "errors": [
-        "sdkVersion may refer to a hybrid SDK version on the backend, but the SDK sdk_version fact is the native SDK version"
-      ]
+      "status": "covered",
+      "errors": []
     },
     {
       "field": "sdkVersion",
       "operator": "greaterThanOrEqual",
-      "status": "unsupported",
-      "errors": [
-        "sdkVersion may refer to a hybrid SDK version on the backend, but the SDK sdk_version fact is the native SDK version"
-      ]
+      "status": "covered",
+      "errors": []
     },
     {
       "field": "sdkVersion",
       "operator": "lessThan",
-      "status": "unsupported",
-      "errors": [
-        "sdkVersion may refer to a hybrid SDK version on the backend, but the SDK sdk_version fact is the native SDK version"
-      ]
+      "status": "covered",
+      "errors": []
     },
     {
       "field": "sdkVersion",
       "operator": "lessThanOrEqual",
-      "status": "unsupported",
-      "errors": [
-        "sdkVersion may refer to a hybrid SDK version on the backend, but the SDK sdk_version fact is the native SDK version"
-      ]
+      "status": "covered",
+      "errors": []
     },
     {
       "field": "sdkVersion",
       "operator": "contains",
-      "status": "unsupported",
-      "errors": [
-        "sdkVersion may refer to a hybrid SDK version on the backend, but the SDK sdk_version fact is the native SDK version"
-      ]
+      "status": "covered",
+      "errors": []
     },
     {
       "field": "sdkVersion",
       "operator": "doesNotContain",
-      "status": "unsupported",
-      "errors": [
-        "sdkVersion may refer to a hybrid SDK version on the backend, but the SDK sdk_version fact is the native SDK version"
-      ]
+      "status": "covered",
+      "errors": []
     },
     {
       "field": "sdkVersion",
       "operator": "isEmpty",
-      "status": "unsupported",
-      "errors": [
-        "sdkVersion may refer to a hybrid SDK version on the backend, but the SDK sdk_version fact is the native SDK version"
-      ]
+      "status": "covered",
+      "errors": []
     },
     {
       "field": "sdkVersion",
       "operator": "isNotEmpty",
-      "status": "unsupported",
-      "errors": [
-        "sdkVersion may refer to a hybrid SDK version on the backend, but the SDK sdk_version fact is the native SDK version"
-      ]
+      "status": "covered",
+      "errors": []
     },
     {
       "field": "sdkVersion",
       "operator": "is",
-      "status": "unsupported",
-      "errors": [
-        "sdkVersion may refer to a hybrid SDK version on the backend, but the SDK sdk_version fact is the native SDK version"
-      ]
+      "status": "covered",
+      "errors": []
     },
     {
       "field": "sdkVersion",
       "operator": "isNot",
-      "status": "unsupported",
-      "errors": [
-        "sdkVersion may refer to a hybrid SDK version on the backend, but the SDK sdk_version fact is the native SDK version"
-      ]
+      "status": "covered",
+      "errors": []
     },
     {
       "field": "platformVersion",
