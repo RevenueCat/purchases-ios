@@ -11,7 +11,7 @@
 //
 //  Created by RevenueCat.
 
-import AVKit
+import AVFoundation
 @_spi(Internal) import RevenueCat
 import SwiftUI
 
@@ -45,6 +45,7 @@ final class PlayerLayerBackedView: UIView {
 ///
 /// This is the no-controls path (used for video backgrounds). It intentionally does not use
 /// `AVPlayerViewController`, so the `AVPlayerLooper`/`AVQueuePlayer` KVO crash cannot occur.
+@available(iOS 15.0, tvOS 15.0, *)
 struct VideoPlayerLayerView: UIViewRepresentable {
 
     let videoURL: URL
@@ -68,6 +69,7 @@ struct VideoPlayerLayerView: UIViewRepresentable {
     func makeUIView(context: Context) -> PlayerLayerBackedView {
         let view = PlayerLayerBackedView()
         view.backgroundColor = .clear
+        view.isOpaque = false
         // No controls: let carousel swipes pass through (parity with the controls-hidden path).
         view.isUserInteractionEnabled = false
         view.playerLayer.player = context.coordinator.player
@@ -94,18 +96,18 @@ struct VideoPlayerLayerView: UIViewRepresentable {
         uiView.playerLayer.player = nil
     }
 
-    class Coordinator {
+    @MainActor
+    final class Coordinator {
 
         let player: AVPlayer
-
-        // Retained for the lifetime of the player so looping keeps working.
-        private let looper: AVPlayerLooper?
         let autoplayHandler: VideoAutoplayHandler
         let windowObserver: VideoPlaybackWindowObserver
 
-        private let audioSessionHandler: VideoAudioSessionHandler
+        private let audioSessionHandler: VideoAudioSessionHandler?
+        private var preparationTask: Task<Void, Never>?
+        // Retained for the lifetime of the player so looping keeps working.
+        private var looper: AVPlayerLooper?
 
-        @MainActor
         init(
             videoURL: URL,
             shouldAutoPlay: Bool,
@@ -113,17 +115,12 @@ struct VideoPlayerLayerView: UIViewRepresentable {
             muteAudio: Bool,
             isPlaybackEnabled: Bool = true
         ) {
-            let playerItem = AVPlayerItem(url: videoURL)
-
             let avPlayer: AVPlayer
             if loopVideo {
-                let aVQueuePlayer = AVQueuePlayer()
-                self.looper = AVPlayerLooper(player: aVQueuePlayer, templateItem: playerItem)
-                avPlayer = aVQueuePlayer
+                avPlayer = AVQueuePlayer()
             } else {
-                avPlayer = AVPlayer(playerItem: playerItem)
+                avPlayer = AVPlayer(playerItem: AVPlayerItem(url: videoURL))
                 avPlayer.actionAtItemEnd = .pause
-                self.looper = nil
             }
 
             avPlayer.isMuted = muteAudio
@@ -133,7 +130,7 @@ struct VideoPlayerLayerView: UIViewRepresentable {
             #endif
 
             self.player = avPlayer
-            self.audioSessionHandler = VideoAudioSessionHandler()
+            self.audioSessionHandler = muteAudio ? nil : VideoAudioSessionHandler()
 
             self.autoplayHandler = VideoAutoplayHandler(
                 playbackController: avPlayer,
@@ -145,19 +142,54 @@ struct VideoPlayerLayerView: UIViewRepresentable {
                 isPaywallPageActive: isPlaybackEnabled
             )
 
-            if shouldAutoPlay {
-                autoplayHandler.play()
+            if let queuePlayer = avPlayer as? AVQueuePlayer {
+                self.prepareLoopingVideo(url: videoURL, queuePlayer: queuePlayer, shouldAutoPlay: shouldAutoPlay)
+            } else if shouldAutoPlay {
+                self.autoplayHandler.play()
             }
         }
 
-        @MainActor
         func tearDown() {
+            self.preparationTask?.cancel()
+            self.preparationTask = nil
             // Stop lifecycle resume before pausing, so a later didBecomeActive can't restart a
             // player that's being dismantled.
-            windowObserver.invalidate()
-            autoplayHandler.invalidate()
-            player.pause()
-            audioSessionHandler.release()
+            self.windowObserver.invalidate()
+            self.autoplayHandler.invalidate()
+            self.player.pause()
+            self.audioSessionHandler?.release()
+        }
+
+        deinit {
+            self.preparationTask?.cancel()
+        }
+
+        private func prepareLoopingVideo(url: URL, queuePlayer: AVQueuePlayer, shouldAutoPlay: Bool) {
+            let asset = AVURLAsset(url: url)
+            self.preparationTask = Task { [weak self] in
+                // AVPlayerLooper blocks its calling thread if the asset's duration hasn't loaded.
+                let duration = try? await withTaskCancellationHandler {
+                    try Task.checkCancellation()
+                    return try await asset.load(.duration)
+                } onCancel: {
+                    asset.cancelLoading()
+                }
+                guard !Task.isCancelled, let self else { return }
+                self.preparationTask = nil
+
+                let playerItem = AVPlayerItem(asset: asset)
+                if let duration, duration.isNumeric, duration > .zero {
+                    self.looper = AVPlayerLooper(player: queuePlayer, templateItem: playerItem)
+                } else {
+                    // Unknown or invalid duration still allows an attempt at regular playback.
+                    queuePlayer.actionAtItemEnd = .pause
+                    queuePlayer.insert(playerItem, after: nil)
+                }
+
+                if shouldAutoPlay {
+                    self.autoplayHandler.play()
+                }
+            }
         }
 
     }

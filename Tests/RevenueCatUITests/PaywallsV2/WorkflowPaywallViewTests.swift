@@ -81,6 +81,30 @@ final class WorkflowPaywallViewTests: TestCase, WorkflowPaywallTestFixtures {
     }
 
     @MainActor
+    func testDismantlingLoopingVideoBeforePreparationLeavesItsQueueEmpty() async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("workflow-video-\(UUID().uuidString).mp4")
+        try await Self.writePlaybackTestVideo(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let coordinator = VideoPlayerLayerView.Coordinator(
+            videoURL: url,
+            shouldAutoPlay: true,
+            loopVideo: true,
+            muteAudio: true
+        )
+        let view = PlayerLayerBackedView()
+        view.playerLayer.player = coordinator.player
+        let queuePlayer = try XCTUnwrap(coordinator.player as? AVQueuePlayer)
+        XCTAssertTrue(queuePlayer.items().isEmpty)
+
+        VideoPlayerLayerView.dismantleUIView(view, coordinator: coordinator)
+
+        XCTAssertNil(view.playerLayer.player)
+        await expect(queuePlayer.items()).toAlways(beEmpty(), until: .milliseconds(200))
+    }
+
+    @MainActor
     private func withVideoPaywall(
         showControls: Bool,
         loop: Bool = false,

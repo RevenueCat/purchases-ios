@@ -43,6 +43,7 @@ final class VideoPlayerViewTests: TestCase {
         )
 
         let coordinator = view.makeCoordinator()
+        defer { coordinator.tearDown() }
 
         XCTAssertFalse(coordinator.player is AVQueuePlayer)
     }
@@ -57,6 +58,7 @@ final class VideoPlayerViewTests: TestCase {
         )
 
         let coordinator = view.makeCoordinator()
+        defer { coordinator.tearDown() }
 
         XCTAssertFalse(coordinator.player is AVQueuePlayer)
     }
@@ -76,8 +78,30 @@ final class VideoPlayerViewTests: TestCase {
         )
 
         let coordinator = view.makeCoordinator()
+        defer { coordinator.tearDown() }
 
         XCTAssertTrue(coordinator.player is AVQueuePlayer)
+    }
+
+    func testMutedLoopingVideoWithoutControlsPreservesHostAudioSessionCategory() throws {
+        let session = AVAudioSession.sharedInstance()
+        let originalCategory = session.category
+        let originalMode = session.mode
+        let originalOptions = session.categoryOptions
+        defer {
+            XCTAssertNoThrow(try session.setCategory(originalCategory, mode: originalMode, options: originalOptions))
+        }
+        try session.setCategory(.playAndRecord)
+
+        let coordinator = VideoPlayerLayerView.Coordinator(
+            videoURL: Self.videoURL,
+            shouldAutoPlay: true,
+            loopVideo: true,
+            muteAudio: true
+        )
+        defer { coordinator.tearDown() }
+
+        XCTAssertEqual(session.category, .playAndRecord)
     }
 
     func testNoControlsNonLoopingVideoUsesSingleItemPlayer() {
@@ -90,6 +114,7 @@ final class VideoPlayerViewTests: TestCase {
         )
 
         let coordinator = view.makeCoordinator()
+        defer { coordinator.tearDown() }
 
         XCTAssertFalse(coordinator.player is AVQueuePlayer)
     }
