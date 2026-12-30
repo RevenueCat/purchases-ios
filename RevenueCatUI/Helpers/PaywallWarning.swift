@@ -19,6 +19,7 @@ enum PaywallWarning {
     case noOffering
     case noProducts(Error)
     case noPaywall(String)
+    case workflowFailedToLoad(offeringIdentifier: String, reason: String)
     case missingLocalization
     case missingTiers
     case missingTier(String)
@@ -32,6 +33,8 @@ enum PaywallWarning {
         switch self {
         case .noPaywall:
             return "No Paywall configured"
+        case .workflowFailedToLoad:
+            return "Workflow failed to load"
         case .noOffering:
             return "No Offering found"
         case .noProducts:
@@ -61,6 +64,8 @@ enum PaywallWarning {
         switch self {
         case .noPaywall(let offeringID):
             return "Your `\(offeringID)` offering has no configured paywalls. Set one up in the RevenueCat Dashboard to begin."
+        case let .workflowFailedToLoad(offeringIdentifier, reason):
+            return "The workflow for your `\(offeringIdentifier)` offering could not be loaded, so the default paywall is shown instead. \(reason)"
         case .noOffering:
             return "We could not detect any offerings. Set one up in the RevenueCat Dashboard to begin."
         case .noProducts(let error):
@@ -105,6 +110,8 @@ enum PaywallWarning {
         switch from {
         case .missingPaywall(let offering):
             return .noPaywall(offering.id)
+        case let .workflowFailedToLoad(offeringIdentifier, reason):
+            return .workflowFailedToLoad(offeringIdentifier: offeringIdentifier, reason: reason)
         case .missingLocalization:
             return .missingLocalization
         case .missingTiers:

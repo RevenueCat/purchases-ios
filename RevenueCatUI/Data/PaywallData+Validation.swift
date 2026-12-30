@@ -38,6 +38,8 @@ extension Offering {
         /// or a v2 paywall exists but hasn't been published yet.
         case missingPaywall(Offering)
 
+        case workflowFailedToLoad(offeringIdentifier: String, reason: String)
+
         /// The paywall has no localization data.
         ///
         /// For single-tier paywalls: `localizedConfiguration` is nil.
@@ -243,6 +245,9 @@ extension Offering.PaywallValidationError: CustomStringConvertible {
         case let .missingPaywall(offering):
             return "Offering '\(offering.identifier)' has no configured paywall. If you expected to see a v2 Paywall," +
             " make sure it is published."
+
+        case let .workflowFailedToLoad(offeringIdentifier, reason):
+            return "The workflow for offering '\(offeringIdentifier)' could not be loaded: \(reason)"
 
         case .missingLocalization:
             return "Paywall has no localization."

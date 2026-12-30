@@ -555,6 +555,7 @@ extension PurchaseHandler {
     struct ResolvedPaywallViewData {
         let offering: Offering
         let workflowContext: WorkflowContext?
+        let workflowError: Error?
     }
 #endif
 
@@ -591,12 +592,12 @@ extension PurchaseHandler {
                 return nil
             }
 
-            return .init(offering: offering, workflowContext: nil)
+            return .init(offering: offering, workflowContext: nil, workflowError: nil)
         }
 
         if case let .offering(offering) = content,
            offering.internalPaywallComponents != nil {
-            return .init(offering: offering, workflowContext: nil)
+            return .init(offering: offering, workflowContext: nil, workflowError: nil)
         }
 
         guard let cachedOfferings = self.purchases.cachedOfferings,
@@ -608,7 +609,7 @@ extension PurchaseHandler {
         }
 
         guard offering.paywall == nil else {
-            return .init(offering: offering, workflowContext: nil)
+            return .init(offering: offering, workflowContext: nil, workflowError: nil)
         }
 
         guard let fetchResult = self.purchases.cachedWorkflow(forOfferingIdentifier: offering.identifier),
@@ -624,7 +625,7 @@ extension PurchaseHandler {
             return nil
         }
 
-        return .init(offering: context.initialOffering, workflowContext: context)
+        return .init(offering: context.initialOffering, workflowContext: context, workflowError: nil)
     }
 #endif
 
@@ -794,7 +795,7 @@ extension PurchaseHandler {
         guard remoteConfigEnabled,
               offering.paywall == nil,
               offering.internalPaywallComponents == nil else {
-            return .init(offering: offering, workflowContext: nil)
+            return .init(offering: offering, workflowContext: nil, workflowError: nil)
         }
 
         do {
@@ -804,24 +805,30 @@ extension PurchaseHandler {
                 developerProvidedOffering: developerProvidedOffering
             )
 
-            return .init(offering: context.initialOffering, workflowContext: context)
+            return .init(offering: context.initialOffering, workflowContext: context, workflowError: nil)
         } catch is TerminalOfferingWorkflowError {
-            return .init(offering: offering, workflowContext: nil)
+            return .init(offering: offering, workflowContext: nil, workflowError: nil)
         } catch {
-            // An offering without a workflow renders the default paywall, matching the legacy path.
-            // Other failures — including a mapped workflow whose item or blob failed to resolve —
-            // still propagate so a broken rollout surfaces.
-            guard error.isOfferingWithoutWorkflowError else {
+            guard !Task.isCancelled, !(error is CancellationError) else {
                 throw error
             }
 
-            Logger.warning(
-                Strings.offering_has_no_workflow_falling_back_to_default_paywall(
-                    offeringIdentifier: offering.identifier
+            if error.isOfferingWithoutWorkflowError {
+                Logger.warning(
+                    Strings.offering_has_no_workflow_falling_back_to_default_paywall(
+                        offeringIdentifier: offering.identifier
+                    )
                 )
-            )
-
-            return .init(offering: offering, workflowContext: nil)
+                return .init(offering: offering, workflowContext: nil, workflowError: nil)
+            } else {
+                Logger.error(
+                    Strings.workflow_failed_to_load_falling_back_to_default_paywall(
+                        offeringIdentifier: offering.identifier,
+                        error: error
+                    )
+                )
+                return .init(offering: offering, workflowContext: nil, workflowError: error)
+            }
         }
     }
 

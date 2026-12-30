@@ -115,7 +115,6 @@ class WorkflowManager: WorkflowAssetPrewarmingType {
         return try await self.getWorkflow(workflowId: workflowId)
     }
 
-    /// Only a missing mapping allows the default paywall. Failures loading a mapped workflow still surface.
     func resolveWorkflowID(forOfferingId offeringId: String, retryOnMiss: Bool) async throws -> String {
         let workflowId = await self.workflowsConfigProvider.workflowId(
             forOfferingId: offeringId,

@@ -148,6 +148,7 @@ enum Strings {
     case paywall_workflow_trigger_not_handled(componentName: String?)
     case workflow_package_context_unresolvable(stepId: String)
     case offering_has_no_workflow_falling_back_to_default_paywall(offeringIdentifier: String)
+    case workflow_failed_to_load_falling_back_to_default_paywall(offeringIdentifier: String, error: Error)
     case checkpoint_ad_step_without_ad_presenter(checkpointIdentifier: String)
     case checkpoint_suppressed_after_user_change(checkpointIdentifier: String)
     case checkpoint_suppressed_after_other_presentation(checkpointIdentifier: String)
@@ -476,6 +477,9 @@ extension Strings: CustomStringConvertible {
             "Price/period variables may not resolve on packageless screens."
         case let .offering_has_no_workflow_falling_back_to_default_paywall(offeringIdentifier):
             return "Offering '\(offeringIdentifier)' has no workflow. Falling back to the default paywall."
+        case let .workflow_failed_to_load_falling_back_to_default_paywall(offeringIdentifier, error):
+            return "The workflow for offering '\(offeringIdentifier)' could not be loaded. " +
+            "Falling back to the default paywall. Error: \(error)"
         case let .checkpoint_ad_step_without_ad_presenter(checkpointIdentifier):
             return "Checkpoint '\(checkpointIdentifier)' resolved to an ad step, but no ad presenter is set on " +
             "Purchases.adPresenter. Nothing was presented."

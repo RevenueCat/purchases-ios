@@ -308,7 +308,7 @@ extension BackendError {
 
         /// The offering has no workflow attached (no offeringId → workflowId mapping and the offering
         /// id is not itself a workflow key). Distinct from ``workflowNotFound`` (a mapped workflow whose
-        /// item or blob failed to resolve) so callers can render the default paywall for this case only.
+        /// item or blob failed to resolve) so callers can tell a missing workflow from a failed load.
         case offeringHasNoWorkflow(offeringId: String)
     }
 

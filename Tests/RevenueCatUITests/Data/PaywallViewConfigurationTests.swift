@@ -531,7 +531,7 @@ final class PaywallViewConfigurationTests: TestCase {
         expect(result.workflowContext?.workflow.id) == "wf_test"
     }
 
-    func testResolvePaywallViewDataThrowsWhenWorkflowUiConfigUnavailable() async throws {
+    func testResolvePaywallViewDataFallsBackWhenWorkflowUiConfigUnavailable() async throws {
         let offering = Self.createOffering(identifier: "offering_a", paywall: nil)
         let purchases = Self.createMockPurchases()
         let handler = Self.createPurchaseHandler(purchases: purchases)
@@ -542,18 +542,17 @@ final class PaywallViewConfigurationTests: TestCase {
             throw WorkflowError.uiConfigUnavailable(workflowId: "wf_test")
         }
 
-        do {
-            _ = try await handler.resolvePaywallViewData(
-                for: .offering(offering),
-                remoteConfigEnabled: true
-            )
-            XCTFail("Expected resolvePaywallViewData to throw")
-        } catch let PaywallError.workflowUiConfigUnavailable(workflowId) {
-            expect(workflowId) == "wf_test"
-        }
+        let result = try await handler.resolvePaywallViewData(
+            for: .offering(offering),
+            remoteConfigEnabled: true
+        )
+
+        expect(result.offering) === offering
+        expect(result.workflowContext).to(beNil())
+        expect(result.workflowError).to(matchError(PaywallError.workflowUiConfigUnavailable(workflowId: "wf_test")))
     }
 
-    func testResolvePaywallViewDataThrowsWhenWorkflowInitialStepIsUnavailable() async throws {
+    func testResolvePaywallViewDataFallsBackWhenWorkflowInitialStepIsUnavailable() async throws {
         let offering = Self.createOffering(identifier: "offering_a", paywall: nil)
         let purchases = Self.createMockPurchases()
         let handler = Self.createPurchaseHandler(purchases: purchases)
@@ -567,19 +566,16 @@ final class PaywallViewConfigurationTests: TestCase {
             )
         }
 
-        do {
-            _ = try await handler.resolvePaywallViewData(
-                for: .offering(offering),
-                remoteConfigEnabled: true
-            )
-            XCTFail("Expected resolvePaywallViewData to throw")
-        } catch let PaywallError.workflowInitialStepNotFound(stepID, workflowID) {
-            expect(stepID) == "missing_step"
-            expect(workflowID) == "wf_test"
-        }
+        let result = try await handler.resolvePaywallViewData(
+            for: .offering(offering),
+            remoteConfigEnabled: true
+        )
+
+        expect(result.offering) === offering
+        expect(result.workflowContext).to(beNil())
     }
 
-    func testResolvePaywallViewDataThrowsWhenWorkflowInitialStepHasNoScreenIdentifier() async throws {
+    func testResolvePaywallViewDataFallsBackWhenWorkflowInitialStepHasNoScreenIdentifier() async throws {
         let offering = Self.createOffering(identifier: "offering_a", paywall: nil)
         let purchases = Self.createMockPurchases()
         let handler = Self.createPurchaseHandler(purchases: purchases)
@@ -591,13 +587,13 @@ final class PaywallViewConfigurationTests: TestCase {
             )
         }
 
-        do {
-            _ = try await handler.resolvePaywallViewData(for: .offering(offering), remoteConfigEnabled: true)
-            XCTFail("Expected resolvePaywallViewData to throw")
-        } catch let PaywallError.workflowInitialStepMissingScreenIdentifier(stepID, workflowID) {
-            expect(stepID) == "step_1"
-            expect(workflowID) == "wf_test"
-        }
+        let result = try await handler.resolvePaywallViewData(
+            for: .offering(offering),
+            remoteConfigEnabled: true
+        )
+
+        expect(result.offering) === offering
+        expect(result.workflowContext).to(beNil())
     }
 
     func testResolvePaywallViewDataFallsBackForTerminalOfferingStep() async throws {
@@ -622,7 +618,7 @@ final class PaywallViewConfigurationTests: TestCase {
         XCTAssertNil(result.workflowContext)
     }
 
-    func testResolvePaywallViewDataThrowsWhenWorkflowInitialScreenIsUnavailable() async throws {
+    func testResolvePaywallViewDataFallsBackWhenWorkflowInitialScreenIsUnavailable() async throws {
         let offering = Self.createOffering(identifier: "offering_a", paywall: nil)
         let purchases = Self.createMockPurchases()
         let handler = Self.createPurchaseHandler(purchases: purchases)
@@ -634,13 +630,13 @@ final class PaywallViewConfigurationTests: TestCase {
             )
         }
 
-        do {
-            _ = try await handler.resolvePaywallViewData(for: .offering(offering), remoteConfigEnabled: true)
-            XCTFail("Expected resolvePaywallViewData to throw")
-        } catch let PaywallError.workflowInitialScreenNotFound(screenID, workflowID) {
-            expect(screenID) == "missing_screen"
-            expect(workflowID) == "wf_test"
-        }
+        let result = try await handler.resolvePaywallViewData(
+            for: .offering(offering),
+            remoteConfigEnabled: true
+        )
+
+        expect(result.offering) === offering
+        expect(result.workflowContext).to(beNil())
     }
 
     @MainActor
@@ -687,9 +683,7 @@ final class PaywallViewConfigurationTests: TestCase {
         }
     }
 
-    func testResolvePaywallViewDataThrowsWhenWorkflowFetchFailsWithNoFallback() async throws {
-        // An offering with neither a legacy paywall nor paywall components has nothing to fall back
-        // to, so a workflow fetch failure must still surface as an error.
+    func testResolvePaywallViewDataFallsBackWhenWorkflowFetchFails() async throws {
         let offering = Self.createOffering(identifier: "offering_a", paywall: nil)
         let purchases = Self.createMockPurchases()
         let handler = Self.createPurchaseHandler(purchases: purchases)
@@ -701,15 +695,14 @@ final class PaywallViewConfigurationTests: TestCase {
             throw ErrorCode.networkError
         }
 
-        do {
-            _ = try await handler.resolvePaywallViewData(
-                for: .offering(offering),
-                remoteConfigEnabled: true
-            )
-            XCTFail("Expected resolvePaywallViewData to throw")
-        } catch {
-            expect((error as? ErrorCode)) == ErrorCode.networkError
-        }
+        let result = try await handler.resolvePaywallViewData(
+            for: .offering(offering),
+            remoteConfigEnabled: true
+        )
+
+        expect(result.offering) === offering
+        expect(result.workflowContext).to(beNil())
+        expect(result.workflowError).to(matchError(ErrorCode.networkError))
     }
 
     func testMappedWorkflowAndOfferingsLoadConcurrently() async throws {
@@ -766,12 +759,10 @@ final class PaywallViewConfigurationTests: TestCase {
 
         expect(result.workflowContext).to(beNil())
         expect(result.offering.identifier) == offering.identifier
+        expect(result.workflowError).to(beNil())
     }
 
-    func testResolvePaywallViewDataThrowsWhenMappedWorkflowUnresolvableWithNoFallback() async throws {
-        // A mapped workflow whose item or blob failed to resolve surfaces as `workflowNotFound`. With
-        // no components to fall back to it must still throw, so a broken rollout is not silently masked
-        // by the default paywall. Only the distinct "offering has no workflow" case degrades.
+    func testResolvePaywallViewDataFallsBackWhenMappedWorkflowIsUnresolvable() async throws {
         let offering = Self.createOffering(identifier: "offering_a", paywall: nil)
         let purchases = Self.createMockPurchases()
         let handler = Self.createPurchaseHandler(purchases: purchases)
@@ -783,21 +774,16 @@ final class PaywallViewConfigurationTests: TestCase {
             throw BackendError.workflowNotFound(workflowId: "wf_test")
         }
 
-        do {
-            _ = try await handler.resolvePaywallViewData(
-                for: .offering(offering),
-                remoteConfigEnabled: true
-            )
-            XCTFail("Expected resolvePaywallViewData to throw")
-        } catch {
-            expect(error.isOfferingWithoutWorkflowError) == false
-        }
+        let result = try await handler.resolvePaywallViewData(
+            for: .offering(offering),
+            remoteConfigEnabled: true
+        )
+
+        expect(result.offering) === offering
+        expect(result.workflowContext).to(beNil())
     }
 
-    func testResolvePaywallViewDataThrowsWhenWorkflowDecodingFailsWithNoFallback() async throws {
-        // A malformed workflow (decoding failure) with no fallback must still surface, so a broken
-        // rollout is not silently masked by the default paywall. Only the explicit no-workflow case
-        // degrades to the default paywall.
+    func testResolvePaywallViewDataFallsBackWhenWorkflowDecodingFails() async throws {
         let offering = Self.createOffering(identifier: "offering_a", paywall: nil)
         let purchases = Self.createMockPurchases()
         let handler = Self.createPurchaseHandler(purchases: purchases)
@@ -812,15 +798,13 @@ final class PaywallViewConfigurationTests: TestCase {
             )
         }
 
-        do {
-            _ = try await handler.resolvePaywallViewData(
-                for: .offering(offering),
-                remoteConfigEnabled: true
-            )
-            XCTFail("Expected resolvePaywallViewData to throw")
-        } catch {
-            expect(error.isOfferingWithoutWorkflowError) == false
-        }
+        let result = try await handler.resolvePaywallViewData(
+            for: .offering(offering),
+            remoteConfigEnabled: true
+        )
+
+        expect(result.offering) === offering
+        expect(result.workflowContext).to(beNil())
     }
 
     func testResolvePaywallViewDataReturnsContentOnlyOfferingWhenInitialScreenOfferingMissing() async throws {

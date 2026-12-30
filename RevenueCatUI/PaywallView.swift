@@ -261,6 +261,9 @@ private struct PaywallPresentationView: View {
     private var workflowContext: WorkflowContext?
 
     @State
+    private var workflowError: Error?
+
+    @State
     private var error: NSError?
 
     private var promoOfferCache: PaywallPromoOfferCache?
@@ -468,6 +471,7 @@ private struct PaywallPresentationView: View {
                                 guard !Task.isCancelled else { return }
                                 self.offering = paywallData.offering
                                 self.workflowContext = paywallData.workflowContext
+                                self.workflowError = paywallData.workflowError
                             } catch {
                                 guard let alert = PaywallView.loadingErrorToDisplay(error) else { return }
                                 self.error = alert
@@ -600,12 +604,18 @@ private extension PaywallPresentationView {
                 template: template,
                 mode: self.mode,
                 fonts: fonts,
-                displayCloseButton: self.displayCloseButton,
+                displayCloseButton: self.displayCloseButton
+                    || (self.workflowError != nil && self.mode.isFullScreen),
                 introEligibility: checker,
                 purchaseHandler: purchaseHandler,
                 locale: displayedLocale,
                 showZeroDecimalPlacePrices: showZeroDecimalPlacePrices,
-                error: error
+                error: self.workflowError.map {
+                    .workflowFailedToLoad(
+                        offeringIdentifier: offering.identifier,
+                        reason: String(describing: $0)
+                    )
+                } ?? error
             )
             .modifier(DisplayedOfferingRegistrationModifier(
                 bridge: self.presentationBridge, offering: { self.offering }
