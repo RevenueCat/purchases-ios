@@ -22,26 +22,71 @@ import XCTest
 @MainActor
 final class FileImageLoaderTests: TestCase {
 
-    func testCachedLegacyPlaceholderDecodesWithoutNetworkOrDiskLookupDuringInitialization() async throws {
+    func testCachedLegacyPlaceholderLoadsDuringInitializationWithoutNetwork() async throws {
         let network = ImageDownloadStub()
-        let fileManager = ImageLoaderFileManager()
-        let repository = FileRepository(
-            networkService: network,
-            fileManager: fileManager,
-            basePath: "FileImageLoaderTests-\(UUID().uuidString)"
-        )
+        let repository = FileRepository(networkService: network, basePath: "FileImageLoaderTests-\(UUID().uuidString)")
         let webp = Self.makeLocalURL(filename: "candidate.webp")
         let heic = Self.makeLocalURL(filename: "legacy.heic")
         let cached = try XCTUnwrap(repository.generateLocalFilesystemURL(forRemoteURL: heic, withChecksum: nil))
         try Self.writeImageData(Self.heicData(), to: cached)
+
         let loader = FileImageLoader(fileRepository: repository, url: webp, cachedAlternativeURL: heic)
-        XCTAssertEqual(fileManager.attributeReadCount.value, 0)
-        await loader.load()
         XCTAssertNotNil(loader.result)
         XCTAssertTrue(loader.wasLoadedFromCache)
-        XCTAssertEqual(fileManager.attributeReadCount.value, 1)
+
+        await loader.load()
         let requests = await network.requests
         XCTAssertTrue(requests.isEmpty)
+    }
+
+    // Cache warming downloads the WebP placeholder to disk. The first render must show it,
+    // or the image fades in after the page has appeared.
+    func testCachedWebPPlaceholderLoadsDuringInitialization() throws {
+        let fileRepository = self.makeFileRepository()
+        let webp = Self.makeLocalURL(filename: "candidate.webp")
+        let heic = Self.makeLocalURL(filename: "legacy.heic")
+        let cached = try XCTUnwrap(fileRepository.generateLocalFilesystemURL(forRemoteURL: webp, withChecksum: nil))
+        try Self.writeImageData(Self.makeImageData(variant: .blue), to: cached)
+
+        let loader = FileImageLoader(fileRepository: fileRepository, url: webp, cachedAlternativeURL: heic)
+
+        expect(loader.result).toNot(beNil())
+        expect(loader.wasLoadedFromCache) == true
+    }
+
+    // Cache warming skips the WebP when the legacy HEIC is cached, so the WebP never reaches the disk.
+    func testDecodedLegacyPlaceholderSkipsDiskAccessForMissingWebP() throws {
+        let fileManager = ImageLoaderFileManager()
+        let fileRepository = self.makeFileRepository(fileManager: fileManager)
+        let webp = Self.makeLocalURL(filename: "candidate.webp")
+        let heic = Self.makeLocalURL(filename: "legacy.heic")
+        let cached = try XCTUnwrap(fileRepository.generateLocalFilesystemURL(forRemoteURL: heic, withChecksum: nil))
+        try Self.writeImageData(Self.heicData(), to: cached)
+
+        let loader = FileImageLoader(fileRepository: fileRepository, url: webp, cachedAlternativeURL: heic)
+        expect(loader.result).toNot(beNil())
+        expect(fileManager.attributeReadCount.value) == 2
+
+        let repeatedLoader = FileImageLoader(fileRepository: fileRepository, url: webp, cachedAlternativeURL: heic)
+
+        expect(repeatedLoader.result?.image) == loader.result?.image
+        expect(repeatedLoader.wasLoadedFromCache) == true
+        expect(fileManager.attributeReadCount.value) == 2
+    }
+
+    func testWebPPlaceholderIsPreferredWhenBothFormatsAreCached() throws {
+        let fileRepository = self.makeFileRepository()
+        let webp = Self.makeLocalURL(filename: "candidate.webp")
+        let heic = Self.makeLocalURL(filename: "legacy.heic")
+        let cachedWebP = try XCTUnwrap(fileRepository.generateLocalFilesystemURL(forRemoteURL: webp, withChecksum: nil))
+        let cachedHEIC = try XCTUnwrap(fileRepository.generateLocalFilesystemURL(forRemoteURL: heic, withChecksum: nil))
+        try Self.writeImageData(Self.makeImageData(variant: .blue), to: cachedWebP)
+        try Self.writeImageData(Self.heicData(), to: cachedHEIC)
+
+        let loader = FileImageLoader(fileRepository: fileRepository, url: webp, cachedAlternativeURL: heic)
+
+        // The WebP stand-in is 2x2, the HEIC is larger.
+        expect(loader.result?.size) == CGSize(width: 2, height: 2)
     }
 
     func testMalformedWebPStillLoadsFullHEICWithoutRequestingLegacyPlaceholder() async throws {
@@ -318,6 +363,45 @@ final class FileImageLoaderTests: TestCase {
         expect(rendersForB).toNot(beEmpty())
         // A is red, B is blue. A failed pixel read is nil, so it fails too.
         expect(rendersForB.map { $0.image.dominantColor() }).to(allPass(equal(.blue)))
+    }
+
+    // A flow page renders its images while it slides in. A cached WebP placeholder must be in the
+    // first render instead of loading asynchronously and fading in.
+    func testRemoteImageRendersCachedWebPPlaceholderOnFirstLayout() throws {
+        let id = UUID().uuidString
+        let webp = try XCTUnwrap(URL(string: "https://assets.example.com/low_res_\(id).webp"))
+        let source = try JSONDecoder.default.decode(
+            PaywallComponent.ThemeImageUrls.self,
+            from: Data("""
+            {"light": {
+              "width": 2, "height": 2,
+              "original": "https://assets.example.com/\(id).png",
+              "heic": "https://assets.example.com/\(id).heic",
+              "heic_low_res": "https://assets.example.com/low_res_\(id).heic",
+              "webp_low_res": "\(webp.absoluteString)"
+            }}
+            """.utf8)
+        )
+        expect(source.light.cachedAlternativeURL).toNot(beNil())
+        let cached = try XCTUnwrap(
+            FileRepository.shared.generateLocalFilesystemURL(forRemoteURL: webp, withChecksum: nil)
+        )
+        try Self.writeImageData(Self.makeImageData(variant: .blue), to: cached)
+        defer { try? FileManager.default.removeItem(at: cached) }
+
+        let recorder = RemoteImageRenderRecorder()
+        let controller = UIHostingController(rootView: RemoteImage(source: source) { image, _ in
+            recorder.record(image, for: webp).resizable()
+        })
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        // No run loop turn: asynchronous loads have not had a chance to finish.
+        controller.view.layoutIfNeeded()
+
+        expect(recorder.renders).toNot(beEmpty())
     }
     #endif
 

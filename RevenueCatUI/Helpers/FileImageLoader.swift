@@ -35,19 +35,22 @@ final class FileImageLoader: ObservableObject {
 
     @MainActor
     private func loadFromCache(url: URL?) {
-        guard self.cachedAlternativeURL == nil, let url = url else {
+        guard let url = url else {
             return
         }
 
-        let result = self.cachedImage(for: url)
+        // Check memory for both before disk: cache warming skips the WebP when the legacy HEIC is cached,
+        // so looking for it on disk first would miss every time.
+        let alternative = self.cachedAlternativeURL
+        let result = DecodedImageCache.shared.cachedImageAndSize(for: url)
+            ?? alternative.flatMap(DecodedImageCache.shared.cachedImageAndSize(for:))
+            ?? self.diskCachedImage(for: url)
+            ?? alternative.flatMap(self.diskCachedImage(for:))
         self.wasLoadedFromCache = result != nil
         self.result = result
     }
 
-    private func cachedImage(for url: URL) -> Value? {
-        if let result = DecodedImageCache.shared.cachedImageAndSize(for: url) {
-            return result
-        }
+    private func diskCachedImage(for url: URL) -> Value? {
         let result = self.fileRepository.getCachedFileURL(for: url, withChecksum: nil)?.asImageAndSize
         if let result {
             DecodedImageCache.shared.cacheImageAndSize(result, for: url)
@@ -79,29 +82,23 @@ final class FileImageLoader: ObservableObject {
         guard self.result == nil, let url = self.url else { return }
 
         do {
-            let loaded = try await self.loadImage(for: url)
+            let image = try await self.loadImage(for: url)
             guard !Task.isCancelled, self.url == url else { return }
 
-            self.wasLoadedFromCache = loaded.wasLoadedFromCache
-            self.result = loaded.image
+            self.result = image
         } catch {
             Logger.warning(Strings.image_failed_to_load(url, error))
         }
     }
 
-    private func loadImage(for url: URL) async throws -> (image: Value?, wasLoadedFromCache: Bool) {
-        if let alternative = self.cachedAlternativeURL,
-           let cached = self.cachedImage(for: alternative) ?? DecodedImageCache.shared.cachedImageAndSize(for: url) {
-            return (cached, true)
-        }
-
+    private func loadImage(for url: URL) async throws -> Value? {
         let file = try await self.fileRepository.generateOrGetCachedFileURL(for: url, withChecksum: nil)
-        guard !Task.isCancelled else { return (nil, false) }
+        guard !Task.isCancelled else { return nil }
         let image = file.asImageAndSize
         if let image {
             DecodedImageCache.shared.cacheImageAndSize(image, for: url)
         }
-        return (image, false)
+        return image
     }
 
 }
