@@ -71,6 +71,22 @@ class MockOperationDispatcher: OperationDispatcher {
         blocks.forEach { $0() }
     }
 
+    /// Run nested dispatches in batches, then resume normal dispatching.
+    @MainActor
+    func drainHeldMainActorBlocks(file: StaticString = #filePath, line: UInt = #line) {
+        defer { self.shouldHoldDispatchOnMainActorBlocks = false }
+
+        // Bound the drain so a callback that keeps rescheduling itself fails the test instead of hanging.
+        let maxBatches = 10
+        for _ in 0..<maxBatches {
+            guard !self.heldMainActorBlocks.value.isEmpty else { return }
+            self.performHeldMainActorBlocks()
+        }
+
+        XCTAssertTrue(self.heldMainActorBlocks.value.isEmpty,
+                      "Main actor callbacks still pending after \(maxBatches) batches", file: file, line: line)
+    }
+
     var invokedDispatchOnWorkerThread = false
     var invokedDispatchOnWorkerThreadCount = 0
     var shouldInvokeDispatchOnWorkerThreadBlock = true

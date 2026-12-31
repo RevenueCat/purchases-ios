@@ -145,6 +145,39 @@ class PurchaseDeferredPurchasesTests: BasePurchasesTests {
     }
 
     @MainActor
+    func testPurchasingUpdateProcessedAfterPurchasePostsReceiptOnlyOnce() throws {
+        self.backend.postReceiptResult = .success(.emptyInfo)
+        var completed = false
+        self.purchases.purchase(product: StoreProduct(sk1Product: self.product)) { _, _, error, _ in
+            XCTAssertNil(error)
+            completed = true
+        }
+
+        let queue = MockPaymentQueue()
+        let wrapper = StoreKit1Wrapper(paymentQueue: queue,
+                                       operationDispatcher: self.mockOperationDispatcher,
+                                       observerMode: false,
+                                       diagnosticsTracker: nil)
+        wrapper.delegate = try self.storeKit1WrapperDelegate
+        let transaction = MockTransaction()
+        transaction.mockPayment = try XCTUnwrap(self.storeKit1Wrapper.payment)
+
+        // StoreKit can mutate the same object before the worker processes either update.
+        self.mockOperationDispatcher.shouldHoldDispatchOnWorkerThreadBlocks = true
+        transaction.mockState = .purchasing
+        wrapper.paymentQueue(queue, updatedTransactions: [transaction])
+        transaction.mockState = .purchased
+        wrapper.paymentQueue(queue, updatedTransactions: [transaction])
+        self.mockOperationDispatcher.shouldHoldDispatchOnWorkerThreadBlocks = false
+        self.mockOperationDispatcher.shouldHoldDispatchOnMainActorBlocks = true
+        self.mockOperationDispatcher.performHeldWorkerThreadBlocks()
+
+        self.mockOperationDispatcher.drainHeldMainActorBlocks()
+        XCTAssertTrue(completed)
+        XCTAssertEqual(self.backend.postReceiptDataCallCount, 1)
+    }
+
+    @MainActor
     func testDeferredUpdateImmediatelyFollowedByPurchasePostsAndFinishesWithoutCompletingTwice() throws {
         self.backend.postReceiptResult = .success(.emptyInfo)
         var completionErrorCodes: [Int?] = []
@@ -165,13 +198,11 @@ class PurchaseDeferredPurchasesTests: BasePurchasesTests {
 
         transaction.mockTransactionIdentifier = "approved_transaction_id"
         delegate.storeKit1Wrapper(self.storeKit1Wrapper, updatedTransaction: transaction)
-        self.mockOperationDispatcher.shouldHoldDispatchOnMainActorBlocks = false
-        self.mockOperationDispatcher.performHeldMainActorBlocks()
+        self.mockOperationDispatcher.drainHeldMainActorBlocks()
 
-        expect(self.storeKit1Wrapper.finishProductIdentifier).toEventually(equal(self.product.productIdentifier))
+        expect(self.storeKit1Wrapper.finishProductIdentifier) == self.product.productIdentifier
         expect(self.backend.postedAssociatedTransactionIds) == ["approved_transaction_id"]
         expect(self.backend.postedInitiationSource) == .queue
-        expect(self.mockOperationDispatcher.pendingMainActorDispatches.value).toEventually(equal(0))
         expect(completionErrorCodes) == [ErrorCode.paymentPendingError.rawValue]
     }
 
@@ -197,10 +228,8 @@ class PurchaseDeferredPurchasesTests: BasePurchasesTests {
         delegate.storeKit1Wrapper(self.storeKit1Wrapper, updatedTransaction: transaction)
         expect(completedTransactionIDs).to(beEmpty())
 
-        self.mockOperationDispatcher.shouldHoldDispatchOnMainActorBlocks = false
-        self.mockOperationDispatcher.performHeldMainActorBlocks()
+        self.mockOperationDispatcher.drainHeldMainActorBlocks()
 
-        expect(self.mockOperationDispatcher.pendingMainActorDispatches.value).toEventually(equal(0))
         expect(completedTransactionIDs) == ["purchased_transaction_id"]
     }
 

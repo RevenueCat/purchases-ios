@@ -16,7 +16,9 @@ import StoreKit
 
 protocol StoreKit1WrapperDelegate: AnyObject {
 
-    func storeKit1Wrapper(_ storeKit1Wrapper: StoreKit1Wrapper, updatedTransaction transaction: SKPaymentTransaction)
+    func storeKit1Wrapper(_ storeKit1Wrapper: StoreKit1Wrapper,
+                          updatedTransaction transaction: SKPaymentTransaction,
+                          state: SKPaymentTransactionState)
 
     func storeKit1Wrapper(_ storeKit1Wrapper: StoreKit1Wrapper, removedTransaction transaction: SKPaymentTransaction)
 
@@ -156,12 +158,15 @@ extension StoreKit1Wrapper: SKPaymentTransactionObserver {
             ))
         }
 
-        self.trackTransactionQueueReceivedIfNeeded(transactions)
+        // StoreKit can mutate the same transaction from purchasing to purchased before the worker
+        // handles either update. Capture each state now so we don't post the same purchase twice.
+        let updates = transactions.map { ($0, $0.transactionState) }
+        self.trackTransactionQueueReceivedIfNeeded(updates)
 
         self.operationDispatcher.dispatchOnWorkerThread {
-            for transaction in transactions {
-                Logger.debug(Strings.purchase.paymentqueue_updated_transaction(self, transaction))
-                delegate.storeKit1Wrapper(self, updatedTransaction: transaction)
+            for (transaction, state) in updates {
+                Logger.debug(Strings.purchase.paymentqueue_updated_transaction(self, transaction, state))
+                delegate.storeKit1Wrapper(self, updatedTransaction: transaction, state: state)
             }
         }
     }
@@ -222,15 +227,17 @@ extension StoreKit1Wrapper: SKPaymentTransactionObserver {
     /// Receiving this many or more will produce a warning.
     private static let highTransactionCountThreshold: Int = 100
 
-    private func trackTransactionQueueReceivedIfNeeded(_ transactions: [SKPaymentTransaction]) {
+    private func trackTransactionQueueReceivedIfNeeded(
+        _ updates: [(SKPaymentTransaction, SKPaymentTransactionState)]
+    ) {
         guard #available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *),
               let diagnosticsTracker = self.diagnosticsTracker else { return }
 
-        transactions.forEach { transaction in
+        updates.forEach { transaction, state in
             diagnosticsTracker.trackAppleTransactionQueueReceived(
                 productId: transaction.payment.productIdentifier,
                 paymentDiscountId: transaction.payment.paymentDiscount?.identifier,
-                transactionState: transaction.transactionState.diagnosticsName,
+                transactionState: state.diagnosticsName,
                 storefront: self.currentStorefront?.countryCode,
                 errorMessage: transaction.error?.localizedDescription
             )

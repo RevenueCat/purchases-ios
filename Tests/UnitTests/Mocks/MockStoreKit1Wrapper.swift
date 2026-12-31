@@ -53,3 +53,11 @@ class MockStoreKit1Wrapper: StoreKit1Wrapper {
 }
 
 extension MockStoreKit1Wrapper: @unchecked Sendable {}
+
+extension StoreKit1WrapperDelegate {
+
+    func storeKit1Wrapper(_ wrapper: StoreKit1Wrapper, updatedTransaction transaction: SKPaymentTransaction) {
+        self.storeKit1Wrapper(wrapper, updatedTransaction: transaction, state: transaction.transactionState)
+    }
+
+}

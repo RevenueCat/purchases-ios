@@ -43,7 +43,8 @@ enum PurchaseStrings {
                                                              SKPaymentTransaction,
                                                              observerMode: Bool)
     case paymentqueue_updated_transaction(SKPaymentTransactionObserver,
-                                          SKPaymentTransaction)
+                                          SKPaymentTransaction,
+                                          SKPaymentTransactionState)
     case presenting_code_redemption_sheet
     case unable_to_present_redemption_sheet
     case purchases_synced
@@ -202,13 +203,13 @@ extension PurchaseStrings: LogMessage {
                 ? prefix + "\n" + completionBlockMessage
                 : prefix
 
-        case let .paymentqueue_updated_transaction(observer, transaction):
+        case let .paymentqueue_updated_transaction(observer, transaction, state):
             return "\(observer.debugName) updatedTransaction: \(transaction.payment.productIdentifier) " +
             [
                 transaction.transactionIdentifier,
                 (transaction.error?.localizedDescription).map { "(\($0))" },
                 transaction.original?.transactionIdentifier ?? nil,
-                transaction.transactionState.rawValue.description
+                state.rawValue.description
             ]
                 .compactMap { $0 }
                 .joined(separator: " ")

@@ -1358,10 +1358,9 @@ extension PurchasesOrchestrator {
 
 extension PurchasesOrchestrator: StoreKit1WrapperDelegate {
 
-    func storeKit1Wrapper(_ storeKit1Wrapper: StoreKit1Wrapper, updatedTransaction transaction: SKPaymentTransaction) {
-        // `SKPaymentTransaction` is mutable and can change between reads, so snapshot the state once.
-        let state = transaction.transactionState
-
+    func storeKit1Wrapper(_ storeKit1Wrapper: StoreKit1Wrapper,
+                          updatedTransaction transaction: SKPaymentTransaction,
+                          state: SKPaymentTransactionState) {
         switch state {
         // For observer mode. Should only come from calls to `restoreCompletedTransactions`,
         // which the SDK does not currently use.

@@ -52,7 +52,9 @@ class StoreKit1WrapperTests: TestCase, StoreKit1WrapperDelegate {
 
     var updatedTransactions: [SKPaymentTransaction] = []
 
-    func storeKit1Wrapper(_ storeKit1Wrapper: StoreKit1Wrapper, updatedTransaction transaction: SKPaymentTransaction) {
+    func storeKit1Wrapper(_ storeKit1Wrapper: StoreKit1Wrapper,
+                          updatedTransaction transaction: SKPaymentTransaction,
+                          state: SKPaymentTransactionState) {
         updatedTransactions.append(transaction)
     }
 
