@@ -17,29 +17,29 @@ import Testing
 @Suite("Rules Engine Predicate Fixtures", .serialized)
 struct PredicateFixtureTests {
 
-    private static let fixtures: [PredicateConformanceFixtureCase] = {
+    private static let fixtureFiles = Result {
         let directory = PredicateConformanceFixtureLoader.repoFixturesDirectoryURL()
-        return (try? PredicateConformanceFixtureLoader.loadCases(fromDirectory: directory)) ?? []
-    }()
-
-    @Test
-    func fixturesLoadSuccessfully() throws {
-        try #require(!Self.fixtures.isEmpty, "Expected at least one in-repo predicate fixture")
+        return try PredicateConformanceFixtureLoader.loadFixtureFiles(fromDirectory: directory)
     }
 
-    /// Guards against a fixture file silently failing to load (and shrinking
-    /// the suite) by pinning the total number of cases. Bump this whenever
-    /// fixtures are added or removed.
     @Test
-    func fixtureCountMatchesExpected() {
-        let expectedCount = 749
-        #expect(
-            Self.fixtures.count == expectedCount,
-            "Expected \(expectedCount) fixtures, loaded \(Self.fixtures.count)"
-        )
+    func eachFixtureFileLoadsCases() throws {
+        let files = try Self.fixtureFiles.get()
+        let expectedFiles: Set<String> = [
+            "all.json", "arithmetic.json", "cat.json", "comparison.json", "equality.json", "evaluator.json",
+            "filter.json", "in.json", "log.json", "logic.json", "map.json", "max.json", "merge.json", "min.json",
+            "missing.json", "missing_some.json", "none.json", "predicate_conformance_v1.json", "rc_case.json",
+            "rc_entries.json", "rc_let.json", "rc_regex_extract.json", "rc_regex_match.json", "rc_regex_replace.json",
+            "rc_root_var.json", "rc_semver.json", "rc_slice.json", "rc_sort_by.json", "rc_split.json", "reduce.json",
+            "some.json", "substr.json", "unresolved_variable.json", "var.json"
+        ]
+        #expect(Set(files.map(\.name)) == expectedFiles)
+        for file in files {
+            #expect(!file.cases.isEmpty, "No cases in \(file.name)")
+        }
     }
 
-    @Test(arguments: Self.fixtures)
+    @Test(arguments: (try? Self.fixtureFiles.get().flatMap(\.cases)) ?? [])
     func fixture(_ fixtureCase: PredicateConformanceFixtureCase) throws {
         try PredicateConformanceRunner.run(fixtureCase)
     }

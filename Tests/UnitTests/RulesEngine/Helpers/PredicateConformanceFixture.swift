@@ -97,7 +97,9 @@ enum PredicateConformanceFixtureLoader {
         return try JSONDecoder().decode(Envelope.self, from: data).fixtures
     }
 
-    static func loadCases(fromDirectory dir: URL) throws -> [PredicateConformanceFixtureCase] {
+    static func loadFixtureFiles(
+        fromDirectory dir: URL
+    ) throws -> [(name: String, cases: [PredicateConformanceFixtureCase])] {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: dir.path, isDirectory: &isDirectory),
               isDirectory.boolValue else {
@@ -111,6 +113,6 @@ enum PredicateConformanceFixtureLoader {
         .filter { $0.pathExtension == "json" }
         .sorted { $0.lastPathComponent < $1.lastPathComponent }
 
-        return try urls.flatMap { try loadCases(from: $0) }
+        return try urls.map { ($0.lastPathComponent, try loadCases(from: $0)) }
     }
 }
