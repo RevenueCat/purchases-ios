@@ -14,7 +14,7 @@
 import Foundation
 import StoreKit
 
-// swiftlint:disable identifier_name file_length
+// swiftlint:disable identifier_name
 enum StoreKitStrings {
 
     case sk_receipt_request_started
@@ -96,12 +96,6 @@ enum StoreKitStrings {
     case sk2_unverified_renewal_info(productIdentifier: String)
 
     case sk2_receipt_missing_purchase(transactionId: String)
-
-    #if DEBUG
-
-    case sk1_wrapper_notifying_delegate_of_existing_transactions(count: Int)
-
-    #endif
 
     case could_not_defer_store_messages(Error)
 
@@ -293,12 +287,6 @@ extension StoreKitStrings: LogMessage {
 
         case let .sk2_receipt_missing_purchase(transactionId):
             return "SK2 receipt is still missing transaction with id '\(transactionId)'"
-
-        #if DEBUG
-        case let .sk1_wrapper_notifying_delegate_of_existing_transactions(count):
-            return "StoreKit1Wrapper: sending delegate \(count) existing transactions " +
-            "for Integration Tests."
-        #endif
 
         case let .could_not_defer_store_messages(error):
             return "Tried to defer store messages but an error occured: '\(error)'."

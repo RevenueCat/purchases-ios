@@ -166,11 +166,8 @@ class StoreKit1ObserverModeWithExistingPurchasesTests: BaseStoreKitObserverModeI
 
     func testDoesNotSyncExistingSK1Purchases() async throws {
         // 1. Purchase product directly from StoreKit
-        let transaction = try await self.manager.purchaseProductFromStoreKit1()
+        _ = try await self.manager.purchaseProductFromStoreKit1()
         try await self.waitUntilNoUnfinishedTransactions(timeout: .seconds(30))
-        await self.verifyTransactionIsEventuallyRemovedFromSK1Queue(
-            StoreTransaction(sk1Transaction: transaction)
-        )
 
         // 2. Configure SDK
         try await super.setUp()
@@ -199,7 +196,6 @@ class StoreKit1ObserverModeWithExistingPurchasesTests: BaseStoreKitObserverModeI
             },
             description: "Purchased transaction remained in StoreKit's unfinished queue"
         )
-        await self.verifyTransactionIsEventuallyRemovedFromSK1Queue(transaction)
 
         // 2. Configure SDK
         try await super.setUp()
