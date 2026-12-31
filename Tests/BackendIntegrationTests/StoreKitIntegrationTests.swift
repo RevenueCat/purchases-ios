@@ -893,10 +893,15 @@ class StoreKit1IntegrationTests: BaseStoreKitIntegrationTests {
 
         do {
             _ = try await self.purchases.promotionalOffer(forProductDiscount: discount, product: product)
+            XCTFail("Expected an ineligible error for a user with no purchases")
         } catch {
             expect(error).to(matchError(ErrorCode.ineligibleError))
         }
-        self.logger.verifyMessageWasNotLogged("API request started")
+
+        // Subscriber attributes can sync in the background while StoreKit refreshes the receipt.
+        self.logger.verifyMessageWasNotLogged(
+            Strings.network.api_request_started(.init(method: .post(EmptyRequestBody()), path: .postOfferForSigning))
+        )
     }
 
     func testUserHasNoEligibleOffersByDefault() async throws {
