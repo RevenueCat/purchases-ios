@@ -4397,6 +4397,932 @@
           "plan": "5"
         }
       }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_greaterThan_five",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                ">": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  5.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": 5
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_number_greaterThan_six",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                ">": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  5.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": 6
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_greaterThan_string_six",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                ">": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  5.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": "6"
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_greaterThanOrEqual_fraction",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  5.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": 4.5
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_number_greaterThanOrEqual_five",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  5.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": 5
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_greaterThanOrEqual_string_five",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  5.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": "5"
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_number_lessThan_fraction",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "<": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  5.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": 4.5
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_lessThan_five",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "<": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  5.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": 5
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_lessThan_missing",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "<": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  5.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {}
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_lessThan_empty_string",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "<": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  5.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": ""
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_lessThan_false",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "<": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  5.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": false
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_lessThan_string_zero",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "<": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  5.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": "0"
+        }
+      }
+    },
+    {
+      "expected": true,
+      "id": "frontend/custom_variable_number_lessThanOrEqual_zero",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "<=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  0.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": 0
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_lessThanOrEqual_five",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "<=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  0.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": 5
+        }
+      }
+    },
+    {
+      "expected": false,
+      "id": "frontend/custom_variable_number_lessThanOrEqual_string_zero",
+      "predicate": {
+        "and": [
+          {
+            "in": [
+              {
+                "var": [
+                  "custom.attempts",
+                  null
+                ]
+              },
+              [
+                {
+                  "-": [
+                    {
+                      "var": [
+                        "custom.attempts",
+                        null
+                      ]
+                    },
+                    0
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "!=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  null
+                ]
+              },
+              {
+                "<=": [
+                  {
+                    "var": [
+                      "custom.attempts",
+                      null
+                    ]
+                  },
+                  0.0
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "custom": {
+          "attempts": "0"
+        }
+      }
     }
   ],
   "generated_at": "2026-05-08T00:00:00Z",
