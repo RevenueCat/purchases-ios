@@ -4,9 +4,7 @@
 //  Created by Antonio Pallares.
 //
 
-// Swift Testing is only available with the Xcode 16+ toolchain
-#if compiler(>=5.9)
-#if canImport(Testing)
+#if compiler(>=6.2) && canImport(Testing)
 
 import Testing
 
@@ -52,5 +50,4 @@ extension PredicateConformanceFixtureCase: CustomTestStringConvertible {
     var testDescription: String { id }
 }
 
-#endif
 #endif
