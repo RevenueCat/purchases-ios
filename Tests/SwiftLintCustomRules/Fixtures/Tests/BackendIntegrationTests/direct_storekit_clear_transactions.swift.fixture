@@ -1,0 +1,14 @@
+func testCleanup() async throws {
+    try await self.testSession.clearTransactionsAndWait()
+    try await session.clearTransactionsAndWait()
+    clearTransactions() // violation
+    self.clearTransactions() // violation
+    session.clearTransactions( ) // violation
+    // session.clearTransactions()
+    let message = "session.clearTransactions()"
+    self.testSession.clearTransactions() // violation
+    session.clearTransactions() // violation
+    anotherSession?.clearTransactions() // violation
+    session
+        .clearTransactions() // violation
+}

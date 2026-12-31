@@ -46,15 +46,8 @@ class BaseStoreKitIntegrationTests: BaseBackendIntegrationTests {
 
     // XCTest may be waiting for this method on the main actor after a failed assertion.
     nonisolated override func tearDown() async throws {
-        if let testSession = self.session.value {
-            if #available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *) {
-                await self.deleteAllTransactions(session: testSession)
-            }
-
-            testSession.clearTransactions()
-        }
-
         try await super.tearDown()
+        try await self.session.value?.clearTransactionsAndWait()
     }
 
     func configureTestSession() async throws {
@@ -63,19 +56,62 @@ class BaseStoreKitIntegrationTests: BaseBackendIntegrationTests {
         self.session.set(try SKTestSession(configurationFileNamed: Constants.storeKitConfigFileName))
         self.testSession.resetToDefaultState()
         self.testSession.disableDialogs = true
-        self.testSession.clearTransactions()
+        try await self.testSession.clearTransactionsAndWait()
         if #available(iOS 15.2, *) {
             self.testSession.timeRate = .monthlyRenewalEveryThirtySeconds
         } else {
             self.testSession.timeRate = .oneSecondIsOneDay
         }
+    }
 
-        if #available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *) {
-            // Despite calling `SKTestSession.clearTransactions` tests sometimes
-            // begin with leftover transactions. This ensures that we remove them
-            // to always start with a clean state.
-            await self.deleteAllTransactions(session: self.testSession)
+}
+
+extension SKTestSession {
+
+    /// Clear the session and wait for both StoreKit APIs to reflect the reset before continuing.
+    func clearTransactionsAndWait() async throws {
+        try self.deleteSessionTransactions()
+
+        guard #available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *) else { return }
+        // A renewal may have arrived during deletion. Retry once, then wait for StoreKit to catch up.
+        guard !(await self.remainingTransactions()).isEmpty else { return }
+        try self.deleteSessionTransactions()
+        try await asyncWait(
+            description: { remaining in
+                "StoreKit still exposes transactions after cleanup: \(remaining ?? [:])"
+            },
+            until: { await self.remainingTransactions() },
+            condition: { $0.isEmpty }
+        )
+    }
+
+    private func deleteSessionTransactions() throws {
+        for transaction in self.allTransactions() where transaction.autoRenewingEnabled {
+            try self.disableAutoRenewForTransaction(identifier: transaction.identifier)
         }
+
+        // A bulk clear alone can leave purchases visible in Transaction.all.
+        for transaction in self.allTransactions() {
+            try self.deleteTransaction(identifier: transaction.identifier)
+        }
+        // swiftlint:disable:next direct_storekit_clear_transactions
+        self.clearTransactions()
+    }
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    private func remainingTransactions() async -> [String: [String]] {
+        let history = await StoreKit.Transaction.all.extractValues()
+        let unfinished = await StoreKit.Transaction.unfinished.extractValues()
+        let entitlements = await StoreKit.Transaction.currentEntitlements.extractValues()
+        let queue = SKPaymentQueue.default().transactions
+
+        return [
+            "Transaction.all": history.map { String($0.underlyingTransaction.id) },
+            "Transaction.unfinished": unfinished.map { String($0.underlyingTransaction.id) },
+            "Transaction.currentEntitlements": entitlements.map { String($0.underlyingTransaction.id) },
+            "SKTestSession": self.allTransactions().map { String($0.identifier) },
+            "SKPaymentQueue": queue.map { $0.transactionIdentifier ?? $0.payment.productIdentifier }
+        ].filter { !$0.value.isEmpty }
     }
 
 }
@@ -89,7 +125,7 @@ class BackendStoreKitPreflightTests: TestCase {
         let session = try SKTestSession(configurationFileNamed: Constants.storeKitConfigFileName)
         session.resetToDefaultState()
         session.disableDialogs = true
-        session.clearTransactions()
+        try await session.clearTransactionsAndWait()
 
         let productID = BaseStoreKitIntegrationTests.monthlyNoIntroProductID
         let products = try await Product.products(for: [productID])
@@ -308,6 +344,30 @@ extension BaseStoreKitIntegrationTests {
             Logger.info(TestMessage.made_purchase(transaction: transaction, file: file, line: line))
         }
         return data
+    }
+
+    func forceRenewalAndWait(
+        productIdentifier: String,
+        originalTransactionID: UInt,
+        file: FileString = #file,
+        line: UInt = #line
+    ) async throws -> SKTestTransaction {
+        let existingIDs = Set(self.testSession.allTransactions().map(\.identifier))
+        try self.testSession.forceRenewalOfSubscription(productIdentifier: productIdentifier)
+        return try await pollUnwrap(
+            file: file,
+            line: line,
+            timeout: .seconds(10),
+            description: "StoreKit did not create the expected renewal transaction"
+        ) {
+            await MainActor.run {
+                self.testSession.allTransactions().first {
+                    !existingIDs.contains($0.identifier)
+                        && $0.originalTransactionIdentifier == originalTransactionID
+                        && $0.productIdentifier == productIdentifier
+                }
+            }
+        }
     }
 
     func expireSubscription(_ entitlement: EntitlementInfo) async throws {

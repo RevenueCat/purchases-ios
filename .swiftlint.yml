@@ -37,6 +37,14 @@ disabled_rules:
   - static_over_final_class
 
 custom_rules:
+  direct_storekit_clear_transactions:
+    name: "Use the shared StoreKit cleanup helper"
+    included: 'Tests/BackendIntegrationTests/.*\.swift'
+    regex: '\bclearTransactions\s*\(\s*\)'
+    excluded_match_kinds: [comment, doccomment, doccomment.field, string]
+    message: "Use try await session.clearTransactionsAndWait() to wait for StoreKit cleanup to complete."
+    severity: error
+
   xctestcase_superclass:
     included: ".*\\.swift"
     excluded:

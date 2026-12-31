@@ -1,5 +1,5 @@
 # Tests for the custom SwiftLint rules in .swiftlint.yml.
-# Each Fixtures/<rule_id>.swift.fixture is linted as Sources/<rule_id>.swift. Every line ending in
+# Each fixture defaults to Sources/ unless placed under Fixtures/Tests/. Every line ending in
 # `// violation` must be reported by that rule, and no other line may be.
 # Run with: ruby Tests/SwiftLintCustomRules/swiftlint_custom_rules_test.rb
 
@@ -16,7 +16,7 @@ class SwiftLintCustomRulesTest < Minitest::Test
   VIOLATION_MARKER = '// violation'
   SWIFTLINT_EXIT_CODES = [0, 2].freeze # 2 means violations were found
 
-  Dir.glob(File.join(FIXTURES_DIR, '*.swift.fixture')).sort.each do |fixture|
+  Dir.glob(File.join(FIXTURES_DIR, '**', '*.swift.fixture')).sort.each do |fixture|
     rule_id = File.basename(fixture, '.swift.fixture')
 
     define_method("test_#{rule_id}") do
@@ -39,8 +39,9 @@ class SwiftLintCustomRulesTest < Minitest::Test
 
   def reported_lines(fixture, rule_id)
     Dir.mktmpdir do |dir|
-      file = File.join('Sources', "#{rule_id}.swift")
-      FileUtils.mkdir_p(File.join(dir, 'Sources'))
+      relative = fixture.delete_prefix("#{FIXTURES_DIR}/").delete_suffix('.fixture')
+      file = relative.start_with?('Tests/') ? relative : File.join('Sources', relative)
+      FileUtils.mkdir_p(File.dirname(File.join(dir, file)))
       FileUtils.cp(fixture, File.join(dir, file))
       File.write(File.join(dir, 'swiftlint-baseline.json'), '[]')
 

@@ -46,7 +46,7 @@ class StoreKit2ObserverModeIntegrationTests: StoreKit1ObserverModeIntegrationTes
 
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
     func testObservingTransactionUnlocksEntitlement() async throws {
-        await self.deleteAllTransactions(session: self.testSession)
+        try await self.testSession.clearTransactionsAndWait()
 
         let result = try await self.manager.purchaseProductFromStoreKit2()
         let transaction = try XCTUnwrap(result.verificationResult?.underlyingTransaction)
@@ -61,13 +61,25 @@ class StoreKit2ObserverModeIntegrationTests: StoreKit1ObserverModeIntegrationTes
 
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
     func testRenewalsPostReceipt() async throws {
-        // forceRenewalOfSubscription doesn't work well, so we use this instead
-        setShortestTestSessionTimeRate(self.testSession)
-
+        // Slow automatic renewals so we can force and verify a single renewal.
+        self.setLongestTestSessionTimeRate(self.testSession)
         let productID = Self.group3MonthlyNoTrialProductID
+        let result = try await self.manager.purchaseProductFromStoreKit2(productIdentifier: productID)
+        let original = try XCTUnwrap(result.verificationResult?.underlyingTransaction)
 
-        try await self.manager.purchaseProductFromStoreKit2(productIdentifier: productID)
+        // When forced immediately, StoreKit can create a renewal that the SDK never observes.
+        // Separate the purchase dates as in the offline renewal test.
+        try await Task.sleep(for: .seconds(1))
+        self.logger.clearMessages()
+        let renewal = try await self.forceRenewalAndWait(
+            productIdentifier: productID,
+            originalTransactionID: UInt(original.id)
+        )
 
+        try await self.logger.verifyMessageIsEventuallyLogged(
+            "TransactionPoster: handling transaction '\(renewal.identifier)' for product '\(productID)'",
+            timeout: .seconds(10)
+        )
         try await self.verifyReceiptIsEventuallyPosted(timeout: .seconds(30))
     }
 

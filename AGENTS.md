@@ -170,8 +170,6 @@ When adding or moving tests, verify that each concrete class and method runs in 
 ### StoreKit tests
 
 - Follow the [StoreKit test reliability guide](Contributing/STOREKIT_TESTING.md) when writing, running, debugging or reviewing StoreKit tests.
-- Treat SK1 and SK2 as separate synchronization models unless a helper genuinely supports both lifecycles.
-- For OS-specific failures, particularly on iOS 27, first check `AvailabilityChecks` in `Tests/StoreKitUnitTests/TestHelpers/AvailabilityChecks.swift`. Reuse an existing named condition instead of adding inline version checks; add a new centralized condition only after proving the failure is platform-specific.
 
 ### Performance tests
 

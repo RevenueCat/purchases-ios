@@ -601,7 +601,7 @@ class StoreKit1IntegrationTests: BaseStoreKitIntegrationTests {
         _ = try await self.purchases.logIn(userID1)
         try await self.purchaseMonthlyOffering()
 
-        testSession.clearTransactions()
+        try await self.testSession.clearTransactionsAndWait()
 
         let (identifiedCustomerInfo, _) = try await self.purchases.logIn(userID2)
         self.assertNoPurchases(identifiedCustomerInfo)
@@ -1259,22 +1259,12 @@ private extension StoreKit1IntegrationTests {
 
         try require(file: file, line: line, self.testSession.timeRate).to(equal(.automaticRenewalSuppression))
         self.logger.clearMessages()
-        let existingIDs = Set(self.testSession.allTransactions().map(\.identifier))
-        try self.testSession.forceRenewalOfSubscription(productIdentifier: original.productIdentifier)
-        let renewal = try await pollUnwrap(
+        let renewal = try await self.forceRenewalAndWait(
+            productIdentifier: original.productIdentifier,
+            originalTransactionID: originalID,
             file: file,
-            line: line,
-            timeout: .seconds(10),
-            description: "StoreKit did not create the expected renewal transaction"
-        ) {
-            await MainActor.run {
-                self.testSession.allTransactions().first {
-                    !existingIDs.contains($0.identifier)
-                        && $0.originalTransactionIdentifier == originalID
-                        && $0.productIdentifier == original.productIdentifier
-                }
-            }
-        }
+            line: line
+        )
 
         try await self.verifyRenewalReceiptPost(renewal, appUserID: userID2, file: file, line: line)
 

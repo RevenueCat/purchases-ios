@@ -46,6 +46,8 @@ Use `renewal.identifier` from the successful poll. The original ID can match mul
 
 ## Verify the next step
 
+SK1 and SK2 deliver transactions differently. Use separate synchronization helpers unless a shared helper handles both lifecycles.
+
 | What must happen? | What to check |
 | --- | --- |
 | StoreKit delivers the renewal | Start listening before the trigger. Match the renewal in the SK1 payment queue callback or SK2 `Transaction.updates`. |
@@ -61,10 +63,12 @@ In [SK2 observer mode](../Tests/BackendIntegrationTests/StoreKitObserverModeInte
 
 ## Setup, cleanup and validation
 
+- [`BaseStoreKitIntegrationTests`](../Tests/BackendIntegrationTests/BaseStoreKitIntegrationTests.swift) clears transactions during setup and teardown. Most tests need no extra cleanup. If a backend integration test needs an explicit reset, always use `try await session.clearTransactionsAndWait()` instead of `SKTestSession.clearTransactions()`. The platform call can return while transactions are still visible to SK1 or SK2.
 - Establish the required StoreKit state before configuring `Purchases`. Configuration starts observers immediately.
 - Before going offline, [wait for pending customer info requests](../Tests/BackendIntegrationTests/OfflineStoreKitIntegrationTests.swift) so an offline read cannot join an online request.
 - Prefer existing helpers in [`StoreKitTestHelpers.swift`](../Tests/StoreKitUnitTests/TestHelpers/StoreKitTestHelpers.swift) over custom polling. Use `verifyUnfinishedTransaction(withId:)` only when the state has settled and you expect exactly one unfinished transaction. It checks a single snapshot.
 - For test-owned SK2 transactions, use `waitUntilUnfinishedTransactions(matching:)` to wait for the ID to appear in `Transaction.unfinished`. Finish the transaction, then wait for the same ID to disappear. An initially empty result can precede delivery. Let the SDK finish transactions it owns.
 - On failure, identify the last observed step and the expected IDs.
+- For OS-specific failures, especially on iOS 27, check [`AvailabilityChecks`](../Tests/StoreKitUnitTests/TestHelpers/AvailabilityChecks.swift) first. Reuse a named condition instead of an inline version check. Add a new condition there only after confirming the failure is platform-specific.
 - Keep StoreKit preflight enabled because disabling it can produce invalid environments and unrelated timeouts.
 - Verify both SK1 and SK2 variants of shared tests with retries disabled. Report first attempts and distinguish setup failures from test failures.
