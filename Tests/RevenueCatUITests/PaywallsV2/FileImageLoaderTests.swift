@@ -422,9 +422,7 @@ final class FileImageLoaderTests: TestCase {
     }
 
     private static func heicData() throws -> Data {
-        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Resources")
-        return try Data(contentsOf: resources.appendingPathComponent("header.heic"))
+        return try Data(contentsOf: Bundle.revenueCatUITestResources.appendingPathComponent("header.heic"))
     }
 
     private static func makeLocalURL(filename: String) -> URL {

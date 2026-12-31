@@ -33,19 +33,10 @@
             default = "YES">
          </TestPlanReference>
          <TestPlanReference
-            reference = "container:Tests/RevenueCatUITests/TestPlans/CI-Snapshots.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
-            reference = "container:Tests/RevenueCatUITests/TestPlans/CI-RevenueCatUI.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
             reference = "container:Tests/RevenueCatUITests/TestPlans/RevenueCatUI-UnitTests.xctestplan">
          </TestPlanReference>
          <TestPlanReference
             reference = "container:Tests/RevenueCatUITests/TestPlans/Paywall-Screenshots.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
-            reference = "container:Tests/RevenueCatUITests/TestPlans/CI-V1-Snapshots.xctestplan">
          </TestPlanReference>
       </TestPlans>
       <Testables>

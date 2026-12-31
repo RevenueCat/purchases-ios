@@ -87,6 +87,10 @@ def xcodeproj_messages
   added_swift_files = sdk_files(git.added_files)
     .select { |file| relevant_swift_file?(file) }
     .map { |file| normalize_path(file) }
+    .reject do |file|
+      # Tuist discovers UI tests. The legacy UnitTests target also compiles the cache tests.
+      file.start_with?('Tests/RevenueCatUITests/') && !file.start_with?('Tests/RevenueCatUITests/Cache/')
+    end
 
   deleted_swift_files = sdk_files(git.deleted_files)
     .select { |file| relevant_swift_file?(file) }

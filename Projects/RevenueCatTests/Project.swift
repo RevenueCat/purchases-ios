@@ -334,12 +334,27 @@ let project = Project(
             sources: [
                 "../../Tests/RevenueCatUITests/**/*.swift"
             ],
+            resources: [
+                "../../Tests/RevenueCatUITests/Resources/*.heic"
+            ],
             dependencies: [
                 .revenueCatUI,
                 .nimble,
                 .snapshotTesting,
                 .ohHTTPStubsSwift
             ],
+            metadata: .metadata(tags: ["RevenueCatTests"])
+        ),
+
+        .target(
+            name: "PurchasesUIServiceIntegrationTests",
+            destinations: .iOS,
+            product: .unitTests,
+            bundleId: "com.revenuecat.PurchasesUIServiceIntegrationTests",
+            deploymentTargets: .iOS("15.0"),
+            infoPlist: .default,
+            sources: ["../../Tests/PurchasesUIServiceIntegrationTests/**/*.swift"],
+            dependencies: [.revenueCat, .revenueCatUI],
             metadata: .metadata(tags: ["RevenueCatTests"])
         ),
 
@@ -452,10 +467,24 @@ let project = Project(
             name: "RevenueCatUITests",
             shared: true,
             buildAction: .buildAction(targets: ["RevenueCatUITests"]),
-            testAction: .targets([
-                .testableTarget(target: .init(stringLiteral: "RevenueCatUITests"))
+            testAction: .testPlans([
+                .relativeToRoot("Tests/RevenueCatUITests/TestPlans/CI-RevenueCatUI.xctestplan"),
+                .relativeToRoot("Tests/RevenueCatUITests/TestPlans/CI-Snapshots.xctestplan"),
+                .relativeToRoot("Tests/RevenueCatUITests/TestPlans/CI-V1-Snapshots.xctestplan")
             ]),
             runAction: .runAction(configuration: "Debug")
+        ),
+
+        .scheme(
+            name: "RevenueCatUI-Stripped",
+            shared: true,
+            buildAction: .buildAction(targets: ["PurchasesUIServiceIntegrationTests"]),
+            testAction: .targets(
+                ["PurchasesUIServiceIntegrationTests"],
+                configuration: "Release",
+                attachDebugger: false,
+                options: .options(coverage: false)
+            )
         ),
 
         .scheme(

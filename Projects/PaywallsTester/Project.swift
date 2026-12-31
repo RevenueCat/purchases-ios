@@ -87,6 +87,7 @@ let schemes: [Scheme] = [
         name: "PaywallsTester - Live Config",
         shared: true,
         buildAction: .buildAction(targets: ["PaywallsTester"]),
+        testAction: Environment.includeTestDependencies ? .targets(["PaywallsTesterTests"]) : nil,
         runAction: .runAction(
             configuration: "Debug",
             executable: "PaywallsTester"
@@ -145,10 +146,30 @@ if hasCustomStoreKit {
     additionalFiles.append("../../Tests/TestingApps/PaywallsTester/PaywallsTester/PaywallsTester.storekit")
 }
 
+let previewPackages: [Package] = Environment.includeTestDependencies ? [
+    .package(url: "https://github.com/EmergeTools/SnapshotPreviews", .exact("0.10.24"))
+] : []
+
+let previewTests: [Target] = Environment.includeTestDependencies ? [
+    .target(
+        name: "PaywallsTesterTests",
+        destinations: .iOS,
+        product: .unitTests,
+        bundleId: "com.revenuecat.PaywallsTesterTests",
+        deploymentTargets: .iOS("15.0"),
+        infoPlist: .default,
+        sources: ["../../Tests/TestingApps/PaywallsTester/PaywallsTesterTests/**/*.swift"],
+        dependencies: [
+            .target(name: "PaywallsTester"),
+            .package(product: "SnapshottingTests", type: .runtime)
+        ]
+    )
+] : []
+
 let project = Project(
     name: "PaywallsTester",
     organizationName: .revenueCatOrgName,
-    packages: .projectPackages,
+    packages: .projectPackages + previewPackages,
     settings: .appProject,
     targets: [
         .target(
@@ -162,7 +183,8 @@ let project = Project(
                 "../../Tests/TestingApps/PaywallsTester/PaywallsTester/**/*.swift"
             ],
             resources: [
-                "../../Tests/TestingApps/PaywallsTester/PaywallsTester/**/*.xcassets"
+                "../../Tests/TestingApps/PaywallsTester/PaywallsTester/**/*.xcassets",
+                "../../Tests/TestingApps/PaywallsTester/PaywallsTester/*.lproj/*.strings"
             ],
             entitlements: .file(
                 path: "../../Tests/TestingApps/PaywallsTester/PaywallsTester/PaywallsTester.entitlements"
@@ -172,7 +194,10 @@ let project = Project(
                 .revenueCatUI,
                 .storeKit
             ],
-            settings: .appTarget(including: ([:] as SettingsDictionary).appendingTuistSwiftConditions())
+            settings: .appTarget(including: ([
+                "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+                "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor"
+            ] as SettingsDictionary).appendingTuistSwiftConditions())
         ),
         .target(
             name: "PaywallsTesterMacOSUITests",
@@ -188,7 +213,7 @@ let project = Project(
                 .target(name: "PaywallsTester")
             ]
         )
-    ],
+    ] + previewTests,
     schemes: schemes,
     additionalFiles: additionalFiles
 )

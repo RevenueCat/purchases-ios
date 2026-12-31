@@ -717,7 +717,7 @@ platform :ios do
     ENV['TEST_RUNNER_EMERGE_IS_RUNNING_FOR_SNAPSHOTS'] = '1'
     begin
       scan(
-        workspace: "Tests/TestingApps/PaywallsTester/PaywallsTester.xcworkspace",
+        workspace: "RevenueCat-Tuist.xcworkspace",
         disable_package_automatic_updates: true,
         scheme: "PaywallsTester - Live Config",
         destination: "platform=#{platform},name=#{destination}",
@@ -801,8 +801,8 @@ platform :ios do
     sdk = ENV['BUILD_SDK'] || 'iphonesimulator'
     begin
       xcodebuild(
-        workspace: 'RevenueCat.xcworkspace',
-        scheme: 'RevenueCatUI',
+        workspace: 'RevenueCat-Tuist.xcworkspace',
+        scheme: 'RevenueCatUITests',
         destination: "platform=" + platform + ",name=" + destination,
         sdk: sdk,
         result_bundle_path: 'fastlane/test_output/v1-snapshots.xcresult',
@@ -1057,12 +1057,9 @@ platform :ios do
                                (sdk == 'watchsimulator' ? 'never' : nil)
     xcargs += " -collect-test-diagnostics #{collect_test_diagnostics}" if collect_test_diagnostics
     begin
-      # See https://forums.swift.org/t/i-made-a-little-spm-package-that-uses-uikit-how-can-i-run-tests-from-command-line/50399/2
-      # Use xcodebuild because scan doesn't properly detect the SPM scheme. The hosted
-      # pass runs the Tuist-only RevenueCatUIHostedTests target inside UnitTestsHostApp.
       xcodebuild(
-        workspace: hosted ? 'RevenueCat-Tuist.xcworkspace' : 'RevenueCat.xcworkspace',
-        scheme: hosted ? 'RevenueCatUIHostedTests' : 'RevenueCatUI',
+        workspace: 'RevenueCat-Tuist.xcworkspace',
+        scheme: hosted ? 'RevenueCatUIHostedTests' : 'RevenueCatUITests',
         destination: platform == 'macOS' ? "platform=macOS" : "platform=" + platform + ",name=" + destination,
         sdk: sdk,
         result_bundle_path: "fastlane/test_output/#{output_name}.xcresult",
@@ -1084,7 +1081,7 @@ platform :ios do
     sdk = ENV['BUILD_SDK'] || 'iphonesimulator'
 
     xcodebuild(
-      workspace: 'RevenueCat.xcworkspace',
+      workspace: 'RevenueCat-Tuist.xcworkspace',
       scheme: 'RevenueCatUI-Stripped',
       destination: "platform=" + platform + ",name=" + destination,
       sdk: sdk,

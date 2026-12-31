@@ -10,6 +10,8 @@
   ],
   "defaultOptions" : {
     "codeCoverage" : false,
+    "language" : "en-US",
+    "region" : "US",
     "environmentVariableEntries" : [
       {
         "key" : "CIRCLECI_TESTS_GENERATE_REVENUECAT_UI_SNAPSHOTS",
@@ -35,8 +37,8 @@
         "Template7ViewTests"
       ],
       "target" : {
-        "containerPath" : "container:",
-        "identifier" : "RevenueCatUITests",
+        "containerPath" : "container:RevenueCatTests.xcodeproj",
+        "identifier" : "DCED8DA0624BC76A6B41260E",
         "name" : "RevenueCatUITests"
       }
     }

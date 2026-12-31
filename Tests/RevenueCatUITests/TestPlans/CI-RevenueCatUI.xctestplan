@@ -10,6 +10,8 @@
   ],
   "defaultOptions" : {
     "codeCoverage" : false,
+    "language" : "en-US",
+    "region" : "US",
     "maximumTestExecutionTimeAllowance" : 180,
     "maximumTestRepetitions" : 3,
     "testRepetitionMode" : "retryOnFailure",
@@ -30,8 +32,8 @@
         "Template7ViewTests"
       ],
       "target" : {
-        "containerPath" : "container:",
-        "identifier" : "RevenueCatUITests",
+        "containerPath" : "container:RevenueCatTests.xcodeproj",
+        "identifier" : "DCED8DA0624BC76A6B41260E",
         "name" : "RevenueCatUITests"
       }
     }

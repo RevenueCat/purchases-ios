@@ -4,6 +4,7 @@ import ProjectDescriptionHelpers
 let project = Project(
     name: "RevenueCatUI",
     organizationName: .revenueCatOrgName,
+    options: .options(disableBundleAccessors: true, disableSynthesizedResourceAccessors: true),
     packages: .projectPackages,
     settings: .framework,
     targets: [
@@ -16,6 +17,11 @@ let project = Project(
             infoPlist: .default,
             sources: [
                 "../../RevenueCatUI/**/*.swift"
+            ],
+            resources: [
+                "../../RevenueCatUI/Resources/*.lproj/*.strings",
+                "../../RevenueCatUI/Resources/icons.xcassets",
+                "../../RevenueCatUI/Resources/Media.xcassets"
             ],
             dependencies: [
                 .revenueCat

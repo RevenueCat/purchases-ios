@@ -345,12 +345,7 @@ private extension VideoComponentViewTests {
     /// A bundled test image, resolved the same way as `PaywallData.withLocalImages`.
     /// Only the dimensions in the thumbnail source affect layout, so any image works.
     static func localThumbnailURL() -> URL {
-        #if SWIFT_PACKAGE
-        let resourcePath = Bundle.module.resourcePath ?? Bundle.module.bundlePath
-        #else
-        let resourcePath = Bundle.revenueCatUI.resourcePath ?? Bundle.revenueCatUI.bundlePath
-        #endif
-        return URL(fileURLWithPath: resourcePath).appendingPathComponent("header.heic")
+        return Bundle.revenueCatUITestResources.appendingPathComponent("header.heic")
     }
 
     static func makeVideoComponentView(

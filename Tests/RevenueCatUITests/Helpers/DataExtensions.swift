@@ -11,6 +11,19 @@ import Foundation
 
 // MARK: - Extensions
 
+extension Bundle {
+
+    static var revenueCatUITestResources: URL {
+        #if SWIFT_PACKAGE
+        let bundle = Bundle.module
+        #else
+        let bundle = Bundle(for: TestCase.self)
+        #endif
+        return bundle.resourceURL ?? bundle.bundleURL
+    }
+
+}
+
 extension Offering {
 
     var withLocalImages: Offering {
@@ -78,11 +91,7 @@ extension PaywallData {
 
     var withLocalImages: Self {
         var copy = self
-        #if SWIFT_PACKAGE
-        copy.assetBaseURL = URL(fileURLWithPath: Bundle.module.resourcePath ?? Bundle.module.bundlePath)
-        #else
-        copy.assetBaseURL = URL(fileURLWithPath: Bundle.revenueCatUI.resourcePath ?? Bundle.revenueCatUI.bundlePath)
-        #endif
+        copy.assetBaseURL = Bundle.revenueCatUITestResources
         copy.config.images = .init(header: "header.heic",
                                    background: "background.heic",
                                    icon: "header.heic")

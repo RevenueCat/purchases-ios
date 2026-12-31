@@ -19,6 +19,26 @@ class DangerfileTest < Minitest::Test
     def diff_for_file(file) = Diff.new(@patches.fetch(file))
   end
 
+  def test_legacy_project_skips_new_ui_tests_but_checks_shared_sources_and_stale_references
+    harness = Harness.new({})
+    def harness.added_files
+      %w[
+        ios/Tests/RevenueCatUITests/RevenueCatUIResourceTests.swift
+        ios/Tests/RevenueCatUITests/Cache/NewCacheTests.swift
+        ios/RevenueCatUI/NewView.swift
+      ]
+    end
+    def harness.deleted_files = ['ios/Tests/RevenueCatUITests/DeletedTests.swift']
+    def harness.project_swift_file_paths(_) = Set['Tests/RevenueCatUITests/DeletedTests.swift']
+
+    failures, = harness.xcodeproj_messages
+    message = failures.join
+    refute_includes message, 'RevenueCatUIResourceTests.swift'
+    assert_includes message, 'NewCacheTests.swift'
+    assert_includes message, 'NewView.swift'
+    assert_includes message, 'DeletedTests.swift'
+  end
+
   def test_warns_once_per_file_for_direct_calls_that_ignore_the_new_value
     warnings = Harness.new(
       'ios/RevenueCatUI/Inputs.swift' => <<~DIFF,
