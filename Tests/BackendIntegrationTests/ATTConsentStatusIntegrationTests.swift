@@ -17,7 +17,6 @@ import XCTest
 
 class ATTConsentStatusIntegrationTests: BaseStoreKitIntegrationTests {
 
-    private var attribution: Attribution!
     private var userID: String!
     private let syncedAttributes: Atomic<[(userID: String, attributes: [String: String])]> = .init([])
 
@@ -27,9 +26,7 @@ class ATTConsentStatusIntegrationTests: BaseStoreKitIntegrationTests {
     override func configurePurchases() {
         super.configurePurchases()
 
-        self.attribution = Purchases.shared.attribution
-        self.attribution.delegate = self
-
+        Purchases.shared.attribution.delegate = self
         self.userID = Purchases.shared.appUserID
     }
 

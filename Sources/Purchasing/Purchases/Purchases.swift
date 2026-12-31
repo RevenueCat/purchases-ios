@@ -327,6 +327,11 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
     private let trialOrIntroPriceEligibilityChecker: CachingTrialOrIntroPriceEligibilityChecker
     private let purchasedProductsFetcher: PurchasedProductsFetcherType?
     private let purchasesOrchestrator: PurchasesOrchestrator
+
+    #if DEBUG
+    private(set) var trackedDependencies: [WeakBox<AnyObject>] = []
+    #endif
+
     private let transactionMetadataSyncHelper: TransactionMetadataSyncHelper
     private let receiptFetcher: ReceiptFetcher
     private let requestFetcher: StoreKitRequestFetcher
@@ -946,6 +951,12 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
                   multiSeatSheetsHelper: multiSeatSheetsHelper
         )
 
+        #if DEBUG
+        if ProcessInfo.isRunningIntegrationTests {
+            // CustomerInfoManager can post unfinished transactions after the orchestrator deallocates.
+            self.trackedDependencies = [WeakBox(purchasesOrchestrator), WeakBox(transactionPoster)]
+        }
+        #endif
     }
 
     // swiftlint:disable:next function_body_length

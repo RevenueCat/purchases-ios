@@ -19,7 +19,7 @@ import XCTest
 // swiftlint:disable:next type_name
 class SubscriberAttributesManagerIntegrationTests: BaseStoreKitIntegrationTests {
 
-    private var attribution: Attribution!
+    private var attribution: Attribution { Purchases.shared.attribution }
     private var userID: String!
     private var syncedAttributes: [(userID: String, attributes: [String: String])] = []
 
@@ -30,7 +30,6 @@ class SubscriberAttributesManagerIntegrationTests: BaseStoreKitIntegrationTests 
     override func setUp() {
         super.setUp()
 
-        self.attribution = Purchases.shared.attribution
         self.attribution.delegate = self
 
         self.userID = Purchases.shared.appUserID

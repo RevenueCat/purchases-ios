@@ -51,7 +51,8 @@ class BaseBackendIntegrationTests: TestCase {
 
     private var mainThreadMonitor: MainThreadMonitor!
     private let eligibilityWarmups = EligibilityWarmupTracker()
-    private let purchasesInstances: Atomic<[WeakBox<Purchases>]> = .init([])
+
+    private let trackedInstances: Atomic<[[WeakBox<AnyObject>]]> = .init([])
 
     private nonisolated let _enableReceiptFetchRetry: Atomic<Bool> = true
     private nonisolated let _forceServerErrorStrategy: Atomic<ForceServerErrorStrategy?> = nil
@@ -143,7 +144,7 @@ class BaseBackendIntegrationTests: TestCase {
             self.eligibilityWarmups.uninstall()
         }
         await self.createPurchases()
-        self.verifyPurchasesDoesNotLeak()
+        self.registerTeardownChecks()
     }
 
     override func tearDown() {
@@ -244,16 +245,19 @@ private extension BaseBackendIntegrationTests {
     func createPurchases() async {
         self.purchasesDelegate = TestPurchaseDelegate()
         self.configurePurchases()
-        self.purchasesInstances.modify { $0.append(WeakBox(Purchases.shared)) }
+        let purchases = Purchases.shared
+        self.trackedInstances.modify {
+            $0.append([WeakBox<AnyObject>(purchases)] + purchases.trackedDependencies)
+        }
         self.simulateForegroundingApp()
 
-        Purchases.shared.delegate = self.purchasesDelegate
+        purchases.delegate = self.purchasesDelegate
 
         await self.waitForAnonymousUser()
     }
 
     // XCTest may synchronously wait for teardown while the interrupted test holds the main actor.
-    nonisolated func verifyPurchasesDoesNotLeak() {
+    nonisolated func registerTeardownChecks() {
         // See `addTeardownBlock` docs:
         // - These run *before* `tearDown`.
         // - They run in LIFO order, so the leak check below runs first.
@@ -280,11 +284,22 @@ private extension BaseBackendIntegrationTests {
         self.addTeardownBlock {
             Purchases.clearSingleton()
 
-            // Note: this captures the boolean to avoid race conditions when Nimble tries
-            // to print `purchases` while it's being deallocated.
-            try await asyncWait(description: "Purchases has leaked") {
-                self.purchasesInstances.value.allSatisfy { $0.value == nil }
-            }
+            // Check every instance, including those replaced by resetSingleton() during the test.
+            // If all four SK1 receipt fetch attempts miss the purchase, retry delays alone add 20 seconds.
+            try await asyncWait(
+                timeout: .seconds(60),
+                description: { remaining in
+                    "Still alive after clearing Purchases: \(remaining ?? [])"
+                },
+                until: {
+                    self.trackedInstances.value.enumerated().flatMap { index, objects in
+                        objects.compactMap { object in
+                            object.value.map { "\(type(of: $0)) #\(index)" }
+                        }
+                    }
+                },
+                condition: { $0.isEmpty }
+            )
         }
     }
 
