@@ -186,7 +186,7 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
         let purchase = try await self.purchaseMonthlyProduct(allowOfflineEntitlements: true)
         let transaction = try XCTUnwrap(purchase.transaction)
 
-        let transactionIdentifier = try await self.waitForUnfinishedTransactionIdentifier(for: transaction)
+        let pending = try await self.waitForUnfinishedTransaction(for: transaction)
         self.verifySpecificTransactionWasNotFinished(transaction)
 
         // 2. "Re-open" the app after the server is back
@@ -204,15 +204,7 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
         }
 
         // 4. Ensure transaction is eventually finished
-        try await self.verifyTransactionWasFinished(transaction, count: nil)
-        try await self.waitUntilUnfinishedTransactions(
-            matching: { unfinishedTransactions in
-                !unfinishedTransactions.contains {
-                    String($0.underlyingTransaction.id) == transactionIdentifier
-                }
-            },
-            description: "Recovered transaction is still unfinished"
-        )
+        try await self.verifyRecoveredTransactionWasFinished(pending)
 
         // 5. Restart app again
         try self.purchases.invalidateCustomerInfoCache()
@@ -386,8 +378,8 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
 
         let transaction = try XCTUnwrap(result.transaction)
 
-        let expectedIdentifier = try await self.waitForUnfinishedTransactionIdentifier(for: transaction)
-        expect(transaction.transactionIdentifier) == expectedIdentifier
+        let pending = try await self.waitForUnfinishedTransaction(for: transaction)
+        expect(transaction.transactionIdentifier) == String(pending.id)
 
         // Add 1s delay to ensure the renewal transaction has a later purchase date than the original one
         try await Task.sleep(for: .seconds(1))
@@ -565,6 +557,7 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
         let resultData = try await self.purchaseMonthlyProduct(allowOfflineEntitlements: true)
 
         let transaction = try XCTUnwrap(resultData.transaction)
+        let pending = try await self.waitForUnfinishedTransaction(for: transaction)
         self.verifySpecificTransactionWasNotFinished(transaction)
 
         // 2. Server is back
@@ -574,8 +567,8 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
         let info1 = try await self.purchases.customerInfo()
         try await self.verifyEntitlementWentThrough(info1)
 
-        // 4. Ensure transaction is finished
-        try await self.verifyTransactionWasFinished(transaction)
+        // 4. Ensure the transaction is finished
+        try await self.verifyRecoveredTransactionWasFinished(pending)
 
         // 5. Restart app
         try self.purchases.invalidateCustomerInfoCache()
@@ -608,6 +601,8 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
         } catch {}
 
         let transaction = try XCTUnwrap(subscriptionPurchaseData.transaction)
+        let subscription = try await self.waitForUnfinishedTransaction(for: transaction)
+        let consumable = try await self.waitForUnfinishedTransaction(productIdentifier: Self.consumable10Coins)
         self.verifySpecificTransactionWasNotFinished(transaction)
 
         // 2. Server is back
@@ -624,12 +619,8 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
         expect(info.nonSubscriptions.onlyElement?.productIdentifier) == Self.consumable10Coins
 
         // 6. Ensure transactions are finished
-        if Self.storeKitVersion == .storeKit2 {
-            try await self.verifyAnyTransactionIsEventuallyFinished(count: 2)
-        }
-        try await self.verifyTransactionWasFinished(transaction)
-        let expectedCount = Self.storeKitVersion == .storeKit1 ? nil : 1
-        try await self.verifyTransactionWasFinishedForProductIdentifier(Self.consumable10Coins, count: expectedCount)
+        try await self.verifyRecoveredTransactionWasFinished(subscription)
+        try await self.verifyRecoveredTransactionWasFinished(consumable)
     }
 
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
@@ -647,6 +638,7 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
 
         // Verify offline purchase succeeded but transaction wasn't finished
         self.verifyCustomerInfoWasComputedOffline(customerInfo: purchaseData.customerInfo)
+        let pending = try await self.waitForUnfinishedTransaction(for: transaction)
         self.verifySpecificTransactionWasNotFinished(transaction)
 
         // 3. Clear logs before server comes back to isolate the re-post logs
@@ -665,7 +657,7 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
             level: .verbose
         )
 
-        let transactionId = try XCTUnwrap(self.storeKitIdentifier(for: transaction))
+        let transactionId = String(pending.id)
         let offeringId = NSRegularExpression.escapedPattern(for: package.presentedOfferingContext.offeringIdentifier)
         let regex = "Enqueing network operation 'PostReceiptDataOperation' with cache key: "
             + ".*-\(offeringId)-\\n--false.*-\(transactionId)'"
@@ -673,7 +665,7 @@ class OfflineStoreKit1IntegrationTests: BaseOfflineStoreKitIntegrationTests {
                                            level: .verbose,
                                            expectedCount: 1)
 
-        try await self.verifyTransactionWasFinished(transaction)
+        try await self.verifyRecoveredTransactionWasFinished(pending)
         self.logger.verifyMessageWasLogged(
             "API request completed: POST '/v1/receipts'",
             level: .debug
@@ -842,40 +834,6 @@ private extension BaseOfflineStoreKitIntegrationTests {
         await task?.value
         let mapping = try XCTUnwrap(purchases.cachedProductEntitlementMapping)
         expect(mapping[Self.monthlyNoIntroProductID]) == [Self.entitlementIdentifier]
-    }
-
-    /// Returns the ID of the verified unfinished transaction matching this purchase and product.
-    /// Polls StoreKit because an SK1 transaction may initially have no identifier.
-    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    func waitForUnfinishedTransactionIdentifier(for transaction: StoreTransaction) async throws -> String {
-        var matchedIdentifier: String?
-
-        try await self.waitUntilUnfinishedTransactions(
-            matching: { @MainActor transactions in
-                let expectedIdentifier = self.storeKitIdentifier(for: transaction)
-                let match = transactions.compactMap(\.verifiedTransaction).first {
-                    String($0.id) == expectedIdentifier && $0.productID == transaction.productIdentifier
-                }
-                matchedIdentifier = match.map { String($0.id) }
-                return matchedIdentifier != nil
-            },
-            description: "Purchased transaction is not available for recovery"
-        )
-
-        return try XCTUnwrap(matchedIdentifier)
-    }
-
-    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
-    func waitForUnfinishedTransaction(productIdentifier: String) async throws {
-        try await self.waitUntilUnfinishedTransactions(
-            matching: { transactions in
-                transactions.contains {
-                    guard case let .verified(transaction) = $0 else { return false }
-                    return transaction.productID == productIdentifier
-                }
-            },
-            description: "Purchased transaction did not appear in StoreKit's unfinished queue"
-        )
     }
 
     @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)

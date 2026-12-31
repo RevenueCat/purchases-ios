@@ -417,11 +417,6 @@ extension BaseStoreKitIntegrationTests {
         return "Finishing transaction '\(transactionId)' for product '\(productId)'"
     }
 
-    static func finishingTransactionLogRegexPattern(productIdentifier: String) -> String {
-        // Regex pattern for any integer number
-        return "Finishing transaction '\\d+' for product '\(productIdentifier)'"
-    }
-
     static let finishedPostingCachedMetadataLog = "Finished syncing all cached transaction metadata"
 }
 

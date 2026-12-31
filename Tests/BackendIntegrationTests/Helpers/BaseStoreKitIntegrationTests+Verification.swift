@@ -234,21 +234,53 @@ extension BaseStoreKitIntegrationTests {
         )
     }
 
-    /// Use this method to check a transaction was finished for a specific product identifier
-    /// when you don't have access to the specific `StoreTransaction` object.
-    func verifyTransactionWasFinishedForProductIdentifier(
-        _ productIdentifier: String,
-        count: Int? = 1,
+    /// Match the live identifier because an SK1 purchase may initially have no identifier.
+    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
+    func waitForUnfinishedTransaction(for purchase: StoreTransaction) async throws -> StoreKit.Transaction {
+        try await self.waitForUnfinishedTransaction(productIdentifier: purchase.productIdentifier) {
+            String($0.id) == self.storeKitIdentifier(for: purchase)
+        }
+    }
+
+    @discardableResult
+    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
+    func waitForUnfinishedTransaction(
+        productIdentifier: String,
+        matching matches: @escaping @MainActor (StoreKit.Transaction) -> Bool = { _ in true }
+    ) async throws -> StoreKit.Transaction {
+        var match: StoreKit.Transaction?
+        try await self.waitUntilUnfinishedTransactions(
+            matching: { @MainActor transactions in
+                match = transactions.compactMap(\.verifiedTransaction).first {
+                    $0.productID == productIdentifier && matches($0)
+                }
+                return match != nil
+            },
+            description: "No unfinished transaction found for \(productIdentifier)"
+        )
+        return try XCTUnwrap(match)
+    }
+
+    /// Transaction.updates and customerInfo() can both request a finish during recovery.
+    /// Require at least one request and verify that StoreKit removed the same transaction.
+    @available(iOS 15.0, tvOS 15.0, watchOS 8.0, macOS 12.0, *)
+    func verifyRecoveredTransactionWasFinished(
+        _ transaction: StoreKit.Transaction,
         file: FileString = #file,
         line: UInt = #line
     ) async throws {
-        let expectedLogRegexPattern = Self.finishingTransactionLogRegexPattern(productIdentifier: productIdentifier)
-        try await self.logger.verifyMessageIsEventuallyLogged(
-            regexPattern: expectedLogRegexPattern,
-            level: .info,
-            expectedCount: count,
-            timeout: .seconds(5),
-            pollInterval: .milliseconds(100),
+        try await self.verifySpecificTransactionIsEventuallyFinished(
+            transactionId: String(transaction.id),
+            productId: transaction.productID,
+            count: nil,
+            file: file,
+            line: line
+        )
+        try await self.waitUntilUnfinishedTransactions(
+            matching: { transactions in
+                !transactions.contains { $0.underlyingTransaction.id == transaction.id }
+            },
+            description: "Recovered transaction \(transaction.id) is still unfinished",
             file: file,
             line: line
         )
@@ -269,22 +301,6 @@ extension BaseStoreKitIntegrationTests {
         let expectedLog = Self.finishingSpecificTransactionLog(transactionId: storeTransaction.transactionIdentifier,
                                                                productId: storeTransaction.productIdentifier)
         self.logger.verifyMessageWasNotLogged(expectedLog, file: file, line: line)
-    }
-
-    func verifyAnyTransactionIsEventuallyFinished(
-        count: Int? = nil,
-        file: FileString = #file,
-        line: UInt = #line
-    ) async throws {
-        try await self.logger.verifyMessageIsEventuallyLogged(
-            Self.finishingAnyTransactionLog,
-            level: .info,
-            expectedCount: count,
-            timeout: .seconds(5),
-            pollInterval: .milliseconds(100),
-            file: file,
-            line: line
-        )
     }
 
     func verifyCustomerInfoWasComputedOffline(
