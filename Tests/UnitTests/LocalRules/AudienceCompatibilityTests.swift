@@ -7,6 +7,7 @@ import Foundation
 @_spi(Internal) @testable import RevenueCat
 import Testing
 
+// If you rename this struct, update `scripts/sdk_fixture_alerts.mjs` and its tests.
 @Suite("Audience compatibility", .serialized)
 struct AudienceCompatibilityTests {
 

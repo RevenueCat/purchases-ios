@@ -14,6 +14,8 @@ import Testing
 
 /// Runs in-repo JSON predicate fixtures checked into
 /// `Tests/UnitTests/RulesEngine/PredicateFixtures/`.
+///
+/// If you rename this struct, update `scripts/sdk_fixture_alerts.mjs` and its tests.
 @Suite("Rules Engine Predicate Fixtures", .serialized)
 struct PredicateFixtureTests {
 
