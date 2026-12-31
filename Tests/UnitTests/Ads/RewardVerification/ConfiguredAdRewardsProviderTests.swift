@@ -107,6 +107,7 @@ final class ConfiguredAdRewardsProviderTests: TestCase {
         expect(rewards).to(beNil())
         expect(self.manager.invokedCommittedTopicAfterInFlightRefreshCount) == 0
         expect(self.manager.invokedTopicCount) == 0
+        expect(self.manager.invokedBlobDataParameters).to(beEmpty())
     }
 
     func testReturnsEntitlementDurationInSeconds() async throws {
@@ -182,14 +183,6 @@ final class ConfiguredAdRewardsProviderTests: TestCase {
         expect(rewards) == .noConfiguredReward
         expect(self.manager.invokedBlobDataParameters.last?.topic) == .adRewards
         expect(self.manager.invokedBlobDataParameters.last?.itemKey) == "default"
-    }
-
-    func testEmptyAdUnitIdentifierReturnsNilWithoutReadingConfig() async {
-        let rewards = await self.provider.rewards(forAdUnitId: "")
-
-        expect(rewards).to(beNil())
-        expect(self.manager.invokedTopicCount) == 0
-        expect(self.manager.invokedBlobDataParameters).to(beEmpty())
     }
 
     func testTemporarilyUnavailableBlobReturnsNil() async throws {
@@ -305,14 +298,6 @@ final class ConfiguredAdRewardsProviderTests: TestCase {
         let rewards = await self.provider.rewards(forAdUnitId: "ad-unit")
 
         expect(rewards) == .noConfiguredReward
-    }
-
-    func testUnavailableConfigReturnsNilRatherThanEmptyConfiguration() async {
-        self.manager.stubbedHasCommittedConfig = false
-
-        let rewards = await self.provider.rewards(forAdUnitId: "ad-unit")
-
-        expect(rewards).to(beNil())
     }
 
     private func stub(
