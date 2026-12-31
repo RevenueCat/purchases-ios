@@ -92,6 +92,7 @@ BINARY_SIZE_ANALYSIS_DEVICE = 'iPhone17,1'
 BINARY_SIZE_ANALYSIS_CONFIGURATION = 'Release'
 SENTRY_ORG_SLUG = 'revenuecat'
 SENTRY_PROJECT_SLUG = 'purchases-ios'
+SENTRY_SNAPSHOT_DIFF_THRESHOLD = 0.0001 # 0.01% of pixels
 
 CORE_TEST_WORKSPACE = 'RevenueCat-Tuist.xcworkspace'
 CORE_TEST_SCHEME = 'RevenueCatTests'
@@ -455,6 +456,7 @@ platform :ios do
         path: png,
         relative_path: filename,
         metadata: {
+          diff_threshold: SENTRY_SNAPSHOT_DIFF_THRESHOLD,
           display_name: offering_id,
           group: "Paywall Rendering Validation",
           tags: {
@@ -764,6 +766,7 @@ platform :ios do
         path: png,
         relative_path: relative_path,
         metadata: {
+          diff_threshold: SENTRY_SNAPSHOT_DIFF_THRESHOLD,
           display_name: snapshot_name,
           group: preview_provider,
           tags: {
@@ -840,6 +843,7 @@ platform :ios do
         path: png,
         relative_path: relative_path,
         metadata: {
+          diff_threshold: SENTRY_SNAPSHOT_DIFF_THRESHOLD,
           display_name: snapshot_name,
           group: test_suite,
           tags: {
