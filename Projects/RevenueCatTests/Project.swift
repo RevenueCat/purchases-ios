@@ -19,14 +19,23 @@ let project = Project(
             infoPlist: .default,
             sources: [
                 "../../Tests/UnitTests/**/*.swift",
+                "../../Tests/RevenueCatUITests/Cache/**/*.swift",
                 "../../Tests/ReceiptParserTests/Helpers/MockBundle.swift",
                 "../../Tests/StoreKitUnitTests/TestHelpers/AvailabilityChecks.swift",
                 "../../Tests/StoreKitUnitTests/TestHelpers/StoreKitTestHelpers.swift",
                 "../../Tests/StoreKitUnitTests/TestHelpers/ImageSnapshot.swift"
             ],
-            resources: ["../../Tests/UnitTests/Checkpoints/*.json"],
+            resources: [
+                "../../Tests/UnitTests/Checkpoints/*.json",
+                "../../Tests/UnitTests/Resources/receipts/*.txt",
+                "../../Tests/UnitTests/Paywalls/Components/JSON/*.json",
+                "../../Tests/UnitTests/Ads/Events/__Snapshots__/AdEventsRequestTests/*.json",
+                "../../Tests/UnitTests/Networking/Requests/__Snapshots__/DiagnosticsEventEncodingTests/*.json",
+                .folderReference(path: "../../Tests/UnitTests/Networking/Responses/Fixtures")
+            ],
             dependencies: [
                 .revenueCat,
+                .revenueCatUI,
                 .nimble,
                 .snapshotTesting,
                 .ohHTTPStubsSwift
@@ -59,16 +68,14 @@ let project = Project(
             destinations: .allPlatforms(macWithiPadDesign: true),
             product: .app,
             bundleId: "com.revenuecat.StoreKitUnitTestsHostApp",
-            deploymentTargets: .multiplatform(
-                iOS: "13.0",
-                macOS: "10.15",
-                watchOS: "6.2",
-                tvOS: "13.0",
-                visionOS: "1.0"
-            ),
+            deploymentTargets: .revenueCatInternal,
             infoPlist: .file(path: "../../Tests/UnitTestsHostApp/Info.plist"),
             sources: [
                 "../../Tests/UnitTestsHostApp/**/*.swift"
+            ],
+            resources: [
+                "../../Tests/UnitTestsHostApp/Assets.xcassets",
+                "../../Tests/StoreKitUnitTests/UnitTestsConfiguration.storekit"
             ],
             entitlements: .file(path: "../../Tests/UnitTestsHostApp/UnitTestsHostApp.entitlements"),
             dependencies: [],
@@ -362,6 +369,15 @@ let project = Project(
 
     ].addingXcodeDeploymentTargetOverrides(),
     schemes: [
+        .scheme(
+            name: "RevenueCatTests",
+            shared: true,
+            buildAction: .buildAction(targets: ["UnitTests"]),
+            testAction: .testPlans([
+                .relativeToRoot("Tests/TestPlans/CoreTests.xctestplan"),
+                .relativeToRoot("Tests/TestPlans/UnitTests.xctestplan")
+            ])
+        ),
 
         .scheme(
             name: "BackendIntegrationTests",

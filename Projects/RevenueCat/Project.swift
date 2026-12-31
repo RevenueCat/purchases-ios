@@ -85,10 +85,6 @@ let project = Project(
             name: "RevenueCat",
             shared: true,
             buildAction: .buildAction(targets: ["RevenueCat"]),
-            testAction: .testPlans([
-                    .relativeToRoot("Tests/TestPlans/AllTests.xctestplan")
-                ]
-            ),
             archiveAction: .archiveAction(configuration: "Release"),
             profileAction: .profileAction(configuration: "Release"),
             analyzeAction: .analyzeAction(configuration: "Debug")

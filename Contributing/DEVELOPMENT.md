@@ -47,6 +47,17 @@ tuist generate tag:RevenueCatTests
 tuist generate Maestro  # Generates the Maestro example app
 ```
 
+To run the core and receipt parser tests with the same targets as CI, use these commands.
+
+```bash
+tuist install
+TUIST_RC_XCODE_PROJECT=true tuist generate UnitTests StoreKitUnitTests ReceiptParserTests
+```
+
+Select the `RevenueCatTests` scheme in Xcode. Use `CoreTests` for unit and StoreKit tests. Use `UnitTests` for unit tests only.
+
+To run the receipt parser tests, select the `ReceiptParserTests` scheme.
+
 RevenueCatUI tests that need a host app, such as tests that present sheets and full-screen modals, live in `Tests/RevenueCatUIHostedTests/`. The `RevenueCatUIHostedTests` target always runs inside `UnitTestsHostApp`, and it isn't part of `Package.swift`, because the SPM `RevenueCatUITests` target runs without a host app.
 
 When you generate a specific target (for example, `tuist generate RevenueCat`), Tuist only includes the files necessary to work on that target locally. This keeps the workspace lightweight and focused on what you need.

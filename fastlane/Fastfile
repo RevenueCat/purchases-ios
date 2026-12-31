@@ -93,6 +93,25 @@ BINARY_SIZE_ANALYSIS_CONFIGURATION = 'Release'
 SENTRY_ORG_SLUG = 'revenuecat'
 SENTRY_PROJECT_SLUG = 'purchases-ios'
 
+CORE_TEST_WORKSPACE = 'RevenueCat-Tuist.xcworkspace'
+CORE_TEST_SCHEME = 'RevenueCatTests'
+CORE_TEST_TIMEOUT_ARGS = '-test-timeouts-enabled YES -maximum-test-execution-time-allowance 180'
+
+def with_core_test_plan(platform, snapshots:, skip_storekit: false)
+  snapshot_env = 'TEST_RUNNER_CIRCLECI_TESTS_GENERATE_SNAPSHOTS'
+  previous = ENV[snapshot_env]
+  include_storekit = (platform == :ios && !skip_storekit) || (platform == :tvos && !snapshots)
+  args = []
+  if snapshots
+    ENV[snapshot_env] = '1'
+    args << '-enableCodeCoverage NO'
+    args << CORE_TEST_TIMEOUT_ARGS
+  end
+  yield(include_storekit ? 'CoreTests' : 'UnitTests', args.join(' '))
+ensure
+  ENV[snapshot_env] = previous
+end
+
 platform :ios do
   before_all do
     setup_circle_ci
@@ -886,61 +905,7 @@ platform :ios do
 
   desc "Runs all the iOS tests"
   lane :test_ios do |options|
-    generate_snapshots = ENV["CIRCLECI_TESTS_GENERATE_SNAPSHOTS"] == "true"
-
-    # For platforms that fail to run StoreKit tests.
-    # See https://developer.apple.com/forums/thread/724068 and `FB12223404`.
-    skip_sk_tests = options[:skip_sk_tests]
-
-    # UnitTestsHostApp needs to be signed with its keychain entitlements for the KeychainTests to pass.
-    Dir.chdir("../Tests/UnitTestsHostApp/fastlane") do
-      match(type: "development", readonly: true)
-    end
-
-    if generate_snapshots
-      if skip_sk_tests
-        test_plan = "CI-RevenueCat-Snapshots"
-      else
-        test_plan = "CI-Snapshots"
-      end
-    elsif skip_sk_tests
-      test_plan = "CI-RevenueCat"
-    else
-      test_plan = "CI-AllTests"
-    end
-
-    scan_options = {
-      step_name: "scan - iPhone",
-      disable_package_automatic_updates: true,
-      device: ENV['SCAN_DEVICE'] || "iPhone 12 (15.2)",
-      ensure_devices_found: true,
-      scheme: "RevenueCat",
-      prelaunch_simulator: true,
-      output_types: 'junit',
-      result_bundle: true,
-      testplan: test_plan,
-      configuration: 'Debug',
-      output_directory: "fastlane/test_output/xctest/ios",
-      number_of_retries: generate_snapshots ? 0 : 5, # Number of retries in an xcodebuild run
-      fail_build: !generate_snapshots
-    }
-
-    if ENV["RC_STOREKIT_TEST_PREFLIGHT"] == "1" && !skip_sk_tests && !generate_snapshots
-      # iOS 27 can bind the first process's purchase connection to Sandbox even after
-      # SKTestSession initialization. Configure StoreKitTest in a separate process so
-      # the full suite starts with XcodeTest active, without bypassing real purchases.
-      # Keep both runs on the same simulator and preserve its StoreKit configuration.
-      scan_options.merge!(reset_simulator: false, reinstall_app: false, parallel_testing: false, only_testing: [])
-      scan(scan_options.merge(
-        step_name: "scan - StoreKitTest preflight",
-        only_testing: ["StoreKitUnitTests/StoreKitTestSessionInitializationTests"],
-        output_directory: "fastlane/test_output/xctest/ios/storekit-preflight",
-        number_of_retries: 0,
-        fail_build: true
-      ))
-    end
-
-    scan(scan_options)
+    run_core_tests(platform: :ios, device: "iPhone 12 (15.2)", skip_storekit: options[:skip_sk_tests])
   end
 
   # The whole PaywallFixturesUITests scheme: package selection, tabs, accessibility, and the rest.
@@ -965,75 +930,77 @@ platform :ios do
   end
 
   desc "Runs all the tvOS tests"
-  lane :test_tvos do |options|
-    generate_snapshots = ENV["CIRCLECI_TESTS_GENERATE_SNAPSHOTS"] == "true"
+  lane :test_tvos do
+    run_core_tests(platform: :tvos, device: "Apple TV")
+  end
 
-    # UnitTestsHostApp needs to be signed with its keychain entitlements for the KeychainTests to pass.
-    Dir.chdir("../Tests/UnitTestsHostApp/fastlane") do
-      match(type: "development", readonly: true)
-    end
-
-    if generate_snapshots
-      test_plan = "CI-RevenueCat-Snapshots"
-    else
-      test_plan = "CI-AllTests"
-    end
-
-    scan_options = {
-      step_name: "scan - Apple TV",
-      disable_package_automatic_updates: true,
-      device: ENV['SCAN_DEVICE'] || "Apple TV",
+  desc "Run the receipt parser tests"
+  lane :test_receipt_parser do
+    scan(
+      workspace: CORE_TEST_WORKSPACE,
+      scheme: "ReceiptParserTests",
+      device: ENV.fetch("SCAN_DEVICE"),
       ensure_devices_found: true,
-      scheme: "RevenueCat",
-      prelaunch_simulator: true,
+      disable_package_automatic_updates: true,
+      configuration: 'Debug',
       output_types: 'junit',
       result_bundle: true,
-      testplan: test_plan,
-      configuration: 'Debug',
-      output_directory: "fastlane/test_output/xctest/tvos",
-      number_of_retries: generate_snapshots ? 0 : 5,
-      fail_build: !generate_snapshots
-    }
-
-    if ENV["RC_STOREKIT_TEST_PREFLIGHT"] == "1" && !generate_snapshots
-      scan_options.merge!(reset_simulator: false, reinstall_app: false, parallel_testing: false, only_testing: [])
-      scan(scan_options.merge(
-        step_name: "scan - StoreKitTest preflight",
-        only_testing: ["StoreKitUnitTests/StoreKitTestSessionInitializationTests"],
-        output_directory: "fastlane/test_output/xctest/tvos/storekit-preflight",
-        number_of_retries: 0,
-        fail_build: true
-      ))
-    end
-
-    scan(scan_options)
+      output_directory: "fastlane/test_output/xctest/receipt-parser",
+      number_of_retries: 5,
+      xcargs: [ENV['SCAN_XCARGS'], CORE_TEST_TIMEOUT_ARGS].compact.join(' ')
+    )
   end
 
   desc "Runs all the watchOS tests"
-  lane :test_watchos do |options|
+  lane :test_watchos do
+    run_core_tests(platform: :watchos, device: "Apple Watch Series 10 (46mm)")
+  end
+
+  private_lane :run_core_tests do |options|
+    platform = options[:platform]
     generate_snapshots = ENV["CIRCLECI_TESTS_GENERATE_SNAPSHOTS"] == "true"
-    if generate_snapshots
-       test_plan = "CI-RevenueCat-Snapshots"
-    else
-      test_plan = "CI-RevenueCat"
+
+    # UnitTestsHostApp needs its keychain entitlements for KeychainTests.
+    unless platform == :watchos
+      Dir.chdir("../Tests/UnitTestsHostApp/fastlane") do
+        match(type: "development", readonly: true)
+      end
     end
 
-    scan(
-      step_name: "scan - watchOS",
-      disable_package_automatic_updates: true,
-      device: ENV['SCAN_DEVICE'] || "Apple Watch Series 10 (46mm)",
-      ensure_devices_found: true,
-      scheme: "RevenueCat",
-      prelaunch_simulator: true,
-      output_types: 'junit',
-      result_bundle: true,
-      # Host app isn't available on watchOS
-      testplan: test_plan,
-      configuration: 'Debug',
-      output_directory: "fastlane/test_output/xctest/watchos",
-      number_of_retries: generate_snapshots ? 0 : 5, # Number of retries in an xcodebuild run
-      fail_build: !generate_snapshots
-    )
+    with_core_test_plan(platform, snapshots: generate_snapshots, skip_storekit: options[:skip_storekit]) do |plan, args|
+      output = "fastlane/test_output/xctest/#{platform}"
+      scan_options = {
+        step_name: "scan - #{platform}",
+        disable_package_automatic_updates: true,
+        device: ENV['SCAN_DEVICE'] || options[:device],
+        ensure_devices_found: true,
+        workspace: CORE_TEST_WORKSPACE,
+        scheme: CORE_TEST_SCHEME,
+        prelaunch_simulator: true,
+        output_types: 'junit',
+        result_bundle: true,
+        testplan: plan,
+        configuration: 'Debug',
+        output_directory: output,
+        number_of_retries: generate_snapshots ? 0 : 5,
+        fail_build: !generate_snapshots
+      }
+      scan_options[:xcargs] = [ENV['SCAN_XCARGS'], args].compact.join(' ') if generate_snapshots
+
+      if ENV["RC_STOREKIT_TEST_PREFLIGHT"] == "1" && plan == "CoreTests" && !generate_snapshots
+        # Initialize StoreKitTest in a separate process before the first purchase connection on iOS 27.
+        scan_options.merge!(reset_simulator: false, reinstall_app: false, parallel_testing: false, only_testing: [])
+        scan(scan_options.merge(
+          step_name: "scan - StoreKitTest preflight",
+          only_testing: ["StoreKitUnitTests/StoreKitTestSessionInitializationTests"],
+          output_directory: "#{output}/storekit-preflight",
+          number_of_retries: 0,
+          fail_build: true
+        ))
+      end
+
+      scan(scan_options)
+    end
   end
 
   desc "Runs all RevenueCatAdMob tests (standalone SPM package under AdapterSDKs/RevenueCatAdMob)"
@@ -3380,34 +3347,26 @@ platform :mac do
   desc "Runs tests on macOS"
   lane :test_macos do |options|
     generate_snapshots = ENV["CIRCLECI_TESTS_GENERATE_SNAPSHOTS"] == "true"
-    if generate_snapshots
-      test_plan = "CI-RevenueCat-Snapshots"
-    else
-      test_plan = "CI-RevenueCat"
-    end
+    with_core_test_plan(:macos, snapshots: generate_snapshots) do |plan, args|
+      xcargs = "-testPlan #{plan} CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO -disableAutomaticPackageResolution"
+      xcargs += generate_snapshots ? " #{args}" : " -retry-tests-on-failure -test-iterations 3"
 
-    xcargs = "-testPlan #{test_plan} CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO -disableAutomaticPackageResolution"
-    # This test plan runs in a random order and some tests are timing sensitive, so an
-    # individual failure is usually load on the runner rather than a real regression.
-    # `scan` gives the iOS and tvOS lanes 5 retries; this lane drives xcodebuild directly,
-    # so ask xcodebuild to retry the failing tests instead.
-    xcargs += " -retry-tests-on-failure -test-iterations 3" unless generate_snapshots
-
-    begin
-      xcodebuild(
-        workspace: 'RevenueCat.xcworkspace',
-        scheme: 'RevenueCat',
-        destination: "platform=macOS,arch=arm64",
-        output_style: :basic,
-        result_bundle_path: 'fastlane/test_output/xctest/macos/revenuecat.xcresult',
-        report_formats: [:junit],
-        report_path: 'fastlane/test_output/xctest/macos/revenuecat/tests.xml',
-        test: true,
-        xcargs: xcargs
-      )
-    rescue => e
-      # Equivalent to `fail_build: !generate_snapshots`
-      raise e if !generate_snapshots
+      begin
+        xcodebuild(
+          workspace: CORE_TEST_WORKSPACE,
+          scheme: CORE_TEST_SCHEME,
+          destination: "platform=macOS,arch=arm64",
+          output_style: :basic,
+          result_bundle_path: 'fastlane/test_output/xctest/macos/revenuecat.xcresult',
+          report_formats: [:junit],
+          report_path: 'fastlane/test_output/xctest/macos/revenuecat/tests.xml',
+          test: true,
+          xcargs: xcargs
+        )
+      rescue => e
+        # Equivalent to `fail_build: !generate_snapshots`
+        raise e if !generate_snapshots
+      end
     end
   end
 

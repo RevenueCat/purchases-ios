@@ -97,33 +97,6 @@
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES">
-      <TestPlans>
-         <TestPlanReference
-            reference = "container:Tests/TestPlans/RevenueCat.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
-            reference = "container:Tests/TestPlans/UnitTests.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
-            reference = "container:Tests/TestPlans/AllTests.xctestplan"
-            default = "YES">
-         </TestPlanReference>
-         <TestPlanReference
-            reference = "container:Tests/TestPlans/Coverage.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
-            reference = "container:Tests/TestPlans/CI-AllTests.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
-            reference = "container:Tests/TestPlans/CI-RevenueCat.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
-            reference = "container:Tests/TestPlans/CI-Snapshots.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
-            reference = "container:Tests/TestPlans/CI-RevenueCat-Snapshots.xctestplan">
-         </TestPlanReference>
-      </TestPlans>
       <Testables>
          <TestableReference
             skipped = "NO"
