@@ -17,7 +17,7 @@ class TrialOrIntroPriceEligibilityChecker: TrialOrIntroPriceEligibilityCheckerTy
     private let receiptFetcher: ReceiptFetcher
     private let introEligibilityCalculator: IntroEligibilityCalculator
     private let backend: Backend
-    private let currentUserProvider: CurrentUserProvider
+    private let currentUserProvider: CurrentAppUserIDProvider
     private let operationDispatcher: OperationDispatcher
     private let productsManager: ProductsManagerType
     private let diagnosticsTracker: DiagnosticsTrackerType?
@@ -30,7 +30,7 @@ class TrialOrIntroPriceEligibilityChecker: TrialOrIntroPriceEligibilityCheckerTy
         receiptFetcher: ReceiptFetcher,
         introEligibilityCalculator: IntroEligibilityCalculator,
         backend: Backend,
-        currentUserProvider: CurrentUserProvider,
+        currentUserProvider: CurrentAppUserIDProvider,
         operationDispatcher: OperationDispatcher,
         productsManager: ProductsManagerType,
         diagnosticsTracker: DiagnosticsTrackerType?,

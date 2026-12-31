@@ -682,6 +682,18 @@ struct CachedSubscriberDimensions: Codable, Equatable, Sendable {
 // - Class is not `final` (it's mocked). This implicitly makes subclasses `Sendable` even if they're not thread-safe.
 extension DeviceCache: @unchecked Sendable {}
 
+extension DeviceCache: CurrentAppUserIDProvider {
+
+    var currentAppUserID: String {
+        guard let appUserID = self.cachedAppUserID else {
+            fatalError(Strings.identity.null_currentappuserid.description)
+        }
+
+        return appUserID
+    }
+
+}
+
 // MARK: -
 
 extension DeviceCache: ProductEntitlementMappingFetcher {

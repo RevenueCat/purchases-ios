@@ -63,7 +63,7 @@ actor EventsManager: EventsManagerType {
     static let maxBatchesPerFlush = 10
 
     private let internalAPI: InternalAPI
-    private let userProvider: CurrentUserProvider
+    private let userProvider: CurrentAppUserIDProvider
     private let store: FeatureEventStoreType
     private var appSessionID: UUID
     private let systemInfo: SystemInfo
@@ -84,7 +84,7 @@ actor EventsManager: EventsManagerType {
 
     init(
         internalAPI: InternalAPI,
-        userProvider: CurrentUserProvider,
+        userProvider: CurrentAppUserIDProvider,
         store: FeatureEventStoreType,
         systemInfo: SystemInfo,
         appSessionID: UUID = SystemInfo.appSessionID,

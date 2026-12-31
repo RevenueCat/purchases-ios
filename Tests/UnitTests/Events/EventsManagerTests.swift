@@ -72,6 +72,24 @@ class EventsManagerTests: TestCase {
         ]
     }
 
+    func testEventsKeepTheUserIDFromWhenTheyWereTracked() async {
+        let cache = MockDeviceCache()
+        cache.cache(appUserID: "first")
+        let manager = EventsManager(
+            internalAPI: self.api,
+            userProvider: cache,
+            store: self.store,
+            systemInfo: MockSystemInfo(finishTransactions: true)
+        )
+
+        await manager.track(featureEvent: PaywallEvent.close(.random(), .random()))
+        cache.clearCaches(oldAppUserID: "first", andSaveWithNewUserID: "second")
+        await manager.track(featureEvent: PaywallEvent.cancel(.random(), .random()))
+
+        let events = await self.store.storedEvents
+        XCTAssertEqual(events.map(\.userID), ["first", "second"])
+    }
+
     func testTrackMultipleEvents() async throws {
         let event1: PaywallEvent = .close(.random(), .random())
         let event2: PaywallEvent = .cancel(.random(), .random())

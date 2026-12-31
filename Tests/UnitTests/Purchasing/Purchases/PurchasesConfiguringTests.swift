@@ -12,6 +12,8 @@
 //  Created by Nacho Soto on 5/25/22.
 
 import Nimble
+import OHHTTPStubs
+import OHHTTPStubsSwift
 import StoreKit
 import XCTest
 
@@ -706,6 +708,85 @@ class PurchasesConfiguringTests: BasePurchasesTests {
     }
 
     @MainActor
+    func testRemoteConfigDoesNotRetainIdentityManagerAfterPurchasesDeinit() async throws {
+        self.purchases = Purchases.configure(withAPIKey: "")
+        let identityManager = self.purchases.weakIdentityManager
+        let remoteConfig = try XCTUnwrap(identityManager.value?.remoteConfigManager as? RemoteConfigManager)
+
+        // Workflow prewarming can keep remote config alive after Purchases closes.
+        defer { withExtendedLifetime(remoteConfig) {} }
+        try await self.releasePurchases()
+        try await asyncWait(description: "Remote config retained IdentityManager") { identityManager.value == nil }
+    }
+
+    #if !os(watchOS)
+    @MainActor
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, *)
+    func testDelayedEventFlushUsesIAMTokenAfterPurchasesDeinit() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let posted = self.expectation(description: "Delayed paywall event POST")
+        let authorization = Atomic<String?>(nil)
+        let eventsURL = try XCTUnwrap(HTTPRequest.Path.postFeatureEvents.url(preferIAMPath: true))
+        let responses = stub(condition: { _ in true }, response: { request in
+            if request.httpMethod == "POST", request.url?.absoluteURL == eventsURL.absoluteURL {
+                authorization.set(request.value(forHTTPHeaderField: "Authorization"))
+                posted.fulfill()
+            }
+            return HTTPStubsResponse(jsonObject: [:], statusCode: 200, headers: nil)
+        })
+        defer { HTTPStubs.removeStub(responses) }
+
+        let storage = MockSecureItemStorage()
+        try TokenStorage(storage: storage).replaceTokens(.init(accessToken: "user-token"), for: Self.appUserID)
+        let dispatcher = DelayedFlushDispatcher()
+        self.purchases = Purchases(apiKey: "app-key",
+                                   appUserID: Self.appUserID,
+                                   userDefaults: self.userDefaults,
+                                   applicationSupportDirectory: directory,
+                                   responseVerificationMode: .disabled,
+                                   showStoreMessagesAutomatically: false,
+                                   preferredLocale: nil,
+                                   deviceIdentifierCollectionMode: .automatic,
+                                   authConfiguration: .init(),
+                                   tokenStorage: storage,
+                                   operationDispatcher: dispatcher,
+                                   currentConfiguration: nil)
+        let identityManager = self.purchases.weakIdentityManager
+        await self.purchases.track(paywallEvent: PaywallEvent.close(.random(), .random()))
+        NotificationCenter.default.post(name: SystemInfo.applicationWillEnterForegroundNotification, object: nil)
+        let flush = try XCTUnwrap(dispatcher.delayedFlush.getAndSet(nil))
+
+        try await self.releasePurchases()
+        try await asyncWait(description: "Pending flush retained IdentityManager", timeout: .seconds(10)) {
+            identityManager.value == nil
+        }
+        XCTAssertNil(authorization.value)
+
+        flush()
+        await self.fulfillment(of: [posted], timeout: 5)
+        XCTAssertEqual(authorization.value, "Bearer user-token")
+    }
+    #endif
+
+    @MainActor
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func testDelayedForegroundFlushStillRunsAfterPurchasesDeinit() async throws {
+        self.setupPurchases()
+        let manager = try self.mockEventsManager
+        self.mockOperationDispatcher.shouldHoldDispatchOnWorkerThreadBlocks = true
+        self.notificationCenter.fireApplicationWillEnterForegroundNotification()
+        XCTAssertTrue(self.mockOperationDispatcher.invokedDispatchOnWorkerThreadDelayParams.contains(.long))
+
+        try await self.releasePurchases()
+        self.mockOperationDispatcher.shouldHoldDispatchOnWorkerThreadBlocks = false
+        self.mockOperationDispatcher.performHeldWorkerThreadBlocks()
+
+        XCTAssertEqual(manager.invokedFlushAllEventsCountWithBackgroundTask.value, 1)
+    }
+
+    @MainActor
     func testDeinitDuringSK1FinishStillCompletesPurchase() async throws {
         try await self.checkSK1PurchaseSurvivesDeinit(holdUpdate: false)
     }
@@ -1127,6 +1208,21 @@ private extension UserDefaults {
 
     static func emptyNewUserDefaults() -> Self {
         return .init(suiteName: UUID().uuidString)!
+    }
+
+}
+
+private final class DelayedFlushDispatcher: OperationDispatcher, @unchecked Sendable {
+
+    let delayedFlush = Atomic<(@Sendable () -> Void)?>(nil)
+
+    override func dispatchOnWorkerThread(jitterableDelay delay: JitterableDelay,
+                                         block: @escaping @Sendable () -> Void) {
+        if delay == .long {
+            self.delayedFlush.set(block)
+        } else {
+            super.dispatchOnWorkerThread(jitterableDelay: delay, block: block)
+        }
     }
 
 }

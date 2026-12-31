@@ -418,7 +418,7 @@ final class RemoteConfigManager: RemoteConfigManagerType {
     private let diskCache: RemoteConfigDiskCacheType
     private let blobStore: RemoteConfigBlobStoreType
     private let blobFetcher: RemoteConfigBlobFetcherType
-    private let currentUserProvider: CurrentUserProvider
+    private let currentUserProvider: CurrentAppUserIDProvider
     private let dateProvider: DateProvider
     private let onRefreshWaitRegistered: (@Sendable () -> Void)?
     private let cacheDurationInSeconds: (Bool) -> TimeInterval
@@ -460,8 +460,8 @@ final class RemoteConfigManager: RemoteConfigManagerType {
     /// App user ID captured by an identity-bound cache clear.
     ///
     /// During login/switch/logout, `clearCache` can bump the epoch before every caller observes the new user from
-    /// `CurrentUserProvider`. Storing the cleared identity under the same lock makes refresh preparation prefer this
-    /// ID over the provider value, so a request is either created for the cleared identity or treated as stale later.
+    /// `CurrentAppUserIDProvider`. Storing the cleared identity under the same lock makes refresh preparation prefer
+    /// this ID, so a request is either created for the cleared identity or treated as stale later.
     private var identityBoundAppUserID: String?
 
     /// Client-clock time when this process last completed a successful `200` or `204` refresh.
@@ -485,7 +485,7 @@ final class RemoteConfigManager: RemoteConfigManagerType {
         diskCache: RemoteConfigDiskCacheType,
         blobStore: RemoteConfigBlobStoreType,
         blobFetcher: RemoteConfigBlobFetcherType,
-        currentUserProvider: CurrentUserProvider,
+        currentUserProvider: CurrentAppUserIDProvider,
         dateProvider: DateProvider = DateProvider(),
         onRefreshWaitRegistered: (@Sendable () -> Void)? = nil,
         cacheDurationInSeconds: @escaping (Bool) -> TimeInterval = { _ in 60 * 5.0 }

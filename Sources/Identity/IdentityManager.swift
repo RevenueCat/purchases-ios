@@ -13,9 +13,14 @@
 
 import Foundation
 
-protocol CurrentUserProvider: AnyObject, Sendable {
+protocol CurrentAppUserIDProvider: AnyObject, Sendable {
 
     var currentAppUserID: String { get }
+
+}
+
+protocol CurrentUserProvider: CurrentAppUserIDProvider {
+
     var currentUserIsAnonymous: Bool { get }
 
 }
@@ -82,11 +87,7 @@ class IdentityManager: CurrentUserProvider {
     }
 
     var currentAppUserID: String {
-        guard let appUserID = self.deviceCache.cachedAppUserID else {
-            fatalError(Strings.identity.null_currentappuserid.description)
-        }
-
-        return appUserID
+        return self.deviceCache.currentAppUserID
     }
 
     var currentUserIsAnonymous: Bool {

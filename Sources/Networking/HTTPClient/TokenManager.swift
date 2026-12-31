@@ -21,7 +21,7 @@ class TokenManager {
     private let dpop: (any DPoPStrategy)?
     private let dateProvider: DateProvider
 
-    weak var currentUserProvider: CurrentUserProvider?
+    weak var currentUserProvider: CurrentAppUserIDProvider?
 
     private var currentUser: String? { currentUserProvider?.currentAppUserID }
 

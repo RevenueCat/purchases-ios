@@ -377,6 +377,8 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
                      preferredLocale: String?,
                      deviceIdentifierCollectionMode: DeviceIdentifierCollectionMode,
                      authConfiguration: IAMConfiguration? = nil,
+                     tokenStorage: (any SecureItemStorage)? = nil,
+                     operationDispatcher: OperationDispatcher = .default,
                      currentConfiguration: Configuration?,
                      webBundleEventBus: WebBundleEventBus = .shared
     ) {
@@ -384,7 +386,6 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
             Logger.debug(Strings.configure.using_custom_user_defaults)
         }
 
-        let operationDispatcher: OperationDispatcher = .default
         let receiptRefreshRequestFactory = ReceiptRefreshRequestFactory()
         let fetcher = StoreKitRequestFetcher(requestFactory: receiptRefreshRequestFactory,
                                              operationDispatcher: operationDispatcher)
@@ -413,7 +414,8 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
         let accessGroup = authConfiguration?.keychainAccessGroup.map {
             Keychain.AccessGroup(accessGroup: $0, appIdentifier: apiKey)
         }
-        let tokenManager = TokenManager(enabled: authConfiguration != nil, storage: Keychain(access: accessGroup))
+        let tokenManager = TokenManager(enabled: authConfiguration != nil,
+                                        storage: tokenStorage ?? Keychain(access: accessGroup))
         let attributionTypeFactory = AttributionTypeFactory()
         let attributionFetcher = AttributionFetcher(attributionFactory: attributionTypeFactory, systemInfo: systemInfo)
         let userDefaults = userDefaults ?? UserDefaults.computeDefault()
@@ -572,14 +574,16 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
                 diskCache: remoteConfigDiskCache,
                 blobStore: blobStore,
                 blobFetcher: blobFetcher,
-                currentUserProvider: identityManager,
+                // Workflow prewarming can outlive Purchases. Avoid retaining IdentityManager and its dependencies.
+                currentUserProvider: deviceCache,
                 cacheDurationInSeconds: { isAppBackgrounded in
                     deviceCache.cacheDurationInSeconds(isAppBackgrounded: isAppBackgrounded)
                 }
             )
         }()
         identityManager.remoteConfigManager = remoteConfigManager
-        tokenManager.currentUserProvider = identityManager
+        // Use the cache so IAM token lookup doesn't depend on retaining IdentityManager.
+        tokenManager.currentUserProvider = deviceCache
 
         let authentication = Authentication(backend: backend,
                                             identityManager: identityManager,
@@ -595,7 +599,8 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
            ) {
             eventsManager = EventsManager(
                 internalAPI: backend.internalAPI,
-                userProvider: identityManager,
+                // Use the cache so delayed flushes don't retain IdentityManager and its dependencies.
+                userProvider: deviceCache,
                 store: featureEventStore,
                 systemInfo: systemInfo,
                 adEventStore: AdEventStore.createDefault(
@@ -625,7 +630,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
                                                          receiptFetcher: receiptFetcher,
                                                          introEligibilityCalculator: introCalculator,
                                                          backend: backend,
-                                                         currentUserProvider: identityManager,
+                                                         currentUserProvider: deviceCache,
                                                          operationDispatcher: operationDispatcher,
                                                          productsManager: productsManager,
                                                          diagnosticsTracker: diagnosticsTracker,
@@ -3485,6 +3490,10 @@ internal extension Purchases {
 
     var configuredUserDefaults: UserDefaults {
         return self.userDefaults
+    }
+
+    var weakIdentityManager: WeakBox<IdentityManager> {
+        return WeakBox(self.identityManager)
     }
 
     var offlineCustomerInfoEnabled: Bool {
