@@ -1122,7 +1122,7 @@ platform :ios do
     scheme = options[:scheme] || UI.user_error!("Missing required option: scheme")
 
     xcodebuild(
-      workspace: "RevenueCat.xcworkspace",
+      workspace: "RevenueCat-Tuist.xcworkspace",
       scheme: scheme,
       destination: "generic/platform=iOS",
       sdk: "iphoneos",
