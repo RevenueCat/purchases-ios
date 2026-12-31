@@ -32,6 +32,12 @@ class BaseStoreKitObserverModeIntegrationTests: BaseStoreKitIntegrationTests {
         self.manager = .init()
     }
 
+    override func tearDown() async throws {
+        self.manager = nil
+
+        try await super.tearDown()
+    }
+
 }
 
 class StoreKit2ObserverModeIntegrationTests: StoreKit1ObserverModeIntegrationTests {

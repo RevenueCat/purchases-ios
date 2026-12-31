@@ -26,11 +26,9 @@ final class ExternalPurchasesManager: NSObject {
 
     init(finishTransactions: Bool) {
         self.finishTransactions = finishTransactions
-        self.paymentQueue = .init()
+        self.paymentQueue = .default()
 
         super.init()
-
-        self.paymentQueue.add(self)
     }
 
     deinit {
@@ -44,6 +42,11 @@ final class ExternalPurchasesManager: NSObject {
         let productIdentifier = product.productIdentifier
         assert(!productIdentifier.isEmpty)
         assert(self.sk1PurchaseCompleteCallbacksByProductID[productIdentifier] == nil)
+
+        // Observing SK1 during an SK2-only purchase can leave an already-finished transaction on the queue.
+        if !self.paymentQueue.transactionObservers.contains(where: { $0 === self }) {
+            self.paymentQueue.add(self)
+        }
 
         self.sk1PurchaseCompleteCallbacksByProductID[productIdentifier] = completion
         self.paymentQueue.add(.init(product: product))
