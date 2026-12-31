@@ -1,8 +1,10 @@
 # Working with Tuist
 
-We're migrating development to Tuist-generated workspaces. The legacy `RevenueCat.xcworkspace` still works today, but prefer Tuist for new work so you stay aligned with the current structure.
+Use `RevenueCat-Tuist.xcworkspace` for development. The legacy `RevenueCat.xcworkspace` no longer includes PaywallsTester.
 
-Tuist is used to generate the Xcode workspaces and projects in this repository. By default, Tuist resolves the `RevenueCat` and `RevenueCatUI` packages from the local checkout.
+To open PaywallsTester in Xcode, run `tuist install` and then `tuist generate PaywallsTester` from the `ios/` directory.
+
+By default, Tuist resolves the `RevenueCat` and `RevenueCatUI` packages from the local checkout.
 
 ## Installing Tuist
 
@@ -102,13 +104,9 @@ tuist generate PaywallsTester
 
 ## Known Gaps
 
-The following Tuist projects or test plans are not yet represented:
-
-- Additional test plans under `Tests/TestPlans`
-- `SampleCat`
-- `InstallationTests`
-- CI workflows that use Tuist
-- Cleanup of the existing Xcode workspace (only public content should remain)
+- No Tuist scheme uses `Tests/TestPlans/Paywall-Screenshots.xctestplan`. Tuist uses the plan with the same name under `Tests/RevenueCatUITests/TestPlans/`.
+- Some installation tests use separate Xcode projects to verify how customers install the SDK.
+- Fastlane still uses `RevenueCat.xcworkspace` to archive PurchaseTester for iOS and macOS.
 
 ## Adding a New Project
 
