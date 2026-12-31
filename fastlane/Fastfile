@@ -1049,29 +1049,28 @@ platform :ios do
     destination = ENV['DEVICE'] || "iPhone 14,OS=16.4"
     sdk = ENV['BUILD_SDK'] || 'iphonesimulator'
     test_plan = generate_snapshots ? "CI-Snapshots" : "CI-RevenueCatUI"
-    xcargs = hosted ? "" : "-testPlan #{test_plan} -disableAutomaticPackageResolution"
     output_name = hosted ? 'revenuecatui-hosted' : 'revenuecatui'
     # Xcode 27 can hang in `simctl diagnose` after all tests pass, so jobs running on it
     # opt out of diagnostics collection. watchOS has always needed this.
     collect_test_diagnostics = ENV['RC_COLLECT_TEST_DIAGNOSTICS'] ||
                                (sdk == 'watchsimulator' ? 'never' : nil)
-    xcargs += " -collect-test-diagnostics #{collect_test_diagnostics}" if collect_test_diagnostics
-    begin
-      xcodebuild(
-        workspace: 'RevenueCat-Tuist.xcworkspace',
-        scheme: hosted ? 'RevenueCatUIHostedTests' : 'RevenueCatUITests',
-        destination: platform == 'macOS' ? "platform=macOS" : "platform=" + platform + ",name=" + destination,
-        sdk: sdk,
-        result_bundle_path: "fastlane/test_output/#{output_name}.xcresult",
-        report_formats: [:junit],
-        report_path: "fastlane/test_output/#{output_name}/tests.xml",
-        test: true,
-        xcargs: xcargs
-      )
-    rescue => e
-      # Equivalent to `fail_build: !generate_snapshots`
-      raise e if !generate_snapshots
-    end
+    scan(
+      workspace: 'RevenueCat-Tuist.xcworkspace',
+      scheme: hosted ? 'RevenueCatUIHostedTests' : 'RevenueCatUITests',
+      destination: platform == 'macOS' ? "platform=macOS" : "platform=#{platform},name=#{destination}",
+      sdk: sdk,
+      testplan: hosted ? nil : test_plan,
+      disable_package_automatic_updates: !hosted,
+      xcargs: collect_test_diagnostics ? "-collect-test-diagnostics #{collect_test_diagnostics}" : "",
+      # Use Trainer for JUnit even on runners where scan would fall back to xcpretty.
+      xcodebuild_formatter: '',
+      result_bundle_path: "fastlane/test_output/#{output_name}.xcresult",
+      output_types: 'junit',
+      output_files: 'tests.xml',
+      flatten_nested_testsuites: true,
+      output_directory: "fastlane/test_output/#{output_name}",
+      fail_build: !generate_snapshots
+    )
   end
 
   desc "Runs PurchasesUIService integration tests against a Release, symbol-stripped RevenueCatUI build"
