@@ -512,11 +512,13 @@ struct BadgePreviews: View {
 
                 }
             }
+            // Top and bottom edge-to-edge badges add a row to each card. Extra vertical padding
+            // can push the preview into the safe area and change its snapshot height on a later layout pass.
+            .padding(.vertical, style == .edgeToEdge && (alignment == .top || alignment == .bottom) ? 0 : 50)
             .previewDisplayName("\(style) - \(alignment)")
         }
         .previewLayout(.sizeThatFits)
         .padding(30)
-        .padding(.vertical, 50)
         .previewRequiredPaywallsV2Properties()
     }
 }
