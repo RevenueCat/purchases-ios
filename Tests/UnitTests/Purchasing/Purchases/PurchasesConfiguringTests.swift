@@ -12,6 +12,7 @@
 //  Created by Nacho Soto on 5/25/22.
 
 import Nimble
+import StoreKit
 import XCTest
 
 @_spi(Internal) @_spi(Experimental) @testable import RevenueCat
@@ -694,6 +695,93 @@ class PurchasesConfiguringTests: BasePurchasesTests {
         let purchases = Purchases.configure(with: configurationBuilder.build())
 
         expect(purchases.isStoreKit1Configured) == true
+    }
+
+    @MainActor
+    private func releasePurchases() async throws {
+        let purchases = WeakBox(try XCTUnwrap(self.purchases))
+        Purchases.clearSingleton()
+        self.purchases = nil
+        try await asyncWait(description: "Purchases did not deallocate") { purchases.value == nil }
+    }
+
+    @MainActor
+    func testDeinitDuringSK1FinishStillCompletesPurchase() async throws {
+        try await self.checkSK1PurchaseSurvivesDeinit(holdUpdate: false)
+    }
+
+    @MainActor
+    func testDeinitWithQueuedSK1UpdateStillCompletesPurchase() async throws {
+        try await self.checkSK1PurchaseSurvivesDeinit(holdUpdate: true)
+    }
+
+    @MainActor
+    private func checkSK1PurchaseSurvivesDeinit(holdUpdate: Bool) async throws {
+        let queue = MockPaymentQueue()
+        self.setupPurchases(storeKit1Wrapper: StoreKit1Wrapper(
+            paymentQueue: queue,
+            operationDispatcher: self.mockOperationDispatcher,
+            observerMode: false,
+            diagnosticsTracker: nil
+        ))
+        self.transactionMetadataSyncHelper = nil
+        self.backend.postReceiptResult = .success(.emptyInfo)
+        let product = StoreProduct(sk1Product: MockSK1Product(mockProductIdentifier: "com.product.id1"))
+        let completed = self.expectation(description: "SK1 purchase completed")
+        self.purchases.purchase(product: product) { transaction, info, error, _ in
+            XCTAssertEqual(transaction?.productIdentifier, product.productIdentifier)
+            XCTAssertNotNil(info)
+            XCTAssertNil(error)
+            completed.fulfill()
+        }
+
+        let purchase = MockTransaction()
+        purchase.mockPayment = try XCTUnwrap(queue.addedPayments.first)
+        purchase.mockState = .purchased
+        self.purchasesOrchestrator = nil
+        self.mockOperationDispatcher.shouldHoldDispatchOnWorkerThreadBlocks = holdUpdate
+        try XCTUnwrap(queue.observers.first).paymentQueue(queue, updatedTransactions: [purchase])
+        if !holdUpdate {
+            await expect(queue.finishedTransactions).toEventually(equal([purchase]))
+        }
+
+        try await self.releasePurchases()
+        self.mockOperationDispatcher.shouldHoldDispatchOnWorkerThreadBlocks = false
+        self.mockOperationDispatcher.performHeldWorkerThreadBlocks()
+        await expect(queue.finishedTransactions).toEventually(equal([purchase]))
+
+        let dispatchCount = self.mockOperationDispatcher.invokedDispatchOnWorkerThreadCount
+        try XCTUnwrap(queue.observers.first).paymentQueue(queue, updatedTransactions: [MockTransaction()])
+        XCTAssertEqual(self.mockOperationDispatcher.invokedDispatchOnWorkerThreadCount, dispatchCount)
+
+        // Force delivery on a later main actor turn, after the orchestrator releases its callback.
+        self.mockOperationDispatcher.shouldHoldDispatchOnMainActorBlocks = true
+        try XCTUnwrap(queue.observers.first).paymentQueue?(queue, removedTransactions: [purchase])
+        self.mockOperationDispatcher.shouldHoldDispatchOnMainActorBlocks = false
+        self.mockOperationDispatcher.performHeldMainActorBlocks()
+        await self.fulfillment(of: [completed], timeout: 2)
+        await expect(queue.observers.isEmpty).toEventually(beTrue())
+    }
+
+    @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
+    func testClearSingletonStopsTransactionUpdatesWhilePurchasesIsRetained() async throws {
+        self.systemInfo = MockSystemInfo(finishTransactions: true, storeKitVersion: .storeKit2)
+        self.setupPurchases()
+        let listener = StoreKit2TransactionListener(delegate: self.purchasesOrchestrator, diagnosticsTracker: nil)
+        self.purchasesOrchestrator._storeKit2TransactionListener = listener
+        await listener.listenForTransactions()
+        let task = await listener.taskHandle
+        let observation = try XCTUnwrap(task)
+        XCTAssertFalse(observation.isCancelled)
+
+        Purchases.clearSingleton()
+        XCTAssertTrue(observation.isCancelled)
+
+        try await self.releasePurchases()
+        // The asynchronous startup task may run after Purchases.deinit.
+        await listener.listenForTransactions()
+        let restarted = await listener.taskHandle
+        XCTAssertNil(restarted)
     }
 
     func testDoesNotInitializeSK1IfSK2Enabled() throws {

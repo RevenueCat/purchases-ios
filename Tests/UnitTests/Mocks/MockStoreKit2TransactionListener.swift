@@ -48,6 +48,8 @@ final class MockStoreKit2TransactionListener: StoreKit2TransactionListenerType {
         self.invokedListenForTransactionsCount += 1
     }
 
+    func close() {}
+
     var invokedHandle = false
     var invokedHandleCount = 0
     // `purchaseResult` can't be stored directly as a property.

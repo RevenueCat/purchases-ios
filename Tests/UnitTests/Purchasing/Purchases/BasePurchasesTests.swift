@@ -109,12 +109,13 @@ class BasePurchasesTests: TestCase {
                                        systemInfo: self.systemInfo)
         self.mockOfflineEntitlementsManager = MockOfflineEntitlementsManager()
         self.mockLocalTransactionMetadataStore = MockLocalTransactionMetadataStore()
+        let transactionPoster = self.makeTransactionPoster(paymentQueueWrapper: self.paymentQueueWrapper())
         self.customerInfoManager = CustomerInfoManager(offlineEntitlementsManager: self.mockOfflineEntitlementsManager,
                                                        operationDispatcher: self.mockOperationDispatcher,
                                                        deviceCache: self.deviceCache,
                                                        backend: self.backend,
                                                        transactionFetcher: self.mockTransactionFetcher,
-                                                       transactionPoster: self.transactionPoster,
+                                                       transactionPoster: transactionPoster,
                                                        systemInfo: self.systemInfo)
         self.customerInfoManager.currentUserProvider = self.identityManager
         self.mockOfferingsManager = MockOfferingsManager(deviceCache: self.deviceCache,
@@ -228,20 +229,20 @@ class BasePurchasesTests: TestCase {
 
     var purchases: Purchases!
 
-    private var paymentQueueWrapper: EitherPaymentQueueWrapper {
+    private func paymentQueueWrapper(storeKit1Wrapper: StoreKit1Wrapper? = nil) -> EitherPaymentQueueWrapper {
         // Note: this logic must match `Purchases`.
         return self.systemInfo.storeKitVersion.isStoreKit2EnabledAndAvailable
             ? .right(self.mockPaymentQueueWrapper)
-            : .left(self.storeKit1Wrapper)
+            : .left(storeKit1Wrapper ?? self.storeKit1Wrapper)
     }
 
-    private var transactionPoster: TransactionPoster {
+    private func makeTransactionPoster(paymentQueueWrapper: EitherPaymentQueueWrapper) -> TransactionPoster {
         return .init(
             productsManager: self.mockProductsManager,
             receiptFetcher: self.receiptFetcher,
             transactionFetcher: self.mockTransactionFetcher,
             backend: self.backend,
-            paymentQueueWrapper: self.paymentQueueWrapper,
+            paymentQueueWrapper: paymentQueueWrapper,
             systemInfo: self.systemInfo,
             operationDispatcher: self.mockOperationDispatcher,
             localTransactionMetadataStore: self.mockLocalTransactionMetadataStore
@@ -257,13 +258,15 @@ class BasePurchasesTests: TestCase {
 
     func setupPurchases(
         automaticCollection: Bool = false,
-        withDelegate: Bool = true
+        withDelegate: Bool = true,
+        storeKit1Wrapper: StoreKit1Wrapper? = nil
     ) {
         self.identityManager.mockIsAnonymous = false
 
         self.initializePurchasesInstance(
             appUserId: self.identityManager.currentAppUserID,
-            withDelegate: withDelegate
+            withDelegate: withDelegate,
+            storeKit1Wrapper: storeKit1Wrapper
         )
     }
 
@@ -284,6 +287,7 @@ class BasePurchasesTests: TestCase {
     func initializePurchasesInstance(
         appUserId: String?,
         withDelegate: Bool = true,
+        storeKit1Wrapper: StoreKit1Wrapper? = nil,
         deviceCache: DeviceCache? = nil,
         identityManager: IdentityManager? = nil,
         checkpointResolver: CheckpointWorkflowResolver = DisabledCheckpointWorkflowResolver(),
@@ -298,9 +302,10 @@ class BasePurchasesTests: TestCase {
         let identity: IdentityManager = identityManager ?? self.identityManager
         let cache: DeviceCache = deviceCache ?? self.deviceCache
         let eventsManager = eventsManager ?? self.eventsManager
+        let paymentQueueWrapper = self.paymentQueueWrapper(storeKit1Wrapper: storeKit1Wrapper)
         self.purchasesOrchestrator = PurchasesOrchestrator(
             productsManager: self.mockProductsManager,
-            paymentQueueWrapper: self.paymentQueueWrapper,
+            paymentQueueWrapper: paymentQueueWrapper,
             simulatedStorePurchaseHandler: self.mockSimulatedStorePurchaseHandler,
             systemInfo: self.systemInfo,
             subscriberAttributes: self.attribution,
@@ -310,7 +315,7 @@ class BasePurchasesTests: TestCase {
             transactionFetcher: self.mockTransactionFetcher,
             customerInfoManager: self.customerInfoManager,
             backend: self.backend,
-            transactionPoster: self.transactionPoster,
+            transactionPoster: self.makeTransactionPoster(paymentQueueWrapper: paymentQueueWrapper),
             currentUserProvider: identity,
             transactionsManager: self.mockTransactionsManager,
             deviceCache: cache,
@@ -349,7 +354,7 @@ class BasePurchasesTests: TestCase {
             attribution: self.attribution,
             currentUserProvider: identity,
             operationDispatcher: self.mockOperationDispatcher,
-            transactionPoster: self.transactionPoster
+            transactionPoster: self.makeTransactionPoster(paymentQueueWrapper: paymentQueueWrapper)
         )
         self.transactionMetadataSyncHelper = transactionMetadataSyncHelper
 

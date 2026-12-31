@@ -89,9 +89,9 @@ final class PurchasesOrchestrator {
 
     // Can't have these properties with `@available`.
     // swiftlint:disable identifier_name
-    var _storeKit2TransactionListener: Any?
-    var _storeKit2PurchaseIntentListener: Any?
-    var _storeKit2StorefrontListener: Any?
+    var _storeKit2TransactionListener: Closable?
+    var _storeKit2PurchaseIntentListener: Closable?
+    var _storeKit2StorefrontListener: Closable?
     var _diagnosticsSynchronizer: Any?
     var _diagnosticsTracker: Any?
     var _storeKit2ObserverModePurchaseDetector: Any?
@@ -356,6 +356,13 @@ final class PurchasesOrchestrator {
 
     deinit {
         Logger.verbose(Strings.purchase.purchases_orchestrator_deinit(self))
+    }
+
+    func close() {
+        self._storeKit2TransactionListener?.close()
+        self._storeKit2StorefrontListener?.close()
+        self._storeKit2PurchaseIntentListener?.close()
+        self.checkpointResolver.close()
     }
 
     func redeemWebPurchase(_ webPurchaseRedemption: WebPurchaseRedemption) async -> WebPurchaseRedemptionResult {
@@ -715,6 +722,7 @@ final class PurchasesOrchestrator {
         let addPayment: Bool = self.addPurchaseCompletedCallback(
             productIdentifier: productIdentifier,
             completion: { [weak self] transaction, customerInfo, error, cancelled in
+                defer { completion(transaction, customerInfo, error, cancelled) }
                 guard let self = self else { return }
 
                 self.trackPurchaseAttemptEventIfNeeded(startTime,
@@ -744,8 +752,6 @@ final class PurchasesOrchestrator {
                         self.postFeatureEventsIfNeeded()
                     }
                 }
-
-                completion(transaction, customerInfo, error, cancelled)
             }
         )
 

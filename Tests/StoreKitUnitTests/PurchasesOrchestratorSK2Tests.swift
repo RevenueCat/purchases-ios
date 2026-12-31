@@ -40,6 +40,28 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
 
     // MARK: - StoreFront Changes
 
+    func testCloseStopsStorefrontUpdates() throws {
+        let updates = AsyncStream<StorefrontType> { _ in }
+        let listener = StoreKit2StorefrontListener(delegate: nil, updates: updates, userDefaults: nil)
+        self.setUpOrchestrator(
+            storeKit2TransactionListener: StoreKit2TransactionListener(
+                diagnosticsTracker: nil,
+                updates: AsyncStream { _ in }
+            ),
+            storeKit2StorefrontListener: listener,
+            storeKit2ObserverModePurchaseDetector: MockStoreKit2ObserverModePurchaseDetector(),
+            storeKit2ProductPurchaser: StoreKit2ProductPurchaser(systemInfo: self.systemInfo)
+        )
+        let task = try XCTUnwrap(listener.taskHandle)
+        XCTAssertFalse(task.isCancelled)
+
+        self.orchestrator.close()
+
+        XCTAssertTrue(task.isCancelled)
+        listener.listenForStorefrontChanges()
+        XCTAssertNil(listener.taskHandle)
+    }
+
     func testClearCachedProductsAndOfferingsAfterStorefrontChanges() async throws {
         self.orchestrator.storefrontValuesUpdated(with: MockStorefront(countryCode: "ESP"))
 
@@ -1432,6 +1454,52 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
         expect(transaction.finishInvoked) == false
         expect(self.backend.invokedPostReceiptData) == true
         expect(self.backend.invokedPostReceiptDataParameters?.postReceiptSource.isRestore) == false
+    }
+
+    func testStoppingTransactionUpdatesLetsInFlightReceiptFinish() async throws {
+        self.customerInfoManager.stubbedCachedCustomerInfoResult = self.mockCustomerInfo
+        self.backend.stubbedPostReceiptResult = .success(self.mockCustomerInfo)
+        let gate = MockAsyncGate()
+        let pendingPost = self.backend.deferredPostReceiptCompletionGate
+        pendingPost.set(gate)
+        defer { gate.open() }
+
+        let result: StoreKit2TransactionListener.TransactionResult
+        if #available(iOS 27.0, tvOS 27.0, macOS 27.0, watchOS 27.0, *) {
+            // Avoid the simulator purchase dialog for this transaction fixture.
+            result = .verified(try await self.testSession.buyProduct(identifier: Self.consumableProductId))
+        } else {
+            let product = try await self.fetchSk2Product(Self.consumableProductId)
+            result = try await self.simulateAnyPurchase(product: product)
+        }
+        let transaction = try result.payloadValue
+        self.mockTransactionFetcher.stubbedReceipt = .init(
+            environment: .xcode,
+            subscriptionStatusBySubscriptionGroupId: [:],
+            transactions: [result.jwsRepresentation],
+            bundleId: transaction.appBundleID,
+            originalApplicationVersion: nil,
+            originalPurchaseDate: nil
+        )
+
+        let updates = AsyncStream<StoreKit2TransactionListener.TransactionResult>.makeStream()
+        let stopped: Atomic<Bool> = false
+        updates.continuation.onTermination = { _ in stopped.set(true) }
+        defer { updates.continuation.finish() }
+        let listener = StoreKit2TransactionListener(delegate: self.orchestrator,
+                                                    diagnosticsTracker: nil,
+                                                    updates: updates.stream)
+        await listener.listenForTransactions()
+        updates.continuation.yield(result)
+        try await asyncWait(description: "Receipt post did not start") { pendingPost.value == nil }
+
+        listener.close()
+        try await asyncWait(description: "Transaction stream did not stop") { stopped.value }
+        try await self.verifyUnfinishedTransaction(withId: transaction.id)
+
+        gate.open()
+        try await self.waitUntilNoUnfinishedTransactions()
+        XCTAssertEqual(self.backend.invokedPostReceiptDataCount, 1)
     }
 
     func testSK2TransactionListenerOnlyFinishesTransactionsAfterPostingReceipt() async throws {
@@ -3602,6 +3670,25 @@ class PurchasesOrchestratorSK2Tests: BasePurchasesOrchestratorTests, PurchasesOr
     #endif
 
     #if os(iOS) || targetEnvironment(macCatalyst) || os(macOS)
+    @available(iOS 16.4, macOS 14.4, *)
+    func testCloseStopsPurchaseIntents() async throws {
+        let updates = AsyncStream<StorePurchaseIntent> { _ in }
+        let listener = StoreKit2PurchaseIntentListener(updates: updates)
+        self.orchestrator.setSK2PurchaseIntentListener(listener)
+        try await asyncWait { await listener.taskHandle != nil }
+        let handle = await listener.taskHandle
+        let task = try XCTUnwrap(handle)
+        XCTAssertFalse(task.isCancelled)
+
+        self.orchestrator.close()
+
+        XCTAssertTrue(task.isCancelled)
+        // The asynchronous startup task can reach the listener after close().
+        await listener.listenForPurchaseIntents()
+        let restarted = await listener.taskHandle
+        XCTAssertNil(restarted)
+    }
+
     @available(iOS 16.4, macOS 14.4, *)
     func testSetSK2PurchaseIntentListenerDoesNothingInSK1Mode() {
         let transactionListener = MockStoreKit2TransactionListener()

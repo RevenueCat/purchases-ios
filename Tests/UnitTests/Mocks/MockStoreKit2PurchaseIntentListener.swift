@@ -23,6 +23,8 @@ class MockStoreKit2PurchaseIntentListener: StoreKit2PurchaseIntentListenerType {
 
     init() {}
 
+    func close() {}
+
     var listenForPurchaseIntentsCalled = false
     func listenForPurchaseIntents() async {
         self.listenForPurchaseIntentsCalled = true

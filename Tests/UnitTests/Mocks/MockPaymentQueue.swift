@@ -13,6 +13,8 @@
 
 import StoreKit
 
+@testable import RevenueCat
+
 final class MockPaymentQueue: SKPaymentQueue {
 
     var addedPayments: [SKPayment] = []
@@ -20,14 +22,18 @@ final class MockPaymentQueue: SKPaymentQueue {
         addedPayments.append(payment)
     }
 
-    var observers: [SKPaymentTransactionObserver] = []
+    private var weakObservers: [WeakBox<AnyObject>] = []
+
+    var observers: [SKPaymentTransactionObserver] {
+        self.weakObservers.compactMap { $0.value as? SKPaymentTransactionObserver }
+    }
+
     override func add(_ observer: SKPaymentTransactionObserver) {
-        observers.append(observer)
+        self.weakObservers.append(WeakBox(observer))
     }
 
     override func remove(_ observer: SKPaymentTransactionObserver) {
-        let index = observers.firstIndex { $0 === observer }
-        observers.remove(at: index!)
+        self.weakObservers.removeAll { $0.value == nil || $0.value === observer }
     }
 
     var finishedTransactions: [SKPaymentTransaction] = []

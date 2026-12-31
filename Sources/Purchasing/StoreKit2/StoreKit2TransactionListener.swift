@@ -25,7 +25,7 @@ protocol StoreKit2TransactionListenerDelegate: AnyObject, Sendable {
 }
 
 @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
-protocol StoreKit2TransactionListenerType: Sendable {
+protocol StoreKit2TransactionListenerType: Closable, Sendable {
 
     func listenForTransactions() async
 
@@ -57,7 +57,9 @@ actor StoreKit2TransactionListener: StoreKit2TransactionListenerType {
     }
     typealias TransactionResult = StoreKit.VerificationResult<StoreKit.Transaction>
 
-    private(set) var taskHandle: Task<Void, Never>?
+    private nonisolated let observation = TaskObservation()
+
+    var taskHandle: Task<Void, Never>? { self.observation.task }
 
     private weak var delegate: StoreKit2TransactionListenerDelegate?
 
@@ -93,12 +95,19 @@ actor StoreKit2TransactionListener: StoreKit2TransactionListenerType {
     }
 
     func listenForTransactions() {
-        Logger.debug(Strings.storeKit.sk2_observing_transaction_updates)
+        self.observation.start(self.makeObservationTask)
+    }
 
-        self.taskHandle?.cancel()
-        self.taskHandle = Task(priority: .utility) { [weak self, updates = self.updates] in
+    nonisolated func close() {
+        // Only cancel the updates loop. Detached handlers must finish their receipt posts.
+        self.observation.close()
+    }
+
+    private func makeObservationTask() -> Task<Void, Never> {
+        Task(priority: .utility) { [weak self, updates = self.updates] in
+            Logger.debug(Strings.storeKit.sk2_observing_transaction_updates)
             for await result in updates {
-                guard let self = self else { break }
+                guard !Task.isCancelled, let self else { break }
 
                 // Important that handling transactions doesn't block this
                 // to allow all potential `PostReceiptOperations` to begin
@@ -112,11 +121,6 @@ actor StoreKit2TransactionListener: StoreKit2TransactionListenerType {
                 }
             }
         }
-    }
-
-    deinit {
-        self.taskHandle?.cancel()
-        self.taskHandle = nil
     }
 
     func handle(

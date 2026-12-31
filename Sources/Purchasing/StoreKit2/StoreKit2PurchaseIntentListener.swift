@@ -30,7 +30,7 @@ protocol StoreKit2PurchaseIntentListenerDelegate: AnyObject, Sendable {
 @available(tvOS, unavailable)
 @available(watchOS, unavailable)
 @available(visionOS, unavailable)
-protocol StoreKit2PurchaseIntentListenerType: Sendable {
+protocol StoreKit2PurchaseIntentListenerType: Closable, Sendable {
 
     func listenForPurchaseIntents() async
 
@@ -45,7 +45,9 @@ protocol StoreKit2PurchaseIntentListenerType: Sendable {
 @available(visionOS, unavailable)
 actor StoreKit2PurchaseIntentListener: StoreKit2PurchaseIntentListenerType {
 
-    private(set) var taskHandle: Task<Void, Never>?
+    private nonisolated let observation = TaskObservation()
+
+    var taskHandle: Task<Void, Never>? { self.observation.task }
 
     private weak var delegate: StoreKit2PurchaseIntentListenerDelegate?
 
@@ -93,13 +95,19 @@ actor StoreKit2PurchaseIntentListener: StoreKit2PurchaseIntentListenerType {
     }
 
     func listenForPurchaseIntents() async {
-        Logger.debug(Strings.storeKit.sk2_observing_purchase_intents)
+        self.observation.start(self.makeObservationTask)
+    }
 
-        self.taskHandle?.cancel()
-        self.taskHandle = Task(priority: .utility) { [weak self, updates = self.updates] in
+    nonisolated func close() {
+        self.observation.close()
+    }
+
+    private func makeObservationTask() -> Task<Void, Never> {
+        Task(priority: .utility) { [weak self, updates = self.updates] in
+            Logger.debug(Strings.storeKit.sk2_observing_purchase_intents)
             if let updates {
                 for await purchaseIntent in updates {
-                    guard let self = self else {
+                    guard !Task.isCancelled, let self else {
                         break
                     }
 
@@ -112,10 +120,6 @@ actor StoreKit2PurchaseIntentListener: StoreKit2PurchaseIntentListenerType {
         }
     }
 
-    deinit {
-        self.taskHandle?.cancel()
-        self.taskHandle = nil
-    }
 }
 
 @available(iOS 16.4, macOS 14.4, *)

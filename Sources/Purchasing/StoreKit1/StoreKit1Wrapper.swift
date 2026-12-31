@@ -47,6 +47,8 @@ class StoreKit1Wrapper: NSObject {
             .map(Storefront.from(storefront:))
     }
 
+    /// Clearing the delegate stops new updates. StoreKit holds observers weakly, so the wrapper
+    /// can still receive finish confirmations for in-flight purchases until it deallocates.
     /// - Note: this is not thread-safe
     weak var delegate: StoreKit1WrapperDelegate? {
         didSet {
@@ -54,8 +56,6 @@ class StoreKit1Wrapper: NSObject {
                 self.notifyDelegateOfExistingTransactionsIfNeeded()
 
                 self.paymentQueue.add(self)
-            } else {
-                self.paymentQueue.remove(self)
             }
         }
     }
@@ -197,12 +197,12 @@ extension StoreKit1Wrapper: SKPaymentTransactionObserver {
 
     // Sent when transactions are removed from the queue (via finishTransaction:).
     func paymentQueue(_ queue: SKPaymentQueue, removedTransactions transactions: [SKPaymentTransaction]) {
-        guard let delegate = self.delegate else { return }
+        let delegate = self.delegate
 
         self.operationDispatcher.dispatchOnWorkerThread {
             for transaction in transactions {
                 Logger.debug(Strings.purchase.paymentqueue_removed_transaction(self, transaction))
-                delegate.storeKit1Wrapper(self, removedTransaction: transaction)
+                delegate?.storeKit1Wrapper(self, removedTransaction: transaction)
 
                 // A finish can register on the main actor while we remove callbacks on the worker queue.
                 let callbacks = self.finishedTransactionCallbacks.modify {

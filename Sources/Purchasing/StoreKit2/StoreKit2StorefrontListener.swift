@@ -21,17 +21,13 @@ protocol StoreKit2StorefrontListenerDelegate: AnyObject, Sendable {
 }
 
 @available(iOS 15.0, tvOS 15.0, macOS 12.0, watchOS 8.0, *)
-class StoreKit2StorefrontListener {
+class StoreKit2StorefrontListener: Closable {
 
     private static let lastKnownStorefrontKey = "com.revenuecat.userdefaults.lastKnownStorefrontKey"
 
-    private(set) var taskHandle: Task<Void, Never>? {
-        didSet {
-            if self.taskHandle != oldValue {
-                oldValue?.cancel()
-            }
-        }
-    }
+    private let observation = TaskObservation()
+
+    var taskHandle: Task<Void, Never>? { self.observation.task }
 
     weak var delegate: StoreKit2StorefrontListenerDelegate?
     private let updates: AsyncStream<StorefrontType>
@@ -58,9 +54,17 @@ class StoreKit2StorefrontListener {
     }
 
     func listenForStorefrontChanges() {
-        self.taskHandle = Task(priority: .utility) { [weak self, updates = self.updates] in
+        self.observation.start(self.makeObservationTask)
+    }
+
+    func close() {
+        self.observation.close()
+    }
+
+    private func makeObservationTask() -> Task<Void, Never> {
+        Task(priority: .utility) { [weak self, updates = self.updates] in
             for await storefront in updates {
-                guard let delegate = self?.delegate else { break }
+                guard !Task.isCancelled, let delegate = self?.delegate else { break }
 
                 // Only emit if this is an actual change from the last known storefront
                 if self?.shouldEmitStorefrontChange(storefront) == true {
@@ -93,11 +97,6 @@ class StoreKit2StorefrontListener {
         self.userDefaults.write {
             $0.set(value, forKey: Self.lastKnownStorefrontKey)
         }
-    }
-
-    deinit {
-        self.taskHandle?.cancel()
-        self.taskHandle = nil
     }
 
     private static func userDefaultsValue(for storefront: StorefrontType) -> String {

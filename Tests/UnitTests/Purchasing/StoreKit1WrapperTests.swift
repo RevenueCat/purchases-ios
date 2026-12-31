@@ -263,15 +263,16 @@ class StoreKit1WrapperTests: TestCase, StoreKit1WrapperDelegate {
         expect(self.storefrontChangesCount) == 1
     }
 
-    func testDoesntAddObserverWithoutDelegate() {
-        wrapper?.delegate = nil
+    func testObservesFromFirstDelegateUntilDeinit() {
+        self.wrapper = StoreKit1Wrapper(paymentQueue: self.paymentQueue, observerMode: false, diagnosticsTracker: nil)
+        XCTAssertTrue(self.paymentQueue.observers.isEmpty)
 
-        expect(self.paymentQueue.observers.count).to(equal(0))
+        self.wrapper.delegate = self
+        self.wrapper.delegate = nil
+        XCTAssertEqual(self.paymentQueue.observers.count, 1)
 
-        wrapper?.delegate = self
-
-        expect(self.paymentQueue.observers.count).to(equal(1))
-
+        self.wrapper = nil
+        XCTAssertTrue(self.paymentQueue.observers.isEmpty)
     }
 
     func testDidRevokeEntitlementsForProductIdentifiersCallsDelegateWithRightArguments() throws {

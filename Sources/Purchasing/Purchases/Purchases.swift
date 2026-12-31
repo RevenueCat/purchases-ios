@@ -1138,7 +1138,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
         self.notificationCenter.removeObserver(self)
         self.paymentQueueWrapper.sk1Wrapper?.delegate = nil
         self.paymentQueueWrapper.sk2Wrapper?.delegate = nil
-        self.purchasesOrchestrator.checkpointResolver.close()
+        self.purchasesOrchestrator.close()
         self.offlineEntitlementsManager.close()
         self.remoteConfigManager.close()
         self.customerInfoObservationDisposable?()
@@ -1147,7 +1147,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
 
     static func clearSingleton() {
         self.purchases.modify { purchases in
-            purchases?.purchasesOrchestrator.checkpointResolver.close()
+            purchases?.purchasesOrchestrator.close()
             purchases?.delegate = nil
             purchases = nil
         }
@@ -1182,7 +1182,7 @@ public typealias StartPurchaseBlock = (@escaping PurchaseCompletedBlock) -> Void
                 Logger.info(Strings.configure.purchase_instance_already_set)
 
                 // Clear existing instance to avoid multiple concurrent instances in memory.
-                currentInstance?.purchasesOrchestrator.checkpointResolver.close()
+                currentInstance?.purchasesOrchestrator.close()
                 currentInstance = nil
             }
 
