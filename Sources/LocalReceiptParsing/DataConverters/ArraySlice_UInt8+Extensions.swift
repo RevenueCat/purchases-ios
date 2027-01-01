@@ -16,8 +16,11 @@ import Foundation
 
 extension ArraySlice where Element == UInt8 {
 
-    func toUInt64() -> UInt64 {
-        let array = Array(self)
+    /// Returns `nil` if the value doesn't fit in a `UInt64`.
+    func toUInt64() -> UInt64? {
+        let array = Array(self.drop(while: { $0 == 0 }))
+        guard array.count <= MemoryLayout<UInt64>.size else { return nil }
+
         var result: UInt64 = 0
         for idx in 0..<(array.count) {
             let shiftAmount = UInt((array.count) - idx - 1) * 8
@@ -26,12 +29,14 @@ extension ArraySlice where Element == UInt8 {
         return result
     }
 
-    func toInt() -> Int {
-        return Int(self.toUInt64())
+    /// Returns `nil` if the value doesn't fit in an `Int`.
+    func toInt() -> Int? {
+        return self.toUInt64().flatMap { Int(exactly: $0) }
     }
 
-    func toInt64() -> Int64 {
-        return Int64(self.toUInt64())
+    /// Returns `nil` if the value doesn't fit in an `Int64`.
+    func toInt64() -> Int64? {
+        return self.toUInt64().flatMap { Int64(exactly: $0) }
     }
 
     func toBool() -> Bool {

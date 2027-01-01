@@ -62,7 +62,7 @@ class InAppPurchaseBuilder {
             let typeContainer = internalContainer.internalContainers[typeContainerIndex]
             let valueContainer = internalContainer.internalContainers[attributeTypeContainerIndex]
 
-            guard let attributeType = AttributeType(rawValue: typeContainer.internalPayload.toInt())
+            guard let attributeType = typeContainer.internalPayload.toInt().flatMap(AttributeType.init(rawValue:))
                 else { continue }
 
             let internalContainer = try containerBuilder.build(fromPayload: valueContainer.internalPayload)
@@ -74,7 +74,8 @@ class InAppPurchaseBuilder {
             case .webOrderLineItemId:
                 webOrderLineItemId = internalContainer.internalPayload.toInt64()
             case .productType:
-                productType = .init(rawValue: internalContainer.internalPayload.toInt()) ?? .unknown
+                productType = internalContainer.internalPayload.toInt()
+                    .flatMap(InAppPurchase.ProductType.init(rawValue:)) ?? .unknown
             case .isInIntroOfferPeriod:
                 isInIntroOfferPeriod = internalContainer.internalPayload.toBool()
             case .isInTrialPeriod:

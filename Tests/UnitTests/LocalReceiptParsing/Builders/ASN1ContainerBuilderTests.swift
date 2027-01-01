@@ -68,6 +68,15 @@ class ASN1ContainerBuilderTests: TestCase {
         }
     }
 
+    func testBuildFromContainerThrowsIfLengthDoesNotFitInInt() {
+        let eightByteLength: [UInt8] = [0x04, 0x88, 0x80, 0, 0, 0, 0, 0, 0, 0]
+        let nineByteLength: [UInt8] = [0x30, 0x89, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0x04, 0x01, 0x41]
+
+        for payload in [eightByteLength, nineByteLength] {
+            expect { try self.containerBuilder.build(fromPayload: ArraySlice(payload)) }.to(throwError())
+        }
+    }
+
     func testBuildFromContainerExtractsShortLengthCorrectly() throws {
         let shortLengthValue: UInt8 = UInt8(mockContainerPayload.count - 1)
 
@@ -88,7 +97,7 @@ class ASN1ContainerBuilderTests: TestCase {
 
         // bytes after the first indicate the actual length value.
         let lengthBytes: [UInt8] = [0b1, 0b1, 0b11]
-        let expectedLengthValue = ArraySlice(lengthBytes).toInt()
+        let expectedLengthValue = try XCTUnwrap(ArraySlice(lengthBytes).toInt())
 
         let lengthArray = totalLengthBytes + lengthBytes
 
@@ -100,9 +109,9 @@ class ASN1ContainerBuilderTests: TestCase {
 
         expect(container.length.value) == expectedLengthValue
         expect(container.length.bytesUsedForLength) == 4
-        expect(container.internalPayload.count) == Int(expectedLengthValue)
+        expect(container.internalPayload.count) == expectedLengthValue
 
-        expect(container.internalPayload) == payload.dropFirst(lengthArray.count + 1).prefix(Int(expectedLengthValue))
+        expect(container.internalPayload) == payload.dropFirst(lengthArray.count + 1).prefix(expectedLengthValue)
     }
 
     func testBuildFromContainerRaisesIfPayloadSizeSmallerThanLengthWithShortLength() {

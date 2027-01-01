@@ -64,9 +64,9 @@ class AppleReceiptBuilder {
             let typeContainer = receiptAttribute.internalContainers[typeContainerIndex]
             let valueContainer = receiptAttribute.internalContainers[attributeTypeContainerIndex]
 
-            guard let attributeType = AppleReceipt.Attribute.AttributeType(
-                rawValue: typeContainer.internalPayload.toInt()
-            ) else { continue }
+            guard let attributeType = typeContainer.internalPayload.toInt()
+                .flatMap(AppleReceipt.Attribute.AttributeType.init(rawValue:))
+            else { continue }
 
             let payload = valueContainer.internalPayload
 
