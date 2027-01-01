@@ -72,6 +72,11 @@ struct RootView: View {
             && !(self.viewModel.firstItemIsFullWidthMedia && self.visibleBodyHero)
     }
 
+    private var backgroundSafeAreaEdges: Edge.Set {
+        let hasInsetHeader = self.viewModel.headerViewModel != nil && !self.viewModel.shouldOverlayHeader
+        return hasInsetHeader ? [.horizontal, .bottom] : .all
+    }
+
     /// A sheet or window reports no bottom safe area, so the footer needs a minimum of its own.
     static func stickyFooterBottomPadding(safeAreaBottom: CGFloat, idiom: UserInterfaceIdiom) -> CGFloat {
         switch idiom {
@@ -173,16 +178,6 @@ struct RootView: View {
 
     private func mainContent(bottomFooter: StickyFooterComponentViewModel?, bottomPadding: CGFloat) -> some View {
         VStack(alignment: .center, spacing: 0) {
-            if let headerViewModel = viewModel.headerViewModel,
-               !viewModel.shouldOverlayHeader {
-                HeaderComponentView(
-                    viewModel: headerViewModel,
-                    onDismiss: onDismiss
-                )
-                .fixedSize(horizontal: false, vertical: true)
-                .opacity(self.workflowRenderingContext.pageHeaderSuppressed ? 0 : 1)
-            }
-
             ZStack(alignment: .top) {
                 fillVerticalBounds
 
@@ -197,10 +192,24 @@ struct RootView: View {
                 .environment(\.nativePaywallBodyHeroIdentifier, viewModel.bodyHeroMediaIdentifier)
                 .environment(\.paywallHeroMediaIdentifier, viewModel.bodyHeroMediaIdentifier)
                 .environment(\.nativePaywallBodySafeAreaRestored, self.restoresBodyTopInset)
+                // The header's inset is a safe area too, which backgrounds must not extend into.
+                .environment(\.paywallBackgroundSafeAreaEdges, self.backgroundSafeAreaEdges)
                 .onPreferenceChange(NativePaywallVisibleBodyHeroKey.self) { self.visibleBodyHero = $0 }
                 // An authored hero can be hidden by a rule. Once its native-only header collapses,
                 // the body must reclaim the inset that the original overlay configuration removed.
                 .padding(.top, self.restoresBodyTopInset ? self.safeAreaInsets.top : 0)
+                // An inset rather than a sibling above, so scrolled content passes behind the header.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if let headerViewModel = viewModel.headerViewModel,
+                       !viewModel.shouldOverlayHeader {
+                        HeaderComponentView(
+                            viewModel: headerViewModel,
+                            onDismiss: onDismiss
+                        )
+                        .fixedSize(horizontal: false, vertical: true)
+                        .opacity(self.workflowRenderingContext.pageHeaderSuppressed ? 0 : 1)
+                    }
+                }
 
                 if let headerViewModel = viewModel.headerViewModel,
                    viewModel.shouldOverlayHeader {
