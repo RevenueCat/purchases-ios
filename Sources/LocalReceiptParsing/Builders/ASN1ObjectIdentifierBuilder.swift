@@ -18,20 +18,41 @@ enum ASN1ObjectIdentifierBuilder {
 
     // info on the format: https://docs.microsoft.com/en-us/windows/win32/seccertenroll/about-object-identifier
     static func build(fromPayload payload: ArraySlice<UInt8>) throws -> ASN1ObjectIdentifier? {
-        guard let firstByte = payload.first else { return nil }
+        guard let objectIdentifierString = try self.decodeObjectIdentifierString(fromPayload: payload) else {
+            return nil
+        }
 
-        var objectIdentifierNumbers: [UInt] = []
-        objectIdentifierNumbers.append(UInt(firstByte / 40))
-        objectIdentifierNumbers.append(UInt(firstByte % 40))
-
-        let trailingPayload = payload.dropFirst()
-        let variableLengthQuantityNumbers = try decodeVariableLengthQuantity(payload: trailingPayload)
-        objectIdentifierNumbers += variableLengthQuantityNumbers
-
-        let objectIdentifierString = objectIdentifierNumbers.map { String($0) }
-                                                            .joined(separator: ".")
         return ASN1ObjectIdentifier(rawValue: objectIdentifierString)
     }
+
+    static func decodeObjectIdentifierString(fromPayload payload: ArraySlice<UInt8>) throws -> String? {
+        guard !payload.isEmpty else { return nil }
+
+        let subidentifiers = try self.decodeVariableLengthQuantity(payload: payload)
+        guard let firstSubidentifier = subidentifiers.first else { return nil }
+
+        // Per ITU-T X.690 §8.19.4, root arcs are strictly {0, 1, 2}:
+        // 0...39 -> (0, s), 40...79 -> (1, s - 40), >= 80 -> (2, s - 80).
+        let firstArc: UInt
+        let secondArc: UInt
+        if firstSubidentifier < 40 {
+            firstArc = 0
+            secondArc = firstSubidentifier
+        } else if firstSubidentifier < 80 {
+            firstArc = 1
+            secondArc = firstSubidentifier - 40
+        } else {
+            firstArc = 2
+            secondArc = firstSubidentifier - 80
+        }
+
+        var objectIdentifierNumbers: [UInt] = [firstArc, secondArc]
+        objectIdentifierNumbers.append(contentsOf: subidentifiers.dropFirst())
+
+        return objectIdentifierNumbers.map { String($0) }
+                                      .joined(separator: ".")
+    }
+
 }
 
 private extension ASN1ObjectIdentifierBuilder {
@@ -41,17 +62,34 @@ private extension ASN1ObjectIdentifierBuilder {
         var decodedNumbers = [UInt]()
 
         var currentBuffer: UInt = 0
-        var isShortLength = false
+        var hasIncompleteQuantity = false
         for byte in payload {
-            isShortLength = try byte.bitAtIndex(0) == 0
+            let isLastByte = try byte.bitAtIndex(0) == 0
             let byteValue = UInt(try byte.valueInRange(from: 1, to: 7))
 
+            if currentBuffer > UInt.max >> 7 {
+                throw PurchasesReceiptParser.Error.asn1ParsingError(
+                    description: "OID variable-length quantity overflows UInt"
+                )
+            }
+
             currentBuffer = (currentBuffer << 7) | byteValue
-            if isShortLength {
+            if isLastByte {
                 decodedNumbers.append(currentBuffer)
                 currentBuffer = 0
+                hasIncompleteQuantity = false
+            } else {
+                hasIncompleteQuantity = true
             }
         }
+
+        if hasIncompleteQuantity {
+            throw PurchasesReceiptParser.Error.asn1ParsingError(
+                description: "OID payload ended with an incomplete variable-length quantity"
+            )
+        }
+
         return decodedNumbers
     }
+
 }
